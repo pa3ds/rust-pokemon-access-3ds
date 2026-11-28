@@ -41,7 +41,12 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           awk -v v="[$version]" '/^## /{ if (p) exit; p = index($0, v) > 0; next } p' CHANGELOG.md > notes.md
           [ -s notes.md ] || { echo "CHANGELOG.md has no section for $version"; exit 1; }
-          gh release create "$GITHUB_REF_NAME" "target/package/pa3ds-$version-windows.zip" \
+          # Published with no version in its name, so that
+          # releases/latest/download/pa3ds-windows.zip, the link pa3ds's Help menu copies, is always
+          # the newest. The version is the tag's, in the release's title and its file's link, and
+          # the folder inside is still pa3ds-<version>-windows.
+          mv "target/package/pa3ds-$version-windows.zip" target/package/pa3ds-windows.zip
+          gh release create "$GITHUB_REF_NAME" target/package/pa3ds-windows.zip \
             --title "pa3ds $version" --notes-file notes.md --verify-tag
       - uses: actions/upload-artifact@v4
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
