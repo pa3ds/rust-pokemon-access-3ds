@@ -1034,13 +1034,17 @@ impl SunProfile {
     }
 
     /// The pieces, but for the name on the plate over a message window, which is said with
-    /// the window's page (`talk`).
+    /// the window's page (`talk`): the plates of the talk windows held, and the name the last
+    /// page said was said with. A talk window not yet among those held had its page said as
+    /// Kukui's and then its plate as screen text, "Kukui" (sun_kukui_catching_tutorial, and
+    /// Hala's in sun_getting_starter).
     fn _without_plates(&self, texts: Vec<ScreenText>) -> Result<Vec<ScreenText>> {
         let windows = self.windows.borrow().clone();
         let mut plates: HashSet<String> = HashSet::new();
         for window in windows {
             plates.extend(self.speakers.name_for(window)?);
         }
+        plates.extend(self.announcements.borrow().speaker());
         if plates.is_empty() {
             return Ok(texts);
         }

@@ -4410,6 +4410,23 @@ fn test_a_first_page_waits_a_moment_for_the_name_on_its_plate() {
     assert_eq!(spoken[spoken.len() - 2..], ["One", "Two"]);
 }
 
+/// Sun keeps a plate naming them out of the screen's words by it (sun_kukui_catching_tutorial).
+#[test]
+fn test_the_speaker_is_who_the_last_page_was_said_as() {
+    let names: HashMap<i64, String> = HashMap::from([(1, "Kukui".to_string())]);
+    let mut told = Announcements::with(
+        Rc::new(Speech::plain(Recorder::new())),
+        silent(),
+        Some(Rc::new(move |window| Ok(names.get(&window).cloned()))),
+        false,
+    );
+    let page = |window, index, text: &str| Shown::Page(PageShown::new(window, index, text));
+    told.pages(&[page(1, 0, "Yeah, over here!")]).unwrap();
+    assert_eq!(told.speaker().as_deref(), Some("Kukui"));
+    told.pages(&[page(2, 0, "A wild Pikipek appeared!")]).unwrap();
+    assert_eq!(told.speaker(), None);
+}
+
 #[test]
 fn test_each_side_is_kept_as_last_said_until_another_app_starts() {
     // R and shift and R say a side again (ADR-0015): what was last said for each panel, the

@@ -275,6 +275,12 @@ impl Announcements {
         self.sides.clear();
     }
 
+    /// Who was named on the last page said, the narrator among them; None after a page with
+    /// nobody named.
+    pub fn speaker(&self) -> Option<String> {
+        self.said_speaker.clone()
+    }
+
     /// Say a scene's description as the narrator's line, named as a speaker is. A speaker
     /// after it is named again.
     pub fn narrate(&mut self, text: &str) {
