@@ -172,6 +172,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   within the patch of ground the game gives it.
 - **A board can run its two lines together** where its second line has no quotation marks:
   "Hau'oli Police Station Keep our roads safe!".
+- **Zygarde Cells and Cores are never listed**, even once you have the Zygarde Cube and the game
+  shows them.
 
 ## Ultra Sun and Ultra Moon
 

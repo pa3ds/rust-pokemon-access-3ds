@@ -36,9 +36,10 @@
 //! 2  warps    0x58: +0x30 u32 the number of the warp it comes out at, +0x34 u16 its zone,
 //!             +0x36 u16 the zone it comes out in, +0x38 u32 its type (`WARP_*`), +0x3c f32 x,
 //!             y, z where a player coming in through it is put, +0x54 u32 its shape
-//! 3  things   0x3c, read by facing them: +0x24 u32 script, +0x28 u32 1 on 95 of them (as many
-//!             as Sun has Zygarde Cells), +0x30 u32 the case of the zone's script it runs,
-//!             +0x34 u32 its kind where the script is 0 (`SIGNS`), +0x38 u32 its shape
+//! 3  things   0x3c, read by facing them: +0x24 u32 script, +0x28 u32 1 on 100 of them, the
+//!             95 Zygarde Cells among them (`ZYGARDE`), +0x30 u32 the case it runs, of the
+//!             zone's script or a global one's (`NO_CASE`), +0x34 u32 its kind where the
+//!             script is 0 (`SIGNS`), +0x38 u32 its shape
 //! 7  trainers 0x54: +0x30 u32 the model it is drawn as, +0x34 u32 `TRAINER_FLAGS` plus its
 //!             number in the trainer table (Route 1's Lass Madison is 1001), +0x3c to +0x48
 //!             four offsets, two of them to boxes of 80 and 40 by 150 around it
@@ -154,11 +155,26 @@ pub const WARP_OUT: i64 = 9;
 /// two in Aether Paradise, and nowhere else, 19 in Sun and 21 in Ultra Sun; facing Route 1's and
 /// pressing A opened the Box (spike 318).
 pub const PC: i64 = 0x08;
-/// The kinds of the things that are signs (script 0). Route 1 has three of 0x12, three of 0x15
-/// and one of 0x0e, and story text file 21, the game's signs, has seven for Route 1: "Route 1",
-/// "Pokémon Research Lab" and "Ten Carat Hill", three "Trainer Tips", and "↓ Iki Town". Which
-/// line a sign shows is chosen by its zone's script, so the words are not read.
-pub const SIGNS: [i64; 3] = [0x0E, 0x12, 0x15];
+/// The kinds of the things that are signs (script 0), each showing a line of story text file 21,
+/// the game's signs: 0x0e a route's (18 in Sun, "Route 1"), 0x10 a direction sign (16, "↓ Iki
+/// Town"), 0x11 a town's (7, "Iki Town"), 0x12 a building's or a place's (38, "Pokémon Research
+/// Lab"), 0x14 an Island Challenge Marker (4) and 0x15 a board of tips (33, "Trainer Tips"). Every
+/// one of them but the Battle Tree's board finds its line in file 21; things of two other kinds
+/// find one too, by chance, and are not signs: Malie Library's shelves (kind 6) and Po Town's
+/// password boards (0x27), whose words are their zones' own (a census of Sun's 795 things,
+/// 2026-11-28). Before it, 0x10, 0x11 and 0x14 were objects, said "object" in play.
+pub const SIGNS: [i64; 6] = [0x0E, 0x10, 0x11, 0x12, 0x14, 0x15];
+/// A thing's case (`THING_CODE`) where facing it runs nothing: no zone's script and no global
+/// script has a case 0, and `main`'s switch sends a case it lacks to one native that is not the
+/// message window. 263 of Sun's 795 things, none with words: the ten round the top of Iki Town and
+/// five more on their places, which P led to one after another with nothing said in play
+/// (2026-11-28). Not listed.
+pub const NO_CASE: i64 = 0;
+/// The cases of global script file 33 (`a/0/9/2`) that Zygarde's Cores and Cells run: 5700 to
+/// 5704 one a Core, in five places, and 5705 all 95 Cells, as many as Sun has. The game shows none
+/// until the player has the Zygarde Cube, far into the story, and Route 1's were listed as objects
+/// in play: not listed. Ultra Sun's not checked.
+pub const ZYGARDE: std::ops::Range<i64> = 5700..5706;
 /// How an item lies (`ITEM_LIES`) when it is a ball on the ground: 232 of them, the Potions and
 /// Poké Balls.
 pub const ITEM_BALL: i64 = 2;

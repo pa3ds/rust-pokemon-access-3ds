@@ -112,8 +112,8 @@ pub const ROW_MUSIC: i64 = 0x00;
 pub const ROW_STORY: i64 = 0x0C;
 /// An area's file of zone scripts, 'ZS', counted from its events (`zones.AREA_FILES`).
 pub const SCRIPTS: i64 = 7;
-/// A sign's kind (`zones.THING_KIND`) for a building's or a place's sign, beside 0x0e a route's
-/// and 0x15 a board of tips.
+/// A sign's kind (`zones.THING_KIND`) for a building's or a place's sign, beside a route's, a
+/// town's, a direction sign and the others (`zones.SIGNS`).
 pub const PLATE: i64 = 0x12;
 /// Cells a Pokémon Center's mark, a facility's mark and a plate may be from the door they name.
 /// The plates measured stand 5.4 to 15.8 cells from their doors, the next door 2.4 to 13 times as
@@ -587,6 +587,8 @@ fn signs_and_things(
                     continue;
                 };
                 let slot = (zone, place_of(FURNITURE_SOURCE, record.x, record.z)?);
+                // A sign of no line of the signs' file says its zone's own, as the Battle Tree's
+                // board, "Welcome to the Battle Tree!".
                 if record.script == 0 && sm_zones::SIGNS.contains(&record.kind) {
                     let line = found.line(record.code, Some(1))?;
                     let said = text.line(signs_file, line)?;
@@ -596,8 +598,8 @@ fn signs_and_things(
                             record: record.clone(),
                             said,
                         });
+                        continue;
                     }
-                    continue;
                 }
                 let line = found.line(record.code, None)?;
                 let sentence = sentence(text.of_zone(record.zone, line)?.as_deref());

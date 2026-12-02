@@ -1076,7 +1076,6 @@ impl SunFieldReader {
             if !(x.is_finite() && z.is_finite()) || said.contains(&(name.clone(), cell(x, z)?)) {
                 continue;
             }
-            said.insert((name.clone(), cell(x, z)?));
             let record = match &self.zones {
                 None => None,
                 Some(zones) => {
@@ -1095,12 +1094,16 @@ impl SunFieldReader {
             if self.zones.is_some() && record.is_none() {
                 continue;
             }
-            match made(&name, x, z, record.as_ref(), zone, self.hidden)? {
-                Some(item) if taken => {
-                    self.kept.borrow_mut().taken.insert(item.key());
-                }
-                Some(item) => out.push(item),
-                None => {}
+            let Some(item) = made(&name, x, z, record.as_ref(), zone, self.hidden)? else {
+                continue;
+            };
+            // Only what is listed takes its cell: in Heahea City a thing that runs nothing stands
+            // on the cell of one that does, and comes first (`zones.NO_CASE`).
+            said.insert((name.clone(), cell(x, z)?));
+            if taken {
+                self.kept.borrow_mut().taken.insert(item.key());
+            } else {
+                out.push(item);
             }
         }
         Ok(out)
@@ -1141,9 +1144,9 @@ impl SunFieldReader {
                     {
                         continue;
                     }
-                    said.insert((actor, at));
                     if let Some(item) = made(actor, record.x, record.z, Some(record), zone, false)?
                     {
+                        said.insert((actor, at));
                         out.push(item);
                     }
                 }
@@ -1218,7 +1221,8 @@ fn tuple_less(a: (f64, i64), b: (f64, i64)) -> bool {
 
 /// What an actor, or a record without one, of the class `name` is, in the world's cells: an
 /// exit, a thing, an item ball or the story's step, as wide as its record's shape, keyed by its
-/// cell. A hidden item only where `hidden` asks for them, None otherwise.
+/// cell. A hidden item only where `hidden` asks for them, None otherwise, and None for a thing
+/// that runs no case or is Zygarde's (`zones.NO_CASE`, `zones.ZYGARDE`).
 fn made(
     name: &str,
     x: f64,
@@ -1283,6 +1287,13 @@ fn made(
             ..Interactable::new("signs", "scene spot", first)
         }));
     }
+    // A thing facing which runs nothing, or a Zygarde Cell the game does not show yet, is not
+    // worth walking to.
+    if let Some(record) = record
+        && (record.code == sm_zones::NO_CASE || sm_zones::ZYGARDE.contains(&record.code))
+    {
+        return Ok(None);
+    }
     Ok(Some(Interactable {
         size,
         code: record.map_or(0, |record| record.script),
@@ -1311,7 +1322,7 @@ fn exit(record: Option<&Record>) -> &'static str {
 
 /// A signpost as a sign, a Pokémon Center's PC as the PC, anything else read by facing it as
 /// an object, as ORAS says them.
-fn thing(record: Option<&Record>) -> &'static str {
+pub(crate) fn thing(record: Option<&Record>) -> &'static str {
     if let Some(record) = record
         && record.script == 0
         && sm_zones::SIGNS.contains(&record.kind)

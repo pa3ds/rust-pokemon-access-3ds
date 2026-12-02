@@ -189,7 +189,8 @@ fn rom() -> SunZones {
         )
     };
     let pillow = Record {
-        kind: 0x33,
+        kind: 0x31,
+        code: 5,
         ..record(
             50.5 * C,
             57.5 * C,
@@ -203,6 +204,7 @@ fn rom() -> SunZones {
     };
     let post = Record {
         kind: 0x12,
+        code: 0xB,
         ..record(47.5 * C, 57.5 * C, None)
     };
     let ball = Record {
@@ -949,6 +951,7 @@ fn test_a_thing_of_the_pc_s_kind_is_the_pc() {
     let bedroom = Bedroom::new();
     let pc = Record {
         kind: zones::PC,
+        code: 5011,
         ..record(49.5 * C, 57.5 * C, None)
     };
     let base = rom();
@@ -983,6 +986,86 @@ fn test_a_thing_of_the_pc_s_kind_is_the_pc() {
         .map(|item| item.kind.clone())
         .collect();
     assert_eq!(kinds, [field::PC]);
+}
+
+/// Facing a thing of case 0 runs nothing, as Iki Town's fifteen that P led to with nothing
+/// said, and the game shows no Zygarde Cell before the Zygarde Cube; in Heahea City a thing of
+/// case 0 stands on the cell of one with words, and comes first (a census of Sun's things,
+/// 2026-11-28).
+#[test]
+fn test_a_thing_that_runs_nothing_or_a_zygarde_cell_is_unlisted_and_hides_none_that_does() {
+    let bedroom = Bedroom::new();
+    let nothing = Record {
+        script: 0x260,
+        ..record(50.2 * C, 57.2 * C, None)
+    };
+    let cell = Record {
+        script: 0x40C8,
+        kind: 3,
+        code: 5705,
+        ..record(49.5 * C, 57.5 * C, None)
+    };
+    let base = rom();
+    let area = base.areas[&AREA].clone();
+    let mut things = vec![nothing, cell];
+    things.extend(area.things[0].clone());
+    let ground = SunZones {
+        areas: IndexMap::from([(
+            AREA,
+            Area {
+                things: vec![things],
+                ..area
+            },
+        )]),
+        ..base
+    };
+    for (actor, (x, z)) in [
+        (THING, (50.2, 57.2)),
+        (AGAIN, (50.5, 57.5)),
+        (0x3037B068, (49.5, 57.5)),
+    ] {
+        bedroom.memory.u32(actor, &[bedroom.vtables[field::THING]]);
+        floats(&bedroom.memory, actor + field::ACTOR_X, &[x * C, 1.0, z * C]);
+    }
+    let found = with_heap(
+        &bedroom,
+        &[(AGAIN, field::THING), (0x3037B068, field::THING)],
+    );
+    let where_ = bedroom
+        .listed(Some(ground), Some(&found), false, &[])
+        .unwrap();
+    let listed: Vec<(String, (i64, i64), i64)> = where_
+        .of("signs")
+        .iter()
+        .map(|item| (item.kind.clone(), item.cell, item.code))
+        .collect();
+    assert_eq!(listed, [("object".to_string(), (50, 57), 0)]);
+}
+
+/// Iki Town's sign, the direction signs and the Island Challenge Markers were said "object" in
+/// play (2026-11-28): their kinds show lines of the signs' file, as the others' do, and a
+/// password board's finds one only by chance.
+#[test]
+fn test_a_town_s_sign_a_direction_sign_and_a_challenge_marker_are_signs() {
+    let things: Vec<&str> = [0x10, 0x11, 0x14]
+        .into_iter()
+        .map(|kind| {
+            field::thing(Some(&Record {
+                kind,
+                code: 12,
+                ..record(0.0, 0.0, None)
+            }))
+        })
+        .collect();
+    assert_eq!(things, ["sign"; 3]);
+    assert_eq!(
+        field::thing(Some(&Record {
+            kind: 0x27,
+            code: 2,
+            ..record(0.0, 0.0, None)
+        })),
+        "object"
+    );
 }
 
 /// The field is in heap 0x21, whose own blocks the walk passes over: its block's header, 0x30
