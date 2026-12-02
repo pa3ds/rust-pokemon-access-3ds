@@ -164,6 +164,18 @@ pub const MODEL_SHOWN: i64 = SUN_LAYOUT.model_shown;
 /// where the save put it: in sun_1.ctm it stayed zero while +0x3a4 walked from (2411, 2418) to
 /// (2126, 1978), and the field's own copy at its +0x104 followed a frame ahead.
 pub const MODEL_PLACE: i64 = SUN_LAYOUT.model_place;
+/// -> what holds a move model's drawable node, at its +4 (`HOLDER_NODE`), as the decompile's
+/// `FieldMoveModel::RemoveParentNode` reaches it: the same in the Ultra games, whose models move
+/// only from +0x2f4 on.
+pub const MODEL_DRAWN: i64 = 0xF8;
+pub const HOLDER_SIZE: i64 = 8;
+pub const HOLDER_NODE: i64 = 0x04;
+/// A drawable node's u32, nonzero while it is drawn, as gfl2's `DrawableNode::SetVisible` writes
+/// it. A model loaded and standing but not drawn has 0: the three Spearow on the Plank Bridge once
+/// Tapu Koko had scattered them, the three starters on Iki Town's stage before Hala sent them out,
+/// Hala's three Poké Balls, and Hau in Kukui's lab before he walked in, all listed as people
+/// (spike B, sun_mahalo_trail, sun_getting_starter, sun_kukui_research_lab).
+pub const NODE_VISIBLE: i64 = 0xB4;
 pub const PLACE_SIZE: i64 = 12;
 pub const STATE_FIELD: i64 = 0x14;
 pub const FIELD_AREA: i64 = 0x78;
@@ -1012,6 +1024,7 @@ impl SunFieldReader {
                 starts.push(u32(&slots, at)?);
             }
             self.fetch(&starts, self.head)?;
+            let mut loaded: Vec<(i64, Vec<u8>, (f64, f64))> = Vec::new();
             for at in (MANAGER_FIRST..MANAGER_SLOTS).step_by(4) {
                 let model = u32(&slots, at)?;
                 if model == player || self.class(model)?.as_deref() != Some(MODEL) {
@@ -1020,12 +1033,47 @@ impl SunFieldReader {
                 if let Some((head, place)) = self.standing(model)?
                     && u32(&head, self.shown)? != 0
                 {
+                    loaded.push((model, head, place));
+                }
+            }
+            let mut holders: Vec<i64> = Vec::new();
+            for (_model, head, _place) in &loaded {
+                holders.push(u32(head, MODEL_DRAWN)?);
+            }
+            self.fetch(&holders, HOLDER_SIZE)?;
+            // The Python hands `_fetch` a generator, read only where the memory has `read_each`:
+            // without it the holders are not read here.
+            if self.read_each.is_some() {
+                let mut nodes: Vec<i64> = Vec::new();
+                for &at in &holders {
+                    if let Some(holder) = self.read(at, HOLDER_SIZE)? {
+                        nodes.push(u32(&holder, HOLDER_NODE)?);
+                    }
+                }
+                self.fetch(&nodes, NODE_VISIBLE + 4)?;
+            }
+            for (model, head, place) in loaded {
+                if self.visible(&head)? {
                     out.push((model, head, place));
                 }
             }
             return Ok(out);
         }
         Ok(out)
+    }
+
+    /// Whether a move model's drawable node is set visible: true where it cannot be read,
+    /// its blocks unswept.
+    fn visible(&self, head: &[u8]) -> Result<bool> {
+        let holder = self.read(u32(head, MODEL_DRAWN)?, HOLDER_SIZE)?;
+        let node = match holder {
+            None => None,
+            Some(holder) => self.read(u32(&holder, HOLDER_NODE)?, NODE_VISIBLE + 4)?,
+        };
+        Ok(match node {
+            None => true,
+            Some(node) => u32(&node, NODE_VISIBLE)? != 0,
+        })
     }
 
     /// A model's head and where it stands, (x, z), or None for a free slot or a place that

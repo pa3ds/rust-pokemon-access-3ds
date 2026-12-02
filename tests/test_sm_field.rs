@@ -1255,6 +1255,33 @@ fn test_a_model_on_the_field_that_is_not_drawn_is_not_listed() {
     assert!(at.of("people").is_empty());
 }
 
+/// The Spearow on the Plank Bridge once Tapu Koko scattered them, the starters before Hala
+/// sent them out and Hau in the lab before he came in were listed: loaded, +0x308 1, but their
+/// drawable nodes set not visible (spike B). Unread, a node is taken as drawn.
+#[test]
+fn test_a_model_loaded_but_not_drawn_is_not_listed() {
+    let bedroom = Bedroom::new();
+    let (holder, node) = (0x3096DA00, 0x3096DB00);
+    bedroom.memory.u32(MEOWTH + field::MODEL_DRAWN, &[holder]);
+    bedroom.memory.u32(holder + field::HOLDER_NODE, &[node]);
+    let mut pages = bedroom.found.pages.clone();
+    pages.insert(holder, vec![0; field::HOLDER_SIZE as usize]);
+    pages.insert(node, vec![0; (field::NODE_VISIBLE + 4) as usize]);
+    let found = found_of(&pages, bedroom.found.heap.clone());
+    bedroom.memory.u32(node + field::NODE_VISIBLE, &[1]);
+    let at = bedroom
+        .listed(Some(rom()), Some(&found), false, &[])
+        .unwrap();
+    assert_eq!(at.of("people").len(), 1);
+    bedroom.memory.u32(node + field::NODE_VISIBLE, &[0]);
+    let at = bedroom
+        .listed(Some(rom()), Some(&found), false, &[])
+        .unwrap();
+    assert!(at.of("people").is_empty());
+    let at = bedroom.listed(Some(rom()), None, false, &[]).unwrap();
+    assert_eq!(at.of("people").len(), 1);
+}
+
 /// Three of the seven item actors beside the house were hidden items, and P led the user onto
 /// one where nothing was (sun_4.ctm, 2026-09-26).
 #[test]
