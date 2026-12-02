@@ -269,6 +269,9 @@ type Key = (String, String, i64, Option<i64>);
 /// A model's head and where it stands, (x, z).
 type Standing = (Vec<u8>, (f64, f64));
 
+/// `fieldmap: Callable[[], int]`: the field as the GameManager holds it, 0 while there is none.
+pub type Fieldmap = Rc<dyn Fn() -> Result<i64>>;
+
 /// What the sweeps found.
 #[derive(Default)]
 struct Tracked {
@@ -293,6 +296,7 @@ struct Kept {
 pub struct SunFieldReader {
     memory: Rc<dyn Memory>,
     names: Rc<ClassNames>,
+    fieldmap: Option<Fieldmap>,
     zones: Option<Rc<SunZones>>,
     walls: Option<Rc<dyn Walls>>,
     /// Python looks for `read_each` on the memory it is given and uses it where it has one, as
@@ -337,7 +341,9 @@ impl SunFieldReader {
     }
 
     /// `memory` should read exactly what it is asked for (`heaps`); `zones` is the ROM's,
-    /// without which exits lead nowhere named and things are a cell wide.
+    /// without which exits lead nowhere named and things are a cell wide. `fieldmap` gives the
+    /// field as the GameManager holds it, 0 while there is none (`anchors.SunAnchors.fieldmap`),
+    /// tried before the states a sweep found.
     ///
     /// `read_each` is `memory`'s own where it has one (see the field). Hidden items off
     /// (`with_hidden` says otherwise).
@@ -372,11 +378,12 @@ impl SunFieldReader {
             layout,
             hidden_items,
             IndexMap::new(),
+            None,
         )
     }
 
     /// `with_hidden`, and `furniture` the shipped table's names for a thing by the shared script
-    /// it runs.
+    /// it runs, and `fieldmap`.
     #[allow(clippy::too_many_arguments)]
     pub fn with_furniture(
         memory: Rc<dyn Memory>,
@@ -387,6 +394,7 @@ impl SunFieldReader {
         layout: VersionLayout,
         hidden_items: &str,
         furniture: IndexMap<i64, String>,
+        fieldmap: Option<Fieldmap>,
     ) -> Self {
         // A move model's fields from +0x2f4 on are where its version keeps them
         // (`sm.VersionLayout`).
@@ -402,6 +410,7 @@ impl SunFieldReader {
             head: place + PLACE_SIZE,
             memory,
             names,
+            fieldmap,
             zones,
             walls,
             read_each,
@@ -897,17 +906,29 @@ impl SunFieldReader {
         Ok(variants)
     }
 
-    /// The zone and the area loaded, through the first state that leads to a field.
+    /// The zone and the area loaded: the field the GameManager holds, else the first state a
+    /// sweep found that leads to one. A map loaded in the field's own run, as Kukui walks the
+    /// player on towards Iki Town, builds another state, and until a sweep found it the keys
+    /// said "no map" for 13 s (us_getting_starter).
     fn zone(&self) -> Result<Option<(i64, i64)>> {
+        let mut fields: Vec<i64> = match &self.fieldmap {
+            None => Vec::new(),
+            Some(fieldmap) => vec![fieldmap()?],
+        };
         let states = self.tracked.borrow().states.clone();
         for state in states {
             if self.class(state)?.as_deref() != Some(STATE) {
                 continue;
             }
-            let link = self.read(state + STATE_FIELD, 4)?;
-            let head = match link {
-                None => None,
-                Some(link) => self.field(u32(&link, 0)?)?,
+            if let Some(link) = self.read(state + STATE_FIELD, 4)? {
+                fields.push(u32(&link, 0)?);
+            }
+        }
+        for field in fields {
+            let head = if field != 0 {
+                self.field(field)?
+            } else {
+                None
             };
             let Some(head) = head else {
                 continue;

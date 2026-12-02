@@ -51,7 +51,7 @@ use crate::games::sm::anchors::SunAnchors;
 use crate::games::sm::apps::{self, RunningApp};
 use crate::games::sm::battle::{self, SunBattleReader, SunOpponentsParty};
 use crate::games::sm::r#box::{self, BoxReader};
-use crate::games::sm::field::{self, SunFieldReader, Walls};
+use crate::games::sm::field::{self, Fieldmap, SunFieldReader, Walls};
 use crate::games::sm::gametext::SunGameText;
 use crate::games::sm::heaps::InMemory;
 use crate::games::sm::langselect::{self, LangSelectReader};
@@ -270,7 +270,7 @@ pub struct SunProfile {
     party_beeped: bool,
     tones: Option<Rc<Tones>>,
     pub apps: RefCell<RunningApp>,
-    pub anchors: Option<RefCell<SunAnchors>>,
+    pub anchors: Option<Rc<RefCell<SunAnchors>>>,
     /// When the GameManager's chains were last followed.
     anchored: Cell<f64>,
     pub scenes: Option<RefCell<Scenes>>,
@@ -551,12 +551,12 @@ impl SunProfile {
         // What the readers read, followed from the GameManager as the game reaches it, where a
         // sweep found it seconds on: the X menu's util waited for the next whole sweep (spike A).
         let anchors = game_manager.map(|game_manager| {
-            RefCell::new(SunAnchors::with(
+            Rc::new(RefCell::new(SunAnchors::with(
                 memory.clone(),
                 names.clone(),
                 game_manager,
                 layout.unwrap_or(SUN_LAYOUT),
-            ))
+            )))
         });
         // The field: the player's zone and cell and what is around them (spike 113), walked by
         // ORAS's navigator, and P's way found through the walls out of the ROM (spike 114).
@@ -572,6 +572,10 @@ impl SunProfile {
             layout.unwrap_or(SUN_LAYOUT),
             hidden_items.as_deref().unwrap_or(HIDDEN_OFF),
             named.words(FURNITURE),
+            anchors.as_ref().map(|anchors| {
+                let anchors = anchors.clone();
+                Rc::new(move || anchors.borrow().fieldmap()) as Fieldmap
+            }),
         ));
         // The game's own words for its people, signs, things and doors, behind the player's names
         // and ahead of the shipped (spike 291, ADR-0023).

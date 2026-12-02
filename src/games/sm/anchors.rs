@@ -256,6 +256,17 @@ impl SunAnchors {
         Ok(Some(works))
     }
 
+    /// The field the GameManager holds, `Field::Fieldmap`, which has no class of its own; 0
+    /// while the field is not up (`FieldProc::vf3`, spike A).
+    pub fn fieldmap(&self) -> Result<i64> {
+        let manager = self.manager()?;
+        if manager != 0 {
+            self.word(manager + FIELDMAP)
+        } else {
+            Ok(0)
+        }
+    }
+
     /// The layouts the last frame or two drew.
     fn _drawn(&self, manager: i64) -> Result<Vec<Led>> {
         let mut out: Vec<Led> = Vec::new();

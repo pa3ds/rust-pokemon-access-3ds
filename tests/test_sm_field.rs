@@ -633,6 +633,41 @@ fn test_the_field_is_read_where_its_pointers_lead_whatever_the_sweep_read() {
     assert_eq!((at.zone, at.interactables.len()), (BEDROOM, 3));
 }
 
+/// A map loaded in the field's own run, as Kukui walks the player on towards Iki Town, builds
+/// another state, and until a sweep found it the keys said "no map" for 13 s
+/// (us_getting_starter): the field the GameManager holds is read first.
+#[test]
+fn test_the_field_is_the_one_the_game_manager_holds_whatever_states_a_sweep_found() {
+    let bedroom = Bedroom::new();
+    let unswept = found_of(
+        &bedroom.found.pages,
+        bedroom
+            .found
+            .heap
+            .iter()
+            .filter(|(_at, name)| name.as_str() != field::STATE)
+            .map(|(&at, name)| (at, name.clone()))
+            .collect(),
+    );
+    for (fieldmap, zone) in [(FIELDMAP, Some(BEDROOM)), (0, None)] {
+        let memory: Rc<dyn Memory> = bedroom.memory.clone();
+        let reader = SunFieldReader::with_furniture(
+            memory.clone(),
+            names(&memory),
+            Some(Rc::new(rom())),
+            None,
+            None,
+            SUN_LAYOUT,
+            "off",
+            IndexMap::new(),
+            Some(Rc::new(move || Ok(fieldmap))),
+        );
+        reader.track(&unswept);
+        let at = reader.poll().unwrap();
+        assert_eq!(at.map(|at| at.zone), zone, "{fieldmap:#x}");
+    }
+}
+
 #[test]
 fn test_the_field_is_not_up_until_the_player_has_a_model_on_it() {
     let bedroom = Bedroom::new();
