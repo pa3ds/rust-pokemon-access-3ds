@@ -151,9 +151,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **Townspeople are named by how they look**, "Old woman", "Clerk", "Little boy": the game has
   no word for them, so pa3ds chose one from their clothes and what they say, and one can be
   wrong. A few people, about 15 in the whole game, are still "person".
-- **Who is speaking** is said only where the game shows a name over the message, or for someone
-  you talked to with A. A line in a scene with no name over it says nobody. A trainer who walks
-  up to you may also say nobody: no recording has one yet.
+- **Who is speaking** is said only where the game shows a name over the message, for someone you
+  talked to with A, and for a trainer who walks up to battle you. A line in a scene with no name
+  over it says nobody.
 - **Some doors are only "door"**: every plain house, which the game never names, and a few
   buildings its map does not place, such as the Trainers' School and the Thrifty Megamart.
 - **Most things are "object"**: the game names only its signs and boards, so beds, books,
@@ -173,9 +173,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   its place if it has not been passed since the box was turned to.
 - **The Pokédex's list** says each entry where the cursor lands, "Rowlet 001", "????? 012", a
   moment after it gets there. An entry's page is read whole as it opens.
-- **Hidden items**, listed with `hidden_items = "all"`: whether one leaves the list once you
-  have found it has not been tried, nor where you stand to pick one up; `P` says "here" anywhere
-  within the patch of ground the game gives it.
+- **Hidden items**, listed with `hidden_items = "all"`: `P` says "here" anywhere within the
+  patch of ground the game gives one.
 - **A board can run its two lines together** where its second line has no quotation marks:
   "Hau'oli Police Station Keep our roads safe!".
 - **Zygarde Cells and Cores are never listed**, even once you have the Zygarde Cube and the game

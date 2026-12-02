@@ -333,7 +333,8 @@ boy". A Pokémon standing on the map is its species, "Meowth". A sign is its
 first line, "Route 1 sign" or "Trainer Tips sign". Something you can check is the first thing it
 says when you do, "It's a Wii U!". A building's door is the building: "Pokémon Center", "Apparel
 Shop", "Malie Library". The game shows a name over a message only for some people: someone you
-talk to with A who has none is said by their name on the map, and `Shift+J` names them.
+talk to with A who has none, or a trainer who walks up to battle you, is said by their name on
+the map, and `Shift+J` names them.
 
 People and things drawn alike, such as every Youngster or every big boulder, share a name
 unless you tick **Only this one**, a Tab away from the name and ticked as the box opens. A name
