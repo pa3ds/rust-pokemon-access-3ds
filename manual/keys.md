@@ -334,7 +334,7 @@ first line, "Route 1 sign" or "Trainer Tips sign". Something you can check is th
 says when you do, "It's a Wii U!". A building's door is the building: "Pokémon Center", "Apparel
 Shop", "Malie Library". The game shows a name over a message only for some people: someone you
 talk to with A who has none, or a trainer who walks up to battle you, is said by their name on
-the map, and `Shift+J` names them.
+the map, and `Shift+J` names them. What the Rotom Dex says is said as Rotom's.
 
 People and things drawn alike, such as every Youngster or every big boulder, share a name
 unless you tick **Only this one**, a Tab away from the name and ticked as the box opens. A name
