@@ -1,19 +1,21 @@
 //! The types a summary's Pokémon has, which it draws as two icons, `Icon_SkillType` both, no word on
 //! them, and gen 6 names by their textures, which Sun's layouts do not give pa3ds (spike 318).
 //!
-//! The summary's frame keeps a view whose +0x90 is the Pokémon shown (its decompile, Ultra Sun):
+//! The summary's frame keeps the Pokémon shown (spike A, both decompiles):
 //!
 //! ```text
-//! App::Status::StatusFrame  +0x88 -> a view    view +0x90 -> its pml::pokepara::PokemonParam,
+//! App::Status::StatusFrame  +0x70 -> its pml::pokepara::PokemonParam (Ultra Sun +0x74),
 //!                           whose record is the party's, +0x04 pointing at it
 //! ```
 //!
-//! and the species' types are the ROM's, its personal data (`a/0/1/7`), 0x54 bytes a species, the
+//! the same one its lower view's +0x90 is given (`FUN_110e7858`). Read until 2026-11-29 through
+//! that view at Ultra Sun's +0x88, which in Sun is a file the frame loads, so Sun's summary read no
+//! Pokémon. The species' types are the ROM's, its personal data (`a/0/1/7`), 0x54 bytes a species, the
 //! two types at +0x06 and +0x07, a form past the first at the index +0x1c names, +0x20 the forms
 //! counted: Rowlet's 11 and 2, Grass and Flying. Their names are system text file 107, Normal at 0.
 //!
 //! Bound by:
-//! - ADR-0035: the frame and the Pokémon are small blocks a sweep found.
+//! - ADR-0035: every read is to the byte.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -26,11 +28,10 @@ use crate::core::rom::Rom;
 use crate::core::rtti::ClassNames;
 use crate::games::common::garc::garc_files;
 use crate::games::common::pokemon;
+use crate::games::sm::SUN_LAYOUT;
 use crate::py::{Error, Result};
 
 pub const FRAME: &str = "N3App6Status11StatusFrameE";
-pub const VIEW: i64 = 0x88;
-pub const PARAM: i64 = 0x90;
 pub const PERSONAL: &str = "a/0/1/7";
 pub const TYPE_1: i64 = 0x06;
 pub const TYPE_2: i64 = 0x07;
@@ -95,22 +96,36 @@ pub struct SummaryTypes {
     names: Rc<ClassNames>,
     types: Option<Types>,
     words: IndexMap<i64, String>,
+    pokemon_at: i64,
     frames: RefCell<Vec<i64>>,
 }
 
 impl SummaryTypes {
-    /// `words` are the types' names by number (`TYPE_NAMES`).
+    /// `SummaryTypes(memory, names, types, words)`: Sun's frame.
     pub fn new(
         memory: Rc<dyn Memory>,
         names: Rc<ClassNames>,
         types: Option<Types>,
         words: IndexMap<i64, String>,
     ) -> Self {
+        SummaryTypes::with(memory, names, types, words, SUN_LAYOUT.status_pokemon)
+    }
+
+    /// `words` are the types' names by number (`TYPE_NAMES`); `pokemon_at` is where the
+    /// version's frame keeps the Pokémon (`VersionLayout.status_pokemon`).
+    pub fn with(
+        memory: Rc<dyn Memory>,
+        names: Rc<ClassNames>,
+        types: Option<Types>,
+        words: IndexMap<i64, String>,
+        pokemon_at: i64,
+    ) -> Self {
         SummaryTypes {
             memory,
             names,
             types,
             words,
+            pokemon_at,
             frames: RefCell::new(Vec::new()),
         }
     }
@@ -154,12 +169,7 @@ impl SummaryTypes {
         let Some(frame) = frame else {
             return Ok(None);
         };
-        let view = u32(&self.memory.read(frame + VIEW, 4)?, 0)?;
-        let param = if view != 0 {
-            u32(&self.memory.read(view + PARAM, 4)?, 0)?
-        } else {
-            0
-        };
+        let param = u32(&self.memory.read(frame + self.pokemon_at, 4)?, 0)?;
         if param == 0 || self.names.of_object(param)?.as_deref() != Some(pokemon::PARAM_CLASS) {
             return Ok(None);
         }

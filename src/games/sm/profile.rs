@@ -400,7 +400,7 @@ impl SunProfile {
                 .filter(|name| !name.is_empty())
                 .collect(),
         };
-        let summary_types = Rc::new(summary::SummaryTypes::new(
+        let summary_types = Rc::new(summary::SummaryTypes::with(
             panes.clone(),
             names.clone(),
             types,
@@ -414,6 +414,7 @@ impl SunProfile {
                     })
                     .collect(),
             },
+            layout.unwrap_or(SUN_LAYOUT).status_pokemon,
         ));
         let picture: Pictures = {
             let (layouts, text) = (layouts.clone(), text.clone());
