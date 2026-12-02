@@ -47,6 +47,44 @@ fn test_a_game_whose_name_holds_a_pipe_is_left_alone() {
     );
 }
 
+/// ADR-0045: pa3ds is made for Azahar 2127.0 and later, and a release's window says its
+/// number; the rig's fork, built from a commit, is titled by it and never too old.
+#[test]
+fn test_adr_0045_a_release_before_2127_is_too_old_and_a_build_of_no_release_never() {
+    assert_eq!(window::build_of("Azahar 2126.2 | Pokémon Sun"), "2126.2");
+    assert_eq!(
+        window::build_of("Azahar 2127.0.1 | Pokémon Sun | Primary Window"),
+        "2127.0.1"
+    );
+    assert_eq!(window::build_of("Configure"), "");
+    for build in ["2126.2", "2116", "2126.1.2", "2126.2-rc1"] {
+        assert!(window::older(build), "{build}");
+    }
+    for build in [
+        "2127.0",
+        "2127.0.1",
+        "2127.1-rc1",
+        "2200",
+        "c02d430",
+        "HEAD-c02d430",
+        "",
+    ] {
+        assert!(!window::older(build), "{build}");
+    }
+    let titles = [
+        "Configure",
+        "Azahar 2126.2 | Pokémon Sun | Primary Window",
+        "Azahar 2126.2 | Pokémon Sun",
+    ];
+    assert_eq!(
+        window::emulator_build_from(window::EMULATOR, |_emulator| Ok(titles
+            .iter()
+            .map(|title| title.to_string())
+            .collect())),
+        "2126.2"
+    );
+}
+
 /// `game_title` with a stand-in for the window list, which a test cannot make.
 fn found(titles: &[&str]) -> impl Fn() -> String {
     let titles: Vec<String> = titles.iter().map(|title| title.to_string()).collect();

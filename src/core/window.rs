@@ -12,8 +12,12 @@
 //! on, and this is the one place a game's own title is wanted at all — the comment at the top of a
 //! player's names file (`pa3ds.core.names`).
 //!
-//! Nothing here is ever spoken and nothing depends on it. A title that cannot be found is "", and
-//! the ROM names itself instead.
+//! The game's name is never spoken and nothing depends on it. A title that cannot be found is "",
+//! and the ROM names itself instead.
+//!
+//! **Which Azahar it is** is in the same title, its build before the game's name: a release's
+//! number, "2127.0.1", or for a build of no release, as the rig's fork is, its commit. pa3ds is
+//! made for 2127.0 and later, and the player is told when a release is older (`older`).
 //!
 //! Asking **which process a window belongs to** lives here too, because two things want it: this, to
 //! find Azahar's window among everybody's, and `pa3ds.core.keys`, to answer a key only while Azahar's
@@ -28,9 +32,13 @@
 //! - ADR-0021: "in front" is a window showing the game, known by its title.
 //! - ADR-0031: the game's name is the emulator's window title: pa3ds keeps no table of game names.
 //! - ADR-0039: with two emulators open, pa3ds's is the one on its RPC port.
+//! - ADR-0045: a release of Azahar before 2127.0 is too old, known by its window's title; a build
+//!   of no release is never.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{LazyLock, Mutex, PoisonError};
+
+use regex::Regex;
 
 use crate::py;
 
@@ -38,6 +46,11 @@ pub const EMULATOR: &str = "azahar.exe";
 /// What Azahar puts between its own name and the game's. The render windows carry a third part
 /// ("Primary Window"), so the main window is the one with exactly two.
 pub const SEPARATOR: &str = " | ";
+/// The oldest Azahar release pa3ds is made for (ADR-0045).
+pub const MINIMUM: (i64, i64) = (2127, 0);
+/// A release's build, "2127.0.1", or a release candidate's, "2127.1-rc1".
+static RELEASE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(\d+(?:\.\d+)*)(?:-\S+)?$").expect("a fixed pattern"));
 
 pub const PROCESS_QUERY_LIMITED_INFORMATION: i64 = 0x1000;
 pub const UDP_TABLE_OWNER_PID: i32 = 1;
@@ -67,8 +80,6 @@ pub fn own() -> i64 {
 
 #[cfg(windows)]
 use std::collections::HashMap;
-#[cfg(windows)]
-use std::sync::LazyLock;
 
 #[cfg(windows)]
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM};
@@ -339,6 +350,53 @@ pub fn game_of(title: &str) -> String {
         py::strip(parts[1]).to_string()
     } else {
         String::new()
+    }
+}
+
+/// The emulator's build out of the title of a window showing a game: `Azahar 2127.0.1 |
+/// Pokémon Sun` gives "2127.0.1", the rig's fork its commit; "" for a dialog's title, which shows
+/// no game and is not the emulator's name and build.
+pub fn build_of(title: &str) -> String {
+    if !shows_game(title) {
+        return String::new();
+    }
+    let first = py::strip(title.split(SEPARATOR).next().unwrap_or(""));
+    let rest = first.split_once(' ').map_or("", |(_, rest)| rest);
+    py::strip(rest).to_string()
+}
+
+/// Whether a build is a release of Azahar before `MINIMUM`: "2126.2" and "2116" are, and so
+/// is a release candidate's "2126.2-rc1"; "2127.0.1" is not, nor a build no release is, the
+/// rig's fork titled by its commit, nor "" for no build found.
+pub fn older(build: &str) -> bool {
+    let Some(release) = RELEASE.captures(build) else {
+        return false;
+    };
+    // Each part is digits, which `int` reads.
+    let parts: Vec<i64> = release[1]
+        .split('.')
+        .map(|part| py::int_base10(part).unwrap_or_default())
+        .collect();
+    parts < vec![MINIMUM.0, MINIMUM.1]
+}
+
+/// The build the emulator's windows showing a game say it is, or "" with none up.
+pub fn emulator_build(emulator: &str) -> String {
+    emulator_build_from(emulator, |emulator| Ok(titles(emulator)))
+}
+
+/// `emulator_build` with the window list as a parameter, as `game_title_from` is.
+pub(crate) fn emulator_build_from(
+    emulator: &str,
+    titles: impl FnOnce(&str) -> std::io::Result<Vec<String>>,
+) -> String {
+    match titles(emulator) {
+        Ok(found) => found
+            .iter()
+            .map(|title| build_of(title))
+            .find(|build| !build.is_empty())
+            .unwrap_or_default(),
+        Err(_) => String::new(),
     }
 }
 

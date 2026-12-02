@@ -400,6 +400,25 @@ fn run(args: Args, hooks: &Hooks) -> py::Result<()> {
             },
         );
     }
+    let told: Rc<RefCell<Vec<String>>> = Rc::default();
+    let attached: Rc<dyn Fn()> = {
+        let (speech, log) = (speech.clone(), log.clone());
+        Rc::new(move || {
+            // An Azahar release older than pa3ds is made for, said once a run (ADR-0045). Read
+            // from its window as the game starts, when the title has its build.
+            let build = window::emulator_build(window::EMULATOR);
+            if !told.borrow().is_empty() || !window::older(&build) {
+                return;
+            }
+            told.borrow_mut().push(build.clone());
+            let minimum = format!("{}.{}", window::MINIMUM.0, window::MINIMUM.1);
+            log(&format!("Azahar {build} is older than {minimum}"));
+            speech.say(
+                &own("azahar-too-old", &[("build", &build), ("minimum", &minimum)]),
+                Category::Warning,
+            );
+        })
+    };
 
     // Out of sight while Azahar is open, and closed with it (ADR-0039).
     let ended = own_window.clone();
@@ -421,6 +440,7 @@ fn run(args: Args, hooks: &Hooks) -> py::Result<()> {
             restarted: replaced,
             emulator: Some(settings.emulator.clone()),
             touch_port: Some(args.touch_port),
+            attached: Some(attached),
             ..Settings::default()
         },
         &until,

@@ -115,7 +115,8 @@ not read.
 ## What you need
 
 - Windows.
-- Azahar, installed or portable.
+- Azahar 2127.0 or later, installed or portable. With an older release pa3ds says so as your
+  game starts: "This Azahar is version 2126.2. pa3ds needs Azahar 2127.0 or later."
 - Your own Pokémon game, dumped from your own 3DS, as a **decrypted** ROM (`.3ds` or `.cci`). An
   encrypted one still plays and is still read, but pa3ds is missing the names it reads from the
   ROM: places, buildings, your rival, and the people and Pokémon on the map. ROMs are not

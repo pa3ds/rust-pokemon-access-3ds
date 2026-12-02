@@ -124,6 +124,9 @@ pub struct Settings {
     /// the replay's own answers. None logs none: a player's run, and a recording, where the
     /// searches would only make the replays drift (ADR-0041).
     pub ways: Option<Ways>,
+    /// Called each time a game is running, before it is read: the player's run says there when
+    /// Azahar is older than pa3ds is made for (ADR-0045). None for a replay, which reads no window.
+    pub attached: Option<Rc<dyn Fn()>>,
 }
 
 impl Default for Settings {
@@ -149,6 +152,7 @@ impl Default for Settings {
             touch_port: None,
             census: false,
             ways: None,
+            attached: None,
         }
     }
 }
@@ -523,6 +527,9 @@ pub fn run_with(
         let Some(process) = wait_for_game(&*rpc, &speech, until, &log, &settings)? else {
             return Ok(());
         };
+        if let Some(attached) = &settings.attached {
+            attached();
+        }
         let mut ended = session(
             rpc.clone(),
             speech.clone(),
