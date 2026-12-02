@@ -273,6 +273,9 @@ pub struct SunProfile {
     pub anchors: Option<Rc<RefCell<SunAnchors>>>,
     /// When the GameManager's chains were last followed.
     anchored: Cell<f64>,
+    /// The works the drawn lists held at their last read that held any (`_poll_screen`). A set
+    /// only tested.
+    drawn_before: RefCell<HashSet<i64>>,
     pub scenes: Option<RefCell<Scenes>>,
     /// The message windows read: the last sweep's, and any a util has held since.
     windows: RefCell<Vec<i64>>,
@@ -656,6 +659,7 @@ impl SunProfile {
             apps: RefCell::new(running),
             anchors,
             anchored: Cell::new(-ANCHOR_EVERY),
+            drawn_before: RefCell::new(HashSet::new()),
             scenes,
             windows: RefCell::new(Vec::new()),
             utils: RefCell::new(Vec::new()),
@@ -774,19 +778,27 @@ impl SunProfile {
     }
 
     fn _poll_screen(&self) -> Result<()> {
-        // Only what the last frame drew is on screen: a list built before it is shown, as the save
-        // question's Yes and No are, is not read until it is (`anchors.SunAnchors.drawn`).
+        // Only what the last frames drew is on screen: a list built before it is shown, as the save
+        // question's Yes and No are, is not read until it is (`anchors.SunAnchors.drawn`). A
+        // frame can turn the lists over between their reads and leave both read empty, which is
+        // no news, and a layout drawn at the last read is given a read more: put away for one
+        // poll at each key typed, Ultra Sun's nickname keyboard said its title again and again
+        // and reopened its cursor (us_getting_starter).
         if let Some(anchors) = &self.anchors {
             let drawn = anchors.borrow().drawn()?;
-            if let Some(drawn) = drawn {
+            if let Some(drawn) = drawn
+                && !drawn.is_empty()
+            {
+                let before = self.drawn_before.borrow().clone();
                 let away: Vec<i64> = self
                     .layouts
                     .works()
                     .keys()
                     .copied()
-                    .filter(|work| !drawn.contains(work))
+                    .filter(|work| !drawn.contains(work) && !before.contains(work))
                     .collect();
                 self.layouts.put_away(away);
+                *self.drawn_before.borrow_mut() = drawn;
             }
         }
         let revived = self.layouts.revive()?;
