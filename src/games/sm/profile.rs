@@ -20,6 +20,7 @@ use std::rc::Rc;
 
 use indexmap::IndexMap;
 
+use crate::app::most_common;
 use crate::core::binary::f32;
 use crate::core::config::{HIDDEN_OFF, Navigation, PARTY_BEEPS, PARTY_OFF, Ui};
 use crate::core::discovery::Found;
@@ -46,6 +47,7 @@ use crate::games::common::scenes::{Scene, Scenes};
 use crate::games::common::screen::{Pictures, ScreenText, ScreenTextReader};
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer};
 use crate::games::common::session::Profile;
+use crate::games::sm::anchors::SunAnchors;
 use crate::games::sm::apps::{self, RunningApp};
 use crate::games::sm::battle::{self, SunBattleReader, SunOpponentsParty};
 use crate::games::sm::r#box::{self, BoxReader};
@@ -114,6 +116,9 @@ pub const SUMMARY_APP: &str = "N3App6Status4ProcE";
 pub const SETTLE: i64 = 3;
 /// The most pieces one Pokédex item holds: its first menu's, "Alola Pokédex 3 9", three.
 pub const WHOLE_LIST: usize = 4;
+/// Seconds between follows of the GameManager's chains (`anchors`), and at once as an app starts,
+/// as gen 6 follows its app's.
+pub const ANCHOR_EVERY: f64 = 0.2;
 
 /// A cursor -> its latest item and the polls it has stood.
 pub type Held = IndexMap<i64, (CursorItem, i64)>;
@@ -207,6 +212,7 @@ pub struct Options {
     pub hidden_items: Option<String>,
     pub tones: Option<Rc<Tones>>,
     pub types: Option<summary::Types>,
+    pub game_manager: Option<i64>,
 }
 
 /// Sun's readers, and what each sweep and poll does with them.
@@ -264,6 +270,9 @@ pub struct SunProfile {
     party_beeped: bool,
     tones: Option<Rc<Tones>>,
     pub apps: RefCell<RunningApp>,
+    pub anchors: Option<RefCell<SunAnchors>>,
+    /// When the GameManager's chains were last followed.
+    anchored: Cell<f64>,
     pub scenes: Option<RefCell<Scenes>>,
     /// The message windows read: the last sweep's, and any a util has held since.
     windows: RefCell<Vec<i64>>,
@@ -344,7 +353,8 @@ impl SunProfile {
     /// of the next poll of its kind, where each was sent alone (issue 4). `scenes` is pa3ds's
     /// words for the cutscenes, by demo or the line before (`scenes.load`), each beat worded by
     /// `said` (`Described.said`). `layout` is where the version running keeps what Sun's readers
-    /// read (`sm.VersionLayout`).
+    /// read (`sm.VersionLayout`). `game_manager` is where the executable keeps the GameManager's
+    /// instance pointer, as `static.crs` names it, whose chains are followed (`anchors`).
     pub fn with(
         memory: Rc<dyn Memory>,
         names: Rc<ClassNames>,
@@ -369,6 +379,7 @@ impl SunProfile {
             hidden_items,
             tones,
             types,
+            game_manager,
         } = options;
         // The layout readers follow pointers down each layout's tree to its words, a pointer out
         // of Sun's memory read as zeros.
@@ -536,6 +547,16 @@ impl SunProfile {
         });
         let party_beeped = ui.trainer_party == PARTY_BEEPS;
         let running = RunningApp::new(memory.clone(), names.clone());
+        // What the readers read, followed from the GameManager as the game reaches it, where a
+        // sweep found it seconds on: the X menu's util waited for the next whole sweep (spike A).
+        let anchors = game_manager.map(|game_manager| {
+            RefCell::new(SunAnchors::with(
+                memory.clone(),
+                names.clone(),
+                game_manager,
+                layout.unwrap_or(SUN_LAYOUT),
+            ))
+        });
         // The field: the player's zone and cell and what is around them (spike 113), walked by
         // ORAS's navigator, and P's way found through the walls out of the ROM (spike 114).
         // Without them, P says where the thing is and that no way is known.
@@ -628,6 +649,8 @@ impl SunProfile {
             party_beeped,
             tones,
             apps: RefCell::new(running),
+            anchors,
+            anchored: Cell::new(-ANCHOR_EVERY),
             scenes,
             windows: RefCell::new(Vec::new()),
             utils: RefCell::new(Vec::new()),
@@ -654,6 +677,95 @@ impl SunProfile {
             Some(cache) => memory::phase(&**cache, name, body),
             None => body(),
         }
+    }
+
+    /// Follow the GameManager's chains, `ANCHOR_EVERY` or `at_once`, and hand the readers what
+    /// they lead to that is new (`anchors`).
+    fn anchor(&self, at_once: bool) -> Result<()> {
+        let now = py::time::monotonic();
+        let Some(anchors) = &self.anchors else {
+            return Ok(());
+        };
+        if !at_once && now - self.anchored.get() < ANCHOR_EVERY {
+            return Ok(());
+        }
+        self.anchored.set(now);
+        if at_once {
+            anchors.borrow_mut().started();
+        }
+        let anchored = self.phase("anchors", || anchors.borrow_mut().poll())?;
+        if let Some(anchored) = anchored {
+            let names: Vec<&String> = anchored.heap.values().collect();
+            let counted: Vec<String> = most_common(&names)
+                .into_iter()
+                .map(|(name, count)| format!("{count} {}", demangle(&name)))
+                .collect();
+            (self.log)(&format!("anchors: {}", counted.join(", ")));
+            self.track(&anchored)?;
+        }
+        Ok(())
+    }
+
+    fn _poll_app(&self) -> Result<bool> {
+        let (started, late, running, demo) = self.phase("app", || {
+            let started = self.apps.borrow_mut().poll()?;
+            let late = if started.is_none() {
+                self.apps.borrow_mut().late_name()?
+            } else {
+                None
+            };
+            let running = match &started {
+                None => late.clone(),
+                Some((_, name)) => name.clone(),
+            };
+            let at = running.as_deref().and_then(apps::numbers);
+            let demo = match at {
+                Some(at) => self.apps.borrow().demo_at(at)?,
+                None => None,
+            };
+            Ok((started, late, running, demo))
+        })?;
+        if let Some(late) = late {
+            *self.app.borrow_mut() = Some(late.clone());
+            (self.log)(&format!("app: the one started is {}", demangle(&late)));
+            // Kevin's battle on Route 1 was named a poll after it started (spike 318).
+            if late == BATTLE
+                && let Some(opponents) = &self.opponents
+            {
+                opponents.borrow_mut().begin();
+            }
+        }
+        if let (Some(demo), Some(running)) = (demo, &running) {
+            (self.log)(&format!("app: demo {demo}"));
+            // The field's demos are numbered apart from the app's, and a scene over one names it.
+            if let Some(scenes) = &self.scenes {
+                let app = if running == apps::DEMO {
+                    None
+                } else {
+                    Some(demangle(running))
+                };
+                scenes
+                    .borrow_mut()
+                    .demo(Some(demo), app.as_deref(), &mut self.narrate())?;
+            }
+        }
+        let Some((pointer, name)) = started else {
+            return Ok(false);
+        };
+        *self.app.borrow_mut() = name.clone();
+        let what = match &name {
+            None => format!("the manager pointing at {pointer:#010x}"),
+            Some(name) => demangle(name),
+        };
+        (self.log)(&format!("app: another started, {what}"));
+        // A battle's sides are said again on a key only while it lasts.
+        self.announcements.borrow_mut().forget_sides();
+        if name.as_deref() == Some(BATTLE)
+            && let Some(opponents) = &self.opponents
+        {
+            opponents.borrow_mut().begin();
+        }
+        Ok(true)
     }
 
     fn _poll_screen(&self) -> Result<()> {
@@ -1418,67 +1530,12 @@ impl Profile for SunProfile {
 
     /// Whether another app has started since the last poll: the moment to sweep for its
     /// objects and learn the classes its module brings. One read a poll, and one more as a demo
-    /// starts, for its number: the moment its scene's description starts.
+    /// starts, for its number: the moment its scene's description starts. The GameManager's
+    /// chains are followed after it (`_anchor`).
     fn poll_app(&self) -> Result<bool> {
-        let (started, late, running, demo) = self.phase("app", || {
-            let started = self.apps.borrow_mut().poll()?;
-            let late = if started.is_none() {
-                self.apps.borrow_mut().late_name()?
-            } else {
-                None
-            };
-            let running = match &started {
-                None => late.clone(),
-                Some((_, name)) => name.clone(),
-            };
-            let at = running.as_deref().and_then(apps::numbers);
-            let demo = match at {
-                Some(at) => self.apps.borrow().demo_at(at)?,
-                None => None,
-            };
-            Ok((started, late, running, demo))
-        })?;
-        if let Some(late) = late {
-            *self.app.borrow_mut() = Some(late.clone());
-            (self.log)(&format!("app: the one started is {}", demangle(&late)));
-            // Kevin's battle on Route 1 was named a poll after it started (spike 318).
-            if late == BATTLE
-                && let Some(opponents) = &self.opponents
-            {
-                opponents.borrow_mut().begin();
-            }
-        }
-        if let (Some(demo), Some(running)) = (demo, &running) {
-            (self.log)(&format!("app: demo {demo}"));
-            // The field's demos are numbered apart from the app's, and a scene over one names it.
-            if let Some(scenes) = &self.scenes {
-                let app = if running == apps::DEMO {
-                    None
-                } else {
-                    Some(demangle(running))
-                };
-                scenes
-                    .borrow_mut()
-                    .demo(Some(demo), app.as_deref(), &mut self.narrate())?;
-            }
-        }
-        let Some((pointer, name)) = started else {
-            return Ok(false);
-        };
-        *self.app.borrow_mut() = name.clone();
-        let what = match &name {
-            None => format!("the manager pointing at {pointer:#010x}"),
-            Some(name) => demangle(name),
-        };
-        (self.log)(&format!("app: another started, {what}"));
-        // A battle's sides are said again on a key only while it lasts.
-        self.announcements.borrow_mut().forget_sides();
-        if name.as_deref() == Some(BATTLE)
-            && let Some(opponents) = &self.opponents
-        {
-            opponents.borrow_mut().begin();
-        }
-        Ok(true)
+        let started = self._poll_app()?;
+        self.anchor(started)?;
+        Ok(started)
     }
 
     /// Every app Sun starts is swept for as it builds: what ORAS's field coming back leaves

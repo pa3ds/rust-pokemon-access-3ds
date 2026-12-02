@@ -96,6 +96,7 @@ mod test_settings_dialog;
 mod test_shiny;
 mod test_sky;
 mod test_sm;
+mod test_sm_anchors;
 mod test_sm_battle;
 mod test_sm_box;
 mod test_sm_camera;

@@ -49,6 +49,16 @@ pub struct VersionLayout {
     /// Where the save keeps its trainer record, `Savedata::MyStatus` (`savedata`): 0xea0 in Sun
     /// and 0xee8 in Ultra Sun, as 68 and 73 of their functions reach it.
     pub my_status: i64,
+    /// Where the GameManager keeps its lists of the layouts drawn (`anchors`): Ultra Sun's fields
+    /// from +0x54 on are 4 bytes on, a `RotomPowerManager` before them (spike A).
+    pub drawn: i64,
+    /// Where a battle's `BtlvUi` keeps its four HP gauges, a word a position (`anchors`).
+    pub gauges: i64,
+    /// Where it keeps its four trays of balls (`anchors`).
+    pub balls: i64,
+    /// Where the field's placement data keeps its steps', warps', things' and balls' actors, and
+    /// how many slots each list has (`anchors`).
+    pub actor_lists: &'static [(i64, i64)],
 }
 
 impl VersionLayout {
@@ -85,6 +95,10 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     shop_item: Some(0xC4),
     plaza: &[0x119, 0x11A],
     my_status: 0xEA0,
+    drawn: 0xA8,
+    gauges: 0x52C,
+    balls: 0x544,
+    actor_lists: &[(0xB8, 32), (0x138, 24), (0x25C, 24), (0x424, 16)],
 };
 /// Ultra Sun's, read against Sun's in its ROM and its bedroom (spike 317, 2026-11-23): every class
 /// the readers find has Sun's name, and every field of each is where Sun's is but a move model's,
@@ -94,7 +108,10 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
 /// (whose 316 models with a name keep Sun's numbers) and the Town Map's at `a/2/4/5`, where Sun's
 /// paths hold others. System text files from 36 on (the level's 21 is Sun's) are four or five on,
 /// the item names' 36 at 40, the language choice's 51 at 55 and the place names' 67 at 72; a
-/// Mart's list keeps its item at `ShopDraw` +0xc4, as Sun's does.
+/// Mart's list keeps its item at `ShopDraw` +0xc4, as Sun's does. Its decompile against Sun's
+/// (spike A, 2026-11-29): the GameManager 4 bytes on from +0x54, a battle's gauges 0x1c on, and
+/// the placement data's lists 8 on from the steps and 0x18 on from the props, its things' list 28
+/// slots.
 pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     system_files: &[
         (36, 40),
@@ -118,6 +135,10 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     shop_item: Some(0xC4),
     plaza: &[0x13E, 0x13F],
     my_status: 0xEE8,
+    drawn: 0xAC,
+    gauges: 0x548,
+    balls: 0x560,
+    actor_lists: &[(0xC0, 32), (0x140, 24), (0x264, 28), (0x43C, 16)],
 };
 
 /// `GAME`: a function, since a `String` and a `HashSet` cannot be built in a constant.
@@ -176,3 +197,5 @@ pub mod r#box;
 pub mod savedata;
 
 pub mod summary;
+
+pub mod anchors;

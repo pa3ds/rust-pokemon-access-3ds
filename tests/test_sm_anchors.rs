@@ -1,0 +1,157 @@
+//! Sun's objects followed from its GameManager (`sm.anchors`, spike A).
+
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use indexmap::IndexMap;
+
+use super::fake_memory::{CODE, FakeClasses, FakeMemory};
+use crate::core::rtti::ClassNames;
+use crate::games::common::lyt;
+use crate::games::sm::anchors::{self as sm_anchors, SunAnchors};
+use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, field, msgwin, talk};
+
+const INSTANCE: i64 = 0x0067206C;
+const MANAGER: i64 = 0x34000000;
+const VIEWS: i64 = 0x34001000;
+const VIEW: i64 = 0x34002000;
+const UTIL: i64 = 0x34003000;
+const WINDOW: i64 = 0x34004000;
+const TABLE: i64 = 0x34005000;
+const LYTWK: i64 = 0x34006000;
+const WORK: i64 = 0x34007000;
+const DRAWN: i64 = 0x34008000;
+const DRAWN_ARRAY: i64 = 0x34009000;
+const EVENTS: i64 = 0x3400A000;
+const EVENT: i64 = 0x3400B000;
+const PROCESSES: i64 = 0x3400C000;
+const RECORD: i64 = 0x3400D000;
+const DATA: i64 = 0x3400E000;
+const MODELS: i64 = 0x3400F000;
+const RESIDENT: i64 = 0x34010000;
+const PLACEMENT: i64 = 0x34011000;
+const STEP: i64 = 0x34012000;
+/// The field, up: its actors are read only while it is.
+const FIELDMAP: i64 = 0x34013000;
+
+fn names(memory: &Rc<FakeMemory>) -> Rc<ClassNames> {
+    Rc::new(ClassNames::new(memory.clone(), CODE))
+}
+
+/// A GameManager on the field with the X menu's view up: its util, the util's window and one
+/// layout, the same layout drawn, a talk running, the process manager, the models and a step.
+fn game(layout: VersionLayout) -> (Rc<FakeMemory>, HashMap<&'static str, i64>) {
+    let memory = FakeMemory::new();
+    let classes = FakeClasses::new(memory.clone());
+    let vtables: HashMap<&'static str, i64> = [
+        "N3App9FieldMenu8MenuDrawE",
+        talk::UTIL_CLASS,
+        msgwin::CLASSES[0],
+        lyt::DRAWINFO_CLASS,
+        talk::EVENT,
+        apps::MANAGER_CLASS,
+        field::MANAGER,
+        field::STEP,
+    ]
+    .into_iter()
+    .map(|name| (name, classes.add(name)))
+    .collect();
+    memory.u32(INSTANCE, &[MANAGER]);
+    for (at, value) in [
+        (sm_anchors::VIEWS, VIEWS),
+        (sm_anchors::EVENTS, EVENTS),
+        (sm_anchors::PROCESSES, PROCESSES),
+        (sm_anchors::DATA, DATA),
+        (sm_anchors::RESIDENT, RESIDENT),
+        (layout.drawn, DRAWN),
+        (sm_anchors::FIELDMAP, FIELDMAP),
+    ] {
+        memory.u32(MANAGER + at, &[value]);
+    }
+    memory.u32(VIEWS + 4, &[VIEW]);
+    memory.u32(VIEW, &[vtables["N3App9FieldMenu8MenuDrawE"]]);
+    memory.u32(VIEW + sm_anchors::VIEW_UTIL, &[UTIL]);
+    memory.u32(UTIL, &[vtables[talk::UTIL_CLASS]]);
+    memory.u32(UTIL + sm_anchors::UTIL_WORKS, &[TABLE, 1]);
+    memory.u32(UTIL + sm_anchors::UTIL_WINDOW, &[WINDOW]);
+    memory.u32(WINDOW, &[vtables[msgwin::CLASSES[0]]]);
+    memory.u32(TABLE, &[LYTWK, 0x0101]);
+    memory.u32(LYTWK + sm_anchors::LYTWK_WORK, &[WORK]);
+    memory.u32(WORK + lyt::WORK_DRAWINFO, &[vtables[lyt::DRAWINFO_CLASS]]);
+    // Filling list 0 now, so list 1 is the last frame drawn whole.
+    memory.u32(DRAWN + 8, &[0, 0, 1, 0, DRAWN_ARRAY]);
+    memory.u32(DRAWN_ARRAY, &[LYTWK]);
+    memory.u32(EVENTS, &[EVENT]);
+    memory.u32(EVENT, &[vtables[talk::EVENT]]);
+    memory.u32(PROCESSES, &[vtables[apps::MANAGER_CLASS]]);
+    memory.u32(PROCESSES + apps::RUNNING, &[RECORD]);
+    memory.u32(DATA + sm_anchors::DATA_MODELS, &[MODELS]);
+    memory.u32(MODELS, &[vtables[field::MANAGER]]);
+    memory.u32(RESIDENT + sm_anchors::RESIDENT_PLACEMENT, &[PLACEMENT]);
+    memory.u32(PLACEMENT + layout.actor_lists[0].0, &[STEP]);
+    memory.u32(STEP, &[vtables[field::STEP]]);
+    (memory, vtables)
+}
+
+/// ADR-0034: the X menu's util, its window and its layout, there from the field's first second
+/// and found by no sweep until the next whole one, are handed over as the chains reach them, each
+/// checked by its class (sun_getting_starter, spike A).
+#[test]
+fn test_the_game_manager_leads_to_what_the_readers_read() {
+    for layout in [SUN_LAYOUT, ULTRA_LAYOUT] {
+        let (memory, _vtables) = game(layout);
+        let mut anchors = SunAnchors::with(memory.clone(), names(&memory), INSTANCE, layout);
+        let found = anchors.poll().unwrap().expect("the chains lead somewhere");
+        assert!(found.partial);
+        let expected: HashMap<i64, String> = [
+            (UTIL, talk::UTIL_CLASS),
+            (WINDOW, msgwin::CLASSES[0]),
+            (WORK + lyt::WORK_DRAWINFO, lyt::DRAWINFO_CLASS),
+            (EVENT, talk::EVENT),
+            (PROCESSES, apps::MANAGER_CLASS),
+            (MODELS, field::MANAGER),
+            (STEP, field::STEP),
+        ]
+        .into_iter()
+        .map(|(at, name)| (at, name.to_string()))
+        .collect();
+        let heap: HashMap<i64, String> = found.heap.into_iter().collect();
+        assert_eq!(heap, expected, "{layout:?}");
+        assert!(anchors.poll().unwrap().is_none());
+    }
+}
+
+/// A talk ended and another begun is news, the views' with it unchanged are not; and after
+/// another app starts, everything is new again.
+#[test]
+fn test_a_group_whose_objects_changed_is_handed_over_whole() {
+    let (memory, vtables) = game(SUN_LAYOUT);
+    let mut anchors = SunAnchors::new(memory.clone(), names(&memory), INSTANCE);
+    anchors.poll().unwrap();
+    memory.u32(EVENTS, &[EVENT + 0x100]);
+    memory.u32(EVENT + 0x100, &[vtables[talk::EVENT]]);
+    let found = anchors.poll().unwrap().expect("a new talk");
+    assert_eq!(
+        found.heap,
+        IndexMap::from([(EVENT + 0x100, talk::EVENT.to_string())])
+    );
+    anchors.started();
+    let found = anchors.poll().unwrap().expect("everything new");
+    assert!(found.heap.contains_key(&UTIL));
+}
+
+/// Before the game has built its GameManager, or with a view's util a pointer out of the heap
+/// and the linear memory, nothing is handed over for it.
+#[test]
+fn test_nothing_is_read_through_a_pointer_out_of_sun_s_memory() {
+    let memory = FakeMemory::new();
+    let mut anchors = SunAnchors::new(memory.clone(), names(&memory), INSTANCE);
+    assert!(anchors.poll().unwrap().is_none());
+    let (memory, _vtables) = game(SUN_LAYOUT);
+    memory.u32(VIEW + sm_anchors::VIEW_UTIL, &[0x00001000]);
+    let found = SunAnchors::new(memory.clone(), names(&memory), INSTANCE)
+        .poll()
+        .unwrap()
+        .expect("the rest of the chains");
+    assert!(!found.heap.contains_key(&UTIL) && !found.heap.contains_key(&WINDOW));
+}

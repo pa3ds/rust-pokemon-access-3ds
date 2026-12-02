@@ -1,0 +1,380 @@
+//! What Sun's GameManager leads to: the objects its readers read, reached as the game reaches them,
+//! from the moment the game builds them, where a sweep found them seconds on (spike A,
+//! `docs/findings/sun-objects.md`).
+//!
+//! The GameManager's instance pointer is a variable of the executable's that the ROM's `static.crs`
+//! names (`sm.savedata`), and its fields lead to everything a Sun reader reads:
+//!
+//! ```text
+//! GameManager  +0x14 -> the processes   +0x10 the top record   +0x0c the process running
+//!              +0x1c -> the UI views, 32 slots: a view's +0x60 its G2DUtil, whose +0x34 is its
+//!                       message window and +0x14 its layout works, +0x18 how many
+//!              +0x20 -> the events   +0x00 the top one, each one's +0x04 the one under it
+//!              +0x24 -> the game's data   +0xcc the move models' manager
+//!              +0x2c -> the field   +0xb8 its terrain, +0xc4 its camera
+//!              +0x30 -> the field's resident   +0x7c its placement data, a list a kind of actor
+//!              +0xa8 -> the layouts drawn (Ultra Sun +0xac), the last frame's list whole
+//! ```
+//!
+//! A layout work's DrawInfo is its +0x14, and a `gfl2::lyt::LytWk` its work's +0x04. A screen of its
+//! own is reached from the process running: the battle's +0x30 +0x10 +0xd8 to its `BtlvUi`, whose
+//! gauges are a word a position; the PC Box's +0x5c and +0x54; the summary's +0x3c; the language
+//! choice's +0x34 +0x54; and a Mart, an event, its +0x80 +0x5c.
+//!
+//! Each object is checked by its class before it is handed over, and what the chains lead to is
+//! handed to the readers as a partial find, as gen 6's anchors and the heaps' watch hand theirs
+//! (`gen6.anchors`): a group of chains whose objects are other than at its last follow is handed
+//! over whole. The sweep goes on behind them, for a screen no chain reaches yet (ADR-0018).
+//!
+//! Bound by:
+//! - ADR-0034: what the game keeps is followed from its GameManager, each object checked by its
+//!   class, handed over as a partial find, and swept for as well.
+//! - ADR-0035: every read is to the byte, and only where Sun keeps its objects.
+
+use std::rc::Rc;
+
+use indexmap::IndexMap;
+
+use crate::core::binary::u32;
+use crate::core::discovery::Found;
+use crate::core::memory::Memory;
+use crate::core::rtti::ClassNames;
+use crate::games::common::lyt;
+use crate::games::sm::heaps::readable;
+use crate::games::sm::{
+    SUN_LAYOUT, VersionLayout, apps, battle, r#box, camera, field, langselect, msgwin, shop,
+    summary, talk,
+};
+use crate::py::Result;
+
+// The GameManager's fields.
+pub const PROCESSES: i64 = 0x14;
+pub const VIEWS: i64 = 0x1C;
+pub const EVENTS: i64 = 0x20;
+pub const DATA: i64 = 0x24;
+pub const FIELDMAP: i64 = 0x2C;
+pub const RESIDENT: i64 = 0x30;
+pub const VIEW_SLOTS: i64 = 32;
+pub const VIEW_UTIL: i64 = 0x60;
+pub const UTIL_WORKS: i64 = 0x14;
+pub const UTIL_COUNT: i64 = 0x18;
+pub const UTIL_WINDOW: i64 = 0x34;
+/// Words a `G2DUtil`'s layout work takes in its table: the `LytWk`, then its screen and flags.
+pub const WORK_ENTRY: i64 = 2;
+/// More layout works than one util or one frame has: a count past it is not a count.
+pub const MOST_WORKS: i64 = 64;
+pub const LYTWK_WORK: i64 = 0x04;
+/// The drawn lists' head, in words: +0x08 the list filling now, +0x0c and +0x10 each list's
+/// count, +0x14 and +0x18 each list's array of `LytWk`s.
+pub const DRAWN_HEAD: i64 = 7;
+pub const EVENT_UNDER: i64 = 0x04;
+pub const EVENTS_DEEP: i64 = 8;
+pub const SHOP_FRAME: i64 = 0x80;
+pub const FRAME_DRAW: i64 = 0x5C;
+pub const DATA_MODELS: i64 = 0xCC;
+pub const FIELDMAP_TERRAIN: i64 = 0xB8;
+pub const FIELDMAP_CAMERA: i64 = 0xC4;
+/// The terrain's block table: its layout's +0x10 width and +0x14 height, and its rows by z, each
+/// an array of the blocks loaded by x, zero where none is.
+pub const TERRAIN_LAYOUT: i64 = 0x38;
+pub const LAYOUT_SIZE: i64 = 0x10;
+pub const TERRAIN_ROWS: i64 = 0x40;
+/// More blocks a side than an area has.
+pub const MOST_BLOCKS: i64 = 16;
+pub const RESIDENT_PLACEMENT: i64 = 0x7C;
+/// The battle's process to its `BtlvUi`: its main module, its view system, its UI.
+pub const BATTLE_CHAIN: [i64; 3] = [0x30, 0x10, 0xD8];
+pub const POSITIONS: i64 = 4;
+/// The process running's own screen objects: the PC Box's frames, the summary's, the language
+/// choice's upper draw. Followed from any process, each end checked by its class.
+pub const SCREENS: [(&[i64], &str); 4] = [
+    (&[0x5C], r#box::FRAME),
+    (&[0x54], r#box::STATUS),
+    (&[0x3C], summary::FRAME),
+    (&[0x34, 0x54], langselect::CLASS),
+];
+
+/// An object a chain leads to, and its class.
+type Led = (i64, String);
+
+/// A group of chains, followed from the GameManager.
+type Group = fn(&SunAnchors, i64) -> Result<Vec<Led>>;
+
+/// Follows the GameManager's chains, and says what they lead to that is new.
+pub struct SunAnchors {
+    memory: Rc<dyn Memory>,
+    names: Rc<ClassNames>,
+    instance: i64,
+    layout: VersionLayout,
+    /// What each group led to when last followed, as handed over.
+    last: IndexMap<&'static str, Vec<Led>>,
+}
+
+impl SunAnchors {
+    /// `SunAnchors(memory, names, instance)`: Sun's layout.
+    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>, instance: i64) -> Self {
+        SunAnchors::with(memory, names, instance, SUN_LAYOUT)
+    }
+
+    /// `instance` is where the executable keeps the GameManager's instance pointer, as
+    /// `static.crs` names it; `layout` is the version's (`VersionLayout`).
+    pub fn with(
+        memory: Rc<dyn Memory>,
+        names: Rc<ClassNames>,
+        instance: i64,
+        layout: VersionLayout,
+    ) -> Self {
+        SunAnchors {
+            memory,
+            names,
+            instance,
+            layout,
+            last: IndexMap::new(),
+        }
+    }
+
+    /// Another app has started: what the chains lead to is all new.
+    pub fn started(&mut self) {
+        self.last.clear();
+    }
+
+    /// What the chains lead to, each group's objects whenever they are other than at its last
+    /// follow, as a partial find; None where none has changed, or the game has no GameManager
+    /// yet.
+    pub fn poll(&mut self) -> Result<Option<Found>> {
+        // The executable's own variable, out of the heap and the linear memory.
+        let data = self.memory.read(self.instance, 4)?;
+        let manager = if data.len() == 4 { u32(&data, 0)? } else { 0 };
+        if !readable(manager, 4) {
+            return Ok(None);
+        }
+        let mut new: IndexMap<i64, String> = IndexMap::new();
+        // Python makes each group's generator up front and runs each whole as it is taken in, so
+        // the groups are read one after another, in this order.
+        let groups: [(&'static str, Group); 5] = [
+            ("views", SunAnchors::views),
+            ("drawn", SunAnchors::drawn),
+            ("events", SunAnchors::events),
+            ("process", SunAnchors::process),
+            ("field", SunAnchors::field),
+        ];
+        for (name, group) in groups {
+            // `tuple(sorted(set(group)))`.
+            let mut found = group(self, manager)?;
+            found.sort();
+            found.dedup();
+            if found != self.last.get(name).cloned().unwrap_or_default() {
+                // Kept empty too, so the same objects come back as news.
+                self.last.insert(name, found.clone());
+                new.extend(found);
+            }
+        }
+        if new.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(Found {
+            pages: IndexMap::new(),
+            heap: new,
+            partial: true,
+        }))
+    }
+
+    /// Each view's talk window or field menu, its util, the util's window and layouts.
+    fn views(&self, manager: i64) -> Result<Vec<Led>> {
+        let mut out: Vec<Led> = Vec::new();
+        for view in self.words(self.word(manager + VIEWS)?, VIEW_SLOTS)? {
+            if let Some(name) = self.class(view)?
+                && (name == talk::CLASS || name == talk::MENU_CLASS)
+            {
+                out.push((view, name));
+            }
+            let util = self.word(view + VIEW_UTIL)?;
+            if self.class(util)?.as_deref() != Some(talk::UTIL_CLASS) {
+                continue;
+            }
+            out.push((util, talk::UTIL_CLASS.to_string()));
+            let window = self.word(util + UTIL_WINDOW)?;
+            if let Some(name) = self.class(window)?
+                && msgwin::CLASSES.contains(&name.as_str())
+            {
+                out.push((window, name));
+            }
+            let count = self.word(util + UTIL_COUNT)?;
+            if 0 < count && count <= MOST_WORKS {
+                let table = self.words(self.word(util + UTIL_WORKS)?, WORK_ENTRY * count)?;
+                for &lytwk in table.iter().step_by(WORK_ENTRY as usize) {
+                    out.extend(self.drawinfo(lytwk)?);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The layouts the last frame drew whole: the list not filling now.
+    fn drawn(&self, manager: i64) -> Result<Vec<Led>> {
+        let head = self.words(self.word(manager + self.layout.drawn)?, DRAWN_HEAD)?;
+        if (head.len() as i64) < DRAWN_HEAD || !(head[2] == 0 || head[2] == 1) {
+            return Ok(Vec::new());
+        }
+        let whole = (head[2] ^ 1) as usize;
+        let (count, array) = (head[3 + whole], head[5 + whole]);
+        let mut out: Vec<Led> = Vec::new();
+        for lytwk in self.words(array, count.min(MOST_WORKS))? {
+            out.extend(self.drawinfo(lytwk)?);
+        }
+        Ok(out)
+    }
+
+    fn drawinfo(&self, lytwk: i64) -> Result<Option<Led>> {
+        let work = self.word(lytwk + LYTWK_WORK)?;
+        let info = work + lyt::WORK_DRAWINFO;
+        if work != 0 && self.class(info)?.as_deref() == Some(lyt::DRAWINFO_CLASS) {
+            return Ok(Some((info, lyt::DRAWINFO_CLASS.to_string())));
+        }
+        Ok(None)
+    }
+
+    /// The script running, who is spoken to (`talk`), and a Mart's list, among the events.
+    fn events(&self, manager: i64) -> Result<Vec<Led>> {
+        let mut out: Vec<Led> = Vec::new();
+        let mut event = self.word(self.word(manager + EVENTS)?)?;
+        for _ in 0..EVENTS_DEEP {
+            if event == 0 {
+                return Ok(out);
+            }
+            if self.class(event)?.as_deref() == Some(talk::EVENT) {
+                out.push((event, talk::EVENT.to_string()));
+            }
+            let draw = self.word(self.word(event + SHOP_FRAME)? + FRAME_DRAW)?;
+            if self.class(draw)?.as_deref() == Some(shop::CLASS) {
+                out.push((draw, shop::CLASS.to_string()));
+            }
+            event = self.word(event + EVENT_UNDER)?;
+        }
+        Ok(out)
+    }
+
+    /// The process manager, and the process running's own screen objects.
+    fn process(&self, manager: i64) -> Result<Vec<Led>> {
+        let mut out: Vec<Led> = Vec::new();
+        let processes = self.word(manager + PROCESSES)?;
+        if self.class(processes)?.as_deref() != Some(apps::MANAGER_CLASS) {
+            return Ok(out);
+        }
+        out.push((processes, apps::MANAGER_CLASS.to_string()));
+        let process = self.word(self.word(processes + apps::RUNNING)? + apps::RECORD_PROCESS)?;
+        if process == 0 {
+            return Ok(out);
+        }
+        for (hops, name) in SCREENS {
+            let at = self.follow(process, hops)?;
+            if self.class(at)?.as_deref() == Some(name) {
+                out.push((at, name.to_string()));
+            }
+        }
+        let ui = self.follow(process, &BATTLE_CHAIN)?;
+        if ui == 0 {
+            return Ok(out);
+        }
+        for (at, name) in [
+            (self.layout.gauges, battle::GAUGE_CLASS),
+            (self.layout.balls, battle::BALL_CLASS),
+        ] {
+            for gauge in self.words(ui + at, POSITIONS)? {
+                if self.class(gauge)?.as_deref() == Some(name) {
+                    out.push((gauge, name.to_string()));
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The move models' manager, the camera, the terrain's blocks loaded, and the actors.
+    fn field(&self, manager: i64) -> Result<Vec<Led>> {
+        let mut out: Vec<Led> = Vec::new();
+        let models = self.follow(manager, &[DATA, DATA_MODELS])?;
+        if self.class(models)?.as_deref() == Some(field::MANAGER) {
+            out.push((models, field::MANAGER.to_string()));
+        }
+        let fieldmap = self.word(manager + FIELDMAP)?;
+        if fieldmap == 0 {
+            return Ok(out);
+        }
+        let translator = self.word(fieldmap + FIELDMAP_CAMERA)?;
+        if self.class(translator)?.as_deref() == Some(camera::CLASS) {
+            out.push((translator, camera::CLASS.to_string()));
+        }
+        let terrain = self.word(fieldmap + FIELDMAP_TERRAIN)?;
+        let size = if terrain != 0 {
+            self.words(self.word(terrain + TERRAIN_LAYOUT)? + LAYOUT_SIZE, 2)?
+        } else {
+            Vec::new()
+        };
+        if size.len() == 2
+            && 0 < size[0]
+            && size[0] <= MOST_BLOCKS
+            && 0 < size[1]
+            && size[1] <= MOST_BLOCKS
+        {
+            for row in self.words(self.word(terrain + TERRAIN_ROWS)?, size[1])? {
+                for block in self.words(row, size[0])? {
+                    if self.class(block)?.as_deref() == Some(field::TERRAIN) {
+                        out.push((block, field::TERRAIN.to_string()));
+                    }
+                }
+            }
+        }
+        let placement = self.follow(manager, &[RESIDENT, RESIDENT_PLACEMENT])?;
+        let lists: &[(i64, i64)] = if placement != 0 {
+            self.layout.actor_lists
+        } else {
+            &[]
+        };
+        for &(at, slots) in lists {
+            for actor in self.words(placement + at, slots)? {
+                if let Some(name) = self.class(actor)?
+                    && field::ACTORS.contains(&name.as_str())
+                {
+                    out.push((actor, name));
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    fn follow(&self, start: i64, hops: &[i64]) -> Result<i64> {
+        let mut at = start;
+        for hop in hops {
+            at = if at != 0 { self.word(at + hop)? } else { 0 };
+        }
+        Ok(at)
+    }
+
+    fn class(&self, address: i64) -> Result<Option<String>> {
+        if address != 0 && readable(address, 4) {
+            self.names.of_object(address)
+        } else {
+            Ok(None)
+        }
+    }
+
+    /// The word at `address`, or 0 where it is not in Sun's memory.
+    fn word(&self, address: i64) -> Result<i64> {
+        if !readable(address, 4) {
+            return Ok(0);
+        }
+        let data = self.memory.read(address, 4)?;
+        Ok(if data.len() == 4 { u32(&data, 0)? } else { 0 })
+    }
+
+    /// `count` words from `address`, read at once; none where they are not in Sun's memory.
+    fn words(&self, address: i64, count: i64) -> Result<Vec<i64>> {
+        if count <= 0 || !readable(address, 4 * count) {
+            return Ok(Vec::new());
+        }
+        let data = self.memory.read(address, 4 * count)?;
+        (0..data.len() as i64 / 4)
+            .map(|i| u32(&data, 4 * i))
+            .collect()
+    }
+}

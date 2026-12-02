@@ -56,11 +56,12 @@ pub fn start(
         |image, _language| cro::exports(&image.read(CRS)?),
         "the save's language is not read",
     )?;
+    let exports = exports.unwrap_or_default();
     let raw: Rc<dyn Memory> = Rc::new(RpcMemory::new(rpc.clone()));
     let save = savedata::SaveLanguage::new(
         raw.clone(),
         Rc::new(ClassNames::new(raw, CODE_SPAN)),
-        &exports.unwrap_or_default(),
+        &exports,
         game.layout,
     );
     let live = Rc::new(heaps::SmallBlocks::new());
@@ -223,6 +224,7 @@ pub fn start(
             hidden_items: Some(setup.tables.extras.hidden_items.clone()),
             tones: setup.tones.clone(),
             types,
+            game_manager: exports.get(savedata::INSTANCE).copied(),
         },
     ));
 
