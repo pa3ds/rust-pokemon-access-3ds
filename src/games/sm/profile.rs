@@ -14,7 +14,7 @@
 //! and the ROM's event data (`field`, `zones`), and pa3ds's keys walk it as in ORAS, P finding the
 //! way on foot through the walls out of the ROM (`walls`).
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -39,7 +39,7 @@ use crate::games::common::field::ground::Ground;
 use crate::games::common::field::guide::FieldSource;
 use crate::games::common::field::keys::Bindings;
 use crate::games::common::field::navigate::{self, Navigator};
-use crate::games::common::field::things::{Field, Interactable, describe};
+use crate::games::common::field::things::{Field, Interactable, Naming, describe};
 use crate::games::common::layout::Layouts;
 use crate::games::common::lyt as common_lyt;
 use crate::games::common::scenes::{Scene, Scenes};
@@ -60,12 +60,12 @@ use crate::games::sm::zones::SunZones;
 use crate::games::sm::{SUN_LAYOUT, VersionLayout, lyt, msgwin, summary};
 use crate::py::{self, Log, Result};
 
-/// Message windows, the talk windows and utils that name their speakers, the language choice,
-/// and layout works through the DrawInfo each embeds, as in ORAS: every TextBox and cursor on screen
-/// is under a layout's tree. The field's: the move models' manager, the states that lead to the
-/// field, and the actors of its things and doors (`field`). The process manager, which says when
-/// another app starts (`apps`). And the battle's HP gauges, whose class its module brings when the
-/// battle starts (`battle`).
+/// Message windows, the talk windows and utils that name their speakers and the script event that
+/// names whoever was spoken to with A, the language choice, and layout works through the DrawInfo
+/// each embeds, as in ORAS: every TextBox and cursor on screen is under a layout's tree. The field's:
+/// the move models' manager, the states that lead to the field, and the actors of its things and
+/// doors (`field`). The process manager, which says when another app starts (`apps`). And the
+/// battle's HP gauges, whose class its module brings when the battle starts (`battle`).
 ///
 /// `HEAP_CLASSES`: a function, since a constant cannot join the other modules' arrays.
 pub fn heap_classes() -> Vec<&'static str> {
@@ -73,6 +73,7 @@ pub fn heap_classes() -> Vec<&'static str> {
     classes.extend([
         talk::CLASS,
         talk::UTIL_CLASS,
+        talk::EVENT,
         langselect::CLASS,
         shop::CLASS,
     ]);
@@ -272,11 +273,38 @@ pub struct SunProfile {
     /// The name of the place the player was last polled in.
     place: RefCell<Option<String>>,
     /// The zone the player was last polled in.
-    zone: Cell<Option<i64>>,
+    zone: Rc<Cell<Option<i64>>>,
     /// The zone last listed and what was in it (people by kind alone, since they walk).
     listed: RefCell<Option<Listed>>,
     /// Whether a sweep has been taken in since the last listing.
     relist: Cell<bool>,
+    /// The people last listed, by their move model: whoever the player speaks to with A is
+    /// one of them (`talk`).
+    people: Rc<RefCell<IndexMap<i64, Interactable>>>,
+    /// The last one spoken to with A, as `Navigator` renames a speaker: their model's code,
+    /// and their own name's place.
+    #[allow(dead_code)]
+    spoke: Rc<Cell<Option<(i64, Option<Naming>)>>>,
+}
+
+/// `SunProfile._spoken_to`: what the field's listing calls the person on this move model, or
+/// None for nobody listed or nobody named.
+fn spoken_to(
+    people: &RefCell<IndexMap<i64, Interactable>>,
+    zone: &Cell<Option<i64>>,
+    spoke: &Cell<Option<(i64, Option<Naming>)>>,
+    naming: Option<&Rc<navigate::Naming>>,
+    model: i64,
+) -> Result<Option<String>> {
+    let item = people.borrow().get(&model).cloned();
+    let (Some(item), Some(zone)) = (item, zone.get()) else {
+        return Ok(None);
+    };
+    spoke.set(Some((item.code, item.own()?)));
+    match naming {
+        Some(naming) => naming.name(&item, zone),
+        None => Ok(None),
+    }
 }
 
 /// What the navigator reads the map through: the reader's own four, as Python's structural
@@ -447,7 +475,16 @@ impl SunProfile {
         let cursors = CursorReader::with(layouts.clone(), names.clone(), None, true, None);
         let ui = ui.unwrap_or_default();
         let screen_announcer = ScreenAnnouncer::with(speech.clone(), log.clone(), ui.pauses);
-        let speakers = Rc::new(Speakers::new(memory.clone(), names.clone()));
+        let people: Rc<RefCell<IndexMap<i64, Interactable>>> = Rc::default();
+        let spoke: Rc<Cell<Option<(i64, Option<Naming>)>>> = Rc::default();
+        let zone: Rc<Cell<Option<i64>>> = Rc::default();
+        // The navigator's, built below: Python's `_spoken_to` asks `self.navigator`.
+        let naming: Rc<OnceCell<Rc<navigate::Naming>>> = Rc::default();
+        let speakers = Rc::new(Speakers::with(memory.clone(), names.clone(), {
+            let (people, spoke, zone, naming) =
+                (people.clone(), spoke.clone(), zone.clone(), naming.clone());
+            Rc::new(move |model| spoken_to(&people, &zone, &spoke, naming.get(), model))
+        }));
         let announcements = Rc::new(RefCell::new(Announcements::with(
             speech.clone(),
             log.clone(),
@@ -544,12 +581,17 @@ impl SunProfile {
                     let announcements = announcements.clone();
                     Rc::new(move |player| Ok(announcements.borrow().sides(player)))
                 }),
+                speaker: Some({
+                    let spoke = spoke.clone();
+                    Rc::new(move || spoke.get())
+                }),
                 door_sign: game_text.map(|game_text| -> navigate::DoorSign {
                     Rc::new(move |zone, slot| game_text.door_sign(zone, slot))
                 }),
                 ..navigate::Options::default()
             },
         );
+        let _ = naming.set(navigator.naming());
         SunProfile {
             memory,
             phase: phases,
@@ -591,9 +633,11 @@ impl SunProfile {
             field: reader,
             navigator: RefCell::new(navigator),
             place: RefCell::new(None),
-            zone: Cell::new(None),
+            zone,
             listed: RefCell::new(None),
             relist: Cell::new(false),
+            people,
+            spoke,
         }
     }
 
@@ -1303,7 +1347,8 @@ impl Profile for SunProfile {
             };
         }
         self.dialogue.borrow_mut().track(&windows, adding);
-        self.speakers.track(found.of(&[talk::CLASS]), adding);
+        self.speakers
+            .track(found.of(&[talk::CLASS]), adding, found.of(&[talk::EVENT]));
         self.langselect
             .borrow_mut()
             .track(found.of(&[langselect::CLASS]), adding);
@@ -1559,6 +1604,12 @@ impl Profile for SunProfile {
             // A model left out, not yet told drawn or hidden, is listed as soon as its node can
             // be read, not at the next sweep, which on Mahalo Trail came 27 s on.
             self.relist.set(self.field.unsure());
+            *self.people.borrow_mut() = at
+                .interactables
+                .iter()
+                .filter(|item| item.move_model)
+                .map(|item| (item.source, item.clone()))
+                .collect();
             Ok(Some(at))
         })?;
         let Some(at) = listing else {

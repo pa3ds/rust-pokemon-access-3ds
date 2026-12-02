@@ -13,14 +13,31 @@
 //! A `G2DUtil` outlives the conversations it shows: the field's was there after Mom's window had
 //! closed, its +0x34 back to zero. So a new message window is found the poll its util points at it,
 //! not at the next sweep, which reached Mom's first window six seconds after its first page.
+//!
+//! **Somebody spoken to with A** has no plate: Iki Town's people, Route 1's. The script the game runs
+//! for them is a `Field::EventScriptCall`, and it points at the move model spoken to:
+//!
+//! ```text
+//! EventScriptCall  +0x1c  the script's number
+//!                  +0x28 -> the move model spoken to with A; zero through a scene, a sign, a TV
+//!                  +0x2c -> the actor that started it
+//! ```
+//!
+//! Over spike 320's festival capture, each of four talks with A pointed at the one person talked to,
+//! and Hala's, Hau's, Kukui's and Lillie's lines, and the TV's, at nobody. Each script was built in
+//! the same block, the one before it freed, so the event is checked to still be in a used block
+//! before it is believed. Such a page is said with what the field's listing calls that person
+//! (`pa3ds.core.names`): the game's own word for them, or the player's name. A line in a scene with
+//! no plate names nobody: the Youngster in Kukui's battle on Route 1 spoke under the scene's script.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use crate::core::binary::u32;
+use crate::core::binary::{u16, u32};
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::games::common::strbuf;
+use crate::games::sm::{field, heaps};
 use crate::py::Result;
 
 pub const CLASS: &str = "N3App4Tool10TalkWindowE";
@@ -28,45 +45,57 @@ pub const UTIL: i64 = 0x60;
 pub const SPEAKER: i64 = 0xA8;
 pub const UTIL_CLASS: &str = "N3app4util7G2DUtilE";
 pub const UTIL_WINDOW: i64 = 0x34;
+pub const EVENT: &str = "N5Field15EventScriptCallE";
+pub const EVENT_MODEL: i64 = 0x28;
 
-/// Who is saying a message window's message: the name on its talk window's plate.
+/// `Callable[[int], str | None]`: what to call the person on a move model, or None.
+pub type SpokenTo = Rc<dyn Fn(i64) -> Result<Option<String>>>;
+
+/// Who is saying a message window's message: the name on its talk window's plate, or with
+/// none, the person the player spoke to with A.
 ///
 /// Shared: the announcements hold `name_for` while the profile tracks the talk windows, so the
-/// list is in a `RefCell` and every method takes `&self`.
+/// lists are in a `RefCell` and every method takes `&self`.
 pub struct Speakers {
     memory: Rc<dyn Memory>,
     names: Rc<ClassNames>,
+    spoken_to: SpokenTo,
     talk: RefCell<Vec<i64>>,
+    events: RefCell<Vec<i64>>,
 }
 
 impl Speakers {
     pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>) -> Self {
+        Speakers::with(memory, names, Rc::new(|_model| Ok(None)))
+    }
+
+    /// `spoken_to` says what to call the person on a move model, or None.
+    pub fn with(memory: Rc<dyn Memory>, names: Rc<ClassNames>, spoken_to: SpokenTo) -> Self {
         Speakers {
             memory,
             names,
+            spoken_to,
             talk: RefCell::new(Vec::new()),
+            events: RefCell::new(Vec::new()),
         }
     }
 
-    /// Read these talk windows from now on: in place of those read so far, or, `adding` those
-    /// a sweep of the blocks just allocated found, beside them.
-    pub fn track(&self, windows: impl IntoIterator<Item = i64>, adding: bool) {
-        let windows: Vec<i64> = windows.into_iter().collect();
-        let mut talk = self.talk.borrow_mut();
-        if adding {
-            // Each is tested against the windows read so far, not against those added before it.
-            let fresh: Vec<i64> = windows
-                .into_iter()
-                .filter(|window| !talk.contains(window))
-                .collect();
-            talk.extend(fresh);
-        } else {
-            *talk = windows;
-        }
+    /// Read these talk windows and script events from now on: in place of those read so far,
+    /// or, `adding` those a sweep of the blocks just allocated found, beside them.
+    pub fn track(
+        &self,
+        windows: impl IntoIterator<Item = i64>,
+        adding: bool,
+        events: impl IntoIterator<Item = i64>,
+    ) {
+        let talk = kept(&self.talk.borrow(), windows, adding);
+        *self.talk.borrow_mut() = talk;
+        let events = kept(&self.events.borrow(), events, adding);
+        *self.events.borrow_mut() = events;
     }
 
-    /// The name on the plate over this message window, or None for no plate or no talk
-    /// window showing it.
+    /// The name on the plate over this message window, or with none, the name of whoever
+    /// the player spoke to with A; None for neither, or no talk window showing it.
     pub fn name_for(&self, window: i64) -> Result<Option<String>> {
         let talks = self.talk.borrow().clone();
         for talk in talks {
@@ -81,9 +110,45 @@ impl Speakers {
                 continue;
             }
             let buffer = u32(&self.memory.read(talk + SPEAKER, 4)?, 0)?;
-            return strbuf::label(&*self.memory, buffer);
+            return match strbuf::label(&*self.memory, buffer)? {
+                Some(plate) if !plate.is_empty() => Ok(Some(plate)),
+                _ => self.spoken_with_a(),
+            };
         }
         Ok(None)
+    }
+
+    /// What to call the person the script running now was started by speaking to, or None
+    /// for a script nobody was spoken to for.
+    fn spoken_with_a(&self) -> Result<Option<String>> {
+        let events = self.events.borrow().clone();
+        for event in events {
+            let header = self.memory.read(
+                event - field::OBJECT - heaps::BLOCK_HEADER,
+                heaps::BLOCK_HEADER,
+            )?;
+            if u16(&header, 0)? != heaps::USED_BLOCK
+                || self.names.of_object(event)?.as_deref() != Some(EVENT)
+            {
+                continue;
+            }
+            let model = u32(&self.memory.read(event + EVENT_MODEL, 4)?, 0)?;
+            if model != 0 {
+                return (self.spoken_to)(model);
+            }
+        }
+        Ok(None)
+    }
+}
+
+fn kept(kept: &[i64], found: impl IntoIterator<Item = i64>, adding: bool) -> Vec<i64> {
+    if adding {
+        // Each is tested against those read so far, not against those added before it.
+        let mut all = kept.to_vec();
+        all.extend(found.into_iter().filter(|at| !kept.contains(at)));
+        all
+    } else {
+        found.into_iter().collect()
     }
 }
 

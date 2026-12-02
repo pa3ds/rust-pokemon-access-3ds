@@ -29,6 +29,7 @@ use crate::games::sm::profile::{
     SunProfile, chart_stats, counted_rows, cursors_off, labelled_rows, stat_rows, words_apart,
 };
 use crate::games::sm::shop::{self, ShopReader};
+use crate::games::sm::talk::Speakers;
 use crate::games::sm::text::SunText;
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, field, msgwin, talk};
 use crate::py::Result;
@@ -448,6 +449,51 @@ fn test_a_window_its_util_holds_is_read_before_any_sweep_finds_it() {
         scene.said(&[(0, "Ahhh!")], &[TALK, UTIL], &[]),
         ["Mom: Ahhh! Can't you just feel that warmth?"]
     );
+}
+
+/// A script event, its block's header `OBJECT` and a header before it.
+const EVENT: i64 = 0x3000A030;
+const SPOKEN_TO: i64 = 0x3000B000;
+
+/// Iki Town's people have no plate: the script talking to one runs points at their move
+/// model, and a scene's at nobody (spike 320).
+#[test]
+fn test_a_page_with_no_plate_names_whoever_was_spoken_to_with_a() {
+    let scene = Scene::new();
+    scene.message("My Rockruff is the best bodyguard ever!", "");
+    let event_class =
+        FakeClasses::starting(scene.memory.clone(), CODE.0 + 0x8000).add(talk::EVENT);
+    scene.memory.u16(
+        EVENT - field::OBJECT - heaps::BLOCK_HEADER,
+        heaps::USED_BLOCK,
+    );
+    scene.memory.u32(EVENT, &[event_class]);
+    scene.memory.u32(EVENT + talk::EVENT_MODEL, &[SPOKEN_TO]);
+    let memory: Rc<dyn Memory> = scene.memory.clone();
+    let names = Rc::new(ClassNames::new(memory.clone(), CODE));
+    let speakers = Speakers::with(
+        memory,
+        names,
+        Rc::new(|model| Ok((model == SPOKEN_TO).then(|| "Little boy".to_string()))),
+    );
+    speakers.track([TALK], false, [EVENT]);
+    assert_eq!(
+        speakers.name_for(WINDOW).unwrap().as_deref(),
+        Some("Little boy")
+    );
+    // The plate's name comes first.
+    buffer(&scene.memory, NAME_BUFFER, NAME_TEXT, "Hala");
+    assert_eq!(speakers.name_for(WINDOW).unwrap().as_deref(), Some("Hala"));
+    buffer(&scene.memory, NAME_BUFFER, NAME_TEXT, "");
+    // A scene's script was spoken to for nobody.
+    scene.memory.u32(EVENT + talk::EVENT_MODEL, &[0]);
+    assert_eq!(speakers.name_for(WINDOW).unwrap(), None);
+    // Nor is a script whose block has been freed, though its bytes still say who it was.
+    scene.memory.u32(EVENT + talk::EVENT_MODEL, &[SPOKEN_TO]);
+    scene
+        .memory
+        .u16(EVENT - field::OBJECT - heaps::BLOCK_HEADER, 0x4652); // 'RF', a free block's
+    assert_eq!(speakers.name_for(WINDOW).unwrap(), None);
 }
 
 const FILE_51: [&str; 19] = [

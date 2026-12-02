@@ -151,6 +151,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **Townspeople are named by how they look**, "Old woman", "Clerk", "Little boy": the game has
   no word for them, so pa3ds chose one from their clothes and what they say, and one can be
   wrong. A few people, about 15 in the whole game, are still "person".
+- **Who is speaking** is said only where the game shows a name over the message, or for someone
+  you talked to with A. A line in a scene with no name over it, and a trainer who walks up to
+  you, say nobody.
 - **Some doors are only "door"**: every plain house, which the game never names, and a few
   buildings its map does not place, such as the Trainers' School and the Thrifty Megamart.
 - **Most things are "object"**: the game names only its signs and boards, so beds, books,

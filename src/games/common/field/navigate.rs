@@ -990,6 +990,12 @@ impl Navigator {
         self.naming.name(item, zone)
     }
 
+    /// What `called` names through, for a reader that asks it while the navigator may be
+    /// borrowed: Sun's `Speakers`, whose `spoken_to` is the profile's `navigator.called`.
+    pub(crate) fn naming(&self) -> Rc<Naming> {
+        self.naming.clone()
+    }
+
     fn name(&self, item: &Interactable, zone: i64) -> Result<Option<String>> {
         self.naming.name(item, zone)
     }
