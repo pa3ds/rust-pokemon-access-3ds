@@ -176,8 +176,6 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   "Hau'oli Police Station Keep our roads safe!".
 - **Zygarde Cells and Cores are never listed**, even once you have the Zygarde Cube and the game
   shows them.
-- **Scenes are described in English** in every language, but for the chase after Kukui's call
-  and your desk before it.
 
 ## Ultra Sun and Ultra Moon
 
