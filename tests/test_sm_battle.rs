@@ -227,6 +227,21 @@ fn test_each_side_is_said_from_its_panel_with_the_sign_of_the_pokemon_its_gauge_
     );
 }
 
+/// A gauge's +0x24 is its position, 0 to 3, the enemy's side odd: a wild battle builds one at 3
+/// for the ally an SOS call brings, which was taken for the player's (spike A).
+#[test]
+fn test_a_gauge_at_an_odd_position_is_the_enemy_s() {
+    let mut battle = Battle::new();
+    battle
+        .memory
+        .u32(battle.theirs + hp::GAUGE_POSITION, &[3]);
+    let pieces = screen(&battle);
+    assert_eq!(
+        settle(&mut battle, &pieces),
+        strings(&["Rowlet♀ L5 22/22", "Popplio♂ L5 100%"])
+    );
+}
+
 /// Leafage took Popplio from 20 HP to 12 a point or two a poll (spike 124). Its fill drew
 /// 65.2 of 104.8, which is 62%: the fill keeps a sliver at 0 HP, so the HP is what is said.
 #[test]
