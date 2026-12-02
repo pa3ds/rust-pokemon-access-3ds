@@ -32,7 +32,8 @@
 //! line. The field plays demos of its own, numbered apart (`Field::Demo::FieldDemoProc` +0x38): a
 //! scene over one names the app as well, `demo = 7` with `app = "Field::Demo::FieldDemoProc"`.
 //! What the field shows between two lines of a talk follows a line of Sun's story text, as ORAS's
-//! do, `story:38:5`.
+//! do, `story:38:5`, and what Kukui's call shows between his lines, which the player pages through,
+//! a line of its system text, `text:34:3`, said before the player is anywhere.
 //!
 //! When each beat is said is a game's `scenes.toml`, every language's; what it says is the message
 //! of its `id` in the language's `scenes.ftl` (ADR-0040), English's where the language has none.

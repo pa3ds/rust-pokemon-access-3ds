@@ -169,15 +169,23 @@ pub struct SunGameText {
     /// A `frozenset` only tested.
     pub door_signs: HashSet<Slot>,
     pub text: Option<StoryText>,
+    /// The system text, read a file as it is asked for: Kukui's call is file 34.
+    pub system: Option<StoryText>,
 }
 
 impl SunGameText {
-    /// A line of the story text by its file and number, as the ROM has it: what a scene
-    /// follows (`games.common.scenes`).
-    pub fn story(&self, file: i64, number: i64) -> Result<Option<Vec<u8>>> {
-        match &self.text {
+    /// A line by its file and number, as the ROM has it, of the story text (`story`) or of
+    /// the system text (`text`): what a scene follows (`games.common.scenes`), on the field or
+    /// in Kukui's call.
+    pub fn line(&self, archive: &str, file: i64, number: i64) -> Result<Option<Vec<u8>>> {
+        let lines = match archive {
+            "story" => self.text.as_ref(),
+            "text" => self.system.as_ref(),
+            _ => None,
+        };
+        match lines {
             None => Ok(None),
-            Some(text) => text.raw(file, Some(number)),
+            Some(lines) => lines.raw(file, Some(number)),
         }
     }
 
@@ -275,6 +283,7 @@ impl SunGameText {
             places,
             door_signs,
             text: Some(text.text),
+            system: Some(Story::new(texts, zones).text),
         })
     }
 }
@@ -320,7 +329,7 @@ impl StoryText {
     }
 }
 
-/// The story text, its files read as they are asked for.
+/// The story text, or the system text, its files read as they are asked for.
 struct Story<'a> {
     text: StoryText,
     zones: &'a SunZones,

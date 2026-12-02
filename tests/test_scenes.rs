@@ -886,8 +886,10 @@ fn test_a_beat_is_timed_by_the_games_frames_where_they_can_be_read() -> Result<(
 }
 
 /// Sun numbers its demos, 55 Kukui's call and 6 the chase after it (sun_1.ctm):
-/// the chase is described from Sun's own file as it starts, a beat as each second
-/// comes, and the arrival after it once the field has come, in Route 1's zone 0x0.
+/// the call opens 2 s into its demo, the chase is described from Sun's own file as it
+/// starts, a beat as each second comes, and the arrival after it once the field has come,
+/// in Route 1's zone 0x0. What follows a line of the call or the field is left out with
+/// no ROM to read the line from.
 #[test]
 fn test_a_scene_of_suns_is_said_over_the_demo_it_plays_as() -> Result<()> {
     let (log, logged) = logging();
@@ -905,7 +907,7 @@ fn test_a_scene_of_suns_is_said_over_the_demo_it_plays_as() -> Result<()> {
             && logged
                 .borrow()
                 .iter()
-                .all(|line| line.contains("after story:"))
+                .all(|line| line.contains("after story:") || line.contains("after text:"))
     );
     let said: RefCell<Vec<String>> = RefCell::new(Vec::new());
     let now = Rc::new(Cell::new(100.0));
@@ -915,12 +917,14 @@ fn test_a_scene_of_suns_is_said_over_the_demo_it_plays_as() -> Result<()> {
     reader.demo(Some(55), None, &mut say)?;
     reader.demo(None, None, &mut say)?;
     assert!(said.borrow().is_empty());
+    now.set(102.0);
+    reader.poll(&mut say)?;
+    assert!(said.borrow().len() == 1 && said.borrow()[0].starts_with("A video call opens"));
     reader.demo(Some(6), None, &mut say)?;
-    assert!(said.borrow().len() == 1 && said.borrow()[0].starts_with("After the call"));
-    now.set(101.0);
+    now.set(103.0);
     reader.poll(&mut say)?;
     assert_eq!(said.borrow().len(), 1);
-    now.set(102.0);
+    now.set(104.0);
     reader.poll(&mut say)?;
     assert!(
         said.borrow()
@@ -969,6 +973,52 @@ fn test_a_field_demo_of_suns_is_told_apart_from_the_apps_by_its_app() -> Result<
         said.borrow().len() == 1
             && said.borrow()[0].starts_with("The girl in the white sun hat runs")
     );
+    Ok(())
+}
+
+/// The player pages through the call with A, so the map follows "Alola is a region made up
+/// of several islands.", system text 34's line 3, heard before the player is anywhere
+/// (sun_opening): not at the demo's start, nor in a zone.
+#[test]
+fn test_what_kukuis_call_shows_follows_his_line_of_suns_system_text() -> Result<()> {
+    use_words(ENGLISH, &field::names())?;
+    let words = nothing_described()?;
+    let lines = [(
+        ("text", 34, 3),
+        line(&[Part::Text(
+            "Alola is a region made up of several islands.",
+        )]),
+    )];
+    let said: RefCell<Vec<String>> = RefCell::new(Vec::new());
+    let lined = |archive: &str, file: i64, number: i64| {
+        Ok(lines
+            .iter()
+            .find(|(key, _)| *key == (archive, file, number))
+            .map(|(_, raw)| raw.clone()))
+    };
+    let scenes = load(
+        shipped(&field::names()),
+        &lined,
+        &|message: &str| words.known(message),
+        &(Rc::new(|_: &str| {}) as Log),
+        None,
+    )?;
+    let mut reader = Scenes::new(scenes, said_of(&words), Rc::new(|| Ok(0.0)));
+    let mut say = |text: &str| said.borrow_mut().push(text.to_string());
+    reader.heard(
+        0,
+        "Alola is a region made up of several islands.",
+        Some(0x1D),
+        &mut say,
+    )?;
+    assert!(said.borrow().is_empty());
+    reader.heard(
+        0,
+        "Alola is a region made up of several islands.",
+        None,
+        &mut say,
+    )?;
+    assert!(said.borrow().len() == 1 && said.borrow()[0].starts_with("A map pops up beside him"));
     Ok(())
 }
 

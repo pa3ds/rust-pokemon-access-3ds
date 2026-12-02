@@ -178,8 +178,8 @@ pub fn start(
         let game_text = game_text.clone();
         Rc::new(
             move |archive: &str, file: i64, number: i64| match &game_text {
-                Some(game_text) if archive == "story" => game_text.story(file, number),
-                _ => Ok(None),
+                None => Ok(None),
+                Some(game_text) => game_text.line(archive, file, number),
             },
         )
     };
