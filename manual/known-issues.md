@@ -158,7 +158,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   buildings its map does not place, such as the Trainers' School and the Thrifty Megamart.
 - **Most things are "object"**: the game names only its signs and boards, so beds, books,
   diaries and the like are "object" until you face them and read what the game says, or name
-  them yourself. A Pokémon Center's PC is "PC" and every house's TV "TV".
+  them yourself. A Pokémon Center's PC is "PC", every house's TV "TV", and the rock shadows you
+  can fish at on routes' water "fishing spot".
 - **A scene spot does not say what it is**: the story's next place and a place the story turns
   you back from are both "scene spot". A scene the story starts in other ways, by talking to
   someone or by the time of day, has no spot.
