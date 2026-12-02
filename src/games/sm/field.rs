@@ -263,6 +263,9 @@ type Standing = (Vec<u8>, (f64, f64));
 /// `fieldmap: Callable[[], int]`: the field as the GameManager holds it, 0 while there is none.
 pub type Fieldmap = Rc<dyn Fn() -> Result<i64>>;
 
+/// `held: Callable[[], bool]`: whether an event of the game's holds the player.
+pub type Held = Rc<dyn Fn() -> Result<bool>>;
+
 /// What the sweeps found.
 #[derive(Default)]
 struct Tracked {
@@ -288,6 +291,7 @@ pub struct SunFieldReader {
     memory: Rc<dyn Memory>,
     names: Rc<ClassNames>,
     fieldmap: Option<Fieldmap>,
+    held: Option<Held>,
     zones: Option<Rc<SunZones>>,
     walls: Option<Rc<dyn Walls>>,
     /// Python looks for `read_each` on the memory it is given and uses it where it has one, as
@@ -334,7 +338,8 @@ impl SunFieldReader {
     /// `memory` should read exactly what it is asked for (`heaps`); `zones` is the ROM's,
     /// without which exits lead nowhere named and things are a cell wide. `fieldmap` gives the
     /// field as the GameManager holds it, 0 while there is none (`anchors.SunAnchors.fieldmap`),
-    /// tried before the states a sweep found.
+    /// tried before the states a sweep found; `held` whether an event of the game's holds the
+    /// player (`anchors.SunAnchors.held`).
     ///
     /// `read_each` is `memory`'s own where it has one (see the field). Hidden items off
     /// (`with_hidden` says otherwise).
@@ -370,11 +375,12 @@ impl SunFieldReader {
             hidden_items,
             IndexMap::new(),
             None,
+            None,
         )
     }
 
     /// `with_hidden`, and `furniture` the shipped table's names for a thing by the shared script
-    /// it runs, and `fieldmap`.
+    /// it runs, `fieldmap`, and `held`.
     #[allow(clippy::too_many_arguments)]
     pub fn with_furniture(
         memory: Rc<dyn Memory>,
@@ -386,6 +392,7 @@ impl SunFieldReader {
         hidden_items: &str,
         furniture: IndexMap<i64, String>,
         fieldmap: Option<Fieldmap>,
+        held: Option<Held>,
     ) -> Self {
         // A move model's fields from +0x2f4 on are where its version keeps them
         // (`sm.VersionLayout`).
@@ -402,6 +409,7 @@ impl SunFieldReader {
             memory,
             names,
             fieldmap,
+            held,
             zones,
             walls,
             read_each,
@@ -499,6 +507,14 @@ impl SunFieldReader {
             settling: self.unsure.get(),
             ..Field::new(zone, at)
         }))
+    }
+
+    /// Whether an event of the game's holds the player (`guide.FieldSource.held`).
+    pub fn held(&self) -> Result<bool> {
+        match &self.held {
+            Some(held) => held(),
+            None => Ok(false),
+        }
     }
 
     /// How high a model stands, its y, or None where it is not a number.

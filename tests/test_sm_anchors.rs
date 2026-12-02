@@ -43,7 +43,8 @@ fn names(memory: &Rc<FakeMemory>) -> Rc<ClassNames> {
 }
 
 /// A GameManager on the field with the X menu's view up: its util, the util's window and one
-/// layout, the same layout drawn, a talk running, the process manager, the models and a step.
+/// layout, the same layout drawn, a talk running, the process manager, the models and a ball's
+/// actor.
 fn game(layout: VersionLayout) -> (Rc<FakeMemory>, HashMap<&'static str, i64>) {
     let memory = FakeMemory::new();
     let classes = FakeClasses::new(memory.clone());
@@ -130,6 +131,17 @@ fn test_the_game_manager_leads_to_what_the_readers_read() {
         assert_eq!(heap, expected, "{layout:?}");
         assert!(anchors.poll().unwrap().is_none());
     }
+}
+
+/// Through us_meeting_hau (spike A): none from the wild battle's end to Hau, and his scene's
+/// `Field::EventScriptCall` from the moment he ran up.
+#[test]
+fn test_an_event_holds_the_player_while_the_game_manager_s_stack_has_one_on_top() {
+    let (memory, _vtables) = game(SUN_LAYOUT);
+    let anchors = SunAnchors::with(memory.clone(), names(&memory), INSTANCE, SUN_LAYOUT);
+    assert!(anchors.held().unwrap());
+    memory.u32(EVENTS, &[0]);
+    assert!(!anchors.held().unwrap());
 }
 
 /// A talk ended and another begun is news, the views' with it unchanged are not; and after

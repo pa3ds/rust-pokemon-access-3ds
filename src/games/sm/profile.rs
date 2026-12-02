@@ -338,6 +338,10 @@ impl FieldSource for SunFieldReader {
     fn ground(&self, r#where: &Field) -> Result<Ground> {
         SunFieldReader::ground(self, r#where)
     }
+
+    fn held(&self) -> Result<bool> {
+        SunFieldReader::held(self)
+    }
 }
 
 impl SunProfile {
@@ -578,6 +582,10 @@ impl SunProfile {
             anchors.as_ref().map(|anchors| {
                 let anchors = anchors.clone();
                 Rc::new(move || anchors.borrow().fieldmap()) as Fieldmap
+            }),
+            anchors.as_ref().map(|anchors| {
+                let anchors = anchors.clone();
+                Rc::new(move || anchors.borrow().held()) as field::Held
             }),
         ));
         // The game's own words for its people, signs, things and doors, behind the player's names

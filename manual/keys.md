@@ -184,6 +184,11 @@ points before the clock runs out. Touch mode offers each goal:
 
 ## Finding the way
 
+**Off the way.** Step off the way `P` is guiding you along and it finds the way again from where
+you are. Not while the game has you, in a scene, a talk or a menu: a scene that walks you
+somewhere, or swings the camera round, says nothing of the way until it lets you go and you take a
+step, and then says the way from there once.
+
 **Into another place.** A step of the way that takes you into another town or route names it:
 "5 north into Route 101".
 

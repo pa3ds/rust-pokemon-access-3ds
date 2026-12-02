@@ -409,6 +409,12 @@ pub trait FieldSource {
     fn interactables(&self, r#where: &Field) -> Result<Field>;
 
     fn ground(&self, r#where: &Field) -> Result<Ground>;
+
+    /// Whether an event of the game's holds the player: a script walking them, a talk, a
+    /// menu, a battle starting; never while they walk free. Read only as a way is about to be
+    /// found again (`Guide._again`), so a replay of a tape that never pressed P reads nothing
+    /// new.
+    fn held(&self) -> Result<bool>;
 }
 
 /// `Callable[[], float]`: `time.monotonic` unless a test or a tape says otherwise.
@@ -2367,6 +2373,14 @@ impl Guide {
         guidance: &Rc<RefCell<Guidance>>,
         heading: &str,
     ) -> Result<()> {
+        if self.field.held()? {
+            // Not while the game holds the player: a script walking them off the way had a new
+            // way said at every cell, "5 north. 6 north. 7 north." out of Seafloor Cavern, and
+            // through Hau's scene on Ultra Sun's Route 1 the camera swinging round turned the
+            // compass and had the way said six times between his lines. Found again, and said
+            // once, when the game lets them go and they step on.
+            return Ok(());
+        }
         let listed = self.field.interactables(r#where)?;
         if Ground::of(&listed, Of::default())?
             .stepped

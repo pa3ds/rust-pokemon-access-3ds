@@ -660,6 +660,7 @@ fn test_the_field_is_the_one_the_game_manager_holds_whatever_states_a_sweep_foun
             "off",
             IndexMap::new(),
             Some(Rc::new(move || Ok(fieldmap))),
+            None,
         );
         reader.track(&unswept);
         let at = reader.poll().unwrap();

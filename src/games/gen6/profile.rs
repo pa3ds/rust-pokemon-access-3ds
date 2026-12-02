@@ -382,6 +382,15 @@ impl FieldSource for FieldReader {
     fn ground(&self, r#where: &Field) -> Result<Ground> {
         FieldReader::ground(self, r#where)
     }
+
+    /// Python's `FieldReader` has no `held`: the navigator reads it through `_OwnApps`, which
+    /// has.
+    fn held(&self) -> Result<bool> {
+        Err(Error::new(
+            Kind::Exception,
+            "'FieldReader' object has no attribute 'held'",
+        ))
+    }
 }
 
 impl Gen6Profile {
@@ -1093,6 +1102,10 @@ impl Gen6Profile {
                 on_field: {
                     let apps = apps.clone();
                     Rc::new(move || matches!(apps.borrow().running.as_deref(), Some(FIELD) | None))
+                },
+                held: {
+                    let apps = apps.clone();
+                    Rc::new(move || apps.borrow().held())
                 },
             }),
             speech.clone(),
@@ -2402,6 +2415,8 @@ struct OwnApps {
     running: Rc<dyn Fn() -> Option<(Rc<dyn OwnApp>, i64)>>,
     /// Whether the field is the app running.
     on_field: Rc<dyn Fn() -> bool>,
+    /// Whether an event of the game's holds the player (`apps.RunningApp.held`).
+    held: Rc<dyn Fn() -> Result<bool>>,
 }
 
 impl OwnApps {
@@ -2448,6 +2463,10 @@ impl FieldSource for OwnApps {
 
     fn ground(&self, r#where: &Field) -> Result<Ground> {
         self.field().ground(r#where)
+    }
+
+    fn held(&self) -> Result<bool> {
+        (self.held)()
     }
 }
 

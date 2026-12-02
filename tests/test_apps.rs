@@ -6,7 +6,8 @@ use std::rc::Rc;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
 use crate::games::gen6::apps::{
-    ASKS, EVERY, MANAGER_CLASS, MANAGER_RUNNING, PROCESS_MANAGER, RunningApp,
+    ASKS, EVENTS_GAME, EVERY, GAME_PROCESSES, MANAGER_CLASS, MANAGER_GAME, MANAGER_RUNNING,
+    PROCESS_MANAGER, RunningApp,
 };
 
 const MANAGER: i64 = 0x08C6A180;
@@ -132,6 +133,22 @@ fn test_a_process_that_does_not_point_back_at_the_manager_is_not_one() {
     game.run(BAG, 0x58);
     game.memory.u32(SLOT + PROCESS_MANAGER, &[0x08000000]);
     assert_eq!(game.app.poll().unwrap(), None);
+}
+
+/// The process manager's GameManager keeps it at +0x14 and the event stack at +0x18, whose
+/// +0x04 points back at the GameManager; none on top while the player walks free (or_wally_catch).
+#[test]
+fn test_an_event_holds_the_player_while_the_game_s_stack_has_one_on_top() {
+    let game = Game::new();
+    let (manager, events, script) = (0x0820A000, 0x0820B000, 0x0820C000);
+    game.memory.u32(MANAGER + MANAGER_GAME, &[manager]);
+    game.memory.u32(manager + GAME_PROCESSES, &[MANAGER, events]);
+    game.memory.u32(events, &[0, manager]);
+    assert!(!game.app.held().unwrap());
+    game.memory.u32(events, &[script]);
+    assert!(game.app.held().unwrap());
+    game.memory.u32(events + EVENTS_GAME, &[0x08000000]);
+    assert!(!game.app.held().unwrap());
 }
 
 #[test]

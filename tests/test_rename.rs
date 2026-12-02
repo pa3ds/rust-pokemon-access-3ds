@@ -111,7 +111,7 @@ struct FakeField {
 }
 
 impl FieldSource for FakeField {
-    // Python's `FakeField` has no `visit` or `ground`, which no test here reaches.
+    // Python's `FakeField` has no `visit`, `ground` or `held`, which no test here reaches.
     fn visit(&self) -> Option<(i64, i64)> {
         None
     }
@@ -129,6 +129,10 @@ impl FieldSource for FakeField {
 
     fn ground(&self, _where: &Field) -> Result<Ground> {
         unimplemented!("FakeField has no ground")
+    }
+
+    fn held(&self) -> Result<bool> {
+        unimplemented!("FakeField has no held")
     }
 }
 

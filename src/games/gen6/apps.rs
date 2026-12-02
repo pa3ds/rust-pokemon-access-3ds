@@ -9,11 +9,21 @@
 //! ```text
 //! manager  +0x10 -> a word inside the running process (+0x64 into the field's, +0x58 into the
 //!                   Bag's, +0x150 into the Pokédex's, +0x90 into Wally's battle)
+//!          +0x14 -> the GameManager, of no class named: +0x14 -> this manager again
+//!                                                   +0x18 -> its GameEventManager
 //! process  +0x00 vtable, whose class names the screen    +0x1c -> the manager
+//! GameEventManager  +0x00 -> the top event, 0 while none runs    +0x04 -> the GameManager
 //! ```
 //!
 //! A new screen's objects are what the heap is swept for, and the moment one starts is when to sweep,
 //! rather than whenever the schedule next comes round.
+//!
+//! The events are the game's own stack of what holds the player: a script, a talk, a menu, a map
+//! changing. The GameManager's frame runs the field's process only while it is empty, and the field
+//! starts no talk, sign or menu while an event is there (`FUN_0010e354`, the decompile of Omega Ruby
+//! and of X alike). Live in or_wally_catch: none while the player walked Petalburg City,
+//! `field::EventScriptCall` through Norman's and Wally's scenes and the walk the game makes the
+//! player take, the map change's own across into Route 102 (`held`).
 
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -43,6 +53,10 @@ pub const DEMOS: [&str; 3] = [
 /// the touch screen (or_playnav_amie_tutorial).
 pub const TUTORIAL: &str = "N3app19sub_screen_tutorial4ProcE";
 pub const MANAGER_RUNNING: i64 = 0x10;
+pub const MANAGER_GAME: i64 = 0x14;
+pub const GAME_PROCESSES: i64 = 0x14;
+pub const GAME_EVENTS: i64 = 0x18;
+pub const EVENTS_GAME: i64 = 0x04;
 pub const PROCESS_MANAGER: i64 = 0x1C;
 /// How far into a process the manager's pointer may land. The Pokédex's lands deepest yet: 0x150.
 pub const PROCESS_REACH: i64 = 0x200;
@@ -179,6 +193,26 @@ impl RunningApp {
         self.ran.insert(running.clone());
         self.running = Some(running.clone());
         Ok(Some(running))
+    }
+
+    /// Whether an event of the game's holds the player: the top of the game's event stack,
+    /// reached through the manager's GameManager, each pointing back at the other; False where
+    /// no manager is known or they do not.
+    pub fn held(&self) -> Result<bool> {
+        let Some(manager) = self.manager else {
+            return Ok(false);
+        };
+        let game = u32(&self.memory.read(manager + MANAGER_GAME, 4)?, 0)?;
+        if game == 0 {
+            return Ok(false);
+        }
+        let at = self.memory.read(game + GAME_PROCESSES, 8)?;
+        let events = u32(&at, 4)?;
+        if u32(&at, 0)? != manager || events == 0 {
+            return Ok(false);
+        }
+        let stack = self.memory.read(events, 8)?;
+        Ok(u32(&stack, EVENTS_GAME)? == game && u32(&stack, 0)? != 0)
     }
 
     /// Where the process `pointer` lands in begins, its vtable and its bytes up to the

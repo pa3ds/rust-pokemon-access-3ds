@@ -301,6 +301,15 @@ impl SunAnchors {
         }
     }
 
+    /// Whether an event of the game's holds the player: the top of the GameManager's event
+    /// stack, empty while they walk free. Through us_meeting_hau (spike A) it held nothing from
+    /// the wild battle's end to Hau, `Field::EventXMenu` while the X menu was open, the battle's
+    /// events through it, and `Field::EventScriptCall` from the moment Hau ran up.
+    pub fn held(&self) -> Result<bool> {
+        let manager = self.manager()?;
+        Ok(manager != 0 && self.word(self.word(manager + EVENTS)?)? != 0)
+    }
+
     /// The layouts the last frame or two drew.
     fn _drawn(&self, manager: i64) -> Result<Vec<Led>> {
         let mut out: Vec<Led> = Vec::new();

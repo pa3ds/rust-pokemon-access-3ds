@@ -478,6 +478,11 @@ impl FieldSource for Sky {
     fn ground(&self, _where: &Field) -> Result<Ground> {
         panic!("no ground in the sky")
     }
+
+    /// Python's `Sky` has no `held`, which no test here reaches.
+    fn held(&self) -> Result<bool> {
+        panic!("Sky has no held")
+    }
 }
 
 #[test]

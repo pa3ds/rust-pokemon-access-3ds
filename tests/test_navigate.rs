@@ -136,6 +136,8 @@ struct FakeField {
     ledges: HashSet<Cell>,
     sea: HashSet<Cell>,
     slopes: HashSet<Cell>,
+    /// Whether an event of the game's holds the player (`held`).
+    holding: Slot<bool>,
     /// Cells of the Acro Bike's bumpy slopes, each hopped up north.
     bumpy: RefCell<HashSet<Cell>>,
     /// Cells of the Acro Bike's rails, each with the way its beam runs, north or east.
@@ -200,6 +202,7 @@ impl FakeField {
             ledges: ledges.iter().copied().collect(),
             sea: sea.iter().copied().collect(),
             slopes: slopes.iter().copied().collect(),
+            holding: Slot::new(false),
             bumpy: RefCell::new(HashSet::new()),
             rails: RefCell::new(IndexMap::new()),
             shore: RefCell::new(HashSet::new()),
@@ -257,6 +260,10 @@ impl FieldSource for FakeField {
             interactables: here.interactables.clone(),
             ..r#where.clone()
         })
+    }
+
+    fn held(&self) -> Result<bool> {
+        Ok(self.holding.get())
     }
 
     fn ground(&self, r#where: &Field) -> Result<Ground> {
@@ -1895,6 +1902,24 @@ fn test_a_step_the_wrong_way_says_the_new_way_from_there() {
     rig.press(PATHFIND);
     step(&mut rig, &[(89, 175)]);
     assert_eq!(said(&rig.backend), ["5 east, 2 north", "6 east, 2 north"]);
+}
+
+/// A script walking the player off the way had a new way said at every cell, "5 north. 6
+/// north. 7 north." out of Seafloor Cavern, and through Hau's scene in Ultra Sun the compass
+/// turning with the camera had it said six times between his lines.
+#[test]
+fn test_a_way_left_while_the_game_holds_the_player_is_found_again_once_it_lets_go() {
+    let mut rig = navigator(Want {
+        blocked: house_front(),
+        ..on(street())
+    });
+    rig.press(PATHFIND);
+    rig.field.holding.set(true);
+    step(&mut rig, &[(89, 175), (88, 175)]);
+    assert_eq!(said(&rig.backend), ["5 east, 2 north"]);
+    rig.field.holding.set(false);
+    step(&mut rig, &[(87, 175)]);
+    assert_eq!(said(&rig.backend), ["5 east, 2 north", "8 east, 2 north"]);
 }
 
 /// North first where the path went east first heard the whole way again at every step
