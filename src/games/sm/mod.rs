@@ -135,6 +135,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
         (105, 110),
         (106, 111),
         (107, 112),
+        (113, 118),
     ],
     sign_text: 23,
     trainers: "a/1/0/6",

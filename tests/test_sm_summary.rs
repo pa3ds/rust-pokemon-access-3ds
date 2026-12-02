@@ -32,6 +32,7 @@ fn test_a_species_types_and_a_form_s_own() {
             entry(9, 9, 1, 0),
             entry(16, 0, 1, 0),
         ],
+        ..Default::default()
     };
     assert_eq!(types.of(1, 0).unwrap(), [11, 2]);
     assert_eq!(types.of(2, 0).unwrap(), [0]);
@@ -79,7 +80,10 @@ fn test_the_summary_reads_the_pokemon_its_frame_keeps_in_each_version() {
         let reader = SummaryTypes::with(
             memory.clone(),
             Rc::new(ClassNames::new(memory.clone(), CODE)),
-            Some(Types { entries }),
+            Some(Types {
+                entries,
+                ..Default::default()
+            }),
             IndexMap::from([(11, "Grass".to_string()), (2, "Flying".to_string())]),
             layout.status_pokemon,
         );

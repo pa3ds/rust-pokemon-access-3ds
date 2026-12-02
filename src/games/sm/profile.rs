@@ -15,13 +15,13 @@
 //! way on foot through the walls out of the ROM (`walls`).
 
 use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use indexmap::IndexMap;
 
 use crate::app::most_common;
-use crate::core::binary::f32;
+use crate::core::binary::u32;
 use crate::core::config::{HIDDEN_OFF, Navigation, PARTY_BEEPS, PARTY_OFF, Ui};
 use crate::core::discovery::Found;
 use crate::core::heaps::ReadEach;
@@ -45,7 +45,7 @@ use crate::games::common::layout::Layouts;
 use crate::games::common::lyt as common_lyt;
 use crate::games::common::pictures::pane_words;
 use crate::games::common::scenes::{Scene, Scenes};
-use crate::games::common::screen::{Pictures, ScreenText, ScreenTextReader};
+use crate::games::common::screen::{self, Pictures, ScreenText, ScreenTextReader};
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer};
 use crate::games::common::session::Profile;
 use crate::games::sm::anchors::{NAME_ENTRY, SunAnchors};
@@ -405,6 +405,25 @@ impl SunProfile {
                 .filter(|name| !name.is_empty())
                 .collect(),
         };
+        // Each move's name -> its type's, for the moves page's icons (`summary`). Built before
+        // `types` goes to the summary's reader; Python builds it after.
+        let move_types: HashMap<String, String> = match (&text, &types) {
+            (Some(text), Some(types)) => types
+                .moves
+                .iter()
+                .enumerate()
+                .filter_map(|(number, &kind)| {
+                    let r#move = text
+                        .line(summary::MOVE_NAMES, number as i64)
+                        .filter(|r#move| !r#move.is_empty())?;
+                    let word = text
+                        .line(summary::TYPE_NAMES, kind)
+                        .filter(|word| !word.is_empty())?;
+                    Some((r#move, word))
+                })
+                .collect(),
+            _ => HashMap::new(),
+        };
         let summary_types = Rc::new(summary::SummaryTypes::with(
             panes.clone(),
             names.clone(),
@@ -424,31 +443,51 @@ impl SunProfile {
         let picture: Pictures = {
             let (layouts, text) = (layouts.clone(), text.clone());
             let summary_types = summary_types.clone();
+            // Python's `self.screen.text_of`: the screen reader's own layouts and memory, as the
+            // reader is held while it asks this.
+            let screen_memory = panes.clone();
             Rc::new(move |pane| {
                 let name = layouts.name(pane)?;
                 if rstrip_nul(&name) == summary::ICON {
-                    // Two icons of one name, the first type on the left.
-                    let mut same: Vec<(f64, i64)> = Vec::new();
-                    if let Some(r#where) = layouts.placement(pane)? {
-                        for other in layouts.tree(r#where.root).into_keys() {
-                            if layouts.name(other)? == name {
-                                same.push((f32(&layouts.pane(other)?, layouts.shape.x)?, other));
+                    // The Pokémon's two icons and each move row's share a name, each told by the
+                    // pane it hangs from: `PartsType_01` its second type, a `PartsSkillPlt_` row
+                    // its move's.
+                    let mut climbed = vec![pane];
+                    for _ in 0..summary::ICON_DEPTH {
+                        let at = u32(&layouts.pane(climbed[climbed.len() - 1])?, common_lyt::PARENT)?;
+                        climbed.push(at);
+                        let held = if at != 0 {
+                            layouts.pane_name(at)?
+                        } else {
+                            String::new()
+                        };
+                        let tail: String = held
+                            .chars()
+                            .skip(held.chars().count().saturating_sub(2))
+                            .collect();
+                        if held.starts_with(summary::OWN_ICON)
+                            && !tail.is_empty()
+                            && tail.chars().all(|c| c.is_ascii_digit())
+                        {
+                            let index: usize = tail.parse().unwrap_or_default();
+                            return summary_types.word(index);
+                        }
+                        if held.starts_with(summary::MOVE_ROW) && climbed.len() > 3 {
+                            let row = match layouts.placement(pane)? {
+                                None => Vec::new(),
+                                Some(r#where) => layouts.children(r#where.root, climbed[2]),
+                            };
+                            for r#box in row {
+                                if layouts.pane_name(r#box)? == summary::ROW_NAME {
+                                    let words =
+                                        screen::text_of(&layouts, screen_memory.as_ref(), r#box)?;
+                                    return Ok(move_types.get(&words).cloned());
+                                }
                             }
+                            return Ok(None);
                         }
                     }
-                    // `sorted` of (x, pane): as Python compares tuples.
-                    let same =
-                        py::sorted_by_lt(
-                            same,
-                            |a, b| {
-                                if a.0 != b.0 { a.0 < b.0 } else { a.1 < b.1 }
-                            },
-                        );
-                    let index = same.iter().position(|&(_x, other)| other == pane);
-                    return match index {
-                        None => Ok(None),
-                        Some(index) => summary_types.word(index),
-                    };
+                    return Ok(None);
                 }
                 // The summary draws its stats' names as pictures, ParamName_00 to _05, in the
                 // order of the game's own names for them (spike 318).

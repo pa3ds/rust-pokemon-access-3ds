@@ -81,6 +81,7 @@ pub fn start(
                         shop::ITEM_NAMES,
                         STAT_NAMES.0,
                         summary::TYPE_NAMES,
+                        summary::MOVE_NAMES,
                     ],
                 )
             },

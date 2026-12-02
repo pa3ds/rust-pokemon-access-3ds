@@ -14,6 +14,14 @@
 //! two types at +0x06 and +0x07, a form past the first at the index +0x1c names, +0x20 the forms
 //! counted: Rowlet's 11 and 2, Grass and Flying. Their names are system text file 107, Normal at 0.
 //!
+//! The moves page draws each move's type as an icon of the same name, under its row's `Parts_Type`,
+//! `PartsSkillPlt_00` to `_03`, beside the move's name in the row's `TextBox_00`; the Pokémon's own
+//! two hang from `PartsType_00` and `_01`. Named alike by the Pokémon's types, Rowlet's Tackle was
+//! said Grass and its Leafage Flying (us_party). A row's icon is named by the move its row names, as
+//! moved rows keep it: the move's number by its name (system text file 113), its type the first byte
+//! of its entry in the ROM's move data (`a/0/1/1`, one "WD" pack of 0x28 bytes a move), Tackle
+//! Normal, Leafage Grass, Peck Flying, in Sun and Ultra Sun.
+//!
 //! Bound by:
 //! - ADR-0035: every read is to the byte.
 
@@ -40,14 +48,29 @@ pub const FORMS: i64 = 0x20;
 /// System text file 107, the types' names, Normal at 0 (Sun's numbering).
 pub const TYPE_NAMES: i64 = 107;
 pub const TYPE_COUNT: i64 = 18;
-/// The Pokémon's type icons' name, both of them; the move panel's is IconType_00.
+/// The type icons' name, the Pokémon's two and each move row's; the move panel's is IconType_00.
 pub const ICON: &[u8] = b"Icon_SkillType";
+/// The Pokémon's type icons' parents, `_00` the first type and `_01` the second.
+pub const OWN_ICON: &str = "PartsType_";
+/// The moves page's rows, the first move's `_00`.
+pub const MOVE_ROW: &str = "PartsSkillPlt_";
+/// The move's name, beside its type icon's `Parts_Type` in the row's `Null_Passive`.
+pub const ROW_NAME: &str = "TextBox_00";
+/// Panes climbed from a type icon to its row: Parts_Type, Null_Passive, Main, the row.
+pub const ICON_DEPTH: i64 = 5;
+/// System text file 113, the moves' names by number (Sun's numbering).
+pub const MOVE_NAMES: i64 = 113;
+pub const MOVE_DATA: &str = "a/0/1/1";
 pub const SPECIES_MAX: i64 = 809;
 
-/// Each species' and form's two types, by the ROM's personal data.
-#[derive(Debug, Clone, PartialEq)]
+/// Each species' and form's two types, by the ROM's personal data, and each move's.
+///
+/// `Types(entries)` is `Types { entries, ..Default::default() }`.
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Types {
     pub entries: Vec<Vec<u8>>,
+    /// Each move's type, by its number.
+    pub moves: Vec<i64>,
 }
 
 /// `entry[at]`, an IndexError past its end.
@@ -60,9 +83,24 @@ fn byte(entry: &[u8], at: i64) -> Result<i64> {
 
 impl Types {
     pub fn load(rom: &Rom) -> Result<Types> {
-        Ok(Types {
-            entries: garc_files(&rom.read(PERSONAL)?)?,
-        })
+        let files = garc_files(&rom.read(MOVE_DATA)?)?;
+        let Some(pack) = files.first() else {
+            return Err(Error::index("list index out of range"));
+        };
+        let count = if pack.get(..2) == Some(b"WD".as_slice()) {
+            u16(pack, 2)?
+        } else {
+            0
+        };
+        let offsets: Vec<i64> = (0..count)
+            .map(|i| u32(pack, 4 + 4 * i))
+            .collect::<Result<_>>()?;
+        let entries = garc_files(&rom.read(PERSONAL)?)?;
+        let moves = offsets
+            .iter()
+            .map(|&at| byte(pack, at))
+            .collect::<Result<_>>()?;
+        Ok(Types { entries, moves })
     }
 
     /// The species' types, one where both are the same; none for a species not there. Python's

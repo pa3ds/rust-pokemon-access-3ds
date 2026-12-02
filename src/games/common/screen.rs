@@ -934,33 +934,44 @@ impl ScreenTextReader {
     /// a placeholder of full-width digits left as the layout file has it, are "": the AreaNav's
     /// tabs were named with them (movie17).
     pub fn text_of(&self, r#box: i64) -> Result<String> {
-        let head = self.layouts.textbox(r#box)?;
-        if u32(&head, self.layouts.shape.tag_processor)? != 0 {
-            self.text(&head)
-        } else {
-            Ok(String::new())
-        }
+        text_of(&self.layouts, self.memory.as_ref(), r#box)
     }
 
     /// The TextBox's words, control codes dropped and whitespace collapsed.
     fn text(&self, head: &[u8]) -> Result<String> {
-        let shape = self.layouts.shape;
-        let (capacity, length) = (u16(head, shape.capacity)?, u16(head, shape.length)?);
-        if !(0 < length && length <= capacity.min(MAX_TEXT)) {
-            return Ok(String::new());
-        }
-        let spoken = (|| {
-            let raw = self.memory.read(u32(head, shape.text)?, length * 2)?;
-            pages(&raw)
-        })();
-        let spoken = match spoken {
-            Ok(spoken) => spoken,
-            Err(error) if error.is(Kind::ValueError) => return Ok(String::new()),
-            Err(error) => return Err(error),
-        };
-        let pages: Vec<&str> = spoken.iter().map(|page| page.text.as_str()).collect();
-        Ok(py::split(&pages.join(" ")).join(" "))
+        text(&self.layouts, self.memory.as_ref(), head)
     }
+}
+
+/// `ScreenTextReader.text_of` over the reader's own `layouts` and `memory`: a reader of pictures
+/// asks it from inside the screen reader's poll, which holds the reader.
+pub fn text_of(layouts: &Layouts, memory: &dyn Memory, r#box: i64) -> Result<String> {
+    let head = layouts.textbox(r#box)?;
+    if u32(&head, layouts.shape.tag_processor)? != 0 {
+        text(layouts, memory, &head)
+    } else {
+        Ok(String::new())
+    }
+}
+
+/// `ScreenTextReader._text`.
+fn text(layouts: &Layouts, memory: &dyn Memory, head: &[u8]) -> Result<String> {
+    let shape = layouts.shape;
+    let (capacity, length) = (u16(head, shape.capacity)?, u16(head, shape.length)?);
+    if !(0 < length && length <= capacity.min(MAX_TEXT)) {
+        return Ok(String::new());
+    }
+    let spoken = (|| {
+        let raw = memory.read(u32(head, shape.text)?, length * 2)?;
+        pages(&raw)
+    })();
+    let spoken = match spoken {
+        Ok(spoken) => spoken,
+        Err(error) if error.is(Kind::ValueError) => return Ok(String::new()),
+        Err(error) => return Err(error),
+    };
+    let pages: Vec<&str> = spoken.iter().map(|page| page.text.as_str()).collect();
+    Ok(py::split(&pages.join(" ")).join(" "))
 }
 
 /// Have the piece's words moved more than a glyph since they were `seen`? A difficulty button
