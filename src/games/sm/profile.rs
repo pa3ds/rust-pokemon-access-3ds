@@ -7,11 +7,11 @@
 //! ORAS's dialogue reader, given Sun's classes and TextBox fields (`msgwin`), and says each page
 //! with the name on its plate when the speaker changes (`talk`). Menus and screens are read by
 //! ORAS's layout, screen text and cursor readers over Sun's panes (`lyt`), found through the layout
-//! works a sweep finds and read only inside the blocks the last walk found; the language choice,
-//! whose buttons are pictures, by its own reader, in the words of the player's ROM (`langselect`,
-//! `text`). A battle's HP box is said a side at a time from the gauges behind it, the enemy's as a
-//! percentage (`battle`). The field is read from its actors and move models
-//! and the ROM's event data (`field`, `zones`), and pa3ds's keys walk it as in ORAS, P finding the
+//! works a sweep finds and read only where Sun keeps its objects (`heaps.InMemory`); the language
+//! choice, whose buttons are pictures, by its own reader, in the words of the player's ROM
+//! (`langselect`, `text`). A battle's HP box is said a side at a time from the gauges behind it,
+//! the enemy's as a percentage (`battle`). The field is read from its actors and move models and
+//! the ROM's event data (`field`, `zones`), and pa3ds's keys walk it as in ORAS, P finding the
 //! way on foot through the walls out of the ROM (`walls`).
 
 use std::cell::{Cell, OnceCell, RefCell};
@@ -51,7 +51,7 @@ use crate::games::sm::battle::{self, SunBattleReader, SunOpponentsParty};
 use crate::games::sm::r#box::{self, BoxReader};
 use crate::games::sm::field::{self, SunFieldReader, Walls};
 use crate::games::sm::gametext::SunGameText;
-use crate::games::sm::heaps::{Blocks, InBlocks};
+use crate::games::sm::heaps::InMemory;
 use crate::games::sm::langselect::{self, LangSelectReader};
 use crate::games::sm::shop::{self, ShopReader};
 use crate::games::sm::talk::{self, Speakers};
@@ -192,7 +192,6 @@ pub struct Options {
     pub named: Option<Rc<Names>>,
     /// None is `DEFAULT_BINDINGS`.
     pub keys: Option<Bindings>,
-    pub blocks: Option<Blocks>,
     pub walls: Option<Rc<dyn Walls>>,
     /// Python's `phases`: the cache whose `phase` each poll opens. None is `nullcontext`, no phase.
     pub phases: Option<Rc<dyn Cache>>,
@@ -360,7 +359,6 @@ impl SunProfile {
             zones,
             named,
             keys,
-            blocks,
             walls,
             phases,
             read_each,
@@ -372,12 +370,9 @@ impl SunProfile {
             tones,
             types,
         } = options;
-        // The layout readers follow pointers down each layout's tree to its words, and read only
-        // inside the blocks the last walk found, as the field's do (ADR-0035).
-        let panes: Rc<dyn Memory> = match &blocks {
-            None => memory.clone(),
-            Some(blocks) => Rc::new(InBlocks::new(memory.clone(), blocks.clone())),
-        };
+        // The layout readers follow pointers down each layout's tree to its words, a pointer out
+        // of Sun's memory read as zeros.
+        let panes: Rc<dyn Memory> = Rc::new(InMemory::new(memory.clone()));
         let layouts = Rc::new(Layouts::new(panes.clone(), names.clone(), lyt::SHAPE));
         let dialogue = DialogueReader::with_shapes(
             memory.clone(),
@@ -528,8 +523,7 @@ impl SunProfile {
         // The PC Box's slots are icons with no words; the Box's objects say where the cursor is
         // and who is there (`box`).
         let r#box = BoxReader::new(panes.clone(), names.clone());
-        // The HP box is the battle reader's to say, from the gauges behind its panels, and a
-        // gauge's pointers are followed only inside the blocks the last walk found (spike 124).
+        // The HP box is the battle reader's to say, from the gauges behind its panels (spike 124).
         let battle = SunBattleReader::new(panes.clone(), names.clone(), layouts.clone());
         // How many Pokémon a trainer has, from the balls of its tray, said or beeped as the
         // player chose, as in gen 6.
@@ -541,7 +535,7 @@ impl SunProfile {
             ))
         });
         let party_beeped = ui.trainer_party == PARTY_BEEPS;
-        let running = RunningApp::with(memory.clone(), names.clone(), blocks.clone());
+        let running = RunningApp::new(memory.clone(), names.clone());
         // The field: the player's zone and cell and what is around them (spike 113), walked by
         // ORAS's navigator, and P's way found through the walls out of the ROM (spike 114).
         // Without them, P says where the thing is and that no way is known.
@@ -551,7 +545,6 @@ impl SunProfile {
             memory.clone(),
             names.clone(),
             zones.clone(),
-            blocks,
             walls,
             read_each,
             layout.unwrap_or(SUN_LAYOUT),

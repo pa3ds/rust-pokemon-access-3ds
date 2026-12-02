@@ -1,7 +1,7 @@
 //! RpcMemory tests, through the fake emulator.
 
 use std::cell::Cell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use indexmap::IndexMap;
@@ -176,7 +176,7 @@ fn test_a_read_past_the_address_space_reads_as_zeros_without_being_sent() {
 #[test]
 fn test_an_exact_phase_fetches_the_reads_it_made_last_time_and_no_byte_more() {
     let emu = FakeEmulator::new(HashMap::from([(0x08001000, counting())]));
-    let cache = ExactCache::new(connect(&emu), None);
+    let cache = ExactCache::new(connect(&emu));
     phase(&cache, "heaps", || {
         assert_eq!(cache.read(0x08001010, 4)?, [0x10, 0x11, 0x12, 0x13]);
         Ok(())
@@ -196,33 +196,6 @@ fn test_an_exact_phase_fetches_the_reads_it_made_last_time_and_no_byte_more() {
     assert_eq!(cache.read(0x08001010, 4).unwrap(), [0xAA; 4]);
 }
 
-/// A read of last poll's may since lie in a block that may not be read (ADR-0035).
-#[test]
-fn test_an_exact_phase_fetches_ahead_only_the_reads_still_within_bounds() {
-    let emu = FakeEmulator::new(filled(&[(0x08001000, 0x11), (0x08002000, 0x22)]));
-    let allowed = HashSet::from([0x08001010]);
-    let cache = ExactCache::new(
-        connect(&emu),
-        Some(Rc::new(move |at, _size| allowed.contains(&at))),
-    );
-    phase(&cache, "screen", || {
-        cache.read(0x08001010, 4)?;
-        cache.read(0x08002010, 4)?;
-        Ok(())
-    })
-    .unwrap();
-    let before = emu.reads();
-    phase(&cache, "screen", || {
-        assert_eq!(emu.reads(), before + 1);
-        assert_eq!(cache.read(0x08001010, 4)?, [0x11; 4]);
-        assert_eq!(emu.reads(), before + 1);
-        assert_eq!(cache.read(0x08002010, 4)?, [0x22; 4]);
-        assert_eq!(emu.reads(), before + 2);
-        Ok(())
-    })
-    .unwrap();
-}
-
 #[test]
 fn test_reads_in_a_burst_come_back_by_address_from_either_cache() {
     let emu = FakeEmulator::new(filled(&[(0x08001000, 0x11), (0x08002000, 0x22)]));
@@ -236,11 +209,7 @@ fn test_reads_in_a_burst_come_back_by_address_from_either_cache() {
         expected
     );
     assert_eq!(
-        as_map(
-            ExactCache::new(rpc.clone(), None)
-                .read_each(&reads)
-                .unwrap()
-        ),
+        as_map(ExactCache::new(rpc.clone()).read_each(&reads).unwrap()),
         expected
     );
 }
@@ -253,7 +222,7 @@ fn test_a_null_pointer_reads_as_zeros_and_is_never_fetched_ahead() {
     let rpc = connect(&emu);
     let caches: [Box<dyn Cache>; 2] = [
         Box::new(PageCache::new(rpc.clone())),
-        Box::new(ExactCache::new(rpc.clone(), None)),
+        Box::new(ExactCache::new(rpc.clone())),
     ];
     for cache in &caches {
         for _ in 0..2 {

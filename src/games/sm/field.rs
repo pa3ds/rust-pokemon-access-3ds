@@ -1,8 +1,9 @@
 //! Sun's field: where the player is, and what is on the map worth walking to (spike 113).
 //!
-//! Sun has no zone file in the memory pa3ds may read, no pool of models at a fixed stride and no
+//! Sun has no zone file in the memory pa3ds reads, no pool of models at a fixed stride and no
 //! chunks of cells: the field is objects, each a small allocation (ADR-0035), and the ROM's event
-//! data (`zones`). Everything here is read to the byte, and only inside a block the last sweep read.
+//! data (`zones`). Everything here is read to the byte, and only where Sun keeps its objects
+//! (`heaps.readable`).
 //!
 //! ```text
 //! Field::MoveModel::FieldMoveModelManager  (heap 3)
@@ -15,7 +16,8 @@
 //!            before
 //! Field::Fieldmap::State  (heap 32)
 //!     +0x14 -> the field, which has no class of its own, in a block of 0x1a0 of heap 0x21,
-//!              whose own blocks a walk passes over (`heaps.UNREAD`):
+//!              whose own blocks a walk passes over (`heaps.UNREAD`); the GameManager's +0x2c
+//!              too (spike A):
 //!         +0x78 -> the area loaded, which has none either: +0x00 u32 its number in the ROM's
 //!                  event data, 21 for the player's house (+0x04 in the Ultra games, 29)
 //!         +0x7c u16 the zone the player is in: 0x1d in the living room, 0x1a in the bedroom;
@@ -52,8 +54,7 @@
 //! measured. Walls are the ROM's meshes (`walls`).
 //!
 //! Bound by:
-//! - ADR-0035: a pointer is followed only into a small block the last walk found, and no further
-//!   than its end.
+//! - ADR-0035: every read is to the byte; a pointer out of Sun's memory is not followed.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -76,7 +77,7 @@ use crate::games::common::field::things::{
     FURNITURE_SOURCE, Field, Interactable, TRIGGER_SOURCE, WARP_SOURCE, place_source,
 };
 use crate::games::sm::camera::{self, turned, turned_box, unturned};
-use crate::games::sm::heaps::{self, Blocks};
+use crate::games::sm::heaps;
 use crate::games::sm::walls::STEP as WALK_UP;
 use crate::games::sm::walls::{AreaWalls, Block, SunWalls};
 use crate::games::sm::zones::{self as sm_zones, Record, SunZones};
@@ -268,17 +269,6 @@ type Key = (String, String, i64, Option<i64>);
 /// A model's head and where it stands, (x, z).
 type Standing = (Vec<u8>, (f64, f64));
 
-/// Where the blocks that may be read are, and the collection they were taken from.
-#[derive(Default)]
-struct Bounds {
-    /// The collection `blocks` was last taken from, to tell it is not the one `walked` gives now
-    /// (`blocks() is not source`).
-    source: Option<Rc<Vec<(i64, i64)>>>,
-    /// The small blocks the last sweep read, sorted: nothing is read outside one.
-    blocks: Vec<(i64, i64)>,
-    starts: Vec<i64>,
-}
-
 /// What the sweeps found.
 #[derive(Default)]
 struct Tracked {
@@ -305,11 +295,9 @@ pub struct SunFieldReader {
     names: Rc<ClassNames>,
     zones: Option<Rc<SunZones>>,
     walls: Option<Rc<dyn Walls>>,
-    walked: Option<Blocks>,
     /// Python looks for `read_each` on the memory it is given and uses it where it has one, as
     /// `ExactCache` does and `RpcMemory` does not; here it is given on its own.
     read_each: Option<ReadEach>,
-    bounds: RefCell<Bounds>,
     tracked: RefCell<Tracked>,
     kept: RefCell<Kept>,
     /// Where the props in no collision group stand, as `shapes` last read them.
@@ -329,8 +317,8 @@ pub struct SunFieldReader {
     visit: Cell<Option<(i64, i64)>>,
     /// The area the player was last polled in, whose walls have been asked for.
     area: Cell<Option<i64>>,
-    /// Whether the last listing left out a model whose drawable node could not be read yet,
-    /// its block not yet swept (`_drawn`).
+    /// Whether the last listing left out a model whose drawable node was not set yet
+    /// (`_drawn`).
     unsure: Cell<bool>,
     hidden: bool,
     /// What the shipped table calls a thing by the shared script it runs (`_thing`).
@@ -343,19 +331,13 @@ pub struct SunFieldReader {
 }
 
 impl SunFieldReader {
-    /// `SunFieldReader(memory, names)`: no `zones`, `blocks`, `walls` or `read_each`, and Sun's
-    /// layout.
+    /// `SunFieldReader(memory, names)`: no `zones`, `walls` or `read_each`, and Sun's layout.
     pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>) -> Self {
-        SunFieldReader::with(memory, names, None, None, None, None, SUN_LAYOUT)
+        SunFieldReader::with(memory, names, None, None, None, SUN_LAYOUT)
     }
 
     /// `memory` should read exactly what it is asked for (`heaps`); `zones` is the ROM's,
-    /// without which exits lead nowhere named and things are a cell wide. `blocks` says every
-    /// small block that may be read, (start, end): the heaps' last walk's and those allocated
-    /// since (`heaps.SmallBlocks`); without it, only the blocks a
-    /// sweep read may be read, and a sweep between whole sweeps, as there was then, read only
-    /// those near what was found before: the field and the area loaded were not among them, and
-    /// the keys said "no map" standing in the bedroom (sun_3.ctm, 2026-09-26).
+    /// without which exits lead nowhere named and things are a cell wide.
     ///
     /// `read_each` is `memory`'s own where it has one (see the field). Hidden items off
     /// (`with_hidden` says otherwise).
@@ -363,14 +345,11 @@ impl SunFieldReader {
         memory: Rc<dyn Memory>,
         names: Rc<ClassNames>,
         zones: Option<Rc<SunZones>>,
-        blocks: Option<Blocks>,
         walls: Option<Rc<dyn Walls>>,
         read_each: Option<ReadEach>,
         layout: VersionLayout,
     ) -> Self {
-        SunFieldReader::with_hidden(
-            memory, names, zones, blocks, walls, read_each, layout, HIDDEN_OFF,
-        )
+        SunFieldReader::with_hidden(memory, names, zones, walls, read_each, layout, HIDDEN_OFF)
     }
 
     /// `with`, and `hidden_items` the setting `[pa3ds.extras] hidden_items`.
@@ -379,7 +358,6 @@ impl SunFieldReader {
         memory: Rc<dyn Memory>,
         names: Rc<ClassNames>,
         zones: Option<Rc<SunZones>>,
-        blocks: Option<Blocks>,
         walls: Option<Rc<dyn Walls>>,
         read_each: Option<ReadEach>,
         layout: VersionLayout,
@@ -389,7 +367,6 @@ impl SunFieldReader {
             memory,
             names,
             zones,
-            blocks,
             walls,
             read_each,
             layout,
@@ -405,7 +382,6 @@ impl SunFieldReader {
         memory: Rc<dyn Memory>,
         names: Rc<ClassNames>,
         zones: Option<Rc<SunZones>>,
-        blocks: Option<Blocks>,
         walls: Option<Rc<dyn Walls>>,
         read_each: Option<ReadEach>,
         layout: VersionLayout,
@@ -428,9 +404,7 @@ impl SunFieldReader {
             names,
             zones,
             walls,
-            walked: blocks,
             read_each,
-            bounds: RefCell::new(Bounds::default()),
             tracked: RefCell::new(Tracked::default()),
             kept: RefCell::new(Kept::default()),
             loose: RefCell::new(Vec::new()),
@@ -444,29 +418,10 @@ impl SunFieldReader {
         }
     }
 
-    /// Take in what a sweep found, and the blocks that may be read. A sweep of the blocks just
-    /// allocated says what is new and nothing of what is gone, so what it found is added to what
-    /// is known; every object is checked for its class before it is read.
+    /// Take in what a sweep found. A sweep of the blocks just allocated says what is new and
+    /// nothing of what is gone, so what it found is added to what is known; every object is
+    /// checked for its class before it is read.
     pub fn track(&self, found: &Found) {
-        {
-            let mut bounds = self.bounds.borrow_mut();
-            if let Some(walked) = &self.walked {
-                let source = walked();
-                let mut blocks = source.to_vec();
-                blocks.sort();
-                bounds.source = Some(source);
-                bounds.blocks = blocks;
-            } else if !found.partial {
-                let mut blocks: Vec<(i64, i64)> = found
-                    .pages
-                    .iter()
-                    .map(|(&start, data)| (start, start + data.len() as i64))
-                    .collect();
-                blocks.sort();
-                bounds.blocks = blocks;
-            }
-            bounds.starts = bounds.blocks.iter().map(|&(start, _end)| start).collect();
-        }
         let mut tracked = self.tracked.borrow_mut();
         let Tracked {
             managers,
@@ -974,29 +929,11 @@ impl SunFieldReader {
         Ok(None)
     }
 
-    /// The field's head, read inside the block its own header says it is in.
-    ///
-    /// The field is in heap 0x21, whose own blocks a walk no longer reads, so its block is not
-    /// among the walk's. Its pointer is a live state's, and its block's header is 0x30 before
-    /// it: read to the byte, a 'UD' header of a small block that holds the head is the block
-    /// the walk would have found (sun_4.ctm, 2026-09-26).
+    /// The field's head. It is in heap 0x21, whose own blocks a walk does not read; until
+    /// 2026-11-29 it was read only where its block's header, 0x30 before it, said 'UD' and a
+    /// small block that held the head (sun_4.ctm, 2026-09-26).
     fn field(&self, at: i64) -> Result<Option<Vec<u8>>> {
-        if let Some(head) = self.read(at, FIELD_HEAD)? {
-            return Ok(Some(head));
-        }
-        let header = at - OBJECT - heaps::BLOCK_HEADER;
-        if at == 0 || header < 0 {
-            return Ok(None);
-        }
-        let data = self.memory.read(header, heaps::BLOCK_HEADER)?;
-        let size = u32(&data, heaps::BLOCK_SIZE)?;
-        // `size > SMALL or size < OBJECT + FIELD_HEAD`, as a range for clippy.
-        if u16(&data, 0)? != heaps::USED_BLOCK
-            || !(OBJECT + FIELD_HEAD..=heaps::SMALL).contains(&size)
-        {
-            return Ok(None);
-        }
-        Ok(Some(self.memory.read(at, FIELD_HEAD)?))
+        self.read(at, FIELD_HEAD)
     }
 
     fn player(&self) -> Result<Option<i64>> {
@@ -1055,12 +992,11 @@ impl SunFieldReader {
     }
 
     /// Every model drawn on the field but the player's: its address, head and place. A model
-    /// whose drawable node cannot be read yet is left out, and the field is `unsure`: arriving,
-    /// every node of the area just loaded is in blocks not yet swept, and counted as drawn, the
-    /// starters on Iki Town's stage, Hau in the lab before he comes in and Rowlet, Cosmog and the
-    /// other starters back from the Pokédex were listed as people (sun_getting_starter,
-    /// sun_kukui_research_lab). Over the Sun tapes every such node could be read within 0.6 to
-    /// 3 s, by the next listing or the one after.
+    /// whose drawable node is not set yet is left out, and the field is `unsure`. Read only in
+    /// the blocks the last walk found, as until 2026-11-29, every node of an area just loaded was
+    /// in blocks not yet swept, and counted as drawn, the starters on Iki Town's stage, Hau in
+    /// the lab before he comes in and Rowlet, Cosmog and the other starters back from the
+    /// Pokédex were listed as people (sun_getting_starter, sun_kukui_research_lab).
     fn drawn(&self, player: i64) -> Result<Vec<(i64, Vec<u8>, (f64, f64))>> {
         self.unsure.set(false);
         let managers = self.tracked.borrow().managers.clone();
@@ -1119,8 +1055,7 @@ impl SunFieldReader {
         Ok(out)
     }
 
-    /// Whether a move model's drawable node is set visible, or None where it cannot be read,
-    /// its blocks unswept.
+    /// Whether a move model's drawable node is set visible, or None where it is not set yet.
     fn visible(&self, head: &[u8]) -> Result<Option<bool>> {
         let holder = self.read(u32(head, MODEL_DRAWN)?, HOLDER_SIZE)?;
         let node = match holder {
@@ -1296,9 +1231,9 @@ impl SunFieldReader {
         Ok(out)
     }
 
-    /// The class `address` was built as, read only if its vtable is inside a block read.
+    /// The class `address` was built as, read only where Sun keeps its objects.
     fn class(&self, address: i64) -> Result<Option<String>> {
-        if self.inside(address, 4) {
+        if heaps::readable(address, 4) {
             self.names.of_object(address)
         } else {
             Ok(None)
@@ -1313,7 +1248,7 @@ impl SunFieldReader {
         if let Some(read_each) = &self.read_each {
             let reads: Vec<(i64, i64)> = starts
                 .iter()
-                .filter(|&&start| self.inside(start, size))
+                .filter(|&&start| heaps::readable(start, size))
                 .map(|&start| (start, size))
                 .collect();
             read_each(&reads)?;
@@ -1321,36 +1256,14 @@ impl SunFieldReader {
         Ok(())
     }
 
-    /// These bytes, or None where they are not all inside one block the last sweep read.
+    /// These bytes, or None where they are not all where Sun keeps its objects: a pointer not
+    /// set yet, or one out of memory since freed.
     fn read(&self, address: i64, size: i64) -> Result<Option<Vec<u8>>> {
-        if self.inside(address, size) {
+        if heaps::readable(address, size) {
             Ok(Some(self.memory.read(address, size)?))
         } else {
             Ok(None)
         }
-    }
-
-    fn inside(&self, address: i64, size: i64) -> bool {
-        // The heaps' watch takes a block out of bounds the look a larger one is taken over it,
-        // with no sweep to follow (`heaps.SmallBlocks`).
-        let mut bounds = self.bounds.borrow_mut();
-        if let Some(walked) = &self.walked {
-            let current = walked();
-            let changed = match &bounds.source {
-                Some(source) => !Rc::ptr_eq(&current, source),
-                None => true,
-            };
-            if changed {
-                let source = walked();
-                let mut blocks = source.to_vec();
-                blocks.sort();
-                bounds.starts = blocks.iter().map(|&(start, _end)| start).collect();
-                bounds.blocks = blocks;
-                bounds.source = Some(source);
-            }
-        }
-        let at = bounds.starts.partition_point(|&start| start <= address) as i64 - 1;
-        at >= 0 && address + size <= bounds.blocks[at as usize].1
     }
 }
 

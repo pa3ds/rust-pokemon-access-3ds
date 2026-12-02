@@ -29,14 +29,18 @@
 //! **Walked whole only now and then; watched in between** (ADR-0034, as ORAS's are). gfl2's heads are
 //! ORAS's, and a heap object's +0x08 counts its blocks in use (spike 123), so between walks the heaps
 //! under the walk's roots are watched for the blocks they have just allocated (`pa3ds.core.heaps`): a
-//! block larger than `SMALL` known by its header alone and never read, heap 0x21's own blocks left
-//! unwalked, and only a new small block swept (`to_sweep`). What may be read is every small block
-//! the last walk found and every one allocated since, less any a newer block has been taken over
-//! (`SmallBlocks`): a small block freed and its memory taken again, as part of a large block that may
-//! be the GPU's, is out of bounds the look it is taken.
+//! block larger than `SMALL` known by its header alone and never swept, heap 0x21's own blocks left
+//! unwalked, and only a new small block swept (`to_sweep`). The watch keeps the small blocks the last
+//! walk found and those allocated since (`SmallBlocks`), so that one freed and taken again as it was
+//! is handed over as new.
+//!
+//! On Azahar 2127.0 and later a read beside the GPU's buffers no longer takes the emulator down
+//! (spike 323), and the readers read wherever a pointer leads in Sun's memory (`readable`); before
+//! 2026-11-29 they read only inside the small blocks the last walk found, and anything else as zeros.
 //!
 //! Bound by:
-//! - ADR-0035: in Sun only small allocations are read, a block of 4 KB or less, and to the byte.
+//! - ADR-0035: in Sun only small allocations are swept, a block of 4 KB or less, and every read is to
+//!   the byte.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -76,6 +80,9 @@ pub const SMALL: i64 = 0x1000;
 /// Where the heap objects under the walk's roots are, which the watch keeps to: 0x3000010c to
 /// 0x34296650 on Route 1 (spike 123).
 pub const SPAN: (i64, i64) = (0x30000000, 0x34400000);
+/// Where Sun keeps its objects: the application heap, where the heap table is, and the linear
+/// memory, where nearly everything is (spike 111). A pointer anywhere else is not followed.
+pub const MEMORY: [(i64, i64); 2] = [(HEAP_SPAN.0, 0x10000000), (0x30000000, 0x38000000)];
 /// A heap object's count of its blocks in use, as ORAS's is: it matched a walk of the list in all
 /// 169 heaps under the walk's roots on Route 1 (spike 123).
 pub const COUNT: i64 = 0x08;
@@ -107,14 +114,6 @@ pub const DIALOGUE_HEAPS: [i64; 2] = [0x05, 0x0B];
 /// and four of every five round trips of a walk (sun_4.ctm, 2026-09-26); over 58 captures of spike
 /// 112's menus, language choice, keyboard and bedroom, no class pa3ds reads was in one.
 pub const UNREAD: [i64; 1] = [0x21];
-
-/// `blocks: Callable[[], Collection[tuple[int, int]]]`: the small blocks that may be read now,
-/// (start, end) each.
-///
-/// The collection is shared, so that a reader asking whether it is the one it took last time
-/// (`blocks() is not source`) is `!Rc::ptr_eq`: `SmallBlocks::spans` hands out the same one until a
-/// walk or an allocation changes it.
-pub type Blocks = Rc<dyn Fn() -> Rc<Vec<(i64, i64)>>>;
 
 /// One walk of the heaps: where each small used block is, and what it held as it was walked.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -488,11 +487,12 @@ pub fn to_sweep(block: Block) -> Option<(i64, i64)> {
     }
 }
 
-/// The small blocks that may be read: every one the last walk found, and every one allocated
-/// since, less those a newer block has been taken over (spike 123).
+/// The small blocks the heaps' watch keeps to: every one the last walk found, and every one
+/// allocated since, less those a newer block has been taken over (spike 123). A block it lets go
+/// of is forgotten by the watch, so one taken again as it was is handed over as new.
 ///
-/// Shared: the session's reads, its watch and the readers' bounds all ask it, so the mutable
-/// parts are in `RefCell` and every method takes `&self`.
+/// Shared: the session's sweeps and its watch both ask it, so the mutable parts are in `RefCell`
+/// and every method takes `&self`.
 pub struct SmallBlocks {
     state: RefCell<SmallState>,
 }
@@ -581,16 +581,7 @@ impl SmallBlocks {
         self.state.borrow().spans.get(&span.0) == Some(&span.1)
     }
 
-    /// Whether `size` bytes at `address` lie inside one block that may be read.
-    pub fn may_read(&self, address: i64, size: i64) -> bool {
-        let spans = self.spans();
-        let at = spans.partition_point(|&span| span <= (address, 0xFFFFFFFF)) as i64 - 1;
-        at >= 0 && address + size <= spans[at as usize].1
-    }
-
     /// Every block that may be read, (start, end), sorted.
-    ///
-    /// The same collection comes back until a walk or an allocation changes it (`Blocks`).
     pub fn spans(&self) -> Rc<Vec<(i64, i64)>> {
         let mut state = self.state.borrow_mut();
         if state.sorted.is_none() {
@@ -602,60 +593,33 @@ impl SmallBlocks {
     }
 }
 
-/// Memory that reads only inside the small blocks the last walk found, and reads the rest as
-/// zeros (ADR-0035).
+/// Whether `size` bytes at `address` lie where Sun keeps its objects (`MEMORY`).
+pub fn readable(address: i64, size: i64) -> bool {
+    MEMORY
+        .iter()
+        .any(|&(low, high)| low <= address && address + size <= high)
+}
+
+/// Memory that reads only where Sun keeps its objects, and reads anything else as zeros.
 ///
 /// Sun's layout readers follow pointers from a layout's work down its tree of panes to their
-/// words, and a pointer out of memory since freed can lead anywhere, the GPU's buffers included.
-/// Zeros are what the readers already pass over: a pane with no class is not a pane, and a
-/// TextBox whose words have no length says nothing. Over sun_3.ctm the reads it refused were the
-/// works of layouts since freed, which `Layouts` checks again at every sweep and poll (spike 112).
-pub struct InBlocks {
+/// words, and a pointer out of memory since freed can lead anywhere. Zeros are what the readers
+/// already pass over: a pane with no class is not a pane, and a TextBox whose words have no
+/// length says nothing. Until 2026-11-29 it read only inside the small blocks the last walk
+/// found (ADR-0035), and the X menu's `G2DUtil`, in a block no walk had found, read as zeros.
+pub struct InMemory {
     memory: Rc<dyn Memory>,
-    blocks: Blocks,
-    state: RefCell<InState>,
 }
 
-#[derive(Default)]
-struct InState {
-    source: Option<Rc<Vec<(i64, i64)>>>,
-    spans: Vec<(i64, i64)>,
-    starts: Vec<i64>,
-}
-
-impl InBlocks {
-    pub fn new(memory: Rc<dyn Memory>, blocks: Blocks) -> Self {
-        InBlocks {
-            memory,
-            blocks,
-            state: RefCell::new(InState::default()),
-        }
+impl InMemory {
+    pub fn new(memory: Rc<dyn Memory>) -> Self {
+        InMemory { memory }
     }
 }
 
-impl Memory for InBlocks {
+impl Memory for InMemory {
     fn read(&self, address: i64, size: i64) -> Result<Vec<u8>> {
-        // The heaps' watch takes a block out of bounds the look a larger one is taken over it,
-        // with no sweep to follow (`SmallBlocks`): its spans are taken in whenever they change.
-        let inside = {
-            let mut state = self.state.borrow_mut();
-            let current = (self.blocks)();
-            let changed = match &state.source {
-                Some(source) => !Rc::ptr_eq(&current, source),
-                None => true,
-            };
-            if changed {
-                let source = (self.blocks)();
-                let mut spans: Vec<(i64, i64)> = source.to_vec();
-                spans.sort();
-                state.starts = spans.iter().map(|&(start, _end)| start).collect();
-                state.spans = spans;
-                state.source = Some(source);
-            }
-            let at = state.starts.partition_point(|&start| start <= address) as i64 - 1;
-            at >= 0 && address + size <= state.spans[at as usize].1
-        };
-        if inside {
+        if readable(address, size) {
             return self.memory.read(address, size);
         }
         if size < 0 {

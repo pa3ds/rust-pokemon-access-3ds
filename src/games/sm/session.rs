@@ -1,6 +1,6 @@
-//! Sun and Moon put together for the runtime: its readers, read to the byte and only in the small
-//! allocations (ADR-0035), its heaps walked for a whole sweep and watched between walks (spike 123),
-//! and its own words out of the player's ROM.
+//! Sun and Moon put together for the runtime: its readers, read to the byte (ADR-0035), its heaps
+//! walked for a whole sweep and watched between walks, sweeping only the small allocations (spike
+//! 123), and its own words out of the player's ROM.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -20,7 +20,6 @@ use crate::core::words::{self, Words};
 use crate::games::common::scenes;
 use crate::games::common::session::{Profile, Session, Setup};
 use crate::games::sm::gametext::SunGameText;
-use crate::games::sm::heaps::Blocks;
 use crate::games::sm::profile::{Options, REQUIRED, STAT_NAMES, SunProfile, heap_classes};
 use crate::games::sm::text::SunText;
 use crate::games::sm::walls::SunWalls;
@@ -32,9 +31,8 @@ use crate::py::{PySet, Result};
 pub const CRS: &str = "static.crs";
 
 /// Sun, read to the byte, never a page around what is asked for: in Sun the byte after an
-/// object may be the GPU's, and reading that took the emulator down (`games.sm.heaps`). A poll's
-/// reads are fetched together at the next poll of its kind, kept to the small blocks that may be
-/// read now.
+/// object may be the GPU's, and reading that took Azahars before 2127.0 down (`games.sm.heaps`).
+/// A poll's reads are fetched together at the next poll of its kind.
 pub fn start(
     game: &SunMoon,
     rpc: Rc<dyn Rpc>,
@@ -66,13 +64,7 @@ pub fn start(
         game.layout,
     );
     let live = Rc::new(heaps::SmallBlocks::new());
-    let exact = Rc::new(ExactCache::new(
-        rpc.clone(),
-        Some({
-            let live = live.clone();
-            Rc::new(move |address, size| live.may_read(address, size))
-        }),
-    ));
+    let exact = Rc::new(ExactCache::new(rpc.clone()));
     // The whole span code can be in, not what the executable was at the start: an app's classes
     // are in a module it loads later, as the language choice's are (0x006b2700).
     let names = Rc::new(ClassNames::new(exact.clone(), CODE_SPAN));
@@ -145,7 +137,7 @@ pub fn start(
     // Watched as ORAS's are, the look after an allocation, keeping to the heaps under the walk's
     // and to their small blocks, read to the byte: its 170 heads, a read each, in one pipelined
     // burst (spike 123). Made ahead of `walk`, which forgets in it; nothing is read in making it.
-    let watched = Rc::new(ExactCache::new(rpc.clone(), None));
+    let watched = Rc::new(ExactCache::new(rpc.clone()));
     let watch = Rc::new(RefCell::new(Heaps::with(
         watched.clone() as Rc<dyn Memory>,
         heaps::HEAD,
@@ -170,10 +162,6 @@ pub fn start(
         })
     };
 
-    let blocks: Blocks = {
-        let live = live.clone();
-        Rc::new(move || live.spans())
-    };
     let line: scenes::Lines = {
         let game_text = game_text.clone();
         Rc::new(
@@ -222,7 +210,6 @@ pub fn start(
             zones,
             named: Some(named),
             keys: Some(setup.keys.clone()),
-            blocks: Some(blocks),
             walls: walls.map(|walls| walls as Rc<dyn field::Walls>),
             phases: Some(exact.clone() as Rc<dyn Cache>),
             read_each: Some({
@@ -242,8 +229,7 @@ pub fn start(
     let small_block = {
         let live = live.clone();
         move |block: Block| {
-            // A block owed another sweep may have been taken over since by one that may not be
-            // read.
+            // A block owed another sweep may have been taken over since by a larger one, not swept.
             let span = heaps::to_sweep(block);
             span.filter(|&span| live.holds(span))
         }

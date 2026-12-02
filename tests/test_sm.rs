@@ -23,7 +23,7 @@ use crate::games::common::msgwin as common_msgwin;
 use crate::games::common::screen::ScreenText;
 use crate::games::common::screen_order::{in_rows, join};
 use crate::games::common::session::Profile;
-use crate::games::sm::heaps::{self, Blocks, Heaps};
+use crate::games::sm::heaps::{self, Heaps};
 use crate::games::sm::langselect::{self, LangSelectReader, Shown};
 use crate::games::sm::profile::{
     SunProfile, chart_stats, counted_rows, cursors_off, labelled_rows, stat_rows, words_apart,
@@ -1087,7 +1087,7 @@ fn test_another_app_is_said_to_start_when_the_manager_points_somewhere_new() {
 }
 
 /// The manager points at a record in heap 6, whose +0x0c is the process, whose vtable names it;
-/// a pointer into no small block names nothing rather than read past a block (ADR-0035).
+/// a pointer out of Sun's memory names nothing.
 #[test]
 fn test_the_app_started_is_named_through_the_record_the_manager_points_at() {
     let memory = FakeMemory::new();
@@ -1099,37 +1099,20 @@ fn test_the_app_started_is_named_through_the_record_the_manager_points_at() {
     memory.u32(process, &[proc_class]);
     memory.u32(record, &[2]);
     memory.u32(record + apps::RECORD_PROCESS, &[process]);
-    let all: Blocks = Rc::new(|| {
-        Rc::new(vec![
-            (0x30010000, 0x30010040),
-            (0x3417E6F4, 0x3417E760),
-            (0x3417E770, 0x3417E7A0),
-        ])
-    });
-    let mut running = apps::RunningApp::with(memory.clone(), names(&memory), Some(all));
+    let mut running = apps::RunningApp::new(memory.clone(), names(&memory));
     running.track([manager]).unwrap();
     memory.u32(manager + apps::RUNNING, &[record]);
     assert_eq!(
         running.poll().unwrap(),
         Some((record, Some("N5Field9FieldProcE".to_string())))
     );
-    // Started before the watch has handed its blocks over: named the poll they can be read.
-    let blocks: Rc<RefCell<Rc<Vec<Span>>>> =
-        Rc::new(RefCell::new(Rc::new(vec![(0x30010000, 0x30010040)])));
-    let held: Blocks = {
-        let blocks = blocks.clone();
-        Rc::new(move || blocks.borrow().clone())
-    };
-    let mut late = apps::RunningApp::with(memory.clone(), names(&memory), Some(held));
+    // The record set before its process: named the poll the process is.
+    memory.u32(record + apps::RECORD_PROCESS, &[0]);
+    let mut late = apps::RunningApp::new(memory.clone(), names(&memory));
     late.track([manager]).unwrap();
-    memory.u32(manager + apps::RUNNING, &[record]);
     assert_eq!(late.poll().unwrap(), Some((record, None)));
     assert_eq!(late.late_name().unwrap(), None);
-    *blocks.borrow_mut() = Rc::new(vec![
-        (0x30010000, 0x30010040),
-        (0x3417E6F4, 0x3417E760),
-        (0x3417E770, 0x3417E7A0),
-    ]);
+    memory.u32(record + apps::RECORD_PROCESS, &[process]);
     assert_eq!(
         late.late_name().unwrap(),
         Some("N5Field9FieldProcE".to_string())
@@ -1150,23 +1133,12 @@ fn test_a_demo_says_which_it_plays_once_it_is_named() {
     let (process, record) = (0x3417E714, 0x3417E790);
     memory.u32(process, &[classes.add(apps::DEMO)]);
     memory.u32(process + apps::DEMO_NUMBER, &[6]);
-    memory.u32(record + apps::RECORD_PROCESS, &[process]);
-    let blocks: Rc<RefCell<Rc<Vec<Span>>>> =
-        Rc::new(RefCell::new(Rc::new(vec![(0x30010000, 0x30010040)])));
-    let held: Blocks = {
-        let blocks = blocks.clone();
-        Rc::new(move || blocks.borrow().clone())
-    };
-    let mut running = apps::RunningApp::with(memory.clone(), names(&memory), Some(held));
+    let mut running = apps::RunningApp::new(memory.clone(), names(&memory));
     running.track([manager]).unwrap();
     memory.u32(manager + apps::RUNNING, &[record]);
     assert_eq!(running.poll().unwrap(), Some((record, None)));
     assert_eq!(running.demo().unwrap(), None);
-    *blocks.borrow_mut() = Rc::new(vec![
-        (0x30010000, 0x30010040),
-        (0x3417E6F4, 0x3417E760),
-        (0x3417E770, 0x3417E7A0),
-    ]);
+    memory.u32(record + apps::RECORD_PROCESS, &[process]);
     assert_eq!(running.late_name().unwrap(), Some(apps::DEMO.to_string()));
     assert_eq!(running.demo().unwrap(), Some(6));
     memory.u32(manager + apps::RUNNING, &[0x33000000]);

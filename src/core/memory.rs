@@ -333,24 +333,17 @@ impl Cache for PageCache {
     }
 }
 
-/// Which reads [`ExactCache`] may fetch ahead.
-pub type Within = Rc<dyn Fn(i64, i64) -> bool>;
-
 /// `PageCache` for a game where no byte may be read past what is asked: Sun, whose large blocks
 /// may be the GPU's (ADR-0035).
 ///
 /// A phase begins by fetching, in one pipelined batch, exactly the reads the same phase made last
 /// time, and answers a read at the same address from them; anything else is read alone, to the
 /// byte. Looking at Sun's 170 heaps, a read each, took 12.5 ms sent one after another (spike 123).
-/// Reads outside any phase are never cached.
-///
-/// With `within`, only a read it allows is fetched ahead: a screen poll's reads are inside the
-/// small blocks that may be read now, and one of last poll's may since have been taken over by a
-/// block that may not be, the GPU's (ADR-0035). Such a read is read alone, if a reader still
-/// asks for it, through whatever bounds that reader keeps.
+/// Reads outside any phase are never cached. Until 2026-11-29 only a read inside the small blocks
+/// that might be read then was fetched ahead, the GPU's large ones taking an Azahar before 2127.0
+/// down (ADR-0035).
 pub struct ExactCache {
     rpc: Rc<dyn Rpc>,
-    within: Option<Within>,
     exact: RpcMemory,
     state: RefCell<ExactState>,
 }
@@ -365,11 +358,10 @@ struct ExactState {
 }
 
 impl ExactCache {
-    pub fn new(rpc: Rc<dyn Rpc>, within: Option<Within>) -> Self {
+    pub fn new(rpc: Rc<dyn Rpc>) -> Self {
         ExactCache {
             exact: RpcMemory::new(rpc.clone()),
             rpc,
-            within,
             state: RefCell::new(ExactState::default()),
         }
     }
@@ -398,16 +390,13 @@ impl Memory for ExactCache {
 
 impl Cache for ExactCache {
     fn begin(&self, name: &str) -> Result<()> {
-        let mut reads = self
+        let reads = self
             .state
             .borrow()
             .used
             .get(name)
             .cloned()
             .unwrap_or_default();
-        if let Some(within) = &self.within {
-            reads.retain(|&(at, size)| within(at, size));
-        }
         let wanted: Vec<(i64, i64)> = reads.iter().copied().collect();
         let replies = if wanted.is_empty() {
             IndexMap::new()
