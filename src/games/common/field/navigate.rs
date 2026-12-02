@@ -1227,13 +1227,14 @@ fn named(called: Option<&str>) -> String {
 /// both heights are known and further apart than a thing is walked up to from (`Ground.open`):
 /// an item ball on a path under a cliff, said "1 north" alone, left a player on the cliff top
 /// against it and unable to pick it up. A thing's own height, and where a
-/// teleporter puts the player (`Interactable.landing`).
+/// teleporter puts the player (`Interactable.landing`). In Sun's units too: Kukui's loft is 248
+/// above the lab's floor, its things listed with the floor's and nothing said of it.
 fn rise(r#where: &Field, height: Option<f64>) -> Result<Option<String>> {
     let (Some(here), Some(height)) = (r#where.height, height) else {
         return Ok(None);
     };
     let rise = py::round(height - here)?;
-    if rise.abs() as f64 <= 2.0 * CLIMB {
+    if rise.abs() as f64 <= 2.0 * r#where.climb.unwrap_or(CLIMB) {
         return Ok(None);
     }
     Ok(Some(own(

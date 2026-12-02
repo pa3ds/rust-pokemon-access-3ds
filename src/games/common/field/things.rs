@@ -512,8 +512,12 @@ pub struct Field {
     /// where the list is still read but P finds no way.
     pub walkable: bool,
     /// How high the player stands in the world, as `Interactable.height` says a thing does: 18 to
-    /// a cell's width in gen 6. None where it is not read: in Sun.
+    /// a cell's width in gen 6, 50 in Sun.
     pub height: Option<f64>,
+    /// How far up the player steps with no ramp, as `height` counts: Sun's `walls.STEP`, and
+    /// None for gen 6's `chunk.CLIMB`. A thing further above or below than twice that is said to be
+    /// in the list (`navigate._rise`).
+    pub climb: Option<f64>,
 }
 
 impl Default for Field {
@@ -535,6 +539,7 @@ impl Default for Field {
             place: None,
             walkable: true,
             height: None,
+            climb: None,
         }
     }
 }

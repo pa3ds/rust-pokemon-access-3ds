@@ -77,6 +77,7 @@ use crate::games::common::field::things::{
 };
 use crate::games::sm::camera::{self, turned, turned_box, unturned};
 use crate::games::sm::heaps::{self, Blocks};
+use crate::games::sm::walls::STEP as WALK_UP;
 use crate::games::sm::walls::{AreaWalls, Block, SunWalls};
 use crate::games::sm::zones::{self as sm_zones, Record, SunZones};
 use crate::games::sm::{SUN_LAYOUT, VersionLayout};
@@ -171,6 +172,7 @@ pub const FIELD_HEAD: i64 = 0x80;
 /// What gfl2 puts before an object in its block: the field is 0x20 into its block's body.
 pub const OBJECT: i64 = 0x20;
 pub const ACTOR_X: i64 = 0x14;
+pub const ACTOR_Y: i64 = 0x18;
 pub const ACTOR_Z: i64 = 0x1C;
 pub const ACTOR_HEAD: i64 = 0x20;
 /// The collision's group the prop is in, zero while it is in none: the people's bodies and the
@@ -476,7 +478,22 @@ impl SunFieldReader {
             self.area.set(Some(area));
             walls.prefetch(area);
         }
-        Ok(Some(Field::new(zone, turned(cell(x, z)?, self.turn.get()))))
+        let at = turned(cell(x, z)?, self.turn.get());
+        Ok(Some(Field {
+            height: self.height(player)?,
+            climb: Some(WALK_UP as f64),
+            ..Field::new(zone, at)
+        }))
+    }
+
+    /// How high a model stands, its y, or None where it is not a number.
+    fn height(&self, model: i64) -> Result<Option<f64>> {
+        let standing = self.standing(model)?;
+        let height = match &standing {
+            None => None,
+            Some(standing) => Some(f32(&standing.0, self.place + 4)?),
+        };
+        Ok(height.filter(|height| height.is_finite()))
     }
 
     /// Where the player can walk in the area loaded, out of the ROM's meshes (`walls`), with
@@ -495,16 +512,7 @@ impl SunFieldReader {
         let standing = unturned(r#where.cell, turn);
         // The player's height says which of a cell's floors they are on: a deck over the ground,
         // the top of the hill outside the house or the path below it (spike 120).
-        let model = self.standing(found.2)?;
-        let mut height = match &model {
-            None => None,
-            Some(model) => Some(f32(&model.0, self.place + 4)?),
-        };
-        if let Some(value) = height
-            && !value.is_finite()
-        {
-            height = None;
-        }
+        let height = self.height(found.2)?;
         let chunks = walls.chunks(None, 0, Some(standing), turn, height)?;
         let ground = Ground::of(
             r#where,
@@ -976,11 +984,13 @@ impl SunFieldReader {
                     && record.zone.is_some()
                     && py::hypot(record.x - x, record.z - z) <= TRAINER_REACH
             });
+            let height = f32(&head, self.place + 4)?;
             let at = turned(cell(x, z)?, self.turn.get());
             out.push(Interactable {
                 code,
                 source: model,
                 move_model: true,
+                height: height.is_finite().then_some(height),
                 record: record.and_then(|record| record.zone.map(|zone| (zone, record.number))),
                 talked_from: self.talked_from(x, z, &shapes)?,
                 ..Interactable::new("people", "person", at)
@@ -1041,9 +1051,11 @@ impl SunFieldReader {
 
     /// The things, exits and item balls the field has built actors for, where their records
     /// put them in the world and as wide as the ROM's shapes say. Two things at one place are
-    /// one thing: Iki Town has five of its things twice over, one for each of two scripts.
+    /// one thing: Iki Town has five of its things twice over, one for each of two scripts. One
+    /// over another is two: the stairs' foot and top in Kukui's lab stand on one place, 248
+    /// apart, and upstairs the foot's "stairs up" was the one listed.
     fn placed(&self, area: i64, zone: i64) -> Result<Vec<Interactable>> {
-        let mut said: HashSet<(String, (i64, i64))> = HashSet::new();
+        let mut said: HashSet<(String, (i64, i64), i64)> = HashSet::new();
         self.kept.borrow_mut().taken = HashSet::new();
         let starts: Vec<i64> = self.tracked.borrow().actors.keys().copied().collect();
         self.fetch(&starts, ACTOR_HEAD)?;
@@ -1072,8 +1084,14 @@ impl SunFieldReader {
                 continue;
             }
             let taken = name == ITEM && u32(&head, ARMED)? != 1;
-            let (x, z) = (f32(&head, ACTOR_X)?, f32(&head, ACTOR_Z)?);
-            if !(x.is_finite() && z.is_finite()) || said.contains(&(name.clone(), cell(x, z)?)) {
+            let (x, y, z) = (
+                f32(&head, ACTOR_X)?,
+                f32(&head, ACTOR_Y)?,
+                f32(&head, ACTOR_Z)?,
+            );
+            if !(x.is_finite() && y.is_finite() && z.is_finite())
+                || said.contains(&(name.clone(), cell(x, z)?, py::round(y)?))
+            {
                 continue;
             }
             let record = match &self.zones {
@@ -1094,12 +1112,12 @@ impl SunFieldReader {
             if self.zones.is_some() && record.is_none() {
                 continue;
             }
-            let Some(item) = made(&name, x, z, record.as_ref(), zone, self.hidden)? else {
+            let Some(item) = made(&name, x, z, record.as_ref(), zone, self.hidden, Some(y))? else {
                 continue;
             };
             // Only what is listed takes its cell: in Heahea City a thing that runs nothing stands
             // on the cell of one that does, and comes first (`zones.NO_CASE`).
-            said.insert((name.clone(), cell(x, z)?));
+            said.insert((name.clone(), cell(x, z)?, py::round(y)?));
             if taken {
                 self.kept.borrow_mut().taken.insert(item.key());
             } else {
@@ -1144,7 +1162,8 @@ impl SunFieldReader {
                     {
                         continue;
                     }
-                    if let Some(item) = made(actor, record.x, record.z, Some(record), zone, false)?
+                    if let Some(item) =
+                        made(actor, record.x, record.z, Some(record), zone, false, None)?
                     {
                         said.insert((actor, at));
                         out.push(item);
@@ -1222,7 +1241,8 @@ fn tuple_less(a: (f64, i64), b: (f64, i64)) -> bool {
 /// What an actor, or a record without one, of the class `name` is, in the world's cells: an
 /// exit, a thing, an item ball or the story's step, as wide as its record's shape, keyed by its
 /// cell. A hidden item only where `hidden` asks for them, None otherwise, and None for a thing
-/// that runs no case or is Zygarde's (`zones.NO_CASE`, `zones.ZYGARDE`).
+/// that runs no case or is Zygarde's (`zones.NO_CASE`, `zones.ZYGARDE`). `height` is the
+/// actor's y, and None for a record alone.
 fn made(
     name: &str,
     x: f64,
@@ -1230,6 +1250,7 @@ fn made(
     record: Option<&Record>,
     zone: i64,
     hidden: bool,
+    height: Option<f64>,
 ) -> Result<Option<Interactable>> {
     let at = cell(x, z)?;
     let (first, size) = reach(at, record)?;
@@ -1249,6 +1270,7 @@ fn made(
             code: record.map_or(0, |record| record.kind),
             source: place_of(WARP_SOURCE, x, z)?,
             home: Some(home),
+            height,
             ..Interactable::new("exits", exit(record), first)
         }));
     }
@@ -1267,6 +1289,7 @@ fn made(
                 code: record.code,
                 source: place_of(ITEM_SOURCE, x, z)?,
                 home: Some(home),
+                height,
                 ..Interactable::new("items", HIDDEN_ITEM, first)
             }));
         }
@@ -1275,6 +1298,7 @@ fn made(
             code: record.map_or(0, |record| record.code),
             source: place_of(ITEM_SOURCE, x, z)?,
             home: Some(home),
+            height,
             ..Interactable::new("items", "item ball", first)
         }));
     }
@@ -1284,6 +1308,7 @@ fn made(
             code: record.map_or(0, |record| record.number),
             source: place_of(TRIGGER_SOURCE, x, z)?,
             home: Some(home),
+            height,
             ..Interactable::new("signs", "scene spot", first)
         }));
     }
@@ -1299,6 +1324,7 @@ fn made(
         code: record.map_or(0, |record| record.script),
         source: place_of(FURNITURE_SOURCE, x, z)?,
         home: Some(home),
+        height,
         ..Interactable::new("signs", thing(record), first)
     }))
 }

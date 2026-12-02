@@ -6417,3 +6417,32 @@ fn test_the_sides_keys_say_no_battle_out_of_one() {
     rig.press(ENEMY_SIDE);
     assert_eq!(said(&rig.backend), ["no battle", "no battle"]);
 }
+
+/// Kukui's loft is 248 above the lab's floor in Sun's units, its things listed with the
+/// floor's and nothing said of it. Sun's player steps up 50 where gen 6's steps up 18, so what
+/// is twice that is said, and a bed a little higher than the floor is not.
+#[test]
+fn test_a_thing_on_another_floor_says_how_far_above_in_the_games_own_steps() {
+    let loft = Interactable {
+        height: Some(253.0),
+        ..Interactable::new("signs", "object", (90, 170))
+    };
+    let bed = Interactable {
+        height: Some(60.0),
+        ..Interactable::new("signs", "object", (92, 176))
+    };
+    for (thing, heard) in [(loft, Some("248 above")), (bed, None)] {
+        let mut rig = navigator(on(Field {
+            interactables: vec![thing],
+            height: Some(5.0),
+            climb: Some(50.0),
+            ..Field::new(0x6, (90, 180))
+        }));
+        rig.press(ITEM_NEXT);
+        let last = said(&rig.backend).last().unwrap().clone();
+        match heard {
+            Some(heard) => assert!(last.contains(heard), "{last}"),
+            None => assert!(!last.contains("above"), "{last}"),
+        }
+    }
+}
