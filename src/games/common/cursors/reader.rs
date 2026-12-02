@@ -102,7 +102,7 @@ impl CursorReader {
             slot,
             named,
         ));
-        let said = Rc::new(Said::default());
+        let said = Rc::new(Said::new(cursor_panes));
         CursorReader {
             menus: MenuCursors::new(panes.clone(), said.clone(), names, blank),
             pictures: PictureCursors::new(panes.clone(), said.clone()),

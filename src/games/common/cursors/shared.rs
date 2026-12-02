@@ -14,7 +14,7 @@ use crate::games::common::layout_file::{LayoutFile, LayoutFiles};
 use crate::games::common::lyt;
 use crate::games::common::pictures::{EMPTY, words_in};
 use crate::games::common::screen::{Pictures, ScreenText};
-use crate::games::common::screen_order::{distinct, in_rows};
+use crate::games::common::screen_order::{by_rows, distinct, in_rows};
 use crate::games::common::slots::Occupant;
 use crate::py::{self, Result};
 
@@ -413,8 +413,12 @@ impl Panes {
 /// What each cursor was over and has said, by the cursor.
 ///
 /// Shared by every kind of cursor, as one object in Python, so its tables are in `RefCell`s.
+/// `Said()` is `Said::default()`: `top_down` False.
 #[derive(Default)]
 pub struct Said {
+    /// Whether an item's rows are read from the top (`report`), as Sun's are, where gen 6's
+    /// keep the order the game built them in.
+    top_down: bool,
     /// Cursor -> the pieces under it at the last poll, for cursors on screen.
     under: RefCell<IndexMap<i64, Vec<ScreenText>>>,
     /// Cursor -> the words last reported and where they were, for cursors on screen.
@@ -425,6 +429,14 @@ pub struct Said {
 }
 
 impl Said {
+    /// `Said(top_down=top_down)`.
+    pub fn new(top_down: bool) -> Self {
+        Said {
+            top_down,
+            ..Said::default()
+        }
+    }
+
     /// Has the cursor said what it is over, or been restarted, since it came on screen?
     /// (Python's `cursor in said`.)
     pub fn contains(&self, cursor: i64) -> bool {
@@ -492,6 +504,14 @@ impl Said {
     /// one of them the same name, so comparing words alone said it once and then nothing however
     /// far the player arrowed, until they landed on a Pokemon and came back.
     /// A cursor that has moved to another item has news even when the item reads the same.
+    ///
+    /// With `top_down`, an item's rows are read from the top, each left to right (`by_rows`),
+    /// where every piece's place is known: Ultra Sun's move button builds its PP's TextBoxes
+    /// before its move's, and the order they were built in said "PP 35/35 Tackle" with Tackle
+    /// above (us_meeting_hau), and Sun's title said "Pokédex: Play time: 1 0:54". Not gen 6's:
+    /// ORAS's and X's party slots stand the level above the name and build the name first, and
+    /// read from the top said "L10 Blaze ♂", the summary's moves "Fighting Close Combat" (all the
+    /// tapes, 2026-11-30).
     pub fn report(
         &self,
         cursor: i64,
@@ -516,6 +536,14 @@ impl Said {
         rows: i64,
         key: bool,
     ) {
+        let inside = if self.top_down
+            && !inside.is_empty()
+            && inside.iter().all(|piece| piece.glyph > 0.0)
+        {
+            by_rows(inside)
+        } else {
+            inside
+        };
         self.under.borrow_mut().insert(cursor, inside.clone());
         if inside.is_empty() {
             return;

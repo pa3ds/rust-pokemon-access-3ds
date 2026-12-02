@@ -20,7 +20,7 @@ use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::core::words::{self, ENGLISH, Words};
 use crate::games::common::cursors::reader::CursorReader;
-use crate::games::common::cursors::shared::{CursorItem, CursorPoll, Slot};
+use crate::games::common::cursors::shared::{CursorItem, CursorPoll, Said, Slot, Where};
 use crate::games::common::layout_file::LayoutFiles;
 use crate::games::common::screen::{Pictures, ScreenText};
 use crate::games::common::screen_order::join;
@@ -4361,4 +4361,23 @@ fn test_words_rewritten_under_a_cursor_at_rest_are_said_once_they_hold() {
     assert_eq!(menu.heard(), said(&[]));
     menu.rest(80.0);
     assert_eq!(menu.heard(), said(&[(&["Red Flower"], false)]));
+}
+
+/// Ultra Sun's move button builds its PP before its move, which is above it: the order built
+/// in said "PP 35/35 Tackle" (us_meeting_hau).
+#[test]
+fn test_an_item_s_rows_are_read_from_the_top_whatever_order_they_were_built_in() {
+    let built = vec![
+        label(11, "PP", 48.0, 62.0),
+        label(12, "35/35", 78.0, 64.0),
+        label(10, "Tackle", 5.0, 82.0),
+    ];
+    let mut items: Vec<CursorItem> = Vec::new();
+    Said::new(true).report(1, built, &mut items, Where::Pane(0), false);
+    let texts: Vec<&str> = items[0]
+        .pieces
+        .iter()
+        .map(|piece| piece.text.as_str())
+        .collect();
+    assert_eq!(texts, ["Tackle", "PP", "35/35"]);
 }
