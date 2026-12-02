@@ -414,7 +414,10 @@ fn run(args: Args, hooks: &Hooks) -> py::Result<()> {
             let minimum = format!("{}.{}", window::MINIMUM.0, window::MINIMUM.1);
             log(&format!("Azahar {build} is older than {minimum}"));
             speech.say(
-                &own("azahar-too-old", &[("build", &build), ("minimum", &minimum)]),
+                &own(
+                    "azahar-too-old",
+                    &[("build", &build), ("minimum", &minimum)],
+                ),
                 Category::Warning,
             );
         })

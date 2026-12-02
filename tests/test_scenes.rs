@@ -985,9 +985,7 @@ fn test_what_kukuis_call_shows_follows_his_line_of_suns_system_text() -> Result<
     let words = nothing_described()?;
     let lines = [(
         ("text", 34, 3),
-        line(&[Part::Text(
-            "Alola is a region made up of several islands.",
-        )]),
+        line(&[Part::Text("Alola is a region made up of several islands.")]),
     )];
     let said: RefCell<Vec<String>> = RefCell::new(Vec::new());
     let lined = |archive: &str, file: i64, number: i64| {

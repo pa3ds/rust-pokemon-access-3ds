@@ -1033,7 +1033,11 @@ fn test_a_thing_that_runs_nothing_or_a_zygarde_cell_is_unlisted_and_hides_none_t
         (0x3037B068, (49.5, 57.5)),
     ] {
         bedroom.memory.u32(actor, &[bedroom.vtables[field::THING]]);
-        floats(&bedroom.memory, actor + field::ACTOR_X, &[x * C, 1.0, z * C]);
+        floats(
+            &bedroom.memory,
+            actor + field::ACTOR_X,
+            &[x * C, 1.0, z * C],
+        );
     }
     let found = with_heap(
         &bedroom,

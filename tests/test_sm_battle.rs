@@ -309,9 +309,12 @@ fn test_the_box_is_the_battle_readers_before_its_gauge_is_found_however_its_word
     let mut battle = Battle::new();
     battle.reader.track([], false).unwrap();
     let root = battle.root;
-    let maximum: String = [char::from_u32(0xFF12).unwrap(), char::from_u32(0xFF19).unwrap()]
-        .into_iter()
-        .collect();
+    let maximum: String = [
+        char::from_u32(0xFF12).unwrap(),
+        char::from_u32(0xFF19).unwrap(),
+    ]
+    .into_iter()
+    .collect();
     let jumbled = vec![
         piece(NAME, "hedwig", MINE, 0.0, 0.0, root),
         piece(LEVEL, "8", MINE, 0.0, 30.0, root),

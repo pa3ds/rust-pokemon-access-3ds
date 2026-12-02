@@ -461,8 +461,7 @@ const SPOKEN_TO: i64 = 0x3000B000;
 fn test_a_page_with_no_plate_names_whoever_was_spoken_to_with_a() {
     let scene = Scene::new();
     scene.message("My Rockruff is the best bodyguard ever!", "");
-    let event_class =
-        FakeClasses::starting(scene.memory.clone(), CODE.0 + 0x8000).add(talk::EVENT);
+    let event_class = FakeClasses::starting(scene.memory.clone(), CODE.0 + 0x8000).add(talk::EVENT);
     scene.memory.u16(
         EVENT - field::OBJECT - heaps::BLOCK_HEADER,
         heaps::USED_BLOCK,

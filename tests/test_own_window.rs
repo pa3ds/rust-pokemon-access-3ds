@@ -4,9 +4,8 @@ use super::test_rename::read_template;
 use crate::core::folders::data_path;
 use crate::ux::window::{
     DOCUMENTS, IDC_AMIE, IDC_CHANGELOG, IDC_DOCUMENTATION, IDC_DOWNLOAD, IDC_EXIT, IDC_INSTALLER,
-    IDC_ISSUES,
-    IDC_KEYS, IDC_KNOWN_ISSUES, IDC_PORTABLE, IDC_SETTINGS, IDC_SETTINGS_GUIDE, IDC_TRANSLATING,
-    IDC_UPDATES, INSTALLER, PORTABLE, WS_EX_APPWINDOW, download, menus, template,
+    IDC_ISSUES, IDC_KEYS, IDC_KNOWN_ISSUES, IDC_PORTABLE, IDC_SETTINGS, IDC_SETTINGS_GUIDE,
+    IDC_TRANSLATING, IDC_UPDATES, INSTALLER, PORTABLE, WS_EX_APPWINDOW, download, menus, template,
 };
 
 /// A window left in sight for OBS takes as little of the screen as a window can:

@@ -1356,13 +1356,12 @@ impl Profile for SunProfile {
             };
         }
         self.dialogue.borrow_mut().track(&windows, adding);
-        self.speakers
-            .track(
-                found.of(&[talk::CLASS]),
-                adding,
-                found.of(&[talk::EVENT]),
-                talk::menu_window(found)?,
-            );
+        self.speakers.track(
+            found.of(&[talk::CLASS]),
+            adding,
+            found.of(&[talk::EVENT]),
+            talk::menu_window(found)?,
+        );
         self.langselect
             .borrow_mut()
             .track(found.of(&[langselect::CLASS]), adding);
