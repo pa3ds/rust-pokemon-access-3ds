@@ -1800,6 +1800,60 @@ fn test_a_beat_waiting_for_a_zone_comes_as_the_field_arrives_there() {
     );
 }
 
+/// Out of Kukui's lab the navigation keys went unanswered for seconds: the navigator held
+/// each while the field was unsure who is drawn, and Sun's profile never pressed one again.
+///
+/// Python stands in for the navigator's `held` and `press`, which Rust cannot: here the key is
+/// held while Meowth's node is unswept, and said at the first `poll_renames` once it is read.
+#[test]
+fn test_a_key_held_for_the_zone_to_settle_is_pressed_again_at_the_next_poll() {
+    let bedroom = Bedroom::new();
+    let blocks: Vec<Span> = SIZES
+        .iter()
+        .filter(|(at, _size)| ![HOLDER, NODE].contains(at))
+        .map(|&(at, size)| (at, at + size))
+        .collect();
+    let blocks = Rc::new(RefCell::new(Rc::new(blocks)));
+    let emu = FakeEmulator::new(served(&bedroom.memory));
+    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let profile = SunProfile::with(
+        memory.clone(),
+        names(&memory),
+        Rc::new(Speech::plain(bedroom.recorder.clone())),
+        silent(),
+        Options {
+            zones: Some(Rc::new(rom())),
+            blocks: Some({
+                let blocks = blocks.clone();
+                Rc::new(move || blocks.borrow().clone()) as Blocks
+            }),
+            ..Options::default()
+        },
+    );
+    profile.track(&bedroom.found).unwrap();
+    profile.poll_field().unwrap();
+    profile.press("l").unwrap();
+    assert!(profile.navigator.borrow().held().is_some());
+    let mut more = blocks.borrow().to_vec();
+    more.extend([
+        (HOLDER, HOLDER + field::HOLDER_SIZE),
+        (NODE, NODE + field::NODE_VISIBLE + 4),
+    ]);
+    *blocks.borrow_mut() = Rc::new(more);
+    profile
+        .track(&Found {
+            pages: IndexMap::new(),
+            heap: IndexMap::new(),
+            partial: true,
+        })
+        .unwrap();
+    profile.poll_field().unwrap();
+    let said = bedroom.recorder.spoken().len();
+    profile.poll_renames().unwrap();
+    assert!(profile.navigator.borrow().held().is_none());
+    assert!(bedroom.recorder.spoken().len() > said);
+}
+
 /// Sun's player walks anywhere, a body a cell and a half across: counted as leaving the way,
 /// every step a cell off it found a new one and said it (sun_6.ctm, 2026-09-26).
 #[test]

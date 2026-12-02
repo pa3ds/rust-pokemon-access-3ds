@@ -1697,9 +1697,17 @@ impl Profile for SunProfile {
         })
     }
 
-    /// Keep any name the player has just given, from a dialog on a thread of its own.
+    /// Keep any name the player has just given, from a dialog on a thread of its own. And
+    /// press again a key that waited for the zone the player arrived in to be set up, as ORAS
+    /// does: out of Kukui's lab the keys went unanswered for seconds, each held while the
+    /// field was unsure who is drawn and never pressed again.
     fn poll_renames(&self) -> Result<()> {
-        self.navigator.borrow_mut().poll_renames()
+        self.navigator.borrow_mut().poll_renames()?;
+        let held = self.navigator.borrow().held();
+        if let Some(action) = held {
+            self.phase("keys", || self.navigator.borrow_mut().press(&action))?;
+        }
+        Ok(())
     }
 
     /// Whether a reader needs something only a sweep finds: the gauge behind an HP box on
