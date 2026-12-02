@@ -31,6 +31,7 @@
 //!   class, handed over as a partial find, and swept for as well.
 //! - ADR-0035: every read is to the byte, and only where Sun keeps its objects.
 
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use indexmap::IndexMap;
@@ -157,10 +158,8 @@ impl SunAnchors {
     /// follow, as a partial find; None where none has changed, or the game has no GameManager
     /// yet.
     pub fn poll(&mut self) -> Result<Option<Found>> {
-        // The executable's own variable, out of the heap and the linear memory.
-        let data = self.memory.read(self.instance, 4)?;
-        let manager = if data.len() == 4 { u32(&data, 0)? } else { 0 };
-        if !readable(manager, 4) {
+        let manager = self.manager()?;
+        if manager == 0 {
             return Ok(None);
         }
         let mut new: IndexMap<i64, String> = IndexMap::new();
@@ -168,7 +167,7 @@ impl SunAnchors {
         // the groups are read one after another, in this order.
         let groups: [(&'static str, Group); 5] = [
             ("views", SunAnchors::views),
-            ("drawn", SunAnchors::drawn),
+            ("drawn", SunAnchors::_drawn),
             ("events", SunAnchors::events),
             ("process", SunAnchors::process),
             ("field", SunAnchors::field),
@@ -233,19 +232,47 @@ impl SunAnchors {
         Ok(out)
     }
 
-    /// The layouts the last frame drew whole: the list not filling now.
-    fn drawn(&self, manager: i64) -> Result<Vec<Led>> {
-        let head = self.words(self.word(manager + self.layout.drawn)?, DRAWN_HEAD)?;
-        if (head.len() as i64) < DRAWN_HEAD || !(head[2] == 0 || head[2] == 1) {
-            return Ok(Vec::new());
+    /// The works of the layouts the last frame drew, or None where the list cannot be read.
+    /// A work's own byte saying it was drawn (`lyt.WORK_DRAWN`) is never cleared: the save
+    /// question's Yes and No list, built as the question began to type and drawn once it had,
+    /// had its cursor said before the question (sun_title_options_save, the screen seen).
+    ///
+    /// A set only tested.
+    pub fn drawn(&self) -> Result<Option<HashSet<i64>>> {
+        let manager = self.manager()?;
+        let lytwks = if manager != 0 {
+            self.lytwks(manager)?
+        } else {
+            None
+        };
+        let Some(lytwks) = lytwks else {
+            return Ok(None);
+        };
+        let mut works = HashSet::new();
+        for lytwk in lytwks {
+            works.insert(self.word(lytwk + LYTWK_WORK)?);
         }
-        let whole = (head[2] ^ 1) as usize;
-        let (count, array) = (head[3 + whole], head[5 + whole]);
+        Ok(Some(works))
+    }
+
+    /// The layouts the last frame drew whole.
+    fn _drawn(&self, manager: i64) -> Result<Vec<Led>> {
         let mut out: Vec<Led> = Vec::new();
-        for lytwk in self.words(array, count.min(MOST_WORKS))? {
+        for lytwk in self.lytwks(manager)?.unwrap_or_default() {
             out.extend(self.drawinfo(lytwk)?);
         }
         Ok(out)
+    }
+
+    /// The `LytWk`s the last frame drew whole: the list not filling now.
+    fn lytwks(&self, manager: i64) -> Result<Option<Vec<i64>>> {
+        let head = self.words(self.word(manager + self.layout.drawn)?, DRAWN_HEAD)?;
+        if (head.len() as i64) < DRAWN_HEAD || !(head[2] == 0 || head[2] == 1) {
+            return Ok(None);
+        }
+        let whole = (head[2] ^ 1) as usize;
+        let (count, array) = (head[3 + whole], head[5 + whole]);
+        Ok(Some(self.words(array, count.min(MOST_WORKS))?))
     }
 
     fn drawinfo(&self, lytwk: i64) -> Result<Option<Led>> {
@@ -363,6 +390,14 @@ impl SunAnchors {
             }
         }
         Ok(out)
+    }
+
+    /// The GameManager, or 0 before the game has built it. Its instance pointer is the
+    /// executable's own variable, out of the heap and the linear memory.
+    fn manager(&self) -> Result<i64> {
+        let data = self.memory.read(self.instance, 4)?;
+        let manager = if data.len() == 4 { u32(&data, 0)? } else { 0 };
+        Ok(if readable(manager, 4) { manager } else { 0 })
     }
 
     fn follow(&self, start: i64, hops: &[i64]) -> Result<i64> {

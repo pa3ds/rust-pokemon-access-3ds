@@ -769,6 +769,21 @@ impl SunProfile {
     }
 
     fn _poll_screen(&self) -> Result<()> {
+        // Only what the last frame drew is on screen: a list built before it is shown, as the save
+        // question's Yes and No are, is not read until it is (`anchors.SunAnchors.drawn`).
+        if let Some(anchors) = &self.anchors {
+            let drawn = anchors.borrow().drawn()?;
+            if let Some(drawn) = drawn {
+                let away: Vec<i64> = self
+                    .layouts
+                    .works()
+                    .keys()
+                    .copied()
+                    .filter(|work| !drawn.contains(work))
+                    .collect();
+                self.layouts.put_away(away);
+            }
+        }
         let revived = self.layouts.revive()?;
         if self.layouts.poll_pools()? || revived {
             let windows = self.layouts.panes(common_lyt::WINDOW_CLASS);
@@ -1544,8 +1559,12 @@ impl Profile for SunProfile {
         true
     }
 
-    /// Poll dialogue. Returns whether a page was said.
+    /// Poll dialogue. Returns whether a page was said. The GameManager's chains are followed
+    /// first, as they are with the app's poll: dialogue is polled between a whole sweep's
+    /// chunks, and a talk window built while a walk went on was handed over after its first
+    /// page, said with no speaker and its plate as screen text, "Hau" (sun_meeting_hau).
     fn poll_dialogue(&self) -> Result<bool> {
+        self.anchor(false)?;
         let said = self.phase("dialogue", || {
             let utils = self.utils.borrow().clone();
             let held = talk::windows(&*self.memory, &self.names, utils, &msgwin::CLASSES)?;

@@ -1,6 +1,6 @@
 //! Sun's objects followed from its GameManager (`sm.anchors`, spike A).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use indexmap::IndexMap;
@@ -165,4 +165,22 @@ fn test_nothing_is_read_through_a_pointer_out_of_sun_s_memory() {
         .unwrap()
         .expect("the rest of the chains");
     assert!(!found.heap.contains_key(&UTIL) && !found.heap.contains_key(&WINDOW));
+}
+
+/// A work's byte saying it was drawn is never cleared, and the save question's Yes and No list
+/// had its cursor said before the question it waited for (sun_title_options_save): the last
+/// frame's list says what is drawn now, the list filling as it is read left alone.
+#[test]
+fn test_only_the_layouts_the_last_frame_drew_are_on_screen() {
+    let (memory, _vtables) = game(SUN_LAYOUT);
+    let anchors = SunAnchors::new(memory.clone(), names(&memory), INSTANCE);
+    assert_eq!(anchors.drawn().unwrap(), Some(HashSet::from([WORK])));
+    memory.u32(DRAWN + 8, &[1]);
+    assert_eq!(anchors.drawn().unwrap(), Some(HashSet::new()));
+    assert_eq!(
+        SunAnchors::new(FakeMemory::new(), names(&memory), INSTANCE)
+            .drawn()
+            .unwrap(),
+        None
+    );
 }
