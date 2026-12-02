@@ -650,6 +650,18 @@ fn test_the_language_list_says_its_title_the_language_under_its_cursor_and_its_h
     );
 }
 
+/// A cursor over the upper screen's `Button_00` was said "button" the poll before (us_opening).
+#[test]
+fn test_the_language_choice_is_this_reader_s_screen_before_it_shows_which_screen_it_is() {
+    let mut choosing = Choosing::new();
+    assert!(choosing.reader.showing(), "handed over, before any poll");
+    assert_eq!(choosing.show(0xFF, 0, 0), None);
+    assert!(choosing.reader.showing());
+    choosing.reader.track([], false);
+    choosing.reader.poll().unwrap();
+    assert!(!choosing.reader.showing());
+}
+
 #[test]
 fn test_ultra_sun_s_language_choice_keeps_its_language_four_bytes_on() {
     let mut choosing = Choosing::laid_out(ULTRA_LAYOUT);

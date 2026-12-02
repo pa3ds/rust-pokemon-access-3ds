@@ -70,6 +70,8 @@ pub struct LangSelectReader {
     /// The draw and the screen said last, so a screen is announced once as it comes up.
     shown: Option<(i64, i64)>,
     index: Option<i64>,
+    /// Whether the last poll found the language choice's draw, its screen set or not.
+    up: bool,
 }
 
 impl LangSelectReader {
@@ -91,24 +93,32 @@ impl LangSelectReader {
             draws: Vec::new(),
             shown: None,
             index: None,
+            up: false,
         }
     }
 
     /// Read these upper screens' draws from now on: in place of those read so far, or,
-    /// `adding` those a sweep of the blocks just allocated found, beside them.
+    /// `adding` those a sweep of the blocks just allocated found, beside them. A draw handed over
+    /// here is up from now, its class checked by whatever found it: the first screen poll can come
+    /// from inside a heap walk, before the menus' poll has read it (us_opening).
     pub fn track(&mut self, draws: impl IntoIterator<Item = i64>, adding: bool) {
+        let given: Vec<i64> = draws.into_iter().collect();
         self.draws = if adding {
             let mut kept = self.draws.clone();
-            kept.extend(draws.into_iter().filter(|d| !self.draws.contains(d)));
+            kept.extend(given.iter().copied().filter(|d| !self.draws.contains(d)));
             kept
         } else {
-            draws.into_iter().collect()
+            given.clone()
         };
+        self.up = self.up || !given.is_empty();
     }
 
-    /// Whether the language choice is up and read here, so its screen is this reader's.
+    /// Whether the language choice is up and read here, so its screen is this reader's: from
+    /// the poll its draw is found, before it has said which screen it shows. Until it said one,
+    /// the screen was the other readers', and a cursor over the upper screen's `Button_00` was
+    /// said "button" first (us_opening).
     pub fn showing(&self) -> bool {
-        self.shown.is_some()
+        self.up
     }
 
     /// The screen that has come up or the item the cursor has moved to, if either has.
@@ -120,6 +130,7 @@ impl LangSelectReader {
                 break;
             }
         }
+        self.up = draw.is_some() && self.text.is_some();
         let (Some(draw), Some(text)) = (draw, self.text.clone()) else {
             self.shown = None;
             self.index = None;
