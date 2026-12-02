@@ -44,7 +44,7 @@ const LAYERS: [(&str, i64); 17] = [
 
 /// Imports against the order the port's alone keeps, each with its reason; the Python's keeps
 /// none.
-const KNOWN: [(&str, &str, &str); 3] = [
+const KNOWN: [(&str, &str, &str); 4] = [
     (
         "pa3ds.core.pathfind",
         "pa3ds.games.common.field.climb",
@@ -62,6 +62,12 @@ const KNOWN: [(&str, &str, &str); 3] = [
         "pa3ds.app",
         "the port's: Python's `Counter.most_common` is the port's `app.most_common`, which the \
          profile's anchors' log counts with as `app`'s sweeps' does",
+    ),
+    (
+        "pa3ds.games.sm.profile",
+        "pa3ds.app",
+        "the port's: Python's `Counter.most_common` is the port's `app.most_common`, which Sun's \
+         profile's anchors' log counts with as gen 6's does",
     ),
 ];
 
