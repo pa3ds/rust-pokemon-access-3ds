@@ -475,8 +475,9 @@ fn test_a_page_with_no_plate_names_whoever_was_spoken_to_with_a() {
         memory,
         names,
         Rc::new(|model| Ok((model == SPOKEN_TO).then(|| "Little boy".to_string()))),
+        None,
     );
-    speakers.track([TALK], false, [EVENT]);
+    speakers.track([TALK], false, [EVENT], None);
     assert_eq!(
         speakers.name_for(WINDOW).unwrap().as_deref(),
         Some("Little boy")
@@ -495,6 +496,56 @@ fn test_a_page_with_no_plate_names_whoever_was_spoken_to_with_a() {
     buffer(&scene.memory, NAME_BUFFER, NAME_TEXT, "Hala");
     assert_eq!(speakers.name_for(WINDOW).unwrap().as_deref(), Some("Hala"));
     buffer(&scene.memory, NAME_BUFFER, NAME_TEXT, "");
+    assert_eq!(speakers.name_for(WINDOW).unwrap(), None);
+}
+
+/// The Rotom Dex speaks in the field menu's own message window, which no talk window points
+/// at: the window its util's +0x34 points at (spike A, sun_kukui_research_lab_2). Found from the
+/// blocks a sweep read, so a page there costs no read.
+#[test]
+fn test_a_line_in_the_field_menus_window_is_rotoms() {
+    let (menu, util): (i64, i64) = (0x31802600, 0x3181A33C);
+    let (mut menu_body, mut util_body) = (vec![0u8; 0xDC], vec![0u8; 0x64]);
+    let (at, window_at) = (
+        (field::OBJECT + talk::MENU_UTIL) as usize,
+        (field::OBJECT + talk::UTIL_WINDOW) as usize,
+    );
+    menu_body[at..at + 4].copy_from_slice(&(util as u32).to_le_bytes());
+    util_body[window_at..window_at + 4].copy_from_slice(&(WINDOW as u32).to_le_bytes());
+    let pages: IndexMap<i64, Vec<u8>> = IndexMap::from([
+        (menu - field::OBJECT, menu_body),
+        (util - field::OBJECT, util_body),
+    ]);
+    let found = Found {
+        pages: pages.clone(),
+        heap: IndexMap::from([
+            (menu, talk::MENU_CLASS.to_string()),
+            (util, talk::UTIL_CLASS.to_string()),
+        ]),
+        partial: false,
+    };
+    assert_eq!(talk::menu_window(&found).unwrap(), Some(WINDOW));
+    let unread = Found {
+        pages,
+        heap: IndexMap::from([(menu, talk::MENU_CLASS.to_string())]),
+        partial: false,
+    };
+    assert_eq!(talk::menu_window(&unread).unwrap(), None);
+    let memory = FakeMemory::new();
+    let memory: Rc<dyn Memory> = memory;
+    let speakers = Speakers::with(
+        memory.clone(),
+        Rc::new(ClassNames::new(memory, CODE)),
+        Rc::new(|_model| Ok(None)),
+        Some("Rotom".to_string()),
+    );
+    speakers.track([], false, [], talk::menu_window(&found).unwrap());
+    assert_eq!(speakers.name_for(WINDOW).unwrap().as_deref(), Some("Rotom"));
+    assert_eq!(speakers.name_for(WINDOW + 0x100).unwrap(), None);
+    // A sweep of new blocks that finds no menu keeps it; a whole sweep with none forgets it.
+    speakers.track([], true, [], None);
+    assert_eq!(speakers.name_for(WINDOW).unwrap().as_deref(), Some("Rotom"));
+    speakers.track([], false, [], None);
     assert_eq!(speakers.name_for(WINDOW).unwrap(), None);
 }
 

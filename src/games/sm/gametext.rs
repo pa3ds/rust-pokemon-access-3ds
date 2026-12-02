@@ -171,9 +171,20 @@ pub struct SunGameText {
     pub text: Option<StoryText>,
     /// The system text, read a file as it is asked for: Kukui's call is file 34.
     pub system: Option<StoryText>,
+    /// The species' names by national number (`SPECIES`).
+    pub species: Vec<String>,
 }
 
 impl SunGameText {
+    /// What the game calls a species, by its national number, or None for none.
+    pub fn species_name(&self, number: i64) -> Option<String> {
+        if 0 < number && number < self.species.len() as i64 {
+            Some(self.species[number as usize].clone()).filter(|name| !name.is_empty())
+        } else {
+            None
+        }
+    }
+
     /// A line by its file and number, as the ROM has it, of the story text (`story`) or of
     /// the system text (`text`): what a scene follows (`games.common.scenes`), on the field or
     /// in Kukui's call.
@@ -284,6 +295,7 @@ impl SunGameText {
             door_signs,
             text: Some(text.text),
             system: Some(Story::new(texts, zones).text),
+            species,
         })
     }
 }

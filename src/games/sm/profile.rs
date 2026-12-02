@@ -60,9 +60,10 @@ use crate::games::sm::zones::SunZones;
 use crate::games::sm::{SUN_LAYOUT, VersionLayout, lyt, msgwin, summary};
 use crate::py::{self, Log, Result};
 
-/// Message windows, the talk windows and utils that name their speakers and the script event that
-/// names whoever was spoken to with A, the language choice, and layout works through the DrawInfo
-/// each embeds, as in ORAS: every TextBox and cursor on screen is under a layout's tree. The field's:
+/// Message windows, the talk windows and utils that name their speakers, the script event that
+/// names whoever was spoken to with A and the field menu Rotom speaks in, the language choice, and
+/// layout works through the DrawInfo each embeds, as in ORAS: every TextBox and cursor on screen is
+/// under a layout's tree. The field's:
 /// the move models' manager, the states that lead to the field, and the actors of its things and
 /// doors (`field`). The process manager, which says when another app starts (`apps`). And the
 /// battle's HP gauges, whose class its module brings when the battle starts (`battle`).
@@ -74,6 +75,7 @@ pub fn heap_classes() -> Vec<&'static str> {
         talk::CLASS,
         talk::UTIL_CLASS,
         talk::EVENT,
+        talk::MENU_CLASS,
         langselect::CLASS,
         shop::CLASS,
     ]);
@@ -480,11 +482,18 @@ impl SunProfile {
         let zone: Rc<Cell<Option<i64>>> = Rc::default();
         // The navigator's, built below: Python's `_spoken_to` asks `self.navigator`.
         let naming: Rc<OnceCell<Rc<navigate::Naming>>> = Rc::default();
-        let speakers = Rc::new(Speakers::with(memory.clone(), names.clone(), {
-            let (people, spoke, zone, naming) =
-                (people.clone(), spoke.clone(), zone.clone(), naming.clone());
-            Rc::new(move |model| spoken_to(&people, &zone, &spoke, naming.get(), model))
-        }));
+        let speakers = Rc::new(Speakers::with(
+            memory.clone(),
+            names.clone(),
+            {
+                let (people, spoke, zone, naming) =
+                    (people.clone(), spoke.clone(), zone.clone(), naming.clone());
+                Rc::new(move |model| spoken_to(&people, &zone, &spoke, naming.get(), model))
+            },
+            game_text
+                .as_ref()
+                .and_then(|game_text| game_text.species_name(talk::ROTOM)),
+        ));
         let announcements = Rc::new(RefCell::new(Announcements::with(
             speech.clone(),
             log.clone(),
@@ -1348,7 +1357,12 @@ impl Profile for SunProfile {
         }
         self.dialogue.borrow_mut().track(&windows, adding);
         self.speakers
-            .track(found.of(&[talk::CLASS]), adding, found.of(&[talk::EVENT]));
+            .track(
+                found.of(&[talk::CLASS]),
+                adding,
+                found.of(&[talk::EVENT]),
+                talk::menu_window(found)?,
+            );
         self.langselect
             .borrow_mut()
             .track(found.of(&[langselect::CLASS]), adding);
