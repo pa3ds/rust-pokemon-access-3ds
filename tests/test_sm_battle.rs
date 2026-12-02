@@ -301,6 +301,33 @@ fn test_the_box_is_the_battle_readers_in_a_battle_before_its_gauge_is_found() {
     assert!(pieces.iter().all(|p| battle.reader.owns(p)));
 }
 
+/// Lass Madison's battle on Route 1: "hedwig/29, 829" was said as screen text as it opened,
+/// the player's box out of its rows, three seconds before a sweep found the gauges
+/// (sun_hidden_item_and_trainer_battle's recording). A panel of anything else is not taken.
+#[test]
+fn test_the_box_is_the_battle_readers_before_its_gauge_is_found_however_its_words_stand() {
+    let mut battle = Battle::new();
+    battle.reader.track([], false).unwrap();
+    let root = battle.root;
+    let maximum: String = [char::from_u32(0xFF12).unwrap(), char::from_u32(0xFF19).unwrap()]
+        .into_iter()
+        .collect();
+    let jumbled = vec![
+        piece(NAME, "hedwig", MINE, 0.0, 0.0, root),
+        piece(LEVEL, "8", MINE, 0.0, 30.0, root),
+        piece(CURRENT, "29", MINE, 0.0, 31.0, root),
+        piece(SLASH, "/", MINE, 0.0, 20.0, root),
+        piece(MAXIMUM, &maximum, MINE, 0.0, 25.0, root),
+    ];
+    let other = piece(20, "Wingull's Keen Eye", BOX + 0x3000, 50.0, 0.0, root);
+    battle.fake.layouts.refresh();
+    let mut on_screen = jumbled.clone();
+    on_screen.push(other.clone());
+    battle.reader.poll_battling(&on_screen, true).unwrap();
+    assert!(jumbled.iter().all(|p| battle.reader.owns(p)));
+    assert!(!battle.reader.owns(&other));
+}
+
 #[test]
 fn test_a_sweep_is_asked_for_while_the_players_panel_has_no_gauge() {
     let mut battle = Battle::new();

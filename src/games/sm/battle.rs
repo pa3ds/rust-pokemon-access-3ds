@@ -151,10 +151,14 @@ impl SunBattleReader {
 
     /// Is this piece in a panel a gauge shows? Then it is this reader's to say, whole and once
     /// it holds still, not screen text's: "Rowlet 5 22 22" and then "21 22", "20 22" as the
-    /// count went, the maximum in fullwidth digits (sun_9.ctm). So is one laid out as an HP box
-    /// in a battle before a sweep has found its gauge: a list cursor stood over Rockruff's box
-    /// as Kukui's catching tutorial opened, and "Rockruff7" was said before "Oh! A wild
+    /// count went, the maximum in fullwidth digits (sun_9.ctm). So is one holding what an HP box
+    /// holds in a battle before a sweep has found its gauge: a list cursor stood over Rockruff's
+    /// box as Kukui's catching tutorial opened, and "Rockruff7" was said before "Oh! A wild
     /// Pikipek appeared!", the gauges found two seconds later (sun_kukui_catching_tutorial).
+    /// Its words need not stand in the box's rows: "hedwig/29, 829", the first 29 in fullwidth
+    /// digits, was said as Lass Madison's battle opened, the box's words out of their order,
+    /// three seconds before the sweep found the gauges (sun_hidden_item_and_trainer_battle's
+    /// recording).
     pub fn owns(&self, piece: &ScreenText) -> bool {
         self.panels.contains_key(&piece.panel) || self.boxes.contains(&piece.panel)
     }
@@ -176,8 +180,8 @@ impl SunBattleReader {
     }
 
     /// The sides whose reading has changed, finished counting and held still for a poll.
-    /// `battling` is whether a battle's app runs, where a panel laid out as an HP box is this
-    /// reader's before its gauge is found (`owns`).
+    /// `battling` is whether a battle's app runs, where a panel holding what an HP box holds is
+    /// this reader's before its gauge is found (`owns`), however its words stand.
     pub fn poll_battling(
         &mut self,
         on_screen: &[ScreenText],
@@ -193,10 +197,10 @@ impl SunBattleReader {
         for (&panel, pieces) in &panels {
             readings.insert(panel, read(pieces)?);
         }
-        self.boxes = readings
+        self.boxes = panels
             .iter()
-            .filter(|(_panel, reading)| battling && reading.is_some())
-            .map(|(&panel, _reading)| panel)
+            .filter(|(_panel, pieces)| battling && shaped(pieces).is_some())
+            .map(|(&panel, _pieces)| panel)
             .collect();
         self.panels = IndexMap::new();
         let mut out: Vec<Battler> = Vec::new();
@@ -446,10 +450,9 @@ impl SunOpponentsParty {
     }
 }
 
-/// A panel's words as (name, level, current/maximum HP or None, the name's TextBox): the name
-/// is its one piece that is not a number, the HP the row holding two numbers, the level the number
-/// left over. None where the panel is not laid out so.
-fn read(pieces: &[&ScreenText]) -> Result<Option<Reading>> {
+/// A panel's name and numbers where it holds what an HP box does, one name and one to three
+/// numbers, wherever they stand; None otherwise.
+fn shaped<'a>(pieces: &[&'a ScreenText]) -> Option<(&'a ScreenText, Vec<&'a ScreenText>)> {
     // A number is told by its text alone, so `piece not in numbers` of the Python, which compares
     // whole pieces, is the same as not being one.
     let is_number = |piece: &ScreenText| {
@@ -468,9 +471,18 @@ fn read(pieces: &[&ScreenText]) -> Result<Option<Reading>> {
         .filter(|piece| !is_number(piece) && piece.text.chars().any(isalnum))
         .collect();
     if names.len() != 1 || !(1..=3).contains(&numbers.len()) {
-        return Ok(None);
+        return None;
     }
-    let name = names[0];
+    Some((names[0], numbers))
+}
+
+/// A panel's words as (name, level, current/maximum HP or None, the name's TextBox): the name
+/// is its one piece that is not a number, the HP the row holding two numbers, the level the number
+/// left over. None where the panel is not laid out so.
+fn read(pieces: &[&ScreenText]) -> Result<Option<Reading>> {
+    let Some((name, numbers)) = shaped(pieces) else {
+        return Ok(None);
+    };
     let beside = |piece: &ScreenText| (piece.row - name.row).abs() < name.glyph / 2.0;
     let on_row: Vec<&ScreenText> = numbers
         .iter()
