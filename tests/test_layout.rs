@@ -318,3 +318,24 @@ fn test_a_layout_read_listed_as_it_is_built_is_not_taken_off() {
         assert!(!fake.layouts.taken_off(root).unwrap());
     }
 }
+
+/// The Bag hides its TM labels by `All_Wazamachine`'s alpha, 0 with the flag its children are
+/// drawn with, each label's own 255 (us_bag); faded without the flag, its children are shown.
+#[test]
+fn test_a_pane_under_one_faded_out_with_its_children_is_not_shown() {
+    for (flags, shown) in [
+        (lyt::VISIBLE | lyt::INFLUENCED_ALPHA, false),
+        (lyt::VISIBLE, true),
+    ] {
+        let memory = FakeMemory::new();
+        let fake = FakeLayouts::new(&memory, &FakeClasses::new(memory.clone()));
+        let (_work, group) = fake.screen(0x14B00000);
+        let label = group + 0x100;
+        fake.pane(label, group);
+        fake.fade(group, 0);
+        memory.write(group + fake.shape.flags, &[flags as u8]);
+        fake.track().unwrap();
+        let placement = fake.layouts.placement(label).unwrap();
+        assert_eq!(placement.map(|placement| placement.shown), Some(shown));
+    }
+}

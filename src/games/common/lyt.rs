@@ -70,6 +70,9 @@ pub const ALPHA: i64 = 0xB5;
 pub const ANCHOR: i64 = 0xB6;
 pub const FLAGS: i64 = 0xB7;
 pub const VISIBLE: i64 = 0x01;
+/// The flag of a pane whose alpha its children are drawn with. Sun folds none of it into their own:
+/// the Bag's TM labels hang from `All_Wazamachine`, alpha 0 with this flag, each read 255 (us_bag).
+pub const INFLUENCED_ALPHA: i64 = 0x02;
 pub const NAME: i64 = 0xB8;
 /// NUL-padded and minified ("2j"), but the name its layout file gives the pane.
 pub const NAME_SIZE: i64 = 16;

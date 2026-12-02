@@ -6,7 +6,8 @@
 //! (spikes 29 and 30), from the structures in `lyt`:
 //!
 //! - Every pane from this one up to the root has the visible bit, and this one's global alpha (its
-//!   ancestors' folded in) is not 0.
+//!   ancestors' folded in) is not 0, nor is the alpha of any of them its children are drawn with
+//!   (`lyt.INFLUENCED_ALPHA`), which Sun does not fold in.
 //! - The root's layout is being drawn: Game Freak's work for it reads alive and drawn.
 //!
 //! A layout's panes are found by walking its tree from the root (spike 49), which reaches TextBoxes
@@ -804,6 +805,11 @@ impl Layouts {
             let name = self.names.of_vtable(u32(&head, 0)?)?;
             if !name.is_some_and(|name| name.starts_with(lyt::CLASS_PREFIX)) {
                 return Ok(None);
+            }
+            if byte(&head, self.shape.flags)? & lyt::INFLUENCED_ALPHA != 0
+                && byte(&head, self.shape.alpha)? == 0
+            {
+                visible = false;
             }
             (panel, root) = (root, parent);
         }
