@@ -48,7 +48,7 @@ use crate::games::common::scenes::{Scene, Scenes};
 use crate::games::common::screen::{Pictures, ScreenText, ScreenTextReader};
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer};
 use crate::games::common::session::Profile;
-use crate::games::sm::anchors::SunAnchors;
+use crate::games::sm::anchors::{NAME_ENTRY, SunAnchors};
 use crate::games::sm::apps::{self, RunningApp};
 use crate::games::sm::battle::{self, SunBattleReader, SunOpponentsParty};
 use crate::games::sm::r#box::{self, BoxReader};
@@ -94,12 +94,6 @@ pub fn heap_classes() -> Vec<&'static str> {
     ]);
     classes
 }
-
-/// The name entry's own object, there while its keyboard is: a cursor over one of its keys is
-/// said at once, a digit too, where a number alone under a cursor otherwise waits for what names it
-/// as a count would. Each digit of the player's name was said late, a key at a time (sun_opening);
-/// in Rowlet's name entry it is in heap 0x2b (`heaps.NAME_ENTRY_HEAPS`, spike 322).
-pub const NAME_ENTRY: &str = "N3App8StrInput10MainSystemE";
 
 /// Without a message window class there is nothing to read: not this game, or not this version.
 pub const REQUIRED: [&str; 2] = msgwin::CLASSES;
@@ -247,7 +241,7 @@ pub struct SunProfile {
     pub r#box: RefCell<BoxReader>,
     /// The class of the app running, as `poll_app` last learnt it.
     app: RefCell<Option<String>>,
-    /// The name entries' `NAME_ENTRY` objects the sweeps found (`_naming`).
+    /// The name entries' `NAME_ENTRY` objects the chains and sweeps found (`_naming`).
     name_entries: RefCell<Vec<i64>>,
     /// The Pokédex's cursors' latest items and the polls each has stood (`settled`).
     held: RefCell<Held>,

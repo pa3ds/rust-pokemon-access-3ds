@@ -165,6 +165,34 @@ fn test_the_action_menu_s_own_choice_is_its_chosen_button_while_it_takes_input()
     }
 }
 
+/// The hero select pushes the keyboard's frame on its own frame manager, no process of its own
+/// (sun_opening, spike A): its MainSystem is handed over as the chain reaches it.
+#[test]
+fn test_the_name_entry_is_reached_through_its_caller_s_frame_manager() {
+    let (process, frames, record, frame, system) = (
+        0x34019000, 0x3401A000, 0x3401B000, 0x3401C000, 0x3401D000,
+    );
+    let (memory, _vtables) = game(SUN_LAYOUT);
+    memory.u32(RECORD + apps::RECORD_PROCESS, &[process]);
+    memory.u32(process + 0x28, &[frames]);
+    memory.u32(frames + 0x10, &[record]);
+    memory.u32(record + 0x10, &[frame]);
+    memory.u32(frame + 0x1C, &[system]);
+    memory.u32(
+        system,
+        &[FakeClasses::new(memory.clone()).add(sm_anchors::NAME_ENTRY)],
+    );
+    let found = SunAnchors::with(memory.clone(), names(&memory), INSTANCE, SUN_LAYOUT)
+        .poll()
+        .unwrap();
+    assert!(
+        found
+            .as_ref()
+            .is_some_and(|found| found.heap.get(&system).map(String::as_str)
+                == Some(sm_anchors::NAME_ENTRY))
+    );
+}
+
 /// A talk ended and another begun is news, the views' with it unchanged are not; and after
 /// another app starts, everything is new again.
 #[test]

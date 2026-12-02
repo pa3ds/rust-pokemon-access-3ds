@@ -146,13 +146,27 @@ pub const RESIDENT_PLACEMENT: i64 = 0x7C;
 /// The battle's process to its `BtlvUi`: its main module, its view system, its UI.
 pub const BATTLE_CHAIN: [i64; 3] = [0x30, 0x10, 0xD8];
 pub const POSITIONS: i64 = 4;
+/// The name entry's own object, there while its keyboard is: a cursor over one of its keys is
+/// said at once, a digit too, where a number alone under a cursor otherwise waits for what names it
+/// as a count would. Each digit of the player's name was said late, a key at a time (sun_opening);
+/// in Rowlet's name entry it is in heap 0x2b (`heaps.NAME_ENTRY_HEAPS`, spike 322).
+pub const NAME_ENTRY: &str = "N3App8StrInput10MainSystemE";
 /// The process running's own screen objects: the PC Box's frames, the summary's, the language
-/// choice's upper draw. Followed from any process, each end checked by its class.
-pub const SCREENS: [(&[i64], &str); 4] = [
+/// choice's upper draw, and the name entry's `MainSystem`. Followed from any process, each end
+/// checked by its class. The name entry is a frame its caller pushes on its own frame manager, not a
+/// process: the hero select's at the process's +0x28, the Pokédex's at +0x30 then +0x64, the top
+/// record at the manager's +0x10, its cell at the record's +0x10, the `MainSystem` at the frame's
+/// +0x1c; run as a process, as the PC Box's names are, the frame is at its +0x38 (the decompile).
+/// Live, the hero select's led to it all through the player's name (sun_opening, 128.8 s to 178.8 s)
+/// and the Pokédex's through Rowlet's nickname (sun_getting_starter, from 252.8 s), spike A.
+pub const SCREENS: [(&[i64], &str); 7] = [
     (&[0x5C], r#box::FRAME),
     (&[0x54], r#box::STATUS),
     (&[0x3C], summary::FRAME),
     (&[0x34, 0x54], langselect::CLASS),
+    (&[0x28, 0x10, 0x10, 0x1C], NAME_ENTRY),
+    (&[0x30, 0x64, 0x10, 0x10, 0x1C], NAME_ENTRY),
+    (&[0x38, 0x1C], NAME_ENTRY),
 ];
 
 /// An object a chain leads to, and its class.
