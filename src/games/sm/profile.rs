@@ -107,6 +107,8 @@ pub const CAPTURE_TUTORIAL: &str = "N3app7capture19CaptureTutorialProcE";
 pub const BOX_APP: &str = "N3App3Box4ProcE";
 /// The summary's app, its labels built before their values as the Box's are.
 pub const SUMMARY_APP: &str = "N3App6Status4ProcE";
+/// The options' app, as `apps` names it.
+pub const OPTIONS: &str = "N3app6config10ConfigProcE";
 /// Polls a Pokédex cursor's item must stand with no newer one before it is said.
 pub const SETTLE: i64 = 3;
 /// The most pieces one Pokédex item holds: its first menu's, "Alola Pokédex 3 9", three.
@@ -239,8 +241,9 @@ pub struct SunProfile {
     pub langselect: RefCell<LangSelectReader>,
     pub shop: RefCell<ShopReader>,
     pub r#box: RefCell<BoxReader>,
-    /// The class of the app running, as `poll_app` last learnt it.
-    app: RefCell<Option<String>>,
+    /// The class of the app running, as `poll_app` last learnt it. Shared with the dialogue's
+    /// `says_retyped`.
+    app: Rc<RefCell<Option<String>>>,
     /// The name entries' `NAME_ENTRY` objects the chains and sweeps found (`_naming`).
     name_entries: RefCell<Vec<i64>>,
     /// The Pokédex's cursors' latest items and the polls each has stood (`settled`).
@@ -390,11 +393,18 @@ impl SunProfile {
         // of Sun's memory read as zeros.
         let panes: Rc<dyn Memory> = Rc::new(InMemory::new(memory.clone()));
         let layouts = Rc::new(Layouts::new(panes.clone(), names.clone(), lyt::SHAPE));
-        let dialogue = DialogueReader::with_shapes(
+        let app: Rc<RefCell<Option<String>>> = Rc::default();
+        // The options retype TEXT SPEED's description at each turn of its value, to show its speed,
+        // and it was said again at each (us_options), as gen 6 leaves it.
+        let dialogue = DialogueReader::with(
             memory.clone(),
             names.clone(),
             Some(layouts.clone()),
             msgwin::SHAPES,
+            {
+                let app = app.clone();
+                Rc::new(move || app.borrow().as_deref() != Some(OPTIONS))
+            },
         );
         // Menus and screens are ORAS's readers over Sun's panes: the words each TextBox on screen
         // shows, and the item under each cursor (spike 112).
@@ -686,7 +696,7 @@ impl SunProfile {
             langselect: RefCell::new(langselect),
             shop: RefCell::new(shop),
             r#box: RefCell::new(r#box),
-            app: RefCell::new(None),
+            app,
             name_entries: RefCell::new(Vec::new()),
             held: RefCell::new(IndexMap::new()),
             shop_wanted: Cell::new(false),
