@@ -1555,8 +1555,11 @@ impl Profile for SunProfile {
             if !self.relist.get() && same_zone {
                 return Ok(None);
             }
-            self.relist.set(false);
-            Ok(Some(self.field.interactables(&at)?))
+            let at = self.field.interactables(&at)?;
+            // A model left out, not yet told drawn or hidden, is listed as soon as its node can
+            // be read, not at the next sweep, which on Mahalo Trail came 27 s on.
+            self.relist.set(self.field.unsure());
+            Ok(Some(at))
         })?;
         let Some(at) = listing else {
             return Ok(());

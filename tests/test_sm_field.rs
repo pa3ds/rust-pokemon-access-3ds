@@ -59,6 +59,9 @@ const RANGES: i64 = 0x3036F4D8;
 const TRANSLATOR: i64 = 0x3000A834;
 const BOX: i64 = 0x30373100;
 const TERRAIN: i64 = 0x30004398;
+/// What holds Meowth's drawable node, and the node, set visible.
+const HOLDER: i64 = 0x3096DA00;
+const NODE: i64 = 0x3096DB00;
 /// Each object's block, as the sweep reads it: nothing is read outside one.
 const SIZES: &[(i64, i64)] = &[
     (MANAGER, 0x24C),
@@ -85,6 +88,8 @@ const SIZES: &[(i64, i64)] = &[
     (HERE, 0x74),
     (HERE_SHAPE, 0x18),
     (TERRAIN, 0x80),
+    (HOLDER, field::HOLDER_SIZE),
+    (NODE, field::NODE_VISIBLE + 4),
 ];
 
 type Span = (i64, i64);
@@ -324,6 +329,9 @@ impl Bedroom {
         );
         memory.u32(MEOWTH + field::MODEL_CODE, &[0x77]);
         memory.u32(MEOWTH + layout.model_shown, &[1]);
+        memory.u32(MEOWTH + field::MODEL_DRAWN, &[HOLDER]);
+        memory.u32(HOLDER + field::HOLDER_NODE, &[NODE]);
+        memory.u32(NODE + field::NODE_VISIBLE, &[1]);
         memory.u32(STATE, &[vtables[field::STATE]]);
         memory.u32(STATE + field::STATE_FIELD, &[FIELDMAP]);
         memory.u32(FIELDMAP + field::FIELD_AREA, &[LOADED, BEDROOM]);
@@ -1284,29 +1292,65 @@ fn test_a_model_on_the_field_that_is_not_drawn_is_not_listed() {
 
 /// The Spearow on the Plank Bridge once Tapu Koko scattered them, the starters before Hala
 /// sent them out and Hau in the lab before he came in were listed: loaded, +0x308 1, but their
-/// drawable nodes set not visible (spike 321). Unread, a node is taken as drawn.
+/// drawable nodes set not visible (spike 321).
 #[test]
 fn test_a_model_loaded_but_not_drawn_is_not_listed() {
     let bedroom = Bedroom::new();
-    let (holder, node) = (0x3096DA00, 0x3096DB00);
-    bedroom.memory.u32(MEOWTH + field::MODEL_DRAWN, &[holder]);
-    bedroom.memory.u32(holder + field::HOLDER_NODE, &[node]);
-    let mut pages = bedroom.found.pages.clone();
-    pages.insert(holder, vec![0; field::HOLDER_SIZE as usize]);
-    pages.insert(node, vec![0; (field::NODE_VISIBLE + 4) as usize]);
-    let found = found_of(&pages, bedroom.found.heap.clone());
-    bedroom.memory.u32(node + field::NODE_VISIBLE, &[1]);
-    let at = bedroom
-        .listed(Some(rom()), Some(&found), false, &[])
-        .unwrap();
-    assert_eq!(at.of("people").len(), 1);
-    bedroom.memory.u32(node + field::NODE_VISIBLE, &[0]);
-    let at = bedroom
-        .listed(Some(rom()), Some(&found), false, &[])
-        .unwrap();
-    assert!(at.of("people").is_empty());
     let at = bedroom.listed(Some(rom()), None, false, &[]).unwrap();
-    assert_eq!(at.of("people").len(), 1);
+    assert!(at.of("people").len() == 1 && !at.settling);
+    bedroom.memory.u32(NODE + field::NODE_VISIBLE, &[0]);
+    let at = bedroom.listed(Some(rom()), None, false, &[]).unwrap();
+    assert!(at.of("people").is_empty());
+}
+
+/// Arriving, every node of the area just loaded is in blocks not yet swept, and taken as
+/// drawn the starters on Iki Town's stage, Hau in the lab and the starters back from the Pokédex
+/// were listed (sun_getting_starter, sun_kukui_research_lab): left out, the field settling so a
+/// key waits it out, until the node can be read.
+#[test]
+fn test_a_model_whose_node_is_not_yet_swept_waits_to_be_listed() {
+    let bedroom = Bedroom::new();
+    let blocks: Vec<Span> = SIZES
+        .iter()
+        .filter(|(at, _size)| ![HOLDER, NODE].contains(at))
+        .map(|&(at, size)| (at, at + size))
+        .collect();
+    let blocks = Rc::new(RefCell::new(Rc::new(blocks)));
+    let emu = FakeEmulator::new(served(&bedroom.memory));
+    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let reader = SunFieldReader::with(
+        memory.clone(),
+        names(&memory),
+        Some(Rc::new(rom())),
+        Some({
+            let blocks = blocks.clone();
+            Rc::new(move || blocks.borrow().clone()) as Blocks
+        }),
+        None,
+        None,
+        SUN_LAYOUT,
+    );
+    reader.track(&bedroom.found);
+    let at = reader.poll().unwrap().expect("the player placed");
+    assert!(!at.settling);
+    assert!(reader.interactables(&at).unwrap().of("people").is_empty());
+    let at = reader.poll().unwrap().expect("the player placed");
+    assert!(at.settling);
+    let mut more = blocks.borrow().to_vec();
+    more.extend([
+        (HOLDER, HOLDER + field::HOLDER_SIZE),
+        (NODE, NODE + field::NODE_VISIBLE + 4),
+    ]);
+    *blocks.borrow_mut() = Rc::new(more);
+    reader.track(&Found {
+        pages: IndexMap::new(),
+        heap: IndexMap::new(),
+        partial: true,
+    });
+    let at = reader.poll().unwrap().expect("the player placed");
+    assert_eq!(reader.interactables(&at).unwrap().of("people").len(), 1);
+    let at = reader.poll().unwrap().expect("the player placed");
+    assert!(!at.settling);
 }
 
 /// Three of the seven item actors beside the house were hidden items, and P led the user onto

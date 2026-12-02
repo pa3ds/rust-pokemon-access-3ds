@@ -329,6 +329,9 @@ pub struct SunFieldReader {
     visit: Cell<Option<(i64, i64)>>,
     /// The area the player was last polled in, whose walls have been asked for.
     area: Cell<Option<i64>>,
+    /// Whether the last listing left out a model whose drawable node could not be read yet,
+    /// its block not yet swept (`_drawn`).
+    unsure: Cell<bool>,
     hidden: bool,
     /// What the shipped table calls a thing by the shared script it runs (`_thing`).
     furniture: IndexMap<i64, String>,
@@ -437,6 +440,7 @@ impl SunFieldReader {
             angled: Cell::new(false),
             visit: Cell::new(None),
             area: Cell::new(None),
+            unsure: Cell::new(false),
         }
     }
 
@@ -505,6 +509,12 @@ impl SunFieldReader {
         self.visit.get()
     }
 
+    /// Whether the last listing left out a model it could not yet tell drawn or hidden: list
+    /// again soon.
+    pub fn unsure(&self) -> bool {
+        self.unsure.get()
+    }
+
     /// The player's zone and cell, or None while the field is not up.
     pub fn poll(&self) -> Result<Option<Field>> {
         let Some((zone, area, player, (x, z))) = self.r#where()? else {
@@ -520,10 +530,13 @@ impl SunFieldReader {
             self.area.set(Some(area));
             walls.prefetch(area);
         }
+        // A key waits out the models the last listing could not yet tell drawn or hidden, as it
+        // waits for gen 6's to be set up (`Field.settling`).
         let at = turned(cell(x, z)?, self.turn.get());
         Ok(Some(Field {
             height: self.height(player)?,
             climb: Some(WALK_UP as f64),
+            settling: self.unsure.get(),
             ..Field::new(zone, at)
         }))
     }
@@ -1041,8 +1054,15 @@ impl SunFieldReader {
         Ok(out)
     }
 
-    /// Every model drawn on the field but the player's: its address, head and place.
+    /// Every model drawn on the field but the player's: its address, head and place. A model
+    /// whose drawable node cannot be read yet is left out, and the field is `unsure`: arriving,
+    /// every node of the area just loaded is in blocks not yet swept, and counted as drawn, the
+    /// starters on Iki Town's stage, Hau in the lab before he comes in and Rowlet, Cosmog and the
+    /// other starters back from the Pokédex were listed as people (sun_getting_starter,
+    /// sun_kukui_research_lab). Over the Sun tapes every such node could be read within 0.6 to
+    /// 3 s, by the next listing or the one after.
     fn drawn(&self, player: i64) -> Result<Vec<(i64, Vec<u8>, (f64, f64))>> {
+        self.unsure.set(false);
         let managers = self.tracked.borrow().managers.clone();
         let mut out: Vec<(i64, Vec<u8>, (f64, f64))> = Vec::new();
         for manager in managers {
@@ -1082,8 +1102,15 @@ impl SunFieldReader {
                 }
                 self.fetch(&nodes, NODE_VISIBLE + 4)?;
             }
+            let mut shown: Vec<(i64, Vec<u8>, (f64, f64), Option<bool>)> = Vec::new();
             for (model, head, place) in loaded {
-                if self.visible(&head)? {
+                let visible = self.visible(&head)?;
+                shown.push((model, head, place, visible));
+            }
+            self.unsure
+                .set(shown.iter().any(|(_, _, _, visible)| visible.is_none()));
+            for (model, head, place, visible) in shown {
+                if visible == Some(true) {
                     out.push((model, head, place));
                 }
             }
@@ -1092,17 +1119,17 @@ impl SunFieldReader {
         Ok(out)
     }
 
-    /// Whether a move model's drawable node is set visible: true where it cannot be read,
+    /// Whether a move model's drawable node is set visible, or None where it cannot be read,
     /// its blocks unswept.
-    fn visible(&self, head: &[u8]) -> Result<bool> {
+    fn visible(&self, head: &[u8]) -> Result<Option<bool>> {
         let holder = self.read(u32(head, MODEL_DRAWN)?, HOLDER_SIZE)?;
         let node = match holder {
             None => None,
             Some(holder) => self.read(u32(&holder, HOLDER_NODE)?, NODE_VISIBLE + 4)?,
         };
         Ok(match node {
-            None => true,
-            Some(node) => u32(&node, NODE_VISIBLE)? != 0,
+            None => None,
+            Some(node) => Some(u32(&node, NODE_VISIBLE)? != 0),
         })
     }
 
