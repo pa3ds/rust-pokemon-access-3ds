@@ -481,18 +481,20 @@ fn test_a_page_with_no_plate_names_whoever_was_spoken_to_with_a() {
         speakers.name_for(WINDOW).unwrap().as_deref(),
         Some("Little boy")
     );
-    // The plate's name comes first.
-    buffer(&scene.memory, NAME_BUFFER, NAME_TEXT, "Hala");
-    assert_eq!(speakers.name_for(WINDOW).unwrap().as_deref(), Some("Hala"));
-    buffer(&scene.memory, NAME_BUFFER, NAME_TEXT, "");
     // A scene's script was spoken to for nobody.
     scene.memory.u32(EVENT + talk::EVENT_MODEL, &[0]);
     assert_eq!(speakers.name_for(WINDOW).unwrap(), None);
     // Nor is a script whose block has been freed, though its bytes still say who it was.
     scene.memory.u32(EVENT + talk::EVENT_MODEL, &[SPOKEN_TO]);
-    scene
-        .memory
-        .u16(EVENT - field::OBJECT - heaps::BLOCK_HEADER, 0x4652); // 'RF', a free block's
+    let header = EVENT - field::OBJECT - heaps::BLOCK_HEADER;
+    scene.memory.u16(header, 0x4652); // 'RF', a free block's
+    assert_eq!(speakers.name_for(WINDOW).unwrap(), None);
+    scene.memory.u16(header, heaps::USED_BLOCK);
+    // The plate's name comes first, and once one has shown under a script, its pages with none
+    // are not its person's: Nebby's "Pew!" in the scene Hau ran up to start (sun_meeting_hau).
+    buffer(&scene.memory, NAME_BUFFER, NAME_TEXT, "Hala");
+    assert_eq!(speakers.name_for(WINDOW).unwrap().as_deref(), Some("Hala"));
+    buffer(&scene.memory, NAME_BUFFER, NAME_TEXT, "");
     assert_eq!(speakers.name_for(WINDOW).unwrap(), None);
 }
 

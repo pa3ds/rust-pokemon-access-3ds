@@ -19,7 +19,8 @@
 //!
 //! ```text
 //! EventScriptCall  +0x1c  the script's number
-//!                  +0x28 -> the move model spoken to with A; zero through a scene, a sign, a TV
+//!                  +0x28 -> the move model spoken to with A, or who walked up to start the
+//!                           scene; zero through other scenes, a sign, a TV
 //!                  +0x2c -> the actor that started it
 //! ```
 //!
@@ -29,8 +30,14 @@
 //! before it is believed. Such a page is said with what the field's listing calls that person
 //! (`pa3ds.core.names`): the game's own word for them, or the player's name. A line in a scene with
 //! no plate names nobody: the Youngster in Kukui's battle on Route 1 spoke under the scene's script.
+//!
+//! Hau running up in Iki Town to battle the player points his scene's event at him, and Nebby's
+//! "Pew!" at its end has no plate (sun_meeting_hau). So once a plate has shown under an event, its
+//! pages with none are not taken for its person's: the people talked to with A had no plate on any
+//! page.
 
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use crate::core::binary::{u16, u32};
@@ -62,6 +69,8 @@ pub struct Speakers {
     spoken_to: SpokenTo,
     talk: RefCell<Vec<i64>>,
     events: RefCell<Vec<i64>>,
+    /// Script events, as (where, model), a plate has shown under.
+    plated: RefCell<HashSet<(i64, i64)>>,
 }
 
 impl Speakers {
@@ -77,6 +86,7 @@ impl Speakers {
             spoken_to,
             talk: RefCell::new(Vec::new()),
             events: RefCell::new(Vec::new()),
+            plated: RefCell::new(HashSet::new()),
         }
     }
 
@@ -110,17 +120,35 @@ impl Speakers {
                 continue;
             }
             let buffer = u32(&self.memory.read(talk + SPEAKER, 4)?, 0)?;
-            return match strbuf::label(&*self.memory, buffer)? {
-                Some(plate) if !plate.is_empty() => Ok(Some(plate)),
-                _ => self.spoken_with_a(),
-            };
+            let plate = strbuf::label(&*self.memory, buffer)?;
+            if let Some(plate) = plate
+                && !plate.is_empty()
+            {
+                let running = self.running()?;
+                self.plated.borrow_mut().extend(running);
+                return Ok(Some(plate));
+            }
+            return self.spoken_with_a();
         }
         Ok(None)
     }
 
     /// What to call the person the script running now was started by speaking to, or None
-    /// for a script nobody was spoken to for.
+    /// for a script nobody was spoken to for, or one a plate has shown under.
     fn spoken_with_a(&self) -> Result<Option<String>> {
+        if let Some(running) = self.running()?.into_iter().next() {
+            return if self.plated.borrow().contains(&running) {
+                Ok(None)
+            } else {
+                (self.spoken_to)(running.1)
+            };
+        }
+        Ok(None)
+    }
+
+    /// (where, model) of each script event still in a used block that has a model.
+    fn running(&self) -> Result<Vec<(i64, i64)>> {
+        let mut found: Vec<(i64, i64)> = Vec::new();
         let events = self.events.borrow().clone();
         for event in events {
             let header = self.memory.read(
@@ -134,10 +162,10 @@ impl Speakers {
             }
             let model = u32(&self.memory.read(event + EVENT_MODEL, 4)?, 0)?;
             if model != 0 {
-                return (self.spoken_to)(model);
+                found.push((event, model));
             }
         }
-        Ok(None)
+        Ok(found)
     }
 }
 
