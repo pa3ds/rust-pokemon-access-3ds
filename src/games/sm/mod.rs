@@ -56,8 +56,8 @@ pub struct VersionLayout {
     pub gauges: i64,
     /// Where it keeps its four trays of balls (`anchors`).
     pub balls: i64,
-    /// Where the field's placement data keeps its steps', warps', things' and balls' actors, and
-    /// how many slots each list has (`anchors`).
+    /// Where the field's placement data keeps its warps', things' and balls' actors, and how many
+    /// slots each list has (`anchors`); the story's steps' (+0xb8, 32) are not read (`field`).
     pub actor_lists: &'static [(i64, i64)],
     /// Where the summary's `StatusFrame` keeps the Pokémon it shows (`summary`): Ultra Sun's frame
     /// has an object of 0x30 bytes before it (spike A).
@@ -104,7 +104,7 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     drawn: 0xA8,
     gauges: 0x52C,
     balls: 0x544,
-    actor_lists: &[(0xB8, 32), (0x138, 24), (0x25C, 24), (0x424, 16)],
+    actor_lists: &[(0x138, 24), (0x25C, 24), (0x424, 16)],
     status_pokemon: 0x70,
     skill_cursor: 0x1C0,
 };
@@ -146,7 +146,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     drawn: 0xAC,
     gauges: 0x548,
     balls: 0x560,
-    actor_lists: &[(0xC0, 32), (0x140, 24), (0x264, 28), (0x43C, 16)],
+    actor_lists: &[(0x140, 24), (0x264, 28), (0x43C, 16)],
     status_pokemon: 0x74,
     skill_cursor: 0x1C4,
 };

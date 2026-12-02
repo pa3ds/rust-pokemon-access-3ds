@@ -30,7 +30,7 @@ const DATA: i64 = 0x3400E000;
 const MODELS: i64 = 0x3400F000;
 const RESIDENT: i64 = 0x34010000;
 const PLACEMENT: i64 = 0x34011000;
-const STEP: i64 = 0x34012000;
+const ACTOR: i64 = 0x34012000;
 /// The field, up: its actors are read only while it is.
 const FIELDMAP: i64 = 0x34013000;
 /// The X menu's `MenuCursor`, and its own layout.
@@ -55,7 +55,7 @@ fn game(layout: VersionLayout) -> (Rc<FakeMemory>, HashMap<&'static str, i64>) {
         talk::EVENT,
         apps::MANAGER_CLASS,
         field::MANAGER,
-        field::STEP,
+        field::ITEM,
         sm_anchors::CURSOR_CLASS,
     ]
     .into_iter()
@@ -98,8 +98,8 @@ fn game(layout: VersionLayout) -> (Rc<FakeMemory>, HashMap<&'static str, i64>) {
     memory.u32(DATA + sm_anchors::DATA_MODELS, &[MODELS]);
     memory.u32(MODELS, &[vtables[field::MANAGER]]);
     memory.u32(RESIDENT + sm_anchors::RESIDENT_PLACEMENT, &[PLACEMENT]);
-    memory.u32(PLACEMENT + layout.actor_lists[0].0, &[STEP]);
-    memory.u32(STEP, &[vtables[field::STEP]]);
+    memory.u32(PLACEMENT + layout.actor_lists[0].0, &[ACTOR]);
+    memory.u32(ACTOR, &[vtables[field::ITEM]]);
     (memory, vtables)
 }
 
@@ -121,7 +121,7 @@ fn test_the_game_manager_leads_to_what_the_readers_read() {
             (EVENT, talk::EVENT),
             (PROCESSES, apps::MANAGER_CLASS),
             (MODELS, field::MANAGER),
-            (STEP, field::STEP),
+            (ACTOR, field::ITEM),
         ]
         .into_iter()
         .map(|(at, name)| (at, name.to_string()))
