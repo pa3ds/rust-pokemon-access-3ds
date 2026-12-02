@@ -552,13 +552,18 @@ fn over_ice(
 /// to that spot, the nearest, by its bearing from there, which is where the list puts it once they
 /// have risen. None above the water, or where no light joins the two. Under Route 126 the player
 /// dived into a pocket with no way to Sootopolis City's (omega_ruby_route-126-dive.ctm, spike
-/// 165).
+/// 165). Where the ground has no light to rise through at all, nothing is searched: Sun has none,
+/// and the thing's pocket, found over all of Route 1, held P up 5.7 s to an item ball it could
+/// not reach (sun_pathfinding_glitch).
 fn dive_again(
     start: Cell,
     ground: &Ground,
     goals: &IndexMap<Cell, Option<&'static str>>,
     heading: &str,
 ) -> Result<Option<(Vec<Step>, String)>> {
+    if ground.surfaces.is_empty() {
+        return Ok(None);
+    }
     let r#box = ground.r#box(start, goals.keys().copied())?;
     let theirs: HashSet<Cell> = pocket(goals.keys().copied(), ground, &r#box)?
         .into_iter()
