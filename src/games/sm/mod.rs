@@ -62,6 +62,9 @@ pub struct VersionLayout {
     /// Where the summary's `StatusFrame` keeps the Pokémon it shows (`summary`): Ultra Sun's frame
     /// has an object of 0x30 bytes before it (spike A).
     pub status_pokemon: i64,
+    /// Where a battle's move list, `BattleUISkillSelectLowerDraw`, keeps its `MenuCursor`
+    /// (`anchors`): 4 bytes on in Ultra Sun, as its own code updates it in each decompile.
+    pub skill_cursor: i64,
 }
 
 impl VersionLayout {
@@ -103,6 +106,7 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     balls: 0x544,
     actor_lists: &[(0xB8, 32), (0x138, 24), (0x25C, 24), (0x424, 16)],
     status_pokemon: 0x70,
+    skill_cursor: 0x1C0,
 };
 /// Ultra Sun's, read against Sun's in its ROM and its bedroom (spike 317, 2026-11-23): every class
 /// the readers find has Sun's name, and every field of each is where Sun's is but a move model's,
@@ -144,6 +148,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     balls: 0x560,
     actor_lists: &[(0xC0, 32), (0x140, 24), (0x264, 28), (0x43C, 16)],
     status_pokemon: 0x74,
+    skill_cursor: 0x1C4,
 };
 
 /// `GAME`: a function, since a `String` and a `HashSet` cannot be built in a constant.

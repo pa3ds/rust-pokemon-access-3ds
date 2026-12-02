@@ -69,16 +69,46 @@ pub const CURSOR_CLASS: &str = "N3app4tool10MenuCursorE";
 /// `app::tool::MenuCursor`'s own layout, the pane alone in it Sun's cursor pane (`GetLayoutWork`,
 /// 0x002e9868), in no util's table.
 pub const CURSOR_LYTWK: i64 = 0x10;
-/// Where a view keeps its `MenuCursor`: a list window (Yes and No) and the X menu. Its layout is
-/// handed over with the view's, so the list's words are not said before its cursor is found: the
-/// nickname question's "Yes No" was, the cursor a sweep later (sun_getting_starter). `CURSORS`, a
-/// dict in the Python.
-pub fn cursors(view: &str) -> Option<i64> {
-    match view {
-        "N3app4tool10MenuWindowE" => Some(0xCC),
-        "N3App9FieldMenu8MenuDrawE" => Some(0xF0),
-        _ => None,
-    }
+
+/// `btl::app::BattleUIYesNoLowerDraw` as RTTI names it, `N3btl3app22BattleUIYesNoLowerDrawE`.
+fn mangled(name: &str) -> String {
+    let parts: String = name
+        .split("::")
+        .map(|part| format!("{}{part}", part.chars().count()))
+        .collect();
+    format!("N{parts}E")
+}
+
+/// A battle's move list, whose cursor is where its version keeps it (`VersionLayout`).
+/// `SKILL_SELECT`: a function, since its name is made.
+pub fn skill_select() -> String {
+    mangled("btl::app::BattleUISkillSelectLowerDraw")
+}
+
+/// Where a view keeps its `MenuCursor`, as its own code updates it in both decompiles: a list
+/// window (Yes and No), the X menu, the Ride Pokémon menu, the move reminder, the Bag's move choice,
+/// and a battle's action menu, item confirmation, party list and Yes and No. Its layout is handed
+/// over with the view's, so the list's words are not said before its cursor is found: the nickname
+/// question's "Yes No" was, the cursor a sweep later (sun_getting_starter), and Ultra Sun's battle
+/// said no "fight" at all, its action menu's cursor found by no sweep (us_meeting_hau).
+///
+/// `CURSORS`: a function, since its names are made.
+pub fn cursors() -> IndexMap<String, i64> {
+    [
+        ("app::tool::MenuWindow", 0xCC),
+        ("App::FieldMenu::MenuDraw", 0xF0),
+        ("App::FieldMenu::RideDraw", 0xC4),
+        ("App::WazaOmoidasi::WazaOmoidasiDraw", 0xBC),
+        ("app::bag::BagWazaSelect", 0x94),
+        ("btl::app::BattleUIActSelectLowerDraw", 0x290),
+        ("btl::app::BattleUIItemConfirmLowerDraw", 0xE4),
+        ("btl::app::BattleUIPokeListLowerDetailStatusSubView", 0x8C),
+        ("btl::app::BattleUIPokeListLowerSimpleStatusSubView", 0x8C),
+        ("btl::app::BattleUIYesNoLowerDraw", 0xB4),
+    ]
+    .into_iter()
+    .map(|(name, at)| (mangled(name), at))
+    .collect()
 }
 /// The drawn lists' head, in words: +0x08 the list filling now, +0x0c and +0x10 each list's
 /// count, +0x14 and +0x18 each list's array of `LytWk`s.
@@ -122,6 +152,7 @@ pub struct SunAnchors {
     names: Rc<ClassNames>,
     instance: i64,
     layout: VersionLayout,
+    cursors: IndexMap<String, i64>,
     /// What each group led to when last followed, as handed over.
     last: IndexMap<&'static str, Vec<Led>>,
 }
@@ -140,11 +171,14 @@ impl SunAnchors {
         instance: i64,
         layout: VersionLayout,
     ) -> Self {
+        let mut cursors = cursors();
+        cursors.insert(skill_select(), layout.skill_cursor);
         SunAnchors {
             memory,
             names,
             instance,
             layout,
+            cursors,
             last: IndexMap::new(),
         }
     }
@@ -204,7 +238,7 @@ impl SunAnchors {
             {
                 out.push((view, name.clone()));
             }
-            if let Some(at) = cursors(name.as_deref().unwrap_or("")) {
+            if let Some(&at) = self.cursors.get(name.as_deref().unwrap_or("")) {
                 let cursor = self.word(view + at)?;
                 if self.class(cursor)?.as_deref() == Some(CURSOR_CLASS) {
                     out.extend(self.drawinfo(self.word(cursor + CURSOR_LYTWK)?)?);
