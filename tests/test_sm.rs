@@ -500,7 +500,7 @@ fn test_a_page_with_no_plate_names_whoever_was_spoken_to_with_a() {
 }
 
 /// The Rotom Dex speaks in the field menu's own message window, which no talk window points
-/// at: the window its util's +0x34 points at (spike A, sun_kukui_research_lab_2). Found from the
+/// at: the window its util's +0x34 points at (spike 324, sun_kukui_research_lab_2). Found from the
 /// blocks a sweep read, so a page there costs no read.
 #[test]
 fn test_a_line_in_the_field_menus_window_is_rotoms() {

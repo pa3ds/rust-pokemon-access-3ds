@@ -37,7 +37,7 @@
 //! page.
 //!
 //! **The Rotom Dex's lines** come in a message window of its own, on the bottom screen, which no
-//! talk window points at: the field menu's (spike A, sun_kukui_research_lab_2, "If you need some
+//! talk window points at: the field menu's (spike 324, sun_kukui_research_lab_2, "If you need some
 //! help, give me a little poke in the middle of my map!" there from its first frame on):
 //!
 //! ```text
