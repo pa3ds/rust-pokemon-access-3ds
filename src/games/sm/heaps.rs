@@ -87,7 +87,7 @@ pub const MAX_BLOCKS: i64 = 0x10000;
 /// The heaps a name entry opened from the Pokédex's registration builds in, there only while it
 /// runs: naming Rowlet, its keyboard's layouts were in 0x2d, 4,640 blocks, and its
 /// `App::StrInput::MainSystem` in 0x2b, and none of its keys was said; on the field after it,
-/// neither heap was there (spike C, sun_getting_starter). The player's own name entry, in the
+/// neither heap was there (spike 322, sun_getting_starter). The player's own name entry, in the
 /// opening, is in the heaps below.
 pub const NAME_ENTRY_HEAPS: [i64; 2] = [0x2B, 0x2D];
 /// The heaps every message window, talk window and TextBox of the movie was under, at each of six

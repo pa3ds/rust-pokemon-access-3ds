@@ -92,7 +92,7 @@ pub fn heap_classes() -> Vec<&'static str> {
 /// The name entry's own object, there while its keyboard is: a cursor over one of its keys is
 /// said at once, a digit too, where a number alone under a cursor otherwise waits for what names it
 /// as a count would. Each digit of the player's name was said late, a key at a time (sun_opening);
-/// in Rowlet's name entry it is in heap 0x2b (`heaps.NAME_ENTRY_HEAPS`, spike C).
+/// in Rowlet's name entry it is in heap 0x2b (`heaps.NAME_ENTRY_HEAPS`, spike 322).
 pub const NAME_ENTRY: &str = "N3App8StrInput10MainSystemE";
 
 /// Without a message window class there is nothing to read: not this game, or not this version.

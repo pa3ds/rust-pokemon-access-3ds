@@ -1284,7 +1284,7 @@ fn test_a_model_on_the_field_that_is_not_drawn_is_not_listed() {
 
 /// The Spearow on the Plank Bridge once Tapu Koko scattered them, the starters before Hala
 /// sent them out and Hau in the lab before he came in were listed: loaded, +0x308 1, but their
-/// drawable nodes set not visible (spike B). Unread, a node is taken as drawn.
+/// drawable nodes set not visible (spike 321). Unread, a node is taken as drawn.
 #[test]
 fn test_a_model_loaded_but_not_drawn_is_not_listed() {
     let bedroom = Bedroom::new();

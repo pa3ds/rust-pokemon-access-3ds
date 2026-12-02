@@ -174,7 +174,7 @@ pub const HOLDER_NODE: i64 = 0x04;
 /// it. A model loaded and standing but not drawn has 0: the three Spearow on the Plank Bridge once
 /// Tapu Koko had scattered them, the three starters on Iki Town's stage before Hala sent them out,
 /// Hala's three Poké Balls, and Hau in Kukui's lab before he walked in, all listed as people
-/// (spike B, sun_mahalo_trail, sun_getting_starter, sun_kukui_research_lab).
+/// (spike 321, sun_mahalo_trail, sun_getting_starter, sun_kukui_research_lab).
 pub const NODE_VISIBLE: i64 = 0xB4;
 pub const PLACE_SIZE: i64 = 12;
 pub const STATE_FIELD: i64 = 0x14;
