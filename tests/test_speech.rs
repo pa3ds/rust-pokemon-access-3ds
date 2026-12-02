@@ -122,6 +122,23 @@ fn test_the_game_fonts_gender_glyphs_become_the_signs_a_screen_reader_says() {
     );
 }
 
+/// Ultra Sun's adventure rules, said with a gap where each button was (us_opening).
+#[test]
+fn test_the_game_fonts_button_glyphs_become_the_letters_on_the_buttons() {
+    let backend = Rc::new(Recorder::default());
+    Speech::plain(backend.clone()).say(
+        "Open the X menu with \u{e002}! Then press \u{e003} and you can save your progress!",
+        Category::Dialogue,
+    );
+    assert_eq!(
+        spoken(&backend),
+        [(
+            "Open the X menu with X! Then press Y and you can save your progress!".to_string(),
+            false
+        )]
+    );
+}
+
 #[test]
 fn test_blank_text_says_nothing() {
     let backend = Rc::new(Recorder::default());

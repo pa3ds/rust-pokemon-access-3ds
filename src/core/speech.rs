@@ -93,12 +93,19 @@ pub fn default_interrupts() -> HashSet<Category> {
 /// pa3ds from, and the answer to a key they pressed, which only comes while the game is in front.
 pub const HEARD_ANYWHERE: [Category; 3] = [Category::System, Category::Warning, Category::Key];
 
-/// The game font's private-use gender glyphs, as the Unicode signs they draw. A screen reader skips
-/// a private-use character but says ♂ and ♀ in the player's own words. U+E08E
-/// was read beside Torchic's ♂ on the party screen (spike 32); U+E08F, the ♀ beside it in the font,
-/// has not been seen in a replay yet.
+/// The game font's private-use glyphs, as what they draw: the gender signs as the Unicode signs, and
+/// the console's buttons as the letter on each. A screen reader skips a private-use character but
+/// says ♂ and ♀ in the player's own words. U+E08E was read beside Torchic's ♂ on the party screen
+/// (spike 32); U+E08F, the ♀ beside it in the font, has not been seen in a replay yet. Ultra Sun's
+/// adventure rules write the buttons, "Open the X menu with U+E002! ... Then press U+E003 and you
+/// can save your progress!", and were said with a gap where each was (us_opening); U+E000 to U+E003
+/// are the font's A, B, X and Y in that order.
 pub fn symbol(c: char) -> char {
     match c {
+        '\u{e000}' => 'A',
+        '\u{e001}' => 'B',
+        '\u{e002}' => 'X',
+        '\u{e003}' => 'Y',
         '\u{e08e}' => '♂',
         '\u{e08f}' => '♀',
         c => c,
