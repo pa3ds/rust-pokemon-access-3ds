@@ -843,6 +843,9 @@ struct Way {
     short: bool,
     /// Whether it ends clearing a room of thin ice, the way on.
     ice: bool,
+    /// Whether, short, no way reaches the thing even with every move, nobody standing anywhere
+    /// and every doorway and scene spot crossed (`Guide._nowhere`): no other search finds one.
+    nowhere: bool,
 }
 
 /// How far along `path` the cell nearest `cell` is, when one is within `slack` cells of it
@@ -1466,8 +1469,12 @@ impl Guide {
             .flat_map(|thing| thing.cells())
             .collect();
         let both: HashSet<Cell> = doorway.union(&spots).copied().collect();
+        // Each search after a way falls short is the whole ground over again where nothing
+        // reaches the thing: on Sun's Route 1 five of them took 10 s to say "then can't
+        // continue". Where the widest finds nothing, none of the others is made.
+        let nowhere = short && self.nowhere(r#where, item, &ground, heading, push, &both)?;
         for crossed in [&doorway, &both] {
-            if !short || !ground.stepped.iter().any(|cell| crossed.contains(cell)) {
+            if nowhere || !short || !ground.stepped.iter().any(|cell| crossed.contains(cell)) {
                 continue;
             }
             let freer = Ground {
@@ -1501,7 +1508,40 @@ impl Guide {
             path,
             short,
             ice,
+            nowhere: nowhere && short,
         }))
+    }
+
+    /// Whether no way reaches `item` on the widest ground P ever searches: with every move,
+    /// nobody listed standing anywhere (`_through`) and the `crossed` cells, doorways and scene
+    /// spots, walked over. Every search `to` makes where a way falls short is on a ground no
+    /// wider, so where this finds nothing they would find nothing either.
+    fn nowhere(
+        &self,
+        r#where: &Field,
+        item: &Interactable,
+        ground: &Ground,
+        heading: &str,
+        push: Option<&str>,
+        crossed: &HashSet<Cell>,
+    ) -> Result<bool> {
+        let widest = if ground.hm {
+            ground.clone()
+        } else {
+            round_it(self.ground(r#where, true)?, item)
+        };
+        let widest = Ground {
+            stepped: widest
+                .stepped
+                .iter()
+                .copied()
+                .filter(|cell| !crossed.contains(cell))
+                .collect(),
+            ..widest
+        };
+        Ok(self
+            .through(r#where, item, &widest, heading, &sides(item, push))?
+            .is_none())
     }
 
     /// Find the way from where the player stands to `item`, say it, and follow the player
@@ -1570,6 +1610,7 @@ impl Guide {
             mut path,
             short,
             ice,
+            nowhere,
         } = way;
         let sides = sides(item, push);
         if short {
@@ -1629,7 +1670,10 @@ impl Guide {
             return Ok(());
         }
         let mut blocker = String::new();
-        if short && let Some(past) = self.up_to(r#where, item, &ground, heading, &sides)? {
+        if short
+            && !nowhere
+            && let Some(past) = self.up_to(r#where, item, &ground, heading, &sides)?
+        {
             // Python also rebinds `goals` here, and reads it again only where not short.
             let (_goals, way, stood) = past;
             path = Some(way);
@@ -1644,7 +1688,10 @@ impl Guide {
             let (way, text) = again;
             path = Some(way);
             blocker = text;
-        } else if short && let Some(needed) = self.needs(r#where, item, &ground, heading, &sides)? {
+        } else if short
+            && !nowhere
+            && let Some(needed) = self.needs(r#where, item, &ground, heading, &sides)?
+        {
             // Python also rebinds `goals` here, and reads it again only where not short.
             let (_goals, way, why) = needed;
             path = Some(way);
