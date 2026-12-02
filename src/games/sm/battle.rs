@@ -40,6 +40,7 @@
 //! - ADR-0016: the HP box is the battle reader's alone: screen text leaves its pieces out while a
 //!   battle is up.
 
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use indexmap::IndexMap;
@@ -95,6 +96,8 @@ pub struct SunBattleReader {
     gauges: Vec<i64>,
     /// Panel -> its gauge, as last polled.
     panels: IndexMap<i64, i64>,
+    /// Panels laid out as an HP box at the last poll of a battle, its gauge found or not.
+    boxes: HashSet<i64>,
     /// Battle record -> the Pokémon it holds, decrypted once rather than every poll.
     shown: IndexMap<i64, Option<pokemon::Pokemon>>,
     pending: IndexMap<i64, String>,
@@ -115,6 +118,7 @@ impl SunBattleReader {
             layouts,
             gauges: Vec::new(),
             panels: IndexMap::new(),
+            boxes: HashSet::new(),
             shown: IndexMap::new(),
             pending: IndexMap::new(),
             said: IndexMap::new(),
@@ -147,9 +151,12 @@ impl SunBattleReader {
 
     /// Is this piece in a panel a gauge shows? Then it is this reader's to say, whole and once
     /// it holds still, not screen text's: "Rowlet 5 22 22" and then "21 22", "20 22" as the
-    /// count went, the maximum in fullwidth digits (sun_9.ctm).
+    /// count went, the maximum in fullwidth digits (sun_9.ctm). So is one laid out as an HP box
+    /// in a battle before a sweep has found its gauge: a list cursor stood over Rockruff's box
+    /// as Kukui's catching tutorial opened, and "Rockruff7" was said before "Oh! A wild
+    /// Pikipek appeared!", the gauges found two seconds later (sun_kukui_catching_tutorial).
     pub fn owns(&self, piece: &ScreenText) -> bool {
-        self.panels.contains_key(&piece.panel)
+        self.panels.contains_key(&piece.panel) || self.boxes.contains(&piece.panel)
     }
 
     /// Whether a panel drawn as the HP box is on the top screen with no gauge found for it,
@@ -163,8 +170,19 @@ impl SunBattleReader {
         due
     }
 
-    /// The sides whose reading has changed, finished counting and held still for a poll.
+    /// `poll(on_screen)`: out of a battle.
     pub fn poll(&mut self, on_screen: &[ScreenText]) -> Result<Vec<Battler>> {
+        self.poll_battling(on_screen, false)
+    }
+
+    /// The sides whose reading has changed, finished counting and held still for a poll.
+    /// `battling` is whether a battle's app runs, where a panel laid out as an HP box is this
+    /// reader's before its gauge is found (`owns`).
+    pub fn poll_battling(
+        &mut self,
+        on_screen: &[ScreenText],
+        battling: bool,
+    ) -> Result<Vec<Battler>> {
         let mut panels: IndexMap<i64, Vec<&ScreenText>> = IndexMap::new();
         for piece in on_screen {
             if piece.top && piece.panel != 0 {
@@ -175,6 +193,11 @@ impl SunBattleReader {
         for (&panel, pieces) in &panels {
             readings.insert(panel, read(pieces)?);
         }
+        self.boxes = readings
+            .iter()
+            .filter(|(_panel, reading)| battling && reading.is_some())
+            .map(|(&panel, _reading)| panel)
+            .collect();
         self.panels = IndexMap::new();
         let mut out: Vec<Battler> = Vec::new();
         for gauge in self.gauges.clone() {

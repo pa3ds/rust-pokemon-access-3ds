@@ -94,6 +94,8 @@ pub const REQUIRED: [&str; 2] = msgwin::CLASSES;
 pub const POKEDEX: &str = "N3app5zukan9ZukanProcE";
 /// The battle's app, as `apps` names it: the moment a trainer's tray is looked for from.
 pub const BATTLE: &str = "N3btl10BattleProcE";
+/// Kukui's catching tutorial on Route 1, a battle the game plays itself, not as `BATTLE`.
+pub const CAPTURE_TUTORIAL: &str = "N3app7capture19CaptureTutorialProcE";
 /// The PC Box's app, as `apps` names it.
 pub const BOX_APP: &str = "N3App3Box4ProcE";
 /// The summary's app, its labels built before their values as the Box's are.
@@ -609,7 +611,14 @@ impl SunProfile {
         let lines: Vec<i64> = screen.message_lines.iter().copied().collect();
         self.dialogue.borrow_mut().watch(&lines);
         // The HP box is the battle reader's to say, whole and once it holds still.
-        let sides = self.battle.borrow_mut().poll(&screen.on_screen)?;
+        let battling = matches!(
+            self.app.borrow().as_deref(),
+            Some(BATTLE | CAPTURE_TUTORIAL)
+        );
+        let sides = self
+            .battle
+            .borrow_mut()
+            .poll_battling(&screen.on_screen, battling)?;
         let cursors = self.cursors.borrow_mut().poll(&screen.on_screen)?;
         // Nor is it a cursor's: a list cursor stood over it as the battle opened, and "Rockruff7"
         // was said before "A wild Pikipek appeared!", the box not yet on screen (Kukui's tutorial).

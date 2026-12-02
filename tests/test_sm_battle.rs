@@ -286,6 +286,21 @@ fn test_the_box_is_the_battle_readers_while_a_gauge_shows_its_panel() {
     assert!(!battle.reader.owns(&other));
 }
 
+/// Kukui's catching tutorial: a list cursor stood over Rockruff's box before any sweep had
+/// found its gauge, and "Rockruff7" was said. Outside a battle such a panel is not the
+/// reader's: a menu's row can be laid out as one.
+#[test]
+fn test_the_box_is_the_battle_readers_in_a_battle_before_its_gauge_is_found() {
+    let mut battle = Battle::new();
+    battle.reader.track([], false).unwrap();
+    let pieces = screen(&battle);
+    battle.fake.layouts.refresh();
+    battle.reader.poll(&pieces).unwrap();
+    assert!(!battle.reader.owns(&pieces[0]));
+    battle.reader.poll_battling(&pieces, true).unwrap();
+    assert!(pieces.iter().all(|p| battle.reader.owns(p)));
+}
+
 #[test]
 fn test_a_sweep_is_asked_for_while_the_players_panel_has_no_gauge() {
     let mut battle = Battle::new();
