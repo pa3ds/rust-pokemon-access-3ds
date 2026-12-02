@@ -172,8 +172,6 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   at once, each value after its label, ending with its name and level. While you carry a
   Pokémon, a slot says what it held when the cursor last passed it with nothing carried, and only
   its place if it has not been passed since the box was turned to.
-- **The X menu can be silent** when you open it soon after an area loads or you come back from
-  the Pokédex: nothing in it is said for up to half a minute, or its first item is skipped.
 - **The Pokédex's list** says each entry where the cursor lands, "Rowlet 001", "????? 012", a
   moment after it gets there. An entry's page is read whole as it opens.
 - **Hidden items**, listed with `hidden_items = "all"`: `P` says "here" anywhere within the
