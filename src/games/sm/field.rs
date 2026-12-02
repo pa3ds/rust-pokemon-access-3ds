@@ -312,8 +312,8 @@ pub struct SunFieldReader {
     /// The area and the player's place when last read, to tell a model not yet placed in
     /// an area just loaded (`r#where`).
     stood: Cell<Option<(i64, (f64, f64))>>,
-    /// The quarters the camera looked from north as the player's place was last read: every
-    /// cell said is turned by it (`camera`).
+    /// The quarters the camera looked from north at the last poll: every cell said is turned
+    /// by it (`camera`).
     turn: Cell<i64>,
     /// Whether a camera's angle has been read: until then no quarter is held, and the first is
     /// the nearest (`quarter`).
@@ -484,6 +484,11 @@ impl SunFieldReader {
         let Some((zone, area, player, (x, z))) = self.r#where()? else {
             return Ok(None);
         };
+        // Turned here alone: the ground and the listing are given a cell this poll turned. Turned
+        // again as they read the field, with the camera swinging round as Hau ran up on Route 1,
+        // they were turned otherwise than the player's cell, and a way found from it said
+        // "831 north" after 224 s (us_meeting_hau).
+        self.turn.set(self.quarter(self.turn.get())?);
         // A warp is a new area, or the player's model built again: Route 1's two zones are one
         // area, and walking from one to the other left the way home as though through a door
         // (sun_6.ctm, 2026-09-26).
@@ -854,7 +859,6 @@ impl SunFieldReader {
             return Ok(None);
         }
         self.stood.set(Some((area, place)));
-        self.turn.set(self.quarter(self.turn.get())?);
         Ok(Some((zone_area.0, area, player, place)))
     }
 
