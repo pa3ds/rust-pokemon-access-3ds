@@ -306,6 +306,9 @@ window-known-issues = &Problemi noti...
 window-translating = &Traduzione...
 window-changelog = Registro delle &modifiche...
 window-settings-guide = Guida alle &impostazioni...
+window-copy-download = Copia il &link per il download
+window-download-copied = Il link all'ultima versione di pa3ds è stato copiato negli appunti: { $link }
+window-download-not-copied = Impossibile copiare il link all'ultima versione di pa3ds. Eccolo: { $link }
 window-issues = &Segnala un problema su GitHub
 setting-pa3ds-keys = Rispondi ai tasti della mod
 setting-pa3ds-keys-about = Risponde ai tasti di pa3ds e collega i pulsanti di Azahar ai tasti, come indicato in keys.toml.
@@ -440,6 +443,8 @@ azahar-folder-ask = Impostazioni di Azahar non trovate. Scegli la cartella in cu
 azahar-folder-again = { $problem }, scegli un'altra cartella o annulla
 azahar-folder-no-exe = { $folder } non contiene azahar.exe
 azahar-folder-not-portable = { $folder } non ha una cartella user accanto al suo azahar.exe, quindi questo Azahar tiene le impostazioni in AppData e non accanto
+# Said once as a game starts, where Azahar's window names a release older than pa3ds is made for.
+azahar-too-old = Questo Azahar è la versione { $build }. pa3ds richiede Azahar { $minimum } o successivo.
 
 ## What a thing on the map is, where neither the game nor a name says
 

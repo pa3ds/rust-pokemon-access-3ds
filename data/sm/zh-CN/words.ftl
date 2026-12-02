@@ -1,0 +1,8 @@
+### What pa3ds says in words of its own that only Sun, Moon and the Ultra games have reason
+### to (`data/sm/en/words.ftl` says each message's use).
+
+## The summary
+
+move-category-status = 变化
+move-category-physical = 物理
+move-category-special = 特殊

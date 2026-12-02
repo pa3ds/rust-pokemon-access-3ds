@@ -301,6 +301,9 @@ window-known-issues = 已知問題(&I)...
 window-translating = 翻譯(&T)...
 window-changelog = 更新紀錄(&C)...
 window-settings-guide = 設定指南(&S)...
+window-copy-download = 複製下載連結(&L)
+window-download-copied = 已將最新版 pa3ds 的連結複製到剪貼簿：{ $link }
+window-download-not-copied = 無法複製最新版 pa3ds 的連結。連結：{ $link }
 window-issues = 在 GitHub 回報問題(&R)
 setting-pa3ds-keys = 回應模組按鍵
 setting-pa3ds-keys-about = 回應pa3ds的按鍵，並依照keys.toml的設定綁定Azahar的按鈕。
@@ -435,6 +438,8 @@ azahar-folder-ask = 找不到Azahar的設定。請選擇azahar.exe所在的資�
 azahar-folder-again = { $problem }，請選擇其他資料夾或取消
 azahar-folder-no-exe = { $folder }中沒有azahar.exe
 azahar-folder-not-portable = { $folder }的azahar.exe旁邊沒有user資料夾，所以這個Azahar把設定儲存在AppData而不是旁邊
+# Said once as a game starts, where Azahar's window names a release older than pa3ds is made for.
+azahar-too-old = 此Azahar為{ $build }版。pa3ds需要Azahar { $minimum }或更新版本。
 
 ## What a thing on the map is, where neither the game nor a name says
 

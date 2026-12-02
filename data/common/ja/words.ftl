@@ -301,6 +301,9 @@ window-known-issues = 既知の問題(&I)...
 window-translating = 翻訳について(&T)...
 window-changelog = 変更履歴(&C)...
 window-settings-guide = 設定ガイド(&S)...
+window-copy-download = ダウンロードリンクをコピー(&L)
+window-download-copied = 最新のpa3dsへのリンクをクリップボードにコピーしました: { $link }
+window-download-not-copied = 最新のpa3dsへのリンクをコピーできませんでした。リンク: { $link }
 window-issues = GitHubで問題を報告(&R)
 setting-pa3ds-keys = MODのキーを使う
 setting-pa3ds-keys-about = keys.tomlの設定どおりに、pa3dsのキーを受け付け、Azaharのボタンをキーに割り当てる。
@@ -435,6 +438,8 @@ azahar-folder-ask = Azaharの設定が見つかりません。azahar.exeのあ�
 azahar-folder-again = { $problem }。別のフォルダを選ぶかキャンセルしてください
 azahar-folder-no-exe = { $folder }にazahar.exeがない
 azahar-folder-not-portable = { $folder }のazahar.exeの横にuserフォルダがないので、このAzaharは設定を横ではなくAppDataに保存している
+# Said once as a game starts, where Azahar's window names a release older than pa3ds is made for.
+azahar-too-old = このAzaharはバージョン{ $build }です。pa3dsにはAzahar { $minimum }以降が必要です。
 
 ## What a thing on the map is, where neither the game nor a name says
 

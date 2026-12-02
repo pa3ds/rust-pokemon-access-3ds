@@ -118,5 +118,12 @@ sprite-0xa = Ciceria
 sprite-0x26 = Bellocchio
 # Café owner: a striped shirt and an apron, one in every Pokémon Center: "Welcome to the Pokémon Center Café!"; pa3ds's own words
 sprite-0xb8 = Barista
-# car: tr1000, a red car, three in Iki Town; pa3ds's own words
-sprite-0xc8 = auto
+# Poké Ball: tr1000, red and white, the three Hala carries in Iki Town and throws to send the starters out, drawn only through the throw (spike 321); the game's word for the item in this language
+sprite-0xc8 = Poké Ball
+
+## furniture
+# What a thing running one of the game's shared scripts (a/0/9/2, cases from 5000) is, by the case, the same thing wherever it stands, as ORAS's furniture is named. Every other thing runs its zone's own script and is said as an object.
+# TV: case 5042, one in every house; facing it, the show on now plays ("There are mounds of malasada waitin' for you!" in an Iki Town house); pa3ds's own words
+furniture-0x13b2 = televisore
+# fishing spot: case 5165, the 14 on routes' water, three in Poni Wilds; facing it, "You can see the shadow of rocks in the water. Will you try a bit of fishing?"; pa3ds's own words
+furniture-0x142d = punto di pesca

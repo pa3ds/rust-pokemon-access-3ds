@@ -10,17 +10,106 @@
 # Described from screenshots of sun_1.ctm at real speed (2026-09-30), and carried over from a
 # branch's demos.toml.
 
-# The chase after Kukui's call, demo 6, unskippable. Before it the camera leaves the monitor for
-# the desk; the game says "Three months later..." itself at 71 s, and the field takes over at about
-# 89 s with the arrival, which plays without the player until Mom speaks at about 114 s. The
-# arrival's beats wait for the field, Route 1's zone 0x0, which came 91 s after the demo started in
-# movie1_opening.ctm (2026-10-13).
+# Kukui's call, demo 55, described from screenshots of sun_opening 1.5 s apart (2026-11-28). The
+# player pages through his lines with A, so what the call shows between them follows the line
+# before it, a line of the system text's file 34, said before the player is anywhere; only the
+# call opening is timed, as "Hang on, now. Gimme just a sec..." comes 6 s after the demo starts.
 [[scene]]
-demo = 6
+demo = 55
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
+at = 2
+id = "call-1"
+
+# "Alola is a region made up of several islands."
+[[scene]]
+after = "text:34:3"
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "call-2"
+
+# "There's no shortage of cool Pokémon out here in Alola, either!"
+[[scene]]
+after = "text:34:17"
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "call-3"
+
+# "You find 'em all over. In the grass, in the caves, in the sky and sea..."
+[[scene]]
+after = "text:34:19"
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "call-4"
+
+# "Some of us even battle with 'em, if we call ourselves Pokémon Trainers!"
+[[scene]]
+after = "text:34:21"
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "call-5"
+
+# "Rockruff! Can you wait until I'm done talkin' to play?!"
+[[scene]]
+after = "text:34:24"
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "call-6"
+
+# The call's second half, after the name, `App::AppDemo::AppDemoProc_Intro2nd`, which keeps no
+# demo number. "10-4, good buddy! I'll let everybody out here know you're on your way!"
+[[scene]]
+after = "text:34:10"
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "call-7"
+
+# "Yeah, that's a name that hits you like a Thunderbolt outta the sky! Woo!": the bird came with
+# the line before it, the player's name and "!" alone, which would match any line ending so.
+[[scene]]
+after = "text:34:12"
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "call-8"
+
+# "Can't wait to see you in person then, cousin!"
+[[scene]]
+after = "text:34:13"
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "call-9"
+
+# Mom's "<name>! Come help me with these boxes!": the call has closed on a computer in the
+# player's room, and the desk beside it comes 3 s after the line, 13 s before the chase. The desk
+# was said as the chase started until 2026-11-28; its beat keeps its id, so each language's words
+# for it are said here now.
+[[scene]]
+after = "text:34:14"
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "call-10"
+
+[[scene.beat]]
+at = 3
 id = "chase-1"
+
+# The chase after Kukui's call, demo 6, unskippable. The game says "Three months later..." itself
+# at 71 s, and the field takes over at about 89 s with the arrival, which plays without the player
+# until Mom speaks at about 114 s. The arrival's beats wait for the field, Route 1's zone 0x0,
+# which came 91 s after the demo started in movie1_opening.ctm (2026-10-13).
+[[scene]]
+demo = 6
+title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
 at = 2
@@ -66,6 +155,44 @@ id = "chase-11"
 [[scene.beat]]
 at = 6
 id = "chase-12"
+
+# Meowth waking the player, described from screenshots of sun_opening 1.5 s apart (2026-11-28).
+# "Meow?" on the porch, zone 0x1d; the bedroom, zone 0x1a, is lit 3 s after the player arrives in
+# it, the bed shown 7 s after "Mrow!" and Meowth on the rug 15 s after, just before
+# "Mwaaawwwrrrrrr!!!". The player gets up once that line is closed.
+[[scene]]
+after = "story:24:14"
+zone = 0x1d
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "meowth-1"
+
+[[scene.beat]]
+zone = 0x1a
+at = 3
+id = "meowth-2"
+
+[[scene]]
+after = "story:25:0"
+zone = 0x1a
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 6
+id = "meowth-3"
+
+[[scene.beat]]
+at = 14
+id = "meowth-4"
+
+[[scene]]
+after = "story:25:1"
+zone = 0x1a
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "meowth-5"
 
 # Ultra Sun's chase after Kukui's call, demo 2 (Sun's is 6), described from screenshots of spike 317's
 # movie at 2 s apart (2026-11-23): another chase than Sun's, two figures in grey armour after the
@@ -266,3 +393,35 @@ id = "rescue-16"
 [[scene.beat]]
 at = 10
 id = "rescue-17"
+
+# Hala's Z-Ring after the festival's battle, described from screenshots of
+# sun_iki_town_festival_2 a second apart (2026-11-28): "Oh, I nearly forgot! I think it is time you
+# take this, <name>." and, as its band is shown on the player's wrist, "You slipped the Z-Ring onto
+# your wrist!" The festival is Iki Town's zone 0xb, not its everyday 0xa.
+[[scene]]
+after = "story:53:18"
+zone = 0xb
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "z-ring-1"
+
+[[scene]]
+after = "story:53:20"
+zone = 0xb
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "z-ring-2"
+
+# Kukui's island challenge amulet in his lab, zone 0x25, described from screenshots of
+# sun_kukui_research_lab under a second apart (2026-11-28): "Here! Everybody on the island
+# challenge gets one of these island challenge amulets.", its picture beside the line, and once
+# the line is closed the amulet close up on the player's backpack.
+[[scene]]
+after = "story:62:19"
+zone = 0x25
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "amulet-1"

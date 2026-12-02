@@ -11,3 +11,11 @@ dex-seen = { $count } seen
 # A Pokémon Center's PC, which the game never names where it stands and opens with no words of its own:
 # a thing of the zone's with no script, of kind 8.
 kind-PC = PC
+
+## The summary
+
+# A move's category, which the summary's move panel draws as a picture beside "Category" and the
+# game names in no words.
+move-category-status = Status
+move-category-physical = Physical
+move-category-special = Special

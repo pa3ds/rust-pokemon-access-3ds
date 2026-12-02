@@ -302,6 +302,9 @@ window-known-issues = 알려진 문제(&I)...
 window-translating = 번역하기(&T)...
 window-changelog = 변경 기록(&C)...
 window-settings-guide = 설정 안내(&S)...
+window-copy-download = 다운로드 링크 복사(&L)
+window-download-copied = 최신 pa3ds 링크를 클립보드에 복사했습니다: { $link }
+window-download-not-copied = 최신 pa3ds 링크를 복사하지 못했습니다. 링크: { $link }
 window-issues = GitHub에 문제 보고(&R)
 setting-pa3ds-keys = 모드 키 사용
 setting-pa3ds-keys-about = keys.toml에 적힌 대로 pa3ds의 키에 응답하고, Azahar의 버튼을 키에 할당합니다.
@@ -436,6 +439,8 @@ azahar-folder-ask = Azahar 설정을 찾을 수 없습니다. azahar.exe가 있�
 azahar-folder-again = { $problem }, 다른 폴더를 고르거나 취소하세요
 azahar-folder-no-exe = { $folder } 폴더에 azahar.exe가 없음
 azahar-folder-not-portable = { $folder } 폴더의 azahar.exe 옆에 user 폴더가 없어서, 이 Azahar는 설정을 옆이 아니라 AppData에 저장함
+# Said once as a game starts, where Azahar's window names a release older than pa3ds is made for.
+azahar-too-old = 이 Azahar는 { $build } 버전입니다. pa3ds에는 Azahar { $minimum } 이상이 필요합니다.
 
 ## What a thing on the map is, where neither the game nor a name says
 

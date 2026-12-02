@@ -502,6 +502,10 @@ window-known-issues = Known &issues...
 window-translating = &Translating...
 window-changelog = &Changelog...
 window-settings-guide = &Settings guide...
+# Puts the link to the newest pa3ds on the clipboard, and says so in a message box, the link in it.
+window-copy-download = Copy download &link
+window-download-copied = The link to the newest pa3ds is copied to the clipboard: { $link }
+window-download-not-copied = The link to the newest pa3ds could not be copied. Here it is: { $link }
 window-issues = &Report an issue on GitHub
 
 ## The settings: each one's name in the settings dialog, and what it does, said after the
@@ -652,6 +656,8 @@ azahar-folder-ask = Azahar's settings were not found. Choose the folder azahar.e
 azahar-folder-again = { $problem }, choose another folder or cancel
 azahar-folder-no-exe = { $folder } has no azahar.exe in it
 azahar-folder-not-portable = { $folder } has no user folder beside its azahar.exe, so this Azahar keeps its settings in AppData and not beside it
+# Said once as a game starts, where Azahar's window names a release older than pa3ds is made for.
+azahar-too-old = This Azahar is version { $build }. pa3ds needs Azahar { $minimum } or later.
 
 ## What a thing on the map is, where neither the game nor a name says
 
@@ -688,9 +694,6 @@ kind-elevator = elevator
 kind-sign = sign
 kind-flag = flag
 kind-object = object
-# A spot in Sun and Moon that starts a scene when walked onto: where the story goes next, or
-# where it turns the player back.
-kind-scene-spot = scene spot
 kind-person = person
 kind-item-ball = item ball
 # What the Dowsing Machine finds, listed under the hidden items setting.
