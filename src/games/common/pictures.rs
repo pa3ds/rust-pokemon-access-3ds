@@ -40,6 +40,9 @@ pub const SIZES: [&str; 1] = ["mini"];
 /// The word a designer starts a button's pane name with, as the battle's `Btn_Fight` (spike 124):
 /// what the button is, not what it says.
 pub const BUTTON_PREFIX: &str = "btn";
+/// What a layout's root is called: the whole screen, never a button. A cursor pane fitted to the
+/// root of Kukui's call (demo 55) was said as "rootpane" (sun_opening).
+pub const ROOT_PANE: &str = "RootPane";
 
 /// A picture's message, by its texture's name less `.bclim`: `texture-map_big`, "zoom in".
 pub const TEXTURE: &str = "texture-";
@@ -273,8 +276,12 @@ pub fn made(stem: &str) -> String {
 
 /// A button's pane in words: what the data calls it, by its whole name and then by its name
 /// less the number of one of a row, or else words made from its name, `Btn_Fight` "fight",
-/// `Btn_Pokemon_00` "pokémon", which the log notes. None for a name with no words left.
+/// `Btn_Pokemon_00` "pokémon", which the log notes. None for a name with no words left, and for
+/// a layout's root (`ROOT_PANE`).
 pub fn pane_words(name: &str) -> Option<String> {
+    if name == ROOT_PANE {
+        return None;
+    }
     let row = name
         .trim_end_matches(|c: char| c.is_ascii_digit())
         .trim_end_matches('_');

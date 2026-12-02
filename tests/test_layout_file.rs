@@ -12,7 +12,7 @@ use crate::core::words::{self, ENGLISH, Words};
 use crate::games::common::layout_file::{
     LayoutFile, LayoutFiles, darc_entries, find, parse, size_of,
 };
-use crate::games::common::pictures::{words, words_in};
+use crate::games::common::pictures::{pane_words, words, words_in};
 
 fn le16(value: i64) -> [u8; 2] {
     (value as u16).to_le_bytes()
@@ -286,6 +286,13 @@ fn test_a_textures_name_is_said_as_words() {
     assert_eq!(words("button.bclim"), "button");
     assert_eq!(words("return_btn.bclim"), "return");
     assert_eq!(words("camera_btn_mini.bclim"), "camera");
+}
+
+/// A cursor pane fitted to the root of Kukui's call was said as "rootpane".
+#[test]
+fn test_a_buttons_pane_is_said_as_words_but_a_layouts_root_never() {
+    assert_eq!(pane_words("Btn_Fight").as_deref(), Some("fight"));
+    assert_eq!(pane_words("RootPane"), None);
 }
 
 /// A `darc` holding these layout files, as a work's resource points at (spike 64).
