@@ -261,6 +261,37 @@ fn test_a_walk_polls_as_it_goes() {
     assert_eq!(polls.borrow().len(), 4);
 }
 
+/// Naming Rowlet, a walk met a block freed after the one before it was read, and lost the X
+/// menu's `G2DUtil` further down the list until the next whole sweep, 30 s on
+/// (sun_getting_starter): the heap is walked again, and each block is kept once.
+#[test]
+fn test_a_heap_whose_block_is_freed_mid_walk_is_walked_again_from_its_head() {
+    let memory = FakeMemory::new();
+    let ctr = FakeClasses::new(memory.clone()).add(heaps::CLASS);
+    let first = block(&memory, 0x30001000, 0x30, 0x30001040);
+    let second = block(&memory, 0x30001040, 0x30, 0x30001080);
+    let menu = block(&memory, 0x30001080, 0x30, 0);
+    heap(&memory, ctr, 0x30000000, 5, 0x30001000, 0, 0);
+    let taken_again = served(&memory);
+    memory.u16(0x30001040, 0x4652); // 'RF', a free block's mark
+    let rounds = RefCell::new(Vec::new());
+    let emu = FakeEmulator::new(served(&memory));
+    let rpc = connect(&emu);
+    let between = || {
+        rounds.borrow_mut().push(1);
+        if rounds.borrow().len() == 2 {
+            emu.clear_pages();
+            for (at, data) in &taken_again {
+                emu.set_page(*at, data.clone());
+            }
+        }
+    };
+    let walked = Heaps::new(rpc, names(&memory))
+        .walk(Some(&between), 1)
+        .unwrap();
+    assert_eq!(walked.spans, [first, second, menu]);
+}
+
 fn buffer(memory: &FakeMemory, buffer: i64, text_at: i64, text: &str) -> i64 {
     let raw: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
     memory.write(text_at, &[raw.clone(), vec![0, 0]].concat());

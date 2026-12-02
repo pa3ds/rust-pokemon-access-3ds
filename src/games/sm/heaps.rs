@@ -84,6 +84,12 @@ pub const CHUNK: i64 = 512;
 pub const MAX_HEAPS: i64 = 1024;
 /// Heads and blocks walked before giving up, in case a torn read loops.
 pub const MAX_BLOCKS: i64 = 0x10000;
+/// Times a heap's walk starts again from its head after meeting a header no longer a used block's:
+/// the game freed it between two rounds, and the blocks after it in the list went unwalked. Naming
+/// Rowlet, a walk 3 s after Kukui's talk met a block of heap 0x318002b8 freed and taken again 0.6 s
+/// later, lost the X menu's `G2DUtil` after it, and the menu went unread until the next whole sweep,
+/// 30 s on (sun_getting_starter, 2026-11-29).
+pub const RESTARTS: i64 = 2;
 /// The heaps a name entry opened from the Pokédex's registration builds in, there only while it
 /// runs: naming Rowlet, its keyboard's layouts were in 0x2d, 4,640 blocks, and its
 /// `App::StrInput::MainSystem` in 0x2b, and none of its keys was said; on the field after it,
@@ -302,6 +308,9 @@ impl Heaps {
     /// A read costs the emulator about 28 us and a round about 140 us more (sun_4.ctm,
     /// 2026-09-26). Walking each list from both ends as well halved the rounds and took as long,
     /// since a body read going backwards cannot share a read with the header before it.
+    ///
+    /// A heap whose list meets a header that is no longer a used block's is walked again from its
+    /// head, up to `RESTARTS` times: the game freed it after the block before it was read.
     fn small_blocks(
         &self,
         expanded: &[i64],
@@ -309,17 +318,10 @@ impl Heaps {
         between: Option<&dyn Fn()>,
         chunk: i64,
     ) -> Result<Walk> {
-        let used: Vec<(i64, i64)> = expanded.iter().map(|&head| (head + USED, 4)).collect();
-        let replies = self.rpc.read_each(&used)?;
-        // Each heap's next header to read, and the body before it still to be read.
-        let mut at: IndexMap<i64, Step> = IndexMap::new();
-        for &head in expanded {
-            if replies.get(&(head + USED)).map_or(0, Vec::len) == 4 {
-                at.insert(head, (u32(&replies[&(head + USED)], 0)?, None));
-            }
-        }
-        let mut spans: Vec<(i64, i64)> = Vec::new();
+        let mut at = self.firsts(expanded)?;
+        let mut spans: IndexMap<i64, i64> = IndexMap::new();
         let mut bodies: IndexMap<i64, Vec<u8>> = IndexMap::new();
+        let mut restarts: IndexMap<i64, i64> = IndexMap::new();
         let (mut walked, mut sent) = (0, 0);
         while !at.is_empty() && walked < MAX_BLOCKS {
             let reads: Vec<(i64, i64)> = at
@@ -335,6 +337,7 @@ impl Heaps {
             sent += reads.len() as i64;
             let replies = self.rpc.read_each(&reads)?;
             let mut following: IndexMap<i64, Step> = IndexMap::new();
+            let mut again: Vec<i64> = Vec::new();
             for (&head, &(block, body)) in &at {
                 let (held, data) = read_back(&replies, block, body);
                 if let (Some(body), Some(held)) = (body, held) {
@@ -344,6 +347,15 @@ impl Heaps {
                     continue;
                 };
                 if u16(&data, 0)? != USED_BLOCK {
+                    let restarted = restarts.get(&head).copied().unwrap_or(0);
+                    if restarted < RESTARTS {
+                        restarts.insert(head, restarted + 1);
+                        again.push(head);
+                        (self.log)(&format!(
+                            "heaps: {block:#x} freed under the walk, heap {:#x} walked again",
+                            head - HEAD
+                        ));
+                    }
                     continue;
                 }
                 walked += 1;
@@ -352,19 +364,36 @@ impl Heaps {
                     block + BLOCK_HEADER + u32(&data, BLOCK_SIZE)?,
                 );
                 let small = if span.1 - span.0 <= SMALL && !holds(heads, span) {
-                    spans.push(span);
+                    spans.insert(span.0, span.1);
                     Some(span)
                 } else {
                     None
                 };
                 following.insert(head, (u32(&data, BLOCK_NEXT)?, small));
             }
+            following.extend(self.firsts(&again)?);
             at = following
                 .into_iter()
                 .filter(|(_head, step)| step.0 != 0 || step.1.is_some())
                 .collect();
         }
-        Ok(Walk::new(spans, bodies))
+        Ok(Walk::new(spans.into_iter().collect(), bodies))
+    }
+
+    /// Each heap's first used block, to walk from, with no body before it to read.
+    fn firsts(&self, expanded: &[i64]) -> Result<IndexMap<i64, Step>> {
+        if expanded.is_empty() {
+            return Ok(IndexMap::new());
+        }
+        let used: Vec<(i64, i64)> = expanded.iter().map(|&head| (head + USED, 4)).collect();
+        let replies = self.rpc.read_each(&used)?;
+        let mut out: IndexMap<i64, Step> = IndexMap::new();
+        for &head in expanded {
+            if replies.get(&(head + USED)).map_or(0, Vec::len) == 4 {
+                out.insert(head, (u32(&replies[&(head + USED)], 0)?, None));
+            }
+        }
+        Ok(out)
     }
 }
 
