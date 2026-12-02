@@ -158,9 +158,14 @@ fn place_names() -> SunText {
     }
 }
 
-/// The bedroom's area as the ROM has it: its door, three cells wide, and the Ditto pillow;
-/// zone 0 is Iki Town here, so the door says where it goes.
+/// `rom(people=())`.
 fn rom() -> SunZones {
+    rom_placing(Vec::new())
+}
+
+/// The bedroom's area as the ROM has it: its door, three cells wide, and the Ditto pillow;
+/// zone 0 is Iki Town here, so the door says where it goes. And any `people` it places.
+fn rom_placing(people: Vec<Record>) -> SunZones {
     let mut rows = vec![0u8; (zones::ZONE_ROW * 0x20) as usize];
     for (zone, place) in [(BEDROOM, 6), (LIVING_ROOM, 6), (OUTSIDE, 24)] {
         put(
@@ -236,6 +241,7 @@ fn rom() -> SunZones {
             Area {
                 warps: vec![vec![door]],
                 things: vec![vec![pillow, post]],
+                people: vec![people],
                 items: vec![vec![ball, hidden, other]],
                 ..Area::default()
             },
@@ -1480,6 +1486,49 @@ fn test_someone_whose_shapes_are_in_no_group_has_left_and_is_not_listed() {
         &[40.0, 150.0],
     );
     assert_eq!(people(&found), ["person"]);
+}
+
+/// Sun loads a person's model only near the player, and a Pokémon Center's nurse not at all as
+/// the game loads in it (us_pokemon_center_pathfinding_glitch): listed where the area places
+/// someone drawn as them with something to say, in range to be talked to; not the starters the
+/// living room places for a scene, with nothing to say (sun_kukui_research_lab).
+#[test]
+fn test_someone_placed_whose_model_is_not_loaded_is_listed_where_they_can_be_talked_to() {
+    let bedroom = Bedroom::new();
+    let memory = &bedroom.memory;
+    let (holder, node) = (HOLDER + 0x10, NODE + 0x10);
+    memory.u32(FREE + field::MODEL_NODE, &[0x3096D9DC]);
+    floats(
+        memory,
+        FREE + SUN_LAYOUT.model_place,
+        &[44.5 * C, 1.0, 57.5 * C],
+    );
+    memory.u32(FREE + field::MODEL_CODE, &[0x42]);
+    memory.u32(FREE + field::MODEL_DRAWN, &[holder]);
+    memory.u32(holder + field::HOLDER_NODE, &[node]);
+    memory.u32(node + field::NODE_VISIBLE, &[1]);
+    // Meowth's body shows which group is the bodies'; the nurse's range is another's.
+    prop(&bedroom, BODY, BODY_SHAPE, BODIES, (46.5, 60.5), &[40.0, 150.0]);
+    prop(&bedroom, TALK, TALK_SHAPE, RANGES, (44.5, 57.5), &[160.0, 150.0]);
+    let found = with_heap(&bedroom, &[(BODY, field::PROP), (TALK, field::PROP)]);
+
+    let people = |script: i64| -> Vec<i64> {
+        let nurse = Record {
+            zone: Some(BEDROOM),
+            script,
+            code: 0x42,
+            ..record(44.5 * C, 57.5 * C, None)
+        };
+        let at = bedroom
+            .listed(Some(rom_placing(vec![nurse])), Some(&found))
+            .expect("the field up");
+        let mut codes: Vec<i64> = at.of("people").iter().map(|item| item.code).collect();
+        codes.sort();
+        codes
+    };
+
+    assert_eq!(people(5030), [0x42, 0x77]);
+    assert_eq!(people(0), [0x77]);
 }
 
 /// Taken as solid, every group walled the user in at their own door and sent them round Route

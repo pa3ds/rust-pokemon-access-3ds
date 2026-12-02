@@ -150,9 +150,10 @@ pub const MANAGER_FIRST: i64 = 0x10;
 pub const MODEL_NODE: i64 = 0x20;
 pub const MODEL_CODE: i64 = 0x6C;
 /// Sun's +0x308, the Ultra games' +0x310 (`sm.VersionLayout`): 1 while the model is drawn, 0
-/// while it stands on the field unseen, its model not loaded (+0x30c 0xffff). The living room held
-/// five such, one in the player's own cell, and the porch outside four, and P led the player to
-/// them (sun_4.ctm, spike 117, 2026-09-26).
+/// while its model is not loaded (+0x30c 0xffff): unseen, as the living room's five were, one in the
+/// player's own cell, and P led the player to them (sun_4.ctm, spike 117, 2026-09-26); or far from
+/// the player, or a Pokémon Center's nurse as the game loads in it, each standing in their range to be
+/// talked to from (`_drawn`).
 pub const MODEL_SHOWN: i64 = SUN_LAYOUT.model_shown;
 /// Sun's +0x3a4, the Ultra games' +0x3b0: where a model stands now, x, y and z. Its +0x30 is
 /// where the save put it: in sun_1.ctm it stayed zero while +0x3a4 walked from (2411, 2418) to
@@ -216,6 +217,9 @@ pub const ITEM_SOURCE: i64 = 4 << 32;
 /// World units a model may stand from a trainer's record and be them: a trainer turns where they
 /// stand and does not walk, and a cell is the width of the player.
 pub const TRAINER_REACH: f64 = 50.0;
+/// World units an unloaded model may stand from the record that places it, three cells: it is not
+/// loaded, so it has not walked.
+pub const PLACED_REACH: f64 = 150.0;
 /// More zones than Sun has (295): a zone past it is not a zone, and the field is not up.
 pub const ZONES: i64 = 0x400;
 pub const AREAS: i64 = 0x400;
@@ -555,7 +559,7 @@ impl SunFieldReader {
             },
         )?;
         let drawn: Vec<(f64, f64)> = self
-            .drawn(found.2)?
+            .drawn(found.2, found.1, found.0)?
             .into_iter()
             .map(|(_model, _head, place)| place)
             .collect();
@@ -764,7 +768,7 @@ impl SunFieldReader {
         let Some((_zone, area, player, _at)) = self.r#where()? else {
             return Ok(r#where.clone());
         };
-        let mut items = self.people(player, area)?;
+        let mut items = self.people(player, area, r#where.zone)?;
         items.extend(self.things(area, r#where.zone)?);
         Ok(Field {
             interactables: items,
@@ -990,14 +994,14 @@ impl SunFieldReader {
     /// Every model standing on the field but the player's: its model code names it, and a
     /// trainer is the trainer record of the area it stands on, drawn as the same model, which
     /// names that one alone (`Interactable.own`).
-    fn people(&self, player: i64, area: i64) -> Result<Vec<Interactable>> {
+    fn people(&self, player: i64, area: i64, zone: i64) -> Result<Vec<Interactable>> {
         let found = self.zones.as_ref().and_then(|zones| zones.areas.get(&area));
         let trainers: Vec<&Record> = match found {
             None => Vec::new(),
             Some(found) => found.trainers.iter().flatten().collect(),
         };
         let mut out: Vec<Interactable> = Vec::new();
-        let drawn = self.drawn(player)?;
+        let drawn = self.drawn(player, area, zone)?;
         let places: Vec<(f64, f64)> = drawn.iter().map(|(_model, _head, place)| *place).collect();
         let shapes = self.shapes(&places)?;
         for (model, head, (x, z)) in drawn {
@@ -1025,13 +1029,19 @@ impl SunFieldReader {
         Ok(out)
     }
 
-    /// Every model drawn on the field but the player's: its address, head and place. A model
-    /// whose drawable node is not set yet is left out, and the field is `unsure`. Read only in
-    /// the blocks the last walk found, as until 2026-11-29, every node of an area just loaded was
-    /// in blocks not yet swept, and counted as drawn, the starters on Iki Town's stage, Hau in
-    /// the lab before he comes in and Rowlet, Cosmog and the other starters back from the
-    /// Pokédex were listed as people (sun_getting_starter, sun_kukui_research_lab).
-    fn drawn(&self, player: i64) -> Result<Vec<(i64, Vec<u8>, (f64, f64))>> {
+    /// Every model on the field but the player's that the game shows or would: its address,
+    /// head and place. A model whose drawable node is not set yet is left out, and the field is
+    /// `unsure`. Read only in the blocks the last walk found, as until 2026-11-29, every node of
+    /// an area just loaded was in blocks not yet swept, and counted as drawn, the starters on
+    /// Iki Town's stage, Hau in the lab before he comes in and Rowlet, Cosmog and the other
+    /// starters back from the Pokédex were listed as people (sun_getting_starter,
+    /// sun_kukui_research_lab).
+    fn drawn(
+        &self,
+        player: i64,
+        area: i64,
+        zone: i64,
+    ) -> Result<Vec<(i64, Vec<u8>, (f64, f64))>> {
         self.unsure.set(false);
         let managers = self.tracked.borrow().managers.clone();
         let mut out: Vec<(i64, Vec<u8>, (f64, f64))> = Vec::new();
@@ -1044,20 +1054,18 @@ impl SunFieldReader {
                 starts.push(u32(&slots, at)?);
             }
             self.fetch(&starts, self.head)?;
-            let mut loaded: Vec<(i64, Vec<u8>, (f64, f64))> = Vec::new();
+            let mut standing: Vec<(i64, Vec<u8>, (f64, f64))> = Vec::new();
             for at in (MANAGER_FIRST..MANAGER_SLOTS).step_by(4) {
                 let model = u32(&slots, at)?;
                 if model == player || self.class(model)?.as_deref() != Some(MODEL) {
                     continue;
                 }
-                if let Some((head, place)) = self.standing(model)?
-                    && u32(&head, self.shown)? != 0
-                {
-                    loaded.push((model, head, place));
+                if let Some((head, place)) = self.standing(model)? {
+                    standing.push((model, head, place));
                 }
             }
             let mut holders: Vec<i64> = Vec::new();
-            for (_model, head, _place) in &loaded {
+            for (_model, head, _place) in &standing {
                 holders.push(u32(head, MODEL_DRAWN)?);
             }
             self.fetch(&holders, HOLDER_SIZE)?;
@@ -1072,19 +1080,90 @@ impl SunFieldReader {
                 }
                 self.fetch(&nodes, NODE_VISIBLE + 4)?;
             }
-            let mut shown: Vec<(i64, Vec<u8>, (f64, f64), Option<bool>)> = Vec::new();
-            for (model, head, place) in loaded {
+            let mut seen: Vec<(i64, Vec<u8>, (f64, f64), Option<bool>)> = Vec::new();
+            for (model, head, place) in standing {
                 let visible = self.visible(&head)?;
-                shown.push((model, head, place, visible));
+                seen.push((model, head, place, visible));
+            }
+            let mut loaded: Vec<&(i64, Vec<u8>, (f64, f64), Option<bool>)> = Vec::new();
+            for one in &seen {
+                if u32(&one.1, self.shown)? != 0 {
+                    loaded.push(one);
+                }
             }
             self.unsure
-                .set(shown.iter().any(|(_, _, _, visible)| visible.is_none()));
-            for (model, head, place, visible) in shown {
-                if visible == Some(true) {
-                    out.push((model, head, place));
+                .set(loaded.iter().any(|(_, _, _, visible)| visible.is_none()));
+            for (model, head, place, visible) in loaded {
+                if *visible == Some(true) {
+                    out.push((*model, head.clone(), *place));
+                }
+            }
+            // Sun loads a person's model only near the player, and the nurse of a Pokémon Center
+            // the game loads in not at all till the player walks in again: someone set visible
+            // whose model is not loaded stands there all the same where the area places a person
+            // or trainer drawn as them (`_persons_placed`) and gives them a range to be talked to
+            // from (us_pokemon_center_pathfinding_glitch). The living room's unseen models have no
+            // range (spike 117), and the starters it places for a scene nothing to say ("Rowlet 20
+            // east 23 south" in the living room, sun_kukui_research_lab).
+            let mut unloaded: Vec<(i64, Vec<u8>, (f64, f64))> = Vec::new();
+            for (model, head, place, visible) in &seen {
+                if *visible == Some(true) && u32(head, self.shown)? == 0 {
+                    unloaded.push((*model, head.clone(), *place));
+                }
+            }
+            let placed = if unloaded.is_empty() {
+                Vec::new()
+            } else {
+                self.persons_placed(area, zone)?
+            };
+            if !placed.is_empty() {
+                let places: Vec<(f64, f64)> =
+                    out.iter().map(|(_model, _head, place)| *place).collect();
+                let shapes = self.shapes(&places)?;
+                for (model, head, (x, z)) in unloaded {
+                    let code = u32(&head, MODEL_CODE)?;
+                    if placed.iter().any(|&(placed_code, px, pz)| {
+                        placed_code == code && py::hypot(px - x, pz - z) <= PLACED_REACH
+                    }) && !self.talked_from(x, z, &shapes)?.is_empty()
+                    {
+                        out.push((model, head, (x, z)));
+                    }
                 }
             }
             return Ok(out);
+        }
+        Ok(out)
+    }
+
+    /// Each person with something to say and each trainer the area's records place in `zone`,
+    /// or outdoors in any of its outdoor zones: the model drawn as, and where. The three
+    /// starters the living room's records stand beyond its walls for a scene run nothing when
+    /// talked to (script 0); a Pokémon Center's nurse runs case 5030.
+    fn persons_placed(&self, area: i64, zone: i64) -> Result<Vec<(i64, f64, f64)>> {
+        let Some(zones) = &self.zones else {
+            return Ok(Vec::new());
+        };
+        let Some(found) = zones.areas.get(&area) else {
+            return Ok(Vec::new());
+        };
+        let outdoors = zones.outdoors(zone)?;
+        let people = found
+            .people
+            .iter()
+            .flatten()
+            .filter(|record| record.script != 0);
+        let trainers = found.trainers.iter().flatten();
+        let mut out: Vec<(i64, f64, f64)> = Vec::new();
+        for record in people.chain(trainers) {
+            let placed = record.zone == Some(zone)
+                || (outdoors
+                    && match record.zone {
+                        Some(at) => zones.outdoors(at)?,
+                        None => false,
+                    });
+            if placed {
+                out.push((record.code, record.x, record.z));
+            }
         }
         Ok(out)
     }
