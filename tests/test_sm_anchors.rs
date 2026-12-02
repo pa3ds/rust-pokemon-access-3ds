@@ -33,6 +33,10 @@ const PLACEMENT: i64 = 0x34011000;
 const STEP: i64 = 0x34012000;
 /// The field, up: its actors are read only while it is.
 const FIELDMAP: i64 = 0x34013000;
+/// The X menu's `MenuCursor`, and its own layout.
+const CURSOR: i64 = 0x34014000;
+const CURSOR_LYTWK: i64 = 0x34015000;
+const CURSOR_WORK: i64 = 0x34016000;
 
 fn names(memory: &Rc<FakeMemory>) -> Rc<ClassNames> {
     Rc::new(ClassNames::new(memory.clone(), CODE))
@@ -52,6 +56,7 @@ fn game(layout: VersionLayout) -> (Rc<FakeMemory>, HashMap<&'static str, i64>) {
         apps::MANAGER_CLASS,
         field::MANAGER,
         field::STEP,
+        sm_anchors::CURSOR_CLASS,
     ]
     .into_iter()
     .map(|name| (name, classes.add(name)))
@@ -71,6 +76,11 @@ fn game(layout: VersionLayout) -> (Rc<FakeMemory>, HashMap<&'static str, i64>) {
     memory.u32(VIEWS + 4, &[VIEW]);
     memory.u32(VIEW, &[vtables["N3App9FieldMenu8MenuDrawE"]]);
     memory.u32(VIEW + sm_anchors::VIEW_UTIL, &[UTIL]);
+    memory.u32(VIEW + 0xF0, &[CURSOR]);
+    memory.u32(CURSOR, &[vtables[sm_anchors::CURSOR_CLASS]]);
+    memory.u32(CURSOR + sm_anchors::CURSOR_LYTWK, &[CURSOR_LYTWK]);
+    memory.u32(CURSOR_LYTWK + sm_anchors::LYTWK_WORK, &[CURSOR_WORK]);
+    memory.u32(CURSOR_WORK + lyt::WORK_DRAWINFO, &[vtables[lyt::DRAWINFO_CLASS]]);
     memory.u32(UTIL, &[vtables[talk::UTIL_CLASS]]);
     memory.u32(UTIL + sm_anchors::UTIL_WORKS, &[TABLE, 1]);
     memory.u32(UTIL + sm_anchors::UTIL_WINDOW, &[WINDOW]);
@@ -107,6 +117,7 @@ fn test_the_game_manager_leads_to_what_the_readers_read() {
             (UTIL, talk::UTIL_CLASS),
             (WINDOW, msgwin::CLASSES[0]),
             (WORK + lyt::WORK_DRAWINFO, lyt::DRAWINFO_CLASS),
+            (CURSOR_WORK + lyt::WORK_DRAWINFO, lyt::DRAWINFO_CLASS),
             (EVENT, talk::EVENT),
             (PROCESSES, apps::MANAGER_CLASS),
             (MODELS, field::MANAGER),

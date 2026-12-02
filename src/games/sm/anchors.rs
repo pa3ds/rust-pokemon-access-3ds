@@ -64,6 +64,21 @@ pub const WORK_ENTRY: i64 = 2;
 /// More layout works than one util or one frame has: a count past it is not a count.
 pub const MOST_WORKS: i64 = 64;
 pub const LYTWK_WORK: i64 = 0x04;
+pub const CURSOR_CLASS: &str = "N3app4tool10MenuCursorE";
+/// `app::tool::MenuCursor`'s own layout, the pane alone in it Sun's cursor pane (`GetLayoutWork`,
+/// 0x002e9868), in no util's table.
+pub const CURSOR_LYTWK: i64 = 0x10;
+/// Where a view keeps its `MenuCursor`: a list window (Yes and No) and the X menu. Its layout is
+/// handed over with the view's, so the list's words are not said before its cursor is found: the
+/// nickname question's "Yes No" was, the cursor a sweep later (sun_getting_starter). `CURSORS`, a
+/// dict in the Python.
+pub fn cursors(view: &str) -> Option<i64> {
+    match view {
+        "N3app4tool10MenuWindowE" => Some(0xCC),
+        "N3App9FieldMenu8MenuDrawE" => Some(0xF0),
+        _ => None,
+    }
+}
 /// The drawn lists' head, in words: +0x08 the list filling now, +0x0c and +0x10 each list's
 /// count, +0x14 and +0x18 each list's array of `LytWk`s.
 pub const DRAWN_HEAD: i64 = 7;
@@ -179,14 +194,22 @@ impl SunAnchors {
         }))
     }
 
-    /// Each view's talk window or field menu, its util, the util's window and layouts.
+    /// Each view's talk window or field menu, its cursor's layout, its util, the util's window
+    /// and layouts.
     fn views(&self, manager: i64) -> Result<Vec<Led>> {
         let mut out: Vec<Led> = Vec::new();
         for view in self.words(self.word(manager + VIEWS)?, VIEW_SLOTS)? {
-            if let Some(name) = self.class(view)?
+            let name = self.class(view)?;
+            if let Some(name) = &name
                 && (name == talk::CLASS || name == talk::MENU_CLASS)
             {
-                out.push((view, name));
+                out.push((view, name.clone()));
+            }
+            if let Some(at) = cursors(name.as_deref().unwrap_or("")) {
+                let cursor = self.word(view + at)?;
+                if self.class(cursor)?.as_deref() == Some(CURSOR_CLASS) {
+                    out.extend(self.drawinfo(self.word(cursor + CURSOR_LYTWK)?)?);
+                }
             }
             let util = self.word(view + VIEW_UTIL)?;
             if self.class(util)?.as_deref() != Some(talk::UTIL_CLASS) {
