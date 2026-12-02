@@ -12,9 +12,9 @@
 //!                                  an empty one (`common.pokemon`)
 //! ```
 //!
-//! The box itself is the screen's title, which the screen reader says as it turns. The save's
-//! boxes (`Savedata::BoxPokemon`) are a block far larger than ADR-0035 lets pa3ds read, and are not
-//! needed.
+//! The box itself is the screen's title, which the screen reader says as it turns. The save's boxes
+//! (`Savedata::BoxPokemon`) are a block far larger than ADR-0035 let pa3ds read until Azahar 2127.0,
+//! and are not read: the slot under the cursor needs none.
 //!
 //! Bound by:
 //! - ADR-0035: the panel's PokemonParam is a small block a sweep found.
