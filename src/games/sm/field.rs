@@ -942,11 +942,7 @@ impl SunFieldReader {
             }
         }
         for field in fields {
-            let head = if field != 0 {
-                self.field(field)?
-            } else {
-                None
-            };
+            let head = if field != 0 { self.field(field)? } else { None };
             let Some(head) = head else {
                 continue;
             };
@@ -1036,12 +1032,7 @@ impl SunFieldReader {
     /// Iki Town's stage, Hau in the lab before he comes in and Rowlet, Cosmog and the other
     /// starters back from the Pokédex were listed as people (sun_getting_starter,
     /// sun_kukui_research_lab).
-    fn drawn(
-        &self,
-        player: i64,
-        area: i64,
-        zone: i64,
-    ) -> Result<Vec<(i64, Vec<u8>, (f64, f64))>> {
+    fn drawn(&self, player: i64, area: i64, zone: i64) -> Result<Vec<(i64, Vec<u8>, (f64, f64))>> {
         self.unsure.set(false);
         let managers = self.tracked.borrow().managers.clone();
         let mut out: Vec<(i64, Vec<u8>, (f64, f64))> = Vec::new();

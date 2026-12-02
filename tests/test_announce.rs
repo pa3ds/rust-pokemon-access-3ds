@@ -4423,7 +4423,8 @@ fn test_the_speaker_is_who_the_last_page_was_said_as() {
     let page = |window, index, text: &str| Shown::Page(PageShown::new(window, index, text));
     told.pages(&[page(1, 0, "Yeah, over here!")]).unwrap();
     assert_eq!(told.speaker().as_deref(), Some("Kukui"));
-    told.pages(&[page(2, 0, "A wild Pikipek appeared!")]).unwrap();
+    told.pages(&[page(2, 0, "A wild Pikipek appeared!")])
+        .unwrap();
     assert_eq!(told.speaker(), None);
 }
 

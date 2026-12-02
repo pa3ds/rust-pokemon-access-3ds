@@ -464,7 +464,10 @@ impl SunProfile {
                     // its move's.
                     let mut climbed = vec![pane];
                     for _ in 0..summary::ICON_DEPTH {
-                        let at = u32(&layouts.pane(climbed[climbed.len() - 1])?, common_lyt::PARENT)?;
+                        let at = u32(
+                            &layouts.pane(climbed[climbed.len() - 1])?,
+                            common_lyt::PARENT,
+                        )?;
                         climbed.push(at);
                         let held = if at != 0 {
                             layouts.pane_name(at)?

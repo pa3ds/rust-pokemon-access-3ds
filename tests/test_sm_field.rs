@@ -474,9 +474,7 @@ fn test_the_player_is_in_the_zone_the_field_says_at_the_cell_their_model_stands_
 
 #[test]
 fn test_people_things_and_exits_are_listed_where_the_field_placed_them() {
-    let at = Bedroom::new()
-        .listed(Some(rom()), None)
-        .unwrap();
+    let at = Bedroom::new().listed(Some(rom()), None).unwrap();
     let listed: HashMap<(String, String), ((i64, i64), (i64, i64), Option<i64>)> = at
         .interactables
         .iter()
@@ -939,9 +937,7 @@ fn test_a_ball_on_the_ground_a_signpost_and_a_thing_built_twice_are_each_said_on
         );
     }
     let found = with_heap(&bedroom, &added.map(|(actor, name, _at)| (actor, name)));
-    let at = bedroom
-        .listed(Some(rom()), Some(&found))
-        .unwrap();
+    let at = bedroom.listed(Some(rom()), Some(&found)).unwrap();
     let mut listed: Vec<(String, String, (i64, i64), i64)> = at
         .interactables
         .iter()
@@ -1002,9 +998,7 @@ fn test_a_thing_of_the_pc_s_kind_is_the_pc() {
         &[49.5 * C, 1.0, 57.5 * C],
     );
     let found = with_heap(&bedroom, &[(actor, field::THING)]);
-    let at = bedroom
-        .listed(Some(ground), Some(&found))
-        .unwrap();
+    let at = bedroom.listed(Some(ground), Some(&found)).unwrap();
     let kinds: Vec<String> = at
         .of("signs")
         .iter()
@@ -1061,9 +1055,7 @@ fn test_a_thing_that_runs_nothing_or_a_zygarde_cell_is_unlisted_and_hides_none_t
         &bedroom,
         &[(AGAIN, field::THING), (0x3037B068, field::THING)],
     );
-    let where_ = bedroom
-        .listed(Some(ground), Some(&found))
-        .unwrap();
+    let where_ = bedroom.listed(Some(ground), Some(&found)).unwrap();
     let listed: Vec<(String, (i64, i64), i64)> = where_
         .of("signs")
         .iter()
@@ -1278,9 +1270,7 @@ fn test_an_actor_the_loaded_area_has_no_record_of_is_the_last_area_s_and_is_not_
         &[20.5 * C, 1.0, 30.5 * C],
     );
     let found = with_heap(&bedroom, &[(stale, field::WARP)]);
-    let at = bedroom
-        .listed(Some(rom()), Some(&found))
-        .unwrap();
+    let at = bedroom.listed(Some(rom()), Some(&found)).unwrap();
     let cells: Vec<(i64, i64)> = at.of("exits").iter().map(|item| item.cell).collect();
     assert_eq!(cells, [(52, 60)]);
 }
@@ -1355,9 +1345,7 @@ fn test_a_hidden_item_is_not_listed_though_the_field_builds_it_an_actor() {
         );
     }
     let found = with_heap(&bedroom, &[(BALL, field::ITEM), (hidden, field::ITEM)]);
-    let at = bedroom
-        .listed(Some(rom()), Some(&found))
-        .unwrap();
+    let at = bedroom.listed(Some(rom()), Some(&found)).unwrap();
     let cells: Vec<(i64, i64)> = at.of("items").iter().map(|item| item.cell).collect();
     assert_eq!(cells, [(48, 62)]);
     let at = bedroom
@@ -1508,8 +1496,22 @@ fn test_someone_placed_whose_model_is_not_loaded_is_listed_where_they_can_be_tal
     memory.u32(holder + field::HOLDER_NODE, &[node]);
     memory.u32(node + field::NODE_VISIBLE, &[1]);
     // Meowth's body shows which group is the bodies'; the nurse's range is another's.
-    prop(&bedroom, BODY, BODY_SHAPE, BODIES, (46.5, 60.5), &[40.0, 150.0]);
-    prop(&bedroom, TALK, TALK_SHAPE, RANGES, (44.5, 57.5), &[160.0, 150.0]);
+    prop(
+        &bedroom,
+        BODY,
+        BODY_SHAPE,
+        BODIES,
+        (46.5, 60.5),
+        &[40.0, 150.0],
+    );
+    prop(
+        &bedroom,
+        TALK,
+        TALK_SHAPE,
+        RANGES,
+        (44.5, 57.5),
+        &[160.0, 150.0],
+    );
     let found = with_heap(&bedroom, &[(BODY, field::PROP), (TALK, field::PROP)]);
 
     let people = |script: i64| -> Vec<i64> {
@@ -1993,9 +1995,7 @@ fn test_an_exit_of_a_zone_the_player_has_not_been_in_is_listed_from_the_rom() {
             .map(|(&at, name)| (at, name.clone()))
             .collect(),
     );
-    let at = bedroom
-        .listed(Some(rom()), Some(&found))
-        .unwrap();
+    let at = bedroom.listed(Some(rom()), Some(&found)).unwrap();
     let exits: Vec<_> = at
         .of("exits")
         .iter()
@@ -2036,9 +2036,7 @@ fn test_indoors_only_the_player_s_own_zone_is_listed() {
             .map(|(&at, name)| (at, name.clone()))
             .collect(),
     );
-    let at = bedroom
-        .listed(Some(indoors), Some(&found))
-        .unwrap();
+    let at = bedroom.listed(Some(indoors), Some(&found)).unwrap();
     assert!(at.of("exits").is_empty());
 }
 

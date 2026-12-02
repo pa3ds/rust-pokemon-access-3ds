@@ -142,7 +142,8 @@ fn test_an_event_holds_the_player_while_the_game_s_stack_has_one_on_top() {
     let game = Game::new();
     let (manager, events, script) = (0x0820A000, 0x0820B000, 0x0820C000);
     game.memory.u32(MANAGER + MANAGER_GAME, &[manager]);
-    game.memory.u32(manager + GAME_PROCESSES, &[MANAGER, events]);
+    game.memory
+        .u32(manager + GAME_PROCESSES, &[MANAGER, events]);
     game.memory.u32(events, &[0, manager]);
     assert!(!game.app.held().unwrap());
     game.memory.u32(events, &[script]);

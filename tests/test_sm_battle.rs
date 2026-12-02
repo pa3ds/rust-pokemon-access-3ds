@@ -232,9 +232,7 @@ fn test_each_side_is_said_from_its_panel_with_the_sign_of_the_pokemon_its_gauge_
 #[test]
 fn test_a_gauge_at_an_odd_position_is_the_enemy_s() {
     let mut battle = Battle::new();
-    battle
-        .memory
-        .u32(battle.theirs + hp::GAUGE_POSITION, &[3]);
+    battle.memory.u32(battle.theirs + hp::GAUGE_POSITION, &[3]);
     let pieces = screen(&battle);
     assert_eq!(
         settle(&mut battle, &pieces),

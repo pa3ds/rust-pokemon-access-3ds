@@ -81,7 +81,10 @@ fn game(layout: VersionLayout) -> (Rc<FakeMemory>, HashMap<&'static str, i64>) {
     memory.u32(CURSOR, &[vtables[sm_anchors::CURSOR_CLASS]]);
     memory.u32(CURSOR + sm_anchors::CURSOR_LYTWK, &[CURSOR_LYTWK]);
     memory.u32(CURSOR_LYTWK + sm_anchors::LYTWK_WORK, &[CURSOR_WORK]);
-    memory.u32(CURSOR_WORK + lyt::WORK_DRAWINFO, &[vtables[lyt::DRAWINFO_CLASS]]);
+    memory.u32(
+        CURSOR_WORK + lyt::WORK_DRAWINFO,
+        &[vtables[lyt::DRAWINFO_CLASS]],
+    );
     memory.u32(UTIL, &[vtables[talk::UTIL_CLASS]]);
     memory.u32(UTIL + sm_anchors::UTIL_WORKS, &[TABLE, 1]);
     memory.u32(UTIL + sm_anchors::UTIL_WINDOW, &[WINDOW]);
@@ -159,7 +162,11 @@ fn test_the_action_menu_s_own_choice_is_its_chosen_button_while_it_takes_input()
         memory.u32(act + layout.act_buttons + 8, &[pane]);
         let mut anchors = SunAnchors::with(memory.clone(), names(&memory), INSTANCE, layout);
         anchors.poll().unwrap();
-        assert_eq!(anchors.chosen_action().unwrap(), Some((act, pane)), "{layout:?}");
+        assert_eq!(
+            anchors.chosen_action().unwrap(),
+            Some((act, pane)),
+            "{layout:?}"
+        );
         memory.u32(act + sm_anchors::ACT_STATE, &[4]);
         assert_eq!(anchors.chosen_action().unwrap(), None);
     }
@@ -169,9 +176,8 @@ fn test_the_action_menu_s_own_choice_is_its_chosen_button_while_it_takes_input()
 /// (sun_opening, spike A): its MainSystem is handed over as the chain reaches it.
 #[test]
 fn test_the_name_entry_is_reached_through_its_caller_s_frame_manager() {
-    let (process, frames, record, frame, system) = (
-        0x34019000, 0x3401A000, 0x3401B000, 0x3401C000, 0x3401D000,
-    );
+    let (process, frames, record, frame, system) =
+        (0x34019000, 0x3401A000, 0x3401B000, 0x3401C000, 0x3401D000);
     let (memory, _vtables) = game(SUN_LAYOUT);
     memory.u32(RECORD + apps::RECORD_PROCESS, &[process]);
     memory.u32(process + 0x28, &[frames]);
@@ -185,12 +191,9 @@ fn test_the_name_entry_is_reached_through_its_caller_s_frame_manager() {
     let found = SunAnchors::with(memory.clone(), names(&memory), INSTANCE, SUN_LAYOUT)
         .poll()
         .unwrap();
-    assert!(
-        found
-            .as_ref()
-            .is_some_and(|found| found.heap.get(&system).map(String::as_str)
-                == Some(sm_anchors::NAME_ENTRY))
-    );
+    assert!(found.as_ref().is_some_and(
+        |found| found.heap.get(&system).map(String::as_str) == Some(sm_anchors::NAME_ENTRY)
+    ));
 }
 
 /// A talk ended and another begun is news, the views' with it unchanged are not; and after

@@ -352,7 +352,7 @@ impl SunAnchors {
             return Ok(None);
         }
         let (chosen, state) = (head[0], head[head.len() - 1] & 0xFF);
-        if state != ACT_INPUT || !(0 <= chosen && chosen < ACT_BUTTONS) {
+        if state != ACT_INPUT || !(0..ACT_BUTTONS).contains(&chosen) {
             return Ok(None);
         }
         let pane = self.word(view + self.layout.act_buttons + 4 * chosen)?;
