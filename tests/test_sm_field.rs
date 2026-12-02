@@ -1047,25 +1047,52 @@ fn test_a_thing_that_runs_nothing_or_a_zygarde_cell_is_unlisted_and_hides_none_t
 /// password board's finds one only by chance.
 #[test]
 fn test_a_town_s_sign_a_direction_sign_and_a_challenge_marker_are_signs() {
-    let things: Vec<&str> = [0x10, 0x11, 0x14]
+    let none = IndexMap::new();
+    let things: Vec<String> = [0x10, 0x11, 0x14]
         .into_iter()
         .map(|kind| {
-            field::thing(Some(&Record {
-                kind,
-                code: 12,
-                ..record(0.0, 0.0, None)
-            }))
+            field::thing(
+                Some(&Record {
+                    kind,
+                    code: 12,
+                    ..record(0.0, 0.0, None)
+                }),
+                &none,
+            )
         })
         .collect();
     assert_eq!(things, ["sign"; 3]);
     assert_eq!(
-        field::thing(Some(&Record {
-            kind: 0x27,
-            code: 2,
-            ..record(0.0, 0.0, None)
-        })),
+        field::thing(
+            Some(&Record {
+                kind: 0x27,
+                code: 2,
+                ..record(0.0, 0.0, None)
+            }),
+            &none,
+        ),
         "object"
     );
+}
+
+/// Every house's TV runs shared case 5042, and the shipped table calls it "TV"; a thing
+/// running its zone's own script is an object, and a sign is a sign whatever it runs.
+#[test]
+fn test_a_thing_running_a_shared_script_is_what_the_shipped_table_calls_it() {
+    let furniture = IndexMap::from([(5042, "TV".to_string())]);
+    let thing = |kind: i64, code: i64| {
+        field::thing(
+            Some(&Record {
+                kind,
+                code,
+                ..record(0.0, 0.0, None)
+            }),
+            &furniture,
+        )
+    };
+    assert_eq!(thing(0x07, 5042), "TV");
+    assert_eq!(thing(0x07, 3), "object");
+    assert_eq!(thing(0x10, 5042), "sign");
 }
 
 /// The field is in heap 0x21, whose own blocks the walk passes over: its block's header, 0x30

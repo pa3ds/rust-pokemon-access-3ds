@@ -25,7 +25,7 @@ use crate::core::config::{HIDDEN_OFF, Navigation, PARTY_BEEPS, PARTY_OFF, Ui};
 use crate::core::discovery::Found;
 use crate::core::heaps::ReadEach;
 use crate::core::memory::{self, Cache, Memory};
-use crate::core::names::Names;
+use crate::core::names::{FURNITURE, Names};
 use crate::core::rtti::{ClassNames, demangle};
 use crate::core::speech::{Category, Speech};
 use crate::core::tones::{Tones, beeps};
@@ -500,7 +500,8 @@ impl SunProfile {
         // ORAS's navigator, and P's way found through the walls out of the ROM (spike 114).
         // Without them, P says where the thing is and that no way is known.
         let routes = walls.is_some();
-        let reader = Rc::new(SunFieldReader::with_hidden(
+        let named = named.unwrap_or_else(|| Rc::new(Names::default()));
+        let reader = Rc::new(SunFieldReader::with_furniture(
             memory.clone(),
             names.clone(),
             zones.clone(),
@@ -509,10 +510,10 @@ impl SunProfile {
             read_each,
             layout.unwrap_or(SUN_LAYOUT),
             hidden_items.as_deref().unwrap_or(HIDDEN_OFF),
+            named.words(FURNITURE),
         ));
         // The game's own words for its people, signs, things and doors, behind the player's names
         // and ahead of the shipped (spike 291, ADR-0023).
-        let named = named.unwrap_or_else(|| Rc::new(Names::default()));
         if let Some(game_text) = &game_text {
             named.use_game(
                 Some({

@@ -330,6 +330,8 @@ pub struct SunFieldReader {
     /// The area the player was last polled in, whose walls have been asked for.
     area: Cell<Option<i64>>,
     hidden: bool,
+    /// What the shipped table calls a thing by the shared script it runs (`_thing`).
+    furniture: IndexMap<i64, String>,
     shown: i64,
     place: i64,
     area_number: i64,
@@ -380,6 +382,33 @@ impl SunFieldReader {
         layout: VersionLayout,
         hidden_items: &str,
     ) -> Self {
+        SunFieldReader::with_furniture(
+            memory,
+            names,
+            zones,
+            blocks,
+            walls,
+            read_each,
+            layout,
+            hidden_items,
+            IndexMap::new(),
+        )
+    }
+
+    /// `with_hidden`, and `furniture` the shipped table's names for a thing by the shared script
+    /// it runs.
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_furniture(
+        memory: Rc<dyn Memory>,
+        names: Rc<ClassNames>,
+        zones: Option<Rc<SunZones>>,
+        blocks: Option<Blocks>,
+        walls: Option<Rc<dyn Walls>>,
+        read_each: Option<ReadEach>,
+        layout: VersionLayout,
+        hidden_items: &str,
+        furniture: IndexMap<i64, String>,
+    ) -> Self {
         // A move model's fields from +0x2f4 on are where its version keeps them
         // (`sm.VersionLayout`).
         let (shown, place) = (layout.model_shown, layout.model_place);
@@ -387,6 +416,7 @@ impl SunFieldReader {
             // An Extra (ADR-0017): Sun has no Dowsing Machine and no sea floor, so its hidden items
             // are listed only where every one is asked for.
             hidden: hidden_items == HIDDEN_ALL,
+            furniture,
             shown,
             place,
             area_number: layout.area_number,
@@ -1160,7 +1190,17 @@ impl SunFieldReader {
             if self.zones.is_some() && record.is_none() {
                 continue;
             }
-            let Some(item) = made(&name, x, z, record.as_ref(), zone, self.hidden, Some(y))? else {
+            let Some(item) = made(
+                &name,
+                x,
+                z,
+                record.as_ref(),
+                zone,
+                self.hidden,
+                Some(y),
+                &self.furniture,
+            )?
+            else {
                 continue;
             };
             // Only what is listed takes its cell: in Heahea City a thing that runs nothing stands
@@ -1210,9 +1250,16 @@ impl SunFieldReader {
                     {
                         continue;
                     }
-                    if let Some(item) =
-                        made(actor, record.x, record.z, Some(record), zone, false, None)?
-                    {
+                    if let Some(item) = made(
+                        actor,
+                        record.x,
+                        record.z,
+                        Some(record),
+                        zone,
+                        false,
+                        None,
+                        &self.furniture,
+                    )? {
                         said.insert((actor, at));
                         out.push(item);
                     }
@@ -1291,6 +1338,7 @@ fn tuple_less(a: (f64, i64), b: (f64, i64)) -> bool {
 /// cell. A hidden item only where `hidden` asks for them, None otherwise, and None for a thing
 /// that runs no case or is Zygarde's (`zones.NO_CASE`, `zones.ZYGARDE`). `height` is the
 /// actor's y, and None for a record alone.
+#[allow(clippy::too_many_arguments)]
 fn made(
     name: &str,
     x: f64,
@@ -1299,6 +1347,7 @@ fn made(
     zone: i64,
     hidden: bool,
     height: Option<f64>,
+    furniture: &IndexMap<i64, String>,
 ) -> Result<Option<Interactable>> {
     let at = cell(x, z)?;
     let (first, size) = reach(at, record)?;
@@ -1373,7 +1422,7 @@ fn made(
         source: place_of(FURNITURE_SOURCE, x, z)?,
         home: Some(home),
         height,
-        ..Interactable::new("signs", thing(record), first)
+        ..Interactable::new("signs", &thing(record, furniture), first)
     }))
 }
 
@@ -1394,22 +1443,28 @@ fn exit(record: Option<&Record>) -> &'static str {
     }
 }
 
-/// A signpost as a sign, a Pokémon Center's PC as the PC, anything else read by facing it as
-/// an object, as ORAS says them.
-pub(crate) fn thing(record: Option<&Record>) -> &'static str {
+/// A signpost as a sign, a Pokémon Center's PC as the PC, a thing running one of the game's
+/// shared scripts as the shipped table calls it (`names.FURNITURE`), every house's TV one of
+/// them, and anything else read by facing it as an object, as ORAS says them.
+pub(crate) fn thing(record: Option<&Record>, furniture: &IndexMap<i64, String>) -> String {
     if let Some(record) = record
         && record.script == 0
         && sm_zones::SIGNS.contains(&record.kind)
     {
-        return "sign";
+        return "sign".to_string();
     }
     if let Some(record) = record
         && record.script == 0
         && record.kind == sm_zones::PC
     {
-        return PC;
+        return PC.to_string();
     }
-    "object"
+    if let Some(record) = record
+        && let Some(said) = furniture.get(&record.code)
+    {
+        return said.clone();
+    }
+    "object".to_string()
 }
 
 /// A little-endian f32 each four bytes of what `struct.unpack_from` took, as the floats they are.

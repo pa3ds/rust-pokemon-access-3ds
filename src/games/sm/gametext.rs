@@ -602,9 +602,17 @@ fn signs_and_things(
                     }
                 }
                 let line = found.line(record.code, None)?;
-                let sentence = sentence(text.of_zone(record.zone, line)?.as_deref());
-                if let Some(sentence) = sentence {
-                    things.entry(slot).or_insert(sentence);
+                let said = text.of_zone(record.zone, line)?;
+                // Anything else is named only where its words are a board's, a name over a
+                // slogan: a sentence named nothing, "It's Cosmog's bed..." in Kukui's lab
+                // (sun_kukui_research_lab_2), and the list says "object".
+                let name = if sm_zones::SIGNS.contains(&record.kind) {
+                    sentence(said.as_deref())
+                } else {
+                    board(said.as_deref())
+                };
+                if let Some(name) = name {
+                    things.entry(slot).or_insert(name);
                 }
             }
         }
@@ -630,6 +638,28 @@ pub(crate) fn signs_named(signs: &[Sign]) -> Result<Vec<(Slot, String)>> {
         }
     }
     Ok(out)
+}
+
+/// A board's name: its first line where the next is a slogan in quotation marks, as a
+/// building's board has, "Hau'oli Police Station" over "“Keep our roads safe!”" (`_sentence`);
+/// None for anything else.
+pub(crate) fn board(said: Option<&str>) -> Option<String> {
+    let lines: Vec<&str> = said
+        .unwrap_or("")
+        .split('\n')
+        .map(py::strip)
+        .filter(|line| !line.is_empty())
+        .collect();
+    if lines.len() > 1
+        && lines[1]
+            .chars()
+            .next()
+            .is_some_and(|opening| OPENING.contains(opening))
+        && sentence_match(&lines[0].chars().collect::<Vec<char>>()).is_none()
+    {
+        return sentence(said);
+    }
+    None
 }
 
 /// What a thing is called by what it says: its first sentence, its lines run together, or

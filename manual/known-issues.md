@@ -154,6 +154,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   wrong. A few people, about 15 in the whole game, are still "person".
 - **Some doors are only "door"**: every plain house, which the game never names, and a few
   buildings its map does not place, such as the Trainers' School and the Thrifty Megamart.
+- **Most things are "object"**: the game names only its signs and boards, so beds, books,
+  diaries and the like are "object" until you face them and read what the game says, or name
+  them yourself. A Pokémon Center's PC is "PC" and every house's TV "TV".
 - **A scene spot does not say what it is**: the story's next place and a place the story turns
   you back from are both "scene spot". A scene the story starts in other ways, by talking to
   someone or by the time of day, has no spot.

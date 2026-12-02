@@ -420,6 +420,30 @@ fn test_a_model_is_what_every_trainer_of_the_classes_drawn_as_it_is() {
     );
 }
 
+/// A sentence names nothing: "It's Cosmog's bed..." in Kukui's lab is an object. A board's
+/// first line over its slogan is its name.
+#[test]
+fn test_a_thing_that_is_no_sign_is_named_only_as_a_board() {
+    let board = gametext::board;
+    assert_eq!(
+        board(Some("Hau'oli Police Station\n“Keep our roads safe!”")).as_deref(),
+        Some("Hau'oli Police Station")
+    );
+    assert_eq!(
+        board(Some(
+            "It's Cosmog's bed... It looks like Rockruff has chewed on it."
+        )),
+        None
+    );
+    assert_eq!(
+        board(Some(
+            "It's a cute stuffed doll that looks like Pikachu,\nthe Mouse Pokémon!"
+        )),
+        None
+    );
+    assert_eq!(board(None), None);
+}
+
 #[test]
 fn test_a_thing_is_named_by_its_first_sentence_or_a_board_by_its_first_line() {
     let sentence = |said: &str| gametext::sentence(Some(said));
