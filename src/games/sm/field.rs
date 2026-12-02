@@ -18,8 +18,9 @@
 //!     +0x14 -> the field, which has no class of its own, in a block of 0x1a0 of heap 0x21,
 //!              whose own blocks a walk passes over (`heaps.UNREAD`); the GameManager's +0x2c
 //!              too (spike A):
-//!         +0x78 -> the area loaded, which has none either: +0x00 u32 its number in the ROM's
-//!                  event data, 21 for the player's house (+0x04 in the Ultra games, 29)
+//!         +0x78 -> the area loaded, which has none either: +0x00 u16 its number in the ROM's
+//!                  event data, 21 for the player's house (+0x04 in the Ultra games, 29), the
+//!                  two bytes after it never written (the decompile)
 //!         +0x7c u16 the zone the player is in: 0x1d in the living room, 0x1a in the bedroom;
 //!               +0x7e is 1 on Route 1's second zone and 0 elsewhere so far, not known
 //! Field::FieldBgEventActor, FieldMapJumpActor, FieldItemActor  (heap 0x45)
@@ -89,8 +90,9 @@ pub const ITEM: &str = "N5Field14FieldItemActorE";
 pub const PC: &str = "PC";
 /// An item's actor where nothing lies, listed as gen 6 lists what the Dowsing Machine finds.
 pub const HIDDEN_ITEM: &str = "hidden item";
-/// 1 while an item's ball is still on the ground: picking one up set it 0 and left the actor where
-/// it was until the zone was next loaded, listed (a Potion on Route 1, 2026-11-26, sun-field.md).
+/// A byte, 1 while an item's ball is still on the ground: picking one up set it 0 and left the actor
+/// where it was until the zone was next loaded, listed (a Potion on Route 1, 2026-11-26,
+/// sun-field.md). The three bytes after it are never written (the decompile).
 pub const ARMED: i64 = 0x10;
 /// A pointer an item's actor holds while its zone is loaded, picked up or not: leaving the zone
 /// cleared it with +0x10, and a ball picked up kept it (2026-11-26).
@@ -104,10 +106,10 @@ pub const BOX: &str = "8BoxShape";
 /// cylinder, round a place. The floor and the walls are the ROM's (`walls`); a flower pot, a
 /// pillar or a tree is one of these, and wider than the record its thing is read by (sun_5.ctm).
 pub const CYLINDER: &str = "13CylinderShape";
-/// A map block loaded: +0x04 its x and +0x08 its z in the area's block table, +0x24 the variant
-/// it is in (`walls`). Both of Mahalo Trail's blocks were in variant 2 with the Plank Bridge broken,
-/// and the blocks of a Pokémon Center and of Ultra Sun's zone 3, (5, 6) and (6, 5) to (8, 5), in 0
-/// (spike 317).
+/// A map block loaded: +0x04 its x and +0x08 its z in the area's block table, +0x24 u16 the
+/// variant it is in (`walls`), the two bytes after it never written (the decompile). Both of Mahalo
+/// Trail's blocks were in variant 2 with the Plank Bridge broken, and the blocks of a Pokémon Center
+/// and of Ultra Sun's zone 3, (5, 6) and (6, 5) to (8, 5), in 0 (spike 317).
 pub const TERRAIN: &str = "N5Field7Terrain12TerrainBlockE";
 pub const TERRAIN_X: i64 = 0x04;
 pub const TERRAIN_Z: i64 = 0x08;
@@ -910,7 +912,7 @@ impl SunFieldReader {
             if let Some(head) = head {
                 variants.insert(
                     (u32(&head, TERRAIN_X)?, u32(&head, TERRAIN_Z)?),
-                    u32(&head, TERRAIN_VARIANT)?,
+                    u16(&head, TERRAIN_VARIANT)?,
                 );
             }
         }
@@ -953,9 +955,9 @@ impl SunFieldReader {
             };
             if zone < ZONES
                 && let Some(area) = area
-                && u32(&area, 0)? < AREAS
+                && u16(&area, 0)? < AREAS
             {
-                return Ok(Some((zone, u32(&area, 0)?)));
+                return Ok(Some((zone, u16(&area, 0)?)));
             }
         }
         Ok(None)
@@ -1152,7 +1154,7 @@ impl SunFieldReader {
             if name == ITEM && u32(&head, ITEM_LIVE)? == 0 {
                 continue;
             }
-            let taken = name == ITEM && u32(&head, ARMED)? != 1;
+            let taken = name == ITEM && head[ARMED as usize] != 1;
             let (x, y, z) = (
                 f32(&head, ACTOR_X)?,
                 f32(&head, ACTOR_Y)?,
