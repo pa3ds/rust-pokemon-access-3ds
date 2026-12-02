@@ -84,9 +84,16 @@ pub fn heap_classes() -> Vec<&'static str> {
         battle::GAUGE_CLASS,
         battle::BALL_CLASS,
         summary::FRAME,
+        NAME_ENTRY,
     ]);
     classes
 }
+
+/// The name entry's own object, there while its keyboard is: a cursor over one of its keys is
+/// said at once, a digit too, where a number alone under a cursor otherwise waits for what names it
+/// as a count would. Each digit of the player's name was said late, a key at a time (sun_opening);
+/// in Rowlet's name entry it is in heap 0x2b (`heaps.NAME_ENTRY_HEAPS`, spike C).
+pub const NAME_ENTRY: &str = "N3App8StrInput10MainSystemE";
 
 /// Without a message window class there is nothing to read: not this game, or not this version.
 pub const REQUIRED: [&str; 2] = msgwin::CLASSES;
@@ -231,6 +238,8 @@ pub struct SunProfile {
     pub r#box: RefCell<BoxReader>,
     /// The class of the app running, as `poll_app` last learnt it.
     app: RefCell<Option<String>>,
+    /// The name entries' `NAME_ENTRY` objects the sweeps found (`_naming`).
+    name_entries: RefCell<Vec<i64>>,
     /// The Pokédex's cursors' latest items and the polls each has stood (`settled`).
     held: RefCell<Held>,
     /// A Mart's list is on screen with its shop object not found yet.
@@ -559,6 +568,7 @@ impl SunProfile {
             shop: RefCell::new(shop),
             r#box: RefCell::new(r#box),
             app: RefCell::new(None),
+            name_entries: RefCell::new(Vec::new()),
             held: RefCell::new(IndexMap::new()),
             shop_wanted: Cell::new(false),
             shop_asked: Cell::new(false),
@@ -623,6 +633,11 @@ impl SunProfile {
         // Nor is it a cursor's: a list cursor stood over it as the battle opened, and "Rockruff7"
         // was said before "A wild Pikipek appeared!", the box not yet on screen (Kukui's tutorial).
         let mut cursors = cursors_off(cursors, |piece| self.battle.borrow().owns(piece));
+        if self.naming()? {
+            for item in &mut cursors.items {
+                item.key = true;
+            }
+        }
         if self.shop.borrow().reads() {
             // A Mart's list: the shop's reader says the item under the cursor, which only a sweep
             // finds as the list opens; the cursor over the list would read its rows whole.
@@ -758,6 +773,17 @@ impl SunProfile {
         // Text written over a message window is held for a screen poll before it is said.
         self.announcements.borrow_mut().screen_polled();
         Ok(())
+    }
+
+    /// Whether a name entry is up: one of the `NAME_ENTRY` objects found is still one.
+    fn naming(&self) -> Result<bool> {
+        let entries = self.name_entries.borrow().clone();
+        for at in entries {
+            if self.names.of_object(at)?.as_deref() == Some(NAME_ENTRY) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// The pieces, but for the name on the plate over a message window, which is said with
@@ -1298,6 +1324,18 @@ impl Profile for SunProfile {
         }
         self.summary_types
             .track(found.of(&[summary::FRAME]), adding);
+        let entries = found.of(&[NAME_ENTRY]);
+        let mut name_entries = self.name_entries.borrow_mut();
+        if adding {
+            let fresh: Vec<i64> = entries
+                .into_iter()
+                .filter(|at| !name_entries.contains(at))
+                .collect();
+            name_entries.extend(fresh);
+        } else {
+            *name_entries = entries;
+        }
+        drop(name_entries);
         self.apps
             .borrow_mut()
             .track(found.of(&[apps::MANAGER_CLASS]))?;

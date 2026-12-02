@@ -125,8 +125,10 @@ pub fn start(
     // reads its pointers only inside a small block the last walk found (spike 113). The running
     // process is in heap 6, two small blocks (`sm.apps`, spike 116).
     //
-    // `DIALOGUE_HEAPS | field.HEAPS | {apps.HEAP}` is a set, read in the order Python iterates it.
+    // `DIALOGUE_HEAPS | NAME_ENTRY_HEAPS | field.HEAPS | {apps.HEAP}` is a set, read in the order
+    // Python iterates it.
     let wanted: Vec<i64> = PySet::of(heaps::DIALOGUE_HEAPS)
+        .union(&PySet::of(heaps::NAME_ENTRY_HEAPS))
         .union(&PySet::of(field::HEAPS))
         .union(&PySet::of([apps::HEAP]))
         .iter()
