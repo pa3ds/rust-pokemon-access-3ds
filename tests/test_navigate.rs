@@ -1761,6 +1761,75 @@ fn test_a_scene_spot_under_the_player_is_walked_off() {
     assert_eq!(said(&rig.backend), ["10 north"]);
 }
 
+/// At Iki Town's festival every cell beside Hau was the scene spot that starts his talk, so
+/// P had no cell to talk to him from, crossing spots or not: "no path to Pokémon Trainer Hau".
+#[test]
+fn test_someone_standing_in_a_scene_spot_is_walked_up_to_through_it() {
+    let hau = Interactable {
+        source: 0x08D1E9A8,
+        move_model: true,
+        ..Interactable::new("people", "person", (90, 170))
+    };
+    let spot = Interactable {
+        size: (3, 3),
+        source: place_source(TRIGGER_SOURCE, 0).unwrap(),
+        ..Interactable::new("signs", "scene spot", (89, 169))
+    };
+    let mut rig = navigator(on(Field {
+        interactables: vec![hau, spot],
+        ..Field::new(0x6, (90, 180))
+    }));
+    rig.press(CATEGORY_PREVIOUS);
+    rig.backend.spoken.borrow_mut().clear();
+    rig.press(PATHFIND);
+    assert_eq!(said(&rig.backend), ["9 north"]);
+}
+
+/// Out of a house in Iki Town the player stood in the door's own cells, Sun's being cells
+/// deep, and P to Hau said "no path to Pokémon Trainer Hau": every first step was the door's.
+/// Another door is still walked round.
+#[test]
+fn test_a_door_the_player_came_out_of_is_walked_out_of() {
+    let house = Interactable {
+        size: (5, 5),
+        zone: Some(0xDF),
+        source: place_source(WARP_SOURCE, 0).unwrap(),
+        ..Interactable::new("exits", "door", (88, 178))
+    };
+    let other = Interactable {
+        size: (1, 9),
+        zone: Some(0xE0),
+        source: place_source(WARP_SOURCE, 1).unwrap(),
+        ..Interactable::new("exits", "door", (95, 176))
+    };
+    let person = Interactable {
+        source: 0x08D1E9A8,
+        move_model: true,
+        ..Interactable::new("people", "person", (90, 170))
+    };
+    for at in [(90, 180), (97, 180)] {
+        let mut rig = navigator(on(Field {
+            interactables: vec![house.clone(), other.clone(), person.clone()],
+            ..Field::new(0x6, at)
+        }));
+        rig.press(CATEGORY_PREVIOUS);
+        rig.backend.spoken.borrow_mut().clear();
+        rig.press(PATHFIND);
+        let heard = said(&rig.backend);
+        if at == (90, 180) {
+            assert_eq!(heard, ["9 north"]);
+        } else {
+            // From beside the other door the way goes round it, not through.
+            assert!(
+                !heard.is_empty()
+                    && !heard[0].starts_with("no path")
+                    && !heard[0].starts_with("7 west"),
+                "{heard:?}"
+            );
+        }
+    }
+}
+
 /// Sun's lottery clerk in Festival Plaza stands in her stall, walled in, and P said "no
 /// path"; the game speaks to her from where the range it gives her reaches over the counter,
 /// and P now leads there and no further (spike 318).

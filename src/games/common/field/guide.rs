@@ -1438,30 +1438,46 @@ impl Guide {
                 (goals, path, short) = (talked, over, false);
             }
         }
-        if short {
-            let spots: HashSet<Cell> = r#where
-                .interactables
-                .iter()
-                .filter(|thing| thing.place_kind() == Some(field::TRIGGER_SOURCE))
-                .flat_map(|thing| thing.cells())
-                .filter(|cell| ground.stepped.contains(cell))
-                .collect();
-            if !spots.is_empty() {
-                // A scene spot is walked round, unless the only way crosses one: Sun's Iki Town
-                // has one over the whole stair up to Mahalo Trail, and P led into a dead end.
-                let crossing = Ground {
-                    stepped: ground
-                        .stepped
-                        .iter()
-                        .copied()
-                        .filter(|cell| !spots.contains(cell))
-                        .collect(),
-                    ..ground.clone()
-                };
-                let over = crossing.find(r#where.cell, &goals, heading, Some(item), true, None)?;
-                if reached(&crossing, item, &goals, &over)? {
-                    (ground, path, short) = (crossing, over, false);
-                }
+        // Out of a door, the player stands in its own cells, which are walked round: Sun's are
+        // cells deep, and from Iki Town's houses no first step was left. A warp fires walked
+        // into, not walked out of, so its cells are crossed on the way out.
+        let doorway: HashSet<Cell> = r#where
+            .interactables
+            .iter()
+            .filter(|thing| thing.place_kind() == Some(field::WARP_SOURCE))
+            .map(|thing| thing.cells())
+            .filter(|cells| cells.contains(&r#where.cell))
+            .flatten()
+            .collect();
+        // A scene spot is walked round, unless the only way crosses one: Sun's Iki Town has one
+        // over the whole stair up to Mahalo Trail, and P led into a dead end. Where one is
+        // crossed, it is stood on too: at the festival every cell beside Hau was his, left no
+        // cell to talk to him from, and P said "no path to Pokémon Trainer Hau"
+        // (sun_iki_town_festival).
+        let spots: HashSet<Cell> = r#where
+            .interactables
+            .iter()
+            .filter(|thing| thing.place_kind() == Some(field::TRIGGER_SOURCE))
+            .flat_map(|thing| thing.cells())
+            .collect();
+        let both: HashSet<Cell> = doorway.union(&spots).copied().collect();
+        for crossed in [&doorway, &both] {
+            if !short || !ground.stepped.iter().any(|cell| crossed.contains(cell)) {
+                continue;
+            }
+            let freer = Ground {
+                stepped: ground
+                    .stepped
+                    .iter()
+                    .copied()
+                    .filter(|cell| !crossed.contains(cell))
+                    .collect(),
+                ..ground.clone()
+            };
+            let aims = aims(&freer, item, push)?;
+            let over = freer.find(r#where.cell, &aims, heading, Some(item), true, None)?;
+            if reached(&freer, item, &aims, &over)? {
+                (ground, goals, path, short) = (freer, aims, over, false);
             }
         }
         let over = if short {
