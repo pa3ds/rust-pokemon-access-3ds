@@ -19,7 +19,8 @@
 //! for updates offers the latest release (the port's own, `update::check`) and whose Exit
 //! ends pa3ds as Azahar closing does; **Azahar**, to download its latest zip or its installer,
 //! the browser straight at the file; and **Help**, the browser at a page of the manual or
-//! at the port's issues. Closing the window ends pa3ds too;
+//! at the port's issues, or the link to the newest pa3ds put on the clipboard, a message box
+//! saying so. Closing the window ends pa3ds too;
 //! Escape does nothing, so a stray press never ends it. It runs on a thread of its own with its own
 //! message loop, as long as pa3ds does, and the poll loop never waits on it.
 //!
@@ -38,6 +39,11 @@ use crate::ux::dialog::{WS_SYSMENU, frame};
 
 /// Where a player reports an issue: the port's, which is what players run (ADR-0033).
 pub const ISSUES: &str = "https://github.com/pa3ds/rust-pokemon-access-3ds/issues";
+/// The newest pa3ds, whichever one the player runs: GitHub sends a link to `latest/download/` on
+/// to the newest release's file of that name, the name the port's release workflow publishes its
+/// zip under every release.
+pub const DOWNLOAD: &str =
+    "https://github.com/pa3ds/rust-pokemon-access-3ds/releases/latest/download/pa3ds-windows.zip";
 /// Azahar's releases, opened where the latest release's file cannot be found.
 pub const AZAHAR: &str = "https://github.com/azahar-emu/azahar/releases";
 pub const AZAHAR_LATEST: &str = "https://api.github.com/repos/azahar-emu/azahar/releases/latest";
@@ -64,6 +70,7 @@ pub const IDC_TRANSLATING: i64 = 210;
 pub const IDC_CHANGELOG: i64 = 211;
 pub const IDC_SETTINGS_GUIDE: i64 = 212;
 pub const IDC_AMIE: i64 = 213;
+pub const IDC_DOWNLOAD: i64 = 214;
 /// Where the manual is read: the port's, which is what players run and which ships it, on
 /// GitHub, which shows it as a page a screen reader walks by its headings; beside pa3ds.exe it is
 /// Markdown, which nothing on a player's machine may open.
@@ -109,6 +116,7 @@ pub const MENUS: [(&str, &[(i64, &str)]); 3] = [
             (IDC_CHANGELOG, "window-changelog"),
             (IDC_SETTINGS_GUIDE, "window-settings-guide"),
             SEPARATOR,
+            (IDC_DOWNLOAD, "window-copy-download"),
             (IDC_ISSUES, "window-issues"),
         ],
     ),
@@ -140,6 +148,9 @@ pub const WS_EX_APPWINDOW: i64 = 0x00040000;
 pub const WM_CLOSE: i64 = 0x0010;
 pub const SW_HIDE: i64 = 0;
 pub const SW_SHOWNORMAL: i64 = 1;
+pub const MB_OK: i64 = 0x0;
+pub const MB_ICONWARNING: i64 = 0x30;
+pub const MB_ICONINFORMATION: i64 = 0x40;
 pub const MF_POPUP: i64 = 0x10;
 pub const MF_SEPARATOR: i64 = 0x800;
 pub const WIDTH: i64 = 160;
@@ -237,10 +248,11 @@ mod win {
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         AppendMenuW, CreateDialogIndirectParamW, CreateMenu, CreatePopupMenu, DLGTEMPLATE,
-        DestroyWindow, DispatchMessageW, GetMessageW, IsDialogMessageW, MSG, PostQuitMessage,
-        SetMenu, ShowWindowAsync, TranslateMessage,
+        DestroyWindow, DispatchMessageW, GetMessageW, IsDialogMessageW, MSG, MessageBoxW,
+        PostQuitMessage, SetMenu, ShowWindowAsync, TranslateMessage,
     };
 
+    use crate::core::words;
     use crate::ux::dialog::{IDCANCEL, WM_COMMAND, WM_INITDIALOG};
 
     fn wide(text: &str) -> Vec<u16> {
@@ -260,6 +272,75 @@ mod win {
                 SW_SHOWNORMAL as i32,
             )
         };
+    }
+
+    /// Put `text` on the clipboard through Windows' own `clip.exe`, and say in a message box
+    /// whether it is there, with the text either way.
+    fn copy(window: HWND, text: &str) {
+        // The words in place are a thread's own, and this is the window's: the words the
+        // session put in place are put here too, as Python's are the one module's.
+        if let Ok(words) = words::placed_last() {
+            words::r#use(words);
+        }
+        let copied = clip(text);
+        let said = own(
+            if copied {
+                "window-download-copied"
+            } else {
+                "window-download-not-copied"
+            },
+            &[("link", &text)],
+        );
+        let style = MB_OK
+            | if copied {
+                MB_ICONINFORMATION
+            } else {
+                MB_ICONWARNING
+            };
+        // SAFETY: both strings are NUL-terminated and outlive the call.
+        unsafe {
+            MessageBoxW(
+                window,
+                wide(&said).as_ptr(),
+                wide(&own("window-title", &[])).as_ptr(),
+                style as u32,
+            )
+        };
+    }
+
+    /// `subprocess.run(["clip"], input=..., check=False, timeout=10,
+    /// creationflags=CREATE_NO_WINDOW).returncode == 0`, False where it cannot be run or times
+    /// out, the child killed as `run` kills it.
+    fn clip(text: &str) -> bool {
+        use std::io::Write;
+        use std::os::windows::process::CommandExt;
+        use std::process::{Command, Stdio};
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let Ok(mut child) = Command::new("clip")
+            .stdin(Stdio::piped())
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+        else {
+            return false;
+        };
+        // A broken pipe is passed over, as `communicate` passes it over: the code says.
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(text.as_bytes());
+        }
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            match child.try_wait() {
+                Ok(Some(status)) => return status.success(),
+                Ok(None) if std::time::Instant::now() < deadline => {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+                _ => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return false;
+                }
+            }
+        }
     }
 
     pub fn hide(window: isize) {
@@ -343,6 +424,8 @@ mod win {
                 settings(window as isize);
             } else if command == IDC_ISSUES {
                 browse(ISSUES);
+            } else if command == IDC_DOWNLOAD {
+                copy(window, DOWNLOAD);
             } else if let Some(page) = document(command) {
                 browse(&format!("{DOCS}{page}"));
             } else if command == IDC_PORTABLE || command == IDC_INSTALLER {

@@ -3,7 +3,8 @@
 use super::test_rename::read_template;
 use crate::core::folders::data_path;
 use crate::ux::window::{
-    DOCUMENTS, IDC_AMIE, IDC_CHANGELOG, IDC_DOCUMENTATION, IDC_EXIT, IDC_INSTALLER, IDC_ISSUES,
+    DOCUMENTS, IDC_AMIE, IDC_CHANGELOG, IDC_DOCUMENTATION, IDC_DOWNLOAD, IDC_EXIT, IDC_INSTALLER,
+    IDC_ISSUES,
     IDC_KEYS, IDC_KNOWN_ISSUES, IDC_PORTABLE, IDC_SETTINGS, IDC_SETTINGS_GUIDE, IDC_TRANSLATING,
     IDC_UPDATES, INSTALLER, PORTABLE, WS_EX_APPWINDOW, download, menus, template,
 };
@@ -50,6 +51,7 @@ fn test_the_window_is_pa3dss_by_its_title_and_holds_nothing_but_its_menu_bar() {
                     (IDC_CHANGELOG, "&Changelog..."),
                     (IDC_SETTINGS_GUIDE, "&Settings guide..."),
                     (0, ""),
+                    (IDC_DOWNLOAD, "Copy download &link"),
                     (IDC_ISSUES, "&Report an issue on GitHub"),
                 ])
             ),

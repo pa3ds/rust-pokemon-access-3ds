@@ -152,7 +152,8 @@ installed the usual way.
 Started by double-clicking or from a shortcut, pa3ds opens a window, Pokémon Access 3DS, which
 is only a menu bar: press Alt for its menus. **Mod** has Settings, Check for updates and Exit,
 **Azahar** downloads Azahar's latest portable zip or its installer, and **Help** opens a page of
-this manual in your browser, or reports an issue on GitHub. Settings opens the mod settings
+this manual in your browser, copies a link that always downloads the newest pa3ds, to pass on to
+someone, or reports an issue on GitHub. Settings opens the mod settings
 ([Settings](manual/settings.md)). It hides the window while Azahar is open, so it is not in
 Alt+Tab; `hide_window` keeps it in sight. While another window is in front of Azahar, pa3ds says
 nothing of the game, but still answers its keys.
