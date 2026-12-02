@@ -168,14 +168,22 @@ fn test_nothing_is_read_through_a_pointer_out_of_sun_s_memory() {
 }
 
 /// A work's byte saying it was drawn is never cleared, and the save question's Yes and No list
-/// had its cursor said before the question it waited for (sun_title_options_save): the last
-/// frame's list says what is drawn now, the list filling as it is read left alone.
+/// had its cursor said before the question it waited for (sun_title_options_save): the drawn
+/// lists say what is drawn now. Both are read, every entry set: the one read whole is emptied
+/// as the frame after next draws, and taken alone it dropped layouts (sun_meeting_hau).
 #[test]
-fn test_only_the_layouts_the_last_frame_drew_are_on_screen() {
+fn test_only_the_layouts_the_last_frames_drew_are_on_screen() {
     let (memory, _vtables) = game(SUN_LAYOUT);
     let anchors = SunAnchors::new(memory.clone(), names(&memory), INSTANCE);
     assert_eq!(anchors.drawn().unwrap(), Some(HashSet::from([WORK])));
-    memory.u32(DRAWN + 8, &[1]);
+    // Turned over between the head's read and the arrays': the whole list emptied, the other
+    // filling again.
+    let filling = 0x3400A800;
+    memory.u32(DRAWN + 8, &[1, 0, 0, filling, DRAWN_ARRAY]);
+    memory.u32(DRAWN_ARRAY, &[0]);
+    memory.u32(filling, &[LYTWK]);
+    assert_eq!(anchors.drawn().unwrap(), Some(HashSet::from([WORK])));
+    memory.u32(filling, &[0]);
     assert_eq!(anchors.drawn().unwrap(), Some(HashSet::new()));
     assert_eq!(
         SunAnchors::new(FakeMemory::new(), names(&memory), INSTANCE)

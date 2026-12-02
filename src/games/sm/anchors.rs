@@ -13,7 +13,7 @@
 //!              +0x24 -> the game's data   +0xcc the move models' manager
 //!              +0x2c -> the field   +0xb8 its terrain, +0xc4 its camera
 //!              +0x30 -> the field's resident   +0x7c its placement data, a list a kind of actor
-//!              +0xa8 -> the layouts drawn (Ultra Sun +0xac), the last frame's list whole
+//!              +0xa8 -> the layouts drawn (Ultra Sun +0xac), a list a frame, both read
 //! ```
 //!
 //! A layout work's DrawInfo is its +0x14, and a `gfl2::lyt::LytWk` its work's +0x04. A screen of its
@@ -34,7 +34,7 @@
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 
 use crate::core::binary::u32;
 use crate::core::discovery::Found;
@@ -232,7 +232,8 @@ impl SunAnchors {
         Ok(out)
     }
 
-    /// The works of the layouts the last frame drew, or None where the list cannot be read.
+    /// The works of the layouts the last frame or two drew, or None where the lists cannot be
+    /// read.
     /// A work's own byte saying it was drawn (`lyt.WORK_DRAWN`) is never cleared: the save
     /// question's Yes and No list, built as the question began to type and drawn once it had,
     /// had its cursor said before the question (sun_title_options_save, the screen seen).
@@ -255,7 +256,7 @@ impl SunAnchors {
         Ok(Some(works))
     }
 
-    /// The layouts the last frame drew whole.
+    /// The layouts the last frame or two drew.
     fn _drawn(&self, manager: i64) -> Result<Vec<Led>> {
         let mut out: Vec<Led> = Vec::new();
         for lytwk in self.lytwks(manager)?.unwrap_or_default() {
@@ -264,15 +265,26 @@ impl SunAnchors {
         Ok(out)
     }
 
-    /// The `LytWk`s the last frame drew whole: the list not filling now.
+    /// The `LytWk`s the last frame or two drew: both lists, every entry set. A list is emptied
+    /// and filled again as the frame after next draws, its entries cleared, and a frame may pass
+    /// between reading the head and an array: the list read whole one read became the one
+    /// filling the next, and taken alone it dropped layouts for a poll at a time, a message box
+    /// said again as though it had left the screen 86 times over sun_meeting_hau.
     fn lytwks(&self, manager: i64) -> Result<Option<Vec<i64>>> {
         let head = self.words(self.word(manager + self.layout.drawn)?, DRAWN_HEAD)?;
         if (head.len() as i64) < DRAWN_HEAD || !(head[2] == 0 || head[2] == 1) {
             return Ok(None);
         }
-        let whole = (head[2] ^ 1) as usize;
-        let (count, array) = (head[3 + whole], head[5 + whole]);
-        Ok(Some(self.words(array, count.min(MOST_WORKS))?))
+        // `list(dict.fromkeys(drawn))`.
+        let mut drawn: IndexSet<i64> = IndexSet::new();
+        for &array in &head[5..7] {
+            for lytwk in self.words(array, MOST_WORKS)? {
+                if lytwk != 0 {
+                    drawn.insert(lytwk);
+                }
+            }
+        }
+        Ok(Some(drawn.into_iter().collect()))
     }
 
     fn drawinfo(&self, lytwk: i64) -> Result<Option<Led>> {
