@@ -65,6 +65,10 @@ pub struct VersionLayout {
     /// Where a battle's move list, `BattleUISkillSelectLowerDraw`, keeps its `MenuCursor`
     /// (`anchors`): 4 bytes on in Ultra Sun, as its own code updates it in each decompile.
     pub skill_cursor: i64,
+    /// Where a battle's action menu, `BattleUIActSelectLowerDraw`, keeps its buttons' Parts panes,
+    /// a word each by the button's number, FIGHT first (`anchors.SunAnchors.chosen_action`): Ultra
+    /// Sun's +0x458, as each decompile fills them from the menu's button table.
+    pub act_buttons: i64,
 }
 
 impl VersionLayout {
@@ -107,6 +111,7 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     actor_lists: &[(0x138, 24), (0x25C, 24), (0x424, 16)],
     status_pokemon: 0x70,
     skill_cursor: 0x1C0,
+    act_buttons: 0x448,
 };
 /// Ultra Sun's, read against Sun's in its ROM and its bedroom (spike 317, 2026-11-23): every class
 /// the readers find has Sun's name, and every field of each is where Sun's is but a move model's,
@@ -149,6 +154,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     actor_lists: &[(0x140, 24), (0x264, 28), (0x43C, 16)],
     status_pokemon: 0x74,
     skill_cursor: 0x1C4,
+    act_buttons: 0x458,
 };
 
 /// `GAME`: a function, since a `String` and a `HashSet` cannot be built in a constant.

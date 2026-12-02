@@ -43,6 +43,7 @@ use crate::games::common::field::navigate::{self, Navigator};
 use crate::games::common::field::things::{Field, Interactable, Naming, describe};
 use crate::games::common::layout::Layouts;
 use crate::games::common::lyt as common_lyt;
+use crate::games::common::pictures::pane_words;
 use crate::games::common::scenes::{Scene, Scenes};
 use crate::games::common::screen::{Pictures, ScreenText, ScreenTextReader};
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer};
@@ -260,6 +261,9 @@ pub struct SunProfile {
     prices: RefCell<IndexMap<String, String>>,
     /// The TextBoxes of a Mart's list's rows, its names and prices: the shop reader's.
     shop_rows: RefCell<HashSet<i64>>,
+    /// The battle's action menu's button last said as its cursor's item, or 0 while the menu
+    /// takes no input (`_action`).
+    action_said: Cell<i64>,
     /// The Pokédex is running with nothing on screen read: a page whose layout no sweep has
     /// found yet.
     pub(crate) blank: Cell<bool>,
@@ -658,6 +662,7 @@ impl SunProfile {
             stats_said: RefCell::new(None),
             prices: RefCell::new(IndexMap::new()),
             shop_rows: RefCell::new(HashSet::new()),
+            action_said: Cell::new(0),
             blank: Cell::new(false),
             blank_asks: Cell::new(0),
             battle: RefCell::new(battle),
@@ -832,6 +837,9 @@ impl SunProfile {
         // Nor is it a cursor's: a list cursor stood over it as the battle opened, and "Rockruff7"
         // was said before "A wild Pikipek appeared!", the box not yet on screen (Kukui's tutorial).
         let mut cursors = cursors_off(cursors, |piece| self.battle.borrow().owns(piece));
+        if self.app.borrow().as_deref() == Some(BATTLE) {
+            cursors = self.action(cursors)?;
+        }
         if self.naming()? {
             for item in &mut cursors.items {
                 item.key = true;
@@ -972,6 +980,52 @@ impl SunProfile {
         // Text written over a message window is held for a screen poll before it is said.
         self.announcements.borrow_mut().screen_polled();
         Ok(())
+    }
+
+    /// The cursors with the battle's action menu's chosen button as its cursor's item, from
+    /// the menu's own choice while it takes input (`SunAnchors.chosen_action`), said by its
+    /// button's name, `Btn_Fight` "fight", as Sun's cursor pane says it; and with no other cursor
+    /// over the menu's layout. Ultra Sun's cursor is hidden, and a pane shown alone over the
+    /// Pokémon's own button was taken for one: "Dart Lv.5 23/23" (us_meeting_hau).
+    fn action(&self, cursors: CursorPoll) -> Result<CursorPoll> {
+        let chosen = match &self.anchors {
+            None => None,
+            Some(anchors) => anchors.borrow().chosen_action()?,
+        };
+        let placement = match chosen {
+            None => None,
+            Some((_view, pane)) => self.layouts.placement(pane)?,
+        };
+        let (Some((view, pane)), Some(placement)) = (chosen, placement) else {
+            self.action_said.set(0);
+            return Ok(cursors);
+        };
+        if !placement.shown {
+            self.action_said.set(0);
+            return Ok(cursors);
+        }
+        let mut cursors = cursors_off(cursors, |piece| piece.root == placement.root);
+        let words = pane_words(&self.layouts.pane_name(pane)?);
+        let Some(words) = words else {
+            return Ok(cursors);
+        };
+        if pane == self.action_said.get() {
+            return Ok(cursors);
+        }
+        let opened = self.action_said.get() == 0;
+        self.action_said.set(pane);
+        let item = CursorItem::new(
+            view,
+            vec![ScreenText {
+                top: placement.top,
+                root: placement.root,
+                parent: pane,
+                ..ScreenText::new(pane, words, false)
+            }],
+            opened,
+        );
+        cursors.items.push(item);
+        Ok(cursors)
     }
 
     /// Whether a name entry is up: one of the `NAME_ENTRY` objects found is still one.

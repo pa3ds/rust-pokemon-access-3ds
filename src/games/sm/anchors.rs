@@ -31,6 +31,7 @@
 //!   class, handed over as a partial find, and swept for as well.
 //! - ADR-0035: every read is to the byte, and only where Sun keeps its objects.
 
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -110,6 +111,20 @@ pub fn cursors() -> IndexMap<String, i64> {
     .map(|(name, at)| (mangled(name), at))
     .collect()
 }
+
+/// A battle's action menu, which keeps its own choice (`SunAnchors.chosen_action`). `ACT_SELECT`:
+/// a function, since its name is made.
+pub fn act_select() -> String {
+    mangled("btl::app::BattleUIActSelectLowerDraw")
+}
+
+/// The action menu's chosen button, a word 0 to 3 (FIGHT, POKÉMON, BAG, RUN), which the d-pad,
+/// the touch screen and A all go through, and its state, a byte, 2 while it takes input (1 opening,
+/// 4 closing, 5 closed): the same in both decompiles.
+pub const ACT_CHOSEN: i64 = 0x278;
+pub const ACT_STATE: i64 = 0x288;
+pub const ACT_INPUT: i64 = 2;
+pub const ACT_BUTTONS: i64 = 4;
 /// The drawn lists' head, in words: +0x08 the list filling now, +0x0c and +0x10 each list's
 /// count, +0x14 and +0x18 each list's array of `LytWk`s.
 pub const DRAWN_HEAD: i64 = 7;
@@ -155,6 +170,8 @@ pub struct SunAnchors {
     cursors: IndexMap<String, i64>,
     /// What each group led to when last followed, as handed over.
     last: IndexMap<&'static str, Vec<Led>>,
+    /// The battle's action menu, as the views were last followed, or 0.
+    act_view: Cell<i64>,
 }
 
 impl SunAnchors {
@@ -180,6 +197,7 @@ impl SunAnchors {
             layout,
             cursors,
             last: IndexMap::new(),
+            act_view: Cell::new(0),
         }
     }
 
@@ -228,15 +246,20 @@ impl SunAnchors {
     }
 
     /// Each view's talk window or field menu, its cursor's layout, its util, the util's window
-    /// and layouts.
+    /// and layouts; the battle's action menu kept for its choice (`chosen_action`).
     fn views(&self, manager: i64) -> Result<Vec<Led>> {
         let mut out: Vec<Led> = Vec::new();
+        self.act_view.set(0);
+        let act_select = act_select();
         for view in self.words(self.word(manager + VIEWS)?, VIEW_SLOTS)? {
             let name = self.class(view)?;
             if let Some(name) = &name
                 && (name == talk::CLASS || name == talk::MENU_CLASS)
             {
                 out.push((view, name.clone()));
+            }
+            if name.as_deref() == Some(act_select.as_str()) {
+                self.act_view.set(view);
             }
             if let Some(&at) = self.cursors.get(name.as_deref().unwrap_or("")) {
                 let cursor = self.word(view + at)?;
@@ -299,6 +322,27 @@ impl SunAnchors {
         } else {
             Ok(0)
         }
+    }
+
+    /// The battle's action menu and the Parts pane of the button it has chosen, `Btn_Fight` or
+    /// another, while it takes input; None otherwise. Its own choice, not where its cursor is
+    /// drawn: Ultra Sun builds the menu's `MenuCursor` hidden and marks the chosen button by
+    /// enlarging it, and its cursor was never read (us_meeting_hau).
+    pub fn chosen_action(&self) -> Result<Option<(i64, i64)>> {
+        let view = self.act_view.get();
+        if view == 0 || self.class(view)? != Some(act_select()) {
+            return Ok(None);
+        }
+        let head = self.words(view + ACT_CHOSEN, (ACT_STATE - ACT_CHOSEN) / 4 + 1)?;
+        if head.len() as i64 * 4 <= ACT_STATE - ACT_CHOSEN {
+            return Ok(None);
+        }
+        let (chosen, state) = (head[0], head[head.len() - 1] & 0xFF);
+        if state != ACT_INPUT || !(0 <= chosen && chosen < ACT_BUTTONS) {
+            return Ok(None);
+        }
+        let pane = self.word(view + self.layout.act_buttons + 4 * chosen)?;
+        Ok(if pane != 0 { Some((view, pane)) } else { None })
     }
 
     /// Whether an event of the game's holds the player: the top of the GameManager's event

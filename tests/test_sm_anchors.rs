@@ -144,6 +144,27 @@ fn test_an_event_holds_the_player_while_the_game_manager_s_stack_has_one_on_top(
     assert!(!anchors.held().unwrap());
 }
 
+/// Ultra Sun's action menu keeps its cursor hidden: its choice at +0x278 is read, the Parts pane
+/// of that button from where its version keeps them, and only while the menu takes input.
+#[test]
+fn test_the_action_menu_s_own_choice_is_its_chosen_button_while_it_takes_input() {
+    let (act, pane) = (0x34017000, 0x34018000);
+    for layout in [SUN_LAYOUT, ULTRA_LAYOUT] {
+        let (memory, _vtables) = game(layout);
+        let classes = FakeClasses::new(memory.clone());
+        memory.u32(act, &[classes.add(&sm_anchors::act_select())]);
+        memory.u32(VIEWS + 8, &[act]);
+        memory.u32(act + sm_anchors::ACT_CHOSEN, &[2]);
+        memory.u32(act + sm_anchors::ACT_STATE, &[sm_anchors::ACT_INPUT]);
+        memory.u32(act + layout.act_buttons + 8, &[pane]);
+        let mut anchors = SunAnchors::with(memory.clone(), names(&memory), INSTANCE, layout);
+        anchors.poll().unwrap();
+        assert_eq!(anchors.chosen_action().unwrap(), Some((act, pane)), "{layout:?}");
+        memory.u32(act + sm_anchors::ACT_STATE, &[4]);
+        assert_eq!(anchors.chosen_action().unwrap(), None);
+    }
+}
+
 /// A talk ended and another begun is news, the views' with it unchanged are not; and after
 /// another app starts, everything is new again.
 #[test]
