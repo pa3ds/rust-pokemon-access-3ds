@@ -169,14 +169,20 @@ pub fn wait_for_game(
     settings: &Settings,
 ) -> Result<Option<Process>> {
     let mut told = false;
+    let mut why = String::new();
     while !until() {
         match rpc.attach() {
             Ok(process) => return Ok(Some(process)),
             Err(error) if error.is(Kind::RpcError) => {
                 if !told {
-                    log("waiting for the game");
                     speech.say(&own("app-waiting", &[]), Category::System);
                     told = true;
+                }
+                // Why, each time it changes: a player left waiting with a game running had a log
+                // that said "waiting for the game" alone, and nothing of why.
+                if error.to_string() != why {
+                    why = error.to_string();
+                    log(&format!("waiting for the game: {why}"));
                 }
                 time::sleep(settings.wait);
             }

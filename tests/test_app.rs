@@ -142,6 +142,58 @@ fn test_attaches_at_once_when_the_game_is_already_running() {
     assert!(backend.spoken().is_empty());
 }
 
+/// Azahar with a 3DS's system files can run the HOME Menu or a system module beside the game:
+/// the application is the one attached to, and two of them are waited out, saying why.
+#[test]
+fn test_attaches_to_the_game_among_the_console_s_own_processes() {
+    let (home, module) = (
+        (3, 0x0004003000008F02, "menu".to_string()),
+        (4, 0x0004013000002602, "cecd".to_string()),
+    );
+    let mut processes = vec![home, module];
+    processes.extend(game());
+    let emu = FakeEmulator::with(HashMap::new(), processes, 0, 0);
+    let process = wait_for_game(
+        &*connect(&emu),
+        &Speech::plain(Recorder::new()),
+        &|| false,
+        &quiet(),
+        &Settings::default(),
+    )
+    .unwrap();
+    assert!(process.is_some_and(|process| process.name == "sango-1"));
+    let (log, logged) = logger();
+    let mut processes = game();
+    processes.push((12, 0x000400000011C500, "sango-2".to_string()));
+    let emu = FakeEmulator::with(HashMap::new(), processes, 0, 0);
+    let attempts = Cell::new(0);
+    let until = || {
+        attempts.set(attempts.get() + 1);
+        attempts.get() > 3
+    };
+    assert!(
+        wait_for_game(
+            &*connect(&emu),
+            &Speech::plain(Recorder::new()),
+            &until,
+            &log,
+            &Settings {
+                wait: 0.0,
+                ..Settings::default()
+            },
+        )
+        .unwrap()
+        .is_none()
+    );
+    assert_eq!(
+        *logged.borrow(),
+        [
+            "waiting for the game: expected one game, found 2: sango-1 (000400000011c400), \
+             sango-2 (000400000011c500)"
+        ]
+    );
+}
+
 #[test]
 fn test_waits_for_the_game_and_says_so_once() {
     let backend = Recorder::new();

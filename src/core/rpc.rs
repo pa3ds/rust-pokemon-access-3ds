@@ -84,6 +84,9 @@ pub fn joined(replies: &IndexMap<i64, Vec<u8>>, low: i64, high: i64) -> Option<V
 }
 
 const NO_PROCESS: u32 = 0xFFFF_FFFF;
+/// A title id's high word for an application, a game among them; the console's own titles,
+/// its modules and applets, have others (00040010, 00040030, 00040130).
+pub const APPLICATION: i64 = 0x00040000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
@@ -141,7 +144,16 @@ pub trait Rpc {
     /// running, which a read is not.
     fn confirm(&self) -> Result<bool>;
 
-    /// Select the only running process and return it.
+    /// Select the game running and return it: the one application among the processes, or
+    /// the one process where there is no application.
+    ///
+    /// Beside the game Azahar can run titles of the console's own, its HOME Menu or a system
+    /// module, once it has a 3DS's system files; attaching to a single process alone, pa3ds would
+    /// wait for the game for good. A player's Azahar with their 3DS's system files and NetPass
+    /// ran five system modules beside Omega Ruby, every LLE setting off: act, boss, cecd,
+    /// friends and nim, boss's and cecd's patched by NetPass, and pa3ds waited. An
+    /// application's title id is 00040000 and its own number; the console's are 00040010 and up
+    /// (`APPLICATION`).
     fn attach(&self) -> Result<Process>;
 }
 
@@ -467,18 +479,30 @@ impl Rpc for UdpRpc {
                 "no process is running in the emulator",
             ));
         }
-        if running.len() > 1 {
-            let names: Vec<&str> = running.iter().map(|p| p.name.as_str()).collect();
+        let applications: Vec<&Process> = running
+            .iter()
+            .filter(|p| p.title_id >> 32 == APPLICATION)
+            .collect();
+        let games: Vec<&Process> = if applications.is_empty() {
+            running.iter().collect()
+        } else {
+            applications
+        };
+        if games.len() > 1 {
+            let names: Vec<String> = games
+                .iter()
+                .map(|p| format!("{} ({:016x})", p.name, p.title_id))
+                .collect();
             return Err(Error::new(
                 Kind::RpcError,
                 format!(
-                    "expected one process, found {}: {}",
-                    running.len(),
+                    "expected one game, found {}: {}",
+                    games.len(),
                     names.join(", ")
                 ),
             ));
         }
-        self.select_process(running[0].pid)?;
-        Ok(running[0].clone())
+        self.select_process(games[0].pid)?;
+        Ok(games[0].clone())
     }
 }
