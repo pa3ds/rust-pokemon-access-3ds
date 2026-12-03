@@ -1156,7 +1156,8 @@ impl SunProfile {
         if self.app.borrow().as_deref() == Some(BATTLE) {
             cursors = self.action(cursors)?;
         }
-        if self.naming()? {
+        let naming = self.naming()?;
+        if naming {
             for item in &mut cursors.items {
                 item.key = true;
             }
@@ -1222,9 +1223,11 @@ impl SunProfile {
             *self.places.borrow_mut() = places.clone();
             (self.log)(&format!("lists: {}", lists::places_repr(&places)));
         }
-        if self.app.borrow().as_deref() == Some(POKEDEX) {
+        if self.app.borrow().as_deref() == Some(POKEDEX) && !naming {
             // The list's place names its entry, its number the rows scrolled and the cursor's row
-            // past the first (`lists`), while its scroll stands on a row.
+            // past the first (`lists`), while its scroll stands on a row. A nickname's keys,
+            // typed as the Pokédex registers the Pokémon, are no entry: they waited its three
+            // polls, and a key passed quickly, "q", went unsaid (us_getting_starter).
             let entry = match places.values().next() {
                 Some(&(row, scroll)) if scroll.fract() == 0.0 => Some(row + py::int(scroll)? + 1),
                 _ => None,
