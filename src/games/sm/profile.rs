@@ -61,7 +61,7 @@ use crate::games::sm::shop::{self, ShopReader};
 use crate::games::sm::talk::{self, Speakers};
 use crate::games::sm::text::SunText;
 use crate::games::sm::zones::SunZones;
-use crate::games::sm::{SUN_LAYOUT, VersionLayout, dex, lyt, msgwin, summary};
+use crate::games::sm::{SUN_LAYOUT, VersionLayout, lists, lyt, msgwin, summary};
 use crate::py::{self, Log, Result};
 
 /// Message windows, the talk windows and utils that name their speakers, the script event that
@@ -100,7 +100,8 @@ pub fn heap_classes() -> Vec<&'static str> {
 /// Without a message window class there is nothing to read: not this game, or not this version.
 pub const REQUIRED: [&str; 2] = msgwin::CLASSES;
 /// The Pokédex's app, whose cursors' items are held till they settle (`SunProfile._settled`).
-pub const POKEDEX: &str = dex::PROCESS;
+pub const POKEDEX: &str = lists::DEX;
+pub const BOX_SEARCH: &str = lists::BOX_SEARCH;
 /// The battle's app, as `apps` names it: the moment a trainer's tray is looked for from.
 pub const BATTLE: &str = "N3btl10BattleProcE";
 /// Kukui's catching tutorial on Route 1, a battle the game plays itself, not as `BATTLE`.
@@ -113,6 +114,9 @@ pub const SUMMARY_APP: &str = "N3App6Status4ProcE";
 pub const OPTIONS: &str = "N3app6config10ConfigProcE";
 /// Polls a Pokédex cursor's item must stand with no newer one before it is said.
 pub const SETTLE: i64 = 3;
+/// Polls a list is taken to be scrolling after its scroll changes: the poll it is seen, and
+/// the next, as its rows are redrawn a poll later (Box Search's types, us_pc).
+pub const SCROLL_POLLS: i64 = 2;
 /// The most pieces one Pokédex item holds: its first menu's, "Alola Pokédex 3 9", three.
 pub const WHOLE_LIST: usize = 4;
 /// Seconds between follows of the GameManager's chains (`anchors`), and at once as an app starts,
@@ -248,9 +252,11 @@ pub struct SunProfile {
     /// The game's names for the stats, HP to Speed, where its text is read.
     stat_names: Vec<String>,
     pub summary_types: Rc<summary::SummaryTypes>,
-    pub dex: RefCell<dex::DexList>,
-    /// The Pokédex list's place at the last screen poll (`dex`).
-    dex_place: Cell<Option<(i64, f64)>>,
+    pub lists: RefCell<lists::ListPlaces>,
+    /// The running screen's lists' places at the last screen poll (`lists`).
+    places: RefCell<IndexMap<i64, lists::Place>>,
+    /// Screen polls since a list's scroll last changed.
+    since_scroll: Cell<i64>,
     pub summary_pages: RefCell<summary::Pages>,
     pub screen: RefCell<ScreenTextReader>,
     pub cursors: RefCell<CursorReader>,
@@ -485,7 +491,7 @@ impl SunProfile {
             },
             layout.unwrap_or(SUN_LAYOUT).status_pokemon,
         ));
-        let dex = dex::DexList::new(panes.clone(), names.clone());
+        let lists = lists::ListPlaces::new(panes.clone(), names.clone());
         let summary_pages = summary::Pages::new(
             panes.clone(),
             {
@@ -789,8 +795,9 @@ impl SunProfile {
             dialogue: RefCell::new(dialogue),
             stat_names,
             summary_types,
-            dex: RefCell::new(dex),
-            dex_place: Cell::new(None),
+            lists: RefCell::new(lists),
+            places: RefCell::new(IndexMap::new()),
+            since_scroll: Cell::new(SCROLL_POLLS),
             summary_pages: RefCell::new(summary_pages),
             screen: RefCell::new(screen),
             cursors: RefCell::new(cursors),
@@ -927,6 +934,7 @@ impl SunProfile {
             return Ok(false);
         };
         *self.app.borrow_mut() = name.clone();
+        self.lists.borrow_mut().forget();
         let what = match &name {
             None => format!("the manager pointing at {pointer:#010x}"),
             Some(name) => demangle(name),
@@ -1039,22 +1047,36 @@ impl SunProfile {
         // sweep (Rowlet's, spike 317), so a blank Pokédex asks for one.
         self.blank
             .set(self.app.borrow().as_deref() == Some(POKEDEX) && screen.on_screen.is_empty());
+        let places = if matches!(self.app.borrow().as_deref(), Some(POKEDEX | BOX_SEARCH)) {
+            self.lists.borrow().places()?
+        } else {
+            IndexMap::new()
+        };
+        let still = places == *self.places.borrow()
+            && places
+                .values()
+                .all(|&(_row, scroll)| scroll.fract() == 0.0);
+        // A list scrolled since the last poll, by its own view: another list come or gone is
+        // no scroll, as Box Search's choices come with a condition and go back to it.
+        let scrolled = places.iter().any(|(view, &(_row, scroll))| {
+            scroll.fract() != 0.0
+                || self
+                    .places
+                    .borrow()
+                    .get(view)
+                    .is_some_and(|&(_row, before)| scroll != before)
+        });
+        if places != *self.places.borrow() {
+            *self.places.borrow_mut() = places.clone();
+            (self.log)(&format!("lists: {}", lists::places_repr(&places)));
+        }
         if self.app.borrow().as_deref() == Some(POKEDEX) {
-            let place = self.dex.borrow().place()?;
             // The list holding still a poll names its entry, its number the rows scrolled and
-            // the cursor's row past the first (`dex`).
-            let entry = match place {
-                Some((row, scrolled))
-                    if place == self.dex_place.get() && scrolled.fract() == 0.0 =>
-                {
-                    Some(row + py::int(scrolled)? + 1)
-                }
+            // the cursor's row past the first (`lists`).
+            let entry = match places.values().next() {
+                Some(&(row, scroll)) if still => Some(row + py::int(scroll)? + 1),
                 _ => None,
             };
-            if place != self.dex_place.get() {
-                self.dex_place.set(place);
-                (self.log)(&format!("dex list: {}", dex::place_repr(place)));
-            }
             // A cursor over more pieces than an item holds is over the list at once, the rows'
             // numbers among them, which the row cursor says, or over an entry's page, one number
             // on it, which it would keep from being said as a screen ("rootpane").
@@ -1067,6 +1089,25 @@ impl SunProfile {
         } else if !self.held.borrow().is_empty() {
             self.held.borrow_mut().clear();
         }
+        // A list scrolling under its cursor brings rows on screen that are no item of the
+        // cursor's: Box Search's said "Steel" as its types scrolled, and "F" as its letters jumped
+        // to H (us_pc). Its layout's words coming on screen go unsaid while it scrolls.
+        self.since_scroll.set(if scrolled {
+            0
+        } else {
+            self.since_scroll.get() + 1
+        });
+        let scrolling: HashSet<i64> = if self.app.borrow().as_deref() == Some(BOX_SEARCH)
+            && self.since_scroll.get() < SCROLL_POLLS
+        {
+            cursors
+                .under
+                .iter()
+                .flat_map(|under| under.iter().map(|piece| piece.root))
+                .collect()
+        } else {
+            HashSet::new()
+        };
         // The language choice's buttons are pictures, which only its own reader can name; the
         // other readers keep up with its screen but leave it to that reader.
         if !self.langselect.borrow().showing() {
@@ -1076,6 +1117,7 @@ impl SunProfile {
                 .filter(|text| {
                     !self.battle.borrow().owns(text)
                         && !self.shop_rows.borrow().contains(&text.r#box)
+                        && !scrolling.contains(&text.root)
                 })
                 .cloned()
                 .collect();
@@ -1885,7 +1927,7 @@ impl Profile for SunProfile {
         }
         self.summary_types
             .track(found.of(&[summary::FRAME]), adding);
-        self.dex.borrow_mut().track(found.of(&[dex::LIST_VIEW]));
+        self.lists.borrow_mut().track(found.of(&[lists::LIST_VIEW]));
         let entries = found.of(&[NAME_ENTRY]);
         let mut name_entries = self.name_entries.borrow_mut();
         if adding {

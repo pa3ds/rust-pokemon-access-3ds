@@ -65,7 +65,7 @@ pub struct VersionLayout {
     /// Where the summary's `StatusFrame` keeps the page it shows (`summary`): Ultra Sun's +0xba, as
     /// each decompile's own page turns set it.
     pub status_page: i64,
-    /// Where the Pokédex list's cell keeps its view, and the view its `PaneListView` (`dex`):
+    /// Where the Pokédex list's cell keeps its view, and the view its `PaneListView` (`lists`):
     /// Ultra Sun's +0x74 and +0x114, as each decompile builds them.
     pub dex_list: (i64, i64),
     /// Where a battle's move list, `BattleUISkillSelectLowerDraw`, keeps its `MenuCursor`
@@ -210,7 +210,7 @@ pub mod apps;
 pub mod bag;
 pub mod battle;
 pub mod camera;
-pub mod dex;
+pub mod lists;
 pub mod field;
 pub mod gametext;
 pub mod heaps;

@@ -44,7 +44,7 @@ use crate::core::rtti::ClassNames;
 use crate::games::common::lyt;
 use crate::games::sm::heaps::readable;
 use crate::games::sm::{
-    SUN_LAYOUT, VersionLayout, apps, battle, r#box, camera, dex, field, langselect, msgwin, shop,
+    SUN_LAYOUT, VersionLayout, apps, battle, r#box, camera, field, langselect, lists, msgwin, shop,
     summary, talk,
 };
 use crate::py::Result;
@@ -230,8 +230,8 @@ impl SunAnchors {
 
     /// What the chains lead to, each group's objects whenever they are other than at its last
     /// follow, as a partial find; None where none has changed, or the game has no GameManager
-    /// yet. `running` is the class of the app running: the Pokédex's list is followed only in
-    /// the Pokédex (`dex`), its last steps read nowhere else.
+    /// yet. `running` is the class of the app running: a screen's lists are followed only
+    /// while it runs (`lists`), their last steps read nowhere else.
     pub fn poll_running(&mut self, running: Option<&str>) -> Result<Option<Found>> {
         self.running = running.map(str::to_string);
         let manager = self.manager()?;
@@ -454,14 +454,18 @@ impl SunAnchors {
         if process == 0 {
             return Ok(out);
         }
-        let listed: Vec<i64> = [
-            &dex::CELL_CHAIN[..],
+        let dex_list: Vec<i64> = [
+            &lists::DEX_CELL[..],
             &[self.layout.dex_list.0, self.layout.dex_list.1],
         ]
         .concat();
         let mut chains: Vec<(&[i64], &str)> = SCREENS.to_vec();
-        if self.running.as_deref() == Some(dex::PROCESS) {
-            chains.push((&listed, dex::LIST_VIEW));
+        if self.running.as_deref() == Some(lists::DEX) {
+            chains.push((&dex_list, lists::LIST_VIEW));
+        } else if self.running.as_deref() == Some(lists::BOX_SEARCH) {
+            for hops in &lists::BOX_SEARCH_LISTS {
+                chains.push((hops, lists::LIST_VIEW));
+            }
         }
         for (hops, name) in chains {
             let at = self.follow(process, hops)?;
