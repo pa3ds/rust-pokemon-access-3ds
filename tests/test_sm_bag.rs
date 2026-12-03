@@ -9,6 +9,7 @@ use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
 use crate::games::common::screen::ScreenText;
+use crate::games::sm::profile::{BagWords, bag_items};
 use crate::games::sm::text::SunText;
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, bag, shop};
 
@@ -119,4 +120,46 @@ fn names_as_it_turns(layout: &VersionLayout) {
 fn test_the_bag_names_its_item_and_its_pocket_as_it_turns() {
     names_as_it_turns(&ULTRA_LAYOUT);
     names_as_it_turns(&SUN_LAYOUT);
+}
+
+/// us_party's pocket turns read "Poké Ball, Work Up" and "Oran Berry, Work Up" a poll; us_bag
+/// moved a Potion carried with Y, "Potion" again. Python makes a `SunProfile` with nothing but
+/// its `_bag_words`: here the function it calls, given a `_bag_words` of its own.
+#[test]
+fn test_a_pocket_s_slide_says_no_two_items_and_a_carried_item_is_said_as_it_moves() {
+    let mut bag_words = BagWords::new();
+    let mut said = |polls: &[(&str, &[&str])]| -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for (name, words) in polls {
+            let items = cursors(words).items;
+            let found = bag_items(&mut bag_words, items, &chosen(name));
+            out.extend(found.iter().map(|each| {
+                each.pieces
+                    .iter()
+                    .map(|p| p.text.as_str())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            }));
+        }
+        out
+    };
+    assert_eq!(
+        said(&[
+            ("Poké Ball", &["Poké Ball"]),
+            ("Poké Ball", &["Poké Ball", "Work Up"]),
+            ("Work Up", &["Work Up"]),
+        ]),
+        ["Poké Ball", "Work Up"]
+    );
+    assert_eq!(
+        said(&[
+            ("Oran Berry", &["Oran Berry", "Work Up"]),
+            ("Oran Berry", &["Oran Berry"]),
+        ]),
+        ["Oran Berry"]
+    );
+    assert_eq!(
+        said(&[("Potion", &["Potion"]), ("Potion", &["Potion"])]),
+        ["Potion", "Potion"]
+    );
 }

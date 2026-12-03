@@ -183,6 +183,63 @@ pub fn settled(
     Ok(ready.into_values().collect())
 }
 
+/// A Bag cursor -> the words of its item last and whether they were cut from more.
+pub type BagWords = IndexMap<i64, (Vec<String>, bool)>;
+
+/// `SunProfile._bag_items`, a function of what it keeps, which its test reaches without a profile.
+///
+/// The Bag list's cursor's items as its frame names them. A pocket turning slides the list under
+/// the cursor, over the last pocket's item and the new one's at once for a poll, "Poké Ball, Work
+/// Up", "Oran Berry, Work Up" (us_party): an item is the words naming the item the frame has
+/// chosen, and the words the cursor last had, either item cut so, are no move: the frame a poll
+/// behind the slide, or the slide ending on them. An item carried with Y is said again as it
+/// moves, its words the same (us_bag).
+pub fn bag_items(
+    bag_words: &mut BagWords,
+    items: Vec<CursorItem>,
+    chosen: &IndexMap<i64, String>,
+) -> Vec<CursorItem> {
+    let mut out: Vec<CursorItem> = Vec::new();
+    for item in items {
+        let Some(name) = chosen.get(&item.cursor) else {
+            bag_words.shift_remove(&item.cursor);
+            out.push(item);
+            continue;
+        };
+        let named = naming(&item, Some(name));
+        let words: Vec<String> = named.pieces.iter().map(|piece| piece.text.clone()).collect();
+        let cut = named.pieces != item.pieces;
+        let (last, last_cut) = bag_words
+            .get(&item.cursor)
+            .cloned()
+            .unwrap_or((Vec::new(), false));
+        let cursor = item.cursor;
+        if named.opened || words != last || !(cut || last_cut) {
+            out.push(named);
+        }
+        bag_words.insert(cursor, (words, cut));
+    }
+    out
+}
+
+/// The item's pieces naming `name`, where any do; else the item as it is.
+fn naming(item: &CursorItem, name: Option<&String>) -> CursorItem {
+    let pieces: Vec<ScreenText> = item
+        .pieces
+        .iter()
+        .filter(|piece| name.is_some_and(|name| piece.text.contains(name.as_str())))
+        .cloned()
+        .collect();
+    if pieces.is_empty() {
+        item.clone()
+    } else {
+        CursorItem {
+            pieces,
+            ..item.clone()
+        }
+    }
+}
+
 /// A Pokédex's item with its two counts said as caught and seen: "Alola Pokédex 3 9" has a
 /// Poké Ball before the 3 and a mark before the 9, which no words name.
 fn counted(item: CursorItem) -> Result<CursorItem> {
@@ -299,6 +356,9 @@ pub struct SunProfile {
     held: RefCell<Held>,
     /// The layout, by its root, of each Pokédex cursor's item last said (`settled`).
     pages: RefCell<IndexMap<i64, i64>>,
+    /// The words of the Bag list's cursor's item last, by cursor, and whether they were cut
+    /// from more (`bag_items`).
+    bag_words: RefCell<BagWords>,
     /// A Mart's list is on screen with its shop object not found yet.
     shop_wanted: Cell<bool>,
     shop_asked: Cell<bool>,
@@ -840,6 +900,7 @@ impl SunProfile {
             name_entries: RefCell::new(Vec::new()),
             held: RefCell::new(IndexMap::new()),
             pages: RefCell::new(IndexMap::new()),
+            bag_words: RefCell::new(IndexMap::new()),
             shop_wanted: Cell::new(false),
             shop_asked: Cell::new(false),
             stats_seen: RefCell::new(None),
@@ -1228,6 +1289,8 @@ impl SunProfile {
                 texts
             };
             let (chosen, title) = self.bag.borrow_mut().poll(&cursors)?;
+            let items = std::mem::take(&mut cursors.items);
+            cursors.items = bag_items(&mut self.bag_words.borrow_mut(), items, &chosen);
             let pocket = self.bag.borrow().pocket.clone();
             let texts = match pocket {
                 // The pocket is the frame's title, and the game writes its word again at every
