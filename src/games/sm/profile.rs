@@ -422,6 +422,7 @@ pub struct SunProfile {
     action_said: Cell<i64>,
     /// Follows of the chains since one found a screen the action menu stays under.
     over_since: Cell<i64>,
+    plate_seen: RefCell<Vec<String>>,
     /// The Bag's party plate's words as last said, or none while no plate is chosen
     /// (`_plate`).
     plate_said: RefCell<Vec<String>>,
@@ -1101,6 +1102,7 @@ impl SunProfile {
             shop_names: RefCell::new(Vec::new()),
             action_said: Cell::new(0),
             over_since: Cell::new(OVER_FOLLOWS),
+            plate_seen: RefCell::new(Vec::new()),
             plate_said: RefCell::new(Vec::new()),
             confirm_seen: RefCell::new(Vec::new()),
             confirm_said: RefCell::new(Vec::new()),
@@ -1810,7 +1812,8 @@ impl SunProfile {
     /// The cursors with the Bag's party plate under its cursor as an item of its own while
     /// the Bag asks which Pokémon (`bag.BagSource.plate`): its words, "Nyah Lv. 8 1/25", once the
     /// plate shows its Pokémon's name, as the plate chosen opens to; a plate still closing
-    /// showed the last one's. Said as it changes.
+    /// showed the last one's. Said as it changes, once its words read the same two polls
+    /// running: the plate opening was caught half written, "Puka5 l" (us_bag).
     fn _plate(&self, cursors: CursorPoll, on_screen: &[ScreenText]) -> Result<CursorPoll> {
         let found = self.bag.borrow().plate()?;
         let held = match found {
@@ -1821,6 +1824,7 @@ impl SunProfile {
         };
         let (Some((plates, number, _param)), Some(held)) = (found, held) else {
             self.plate_said.borrow_mut().clear();
+            self.plate_seen.borrow_mut().clear();
             return Ok(cursors);
         };
         let pane = format!("{}{number:02}", bag::PLATE_PANE);
@@ -1832,7 +1836,9 @@ impl SunProfile {
         }
         let pieces = screen_order::by_rows(under);
         let words: Vec<String> = pieces.iter().map(|piece| piece.text.clone()).collect();
-        if !words.contains(&held.nickname) || words == *self.plate_said.borrow() {
+        let steady = words == *self.plate_seen.borrow();
+        *self.plate_seen.borrow_mut() = words.clone();
+        if !steady || !words.contains(&held.nickname) || words == *self.plate_said.borrow() {
             return Ok(cursors);
         }
         let opened = self.plate_said.borrow().is_empty();
