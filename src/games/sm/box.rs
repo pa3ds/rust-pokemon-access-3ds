@@ -26,7 +26,8 @@
 //! and said what a slot held when last passed: the party closing up and the swaps left that stale,
 //! a Pokémon said in the box that was in the party (us_pc, heard in play, 2026-12-02).
 //!
-//! The box itself is the screen's title, which the screen reader says as it turns.
+//! The box itself is the screen's title, which the screen reader says as it turns. The top screen's
+//! panel, the Pokémon under the cursor, is the slot's details, said once written whole (`details`).
 //!
 //! Bound by:
 //! - ADR-0035: as amended for the save, reads to the byte, along the game's own pointers, of an
@@ -79,6 +80,12 @@ pub struct BoxReader {
     /// What the last poll read, and how many polls running have read it.
     seen: Option<Key>,
     steady: i64,
+    /// Slots said: coming back to one is saying it again.
+    times_said: i64,
+    panel_seen: Vec<String>,
+    /// The panel's words as the last poll read them, and as last said with the saying of
+    /// the slot they followed (`details`).
+    panel_said: Option<(i64, Vec<String>)>,
 }
 
 impl BoxReader {
@@ -96,7 +103,35 @@ impl BoxReader {
             said: None,
             seen: None,
             steady: 0,
+            times_said: 0,
+            panel_seen: Vec::new(),
+            panel_said: None,
         }
+    }
+
+    /// Whether the top screen's panel, its words as this poll reads them, is to be said now
+    /// as the details of the slot last said: once it names the Pokémon the slot holds and has
+    /// read the same two polls running, once each time a slot is said, and again as it changes.
+    /// As gen 6 says an item's details once they name the item its screen's own objects say it
+    /// is on and are no longer being written (ADR-0013's cursor source).
+    ///
+    /// The game writes the panel over a few frames, and read as the screen's changes it was said
+    /// half written: "Name Type OT Brendan HP /36 Attack 7Sp. Def 15", one Pokémon's number with
+    /// the last one's name, "001 Name Magnemite", or its values after its labels, "Sp. Atk Sp.
+    /// Def Speed 13 12 16" (us_pc, sun_pc). Nothing of it for an empty slot, nor for a Pokémon
+    /// carried over another's slot, which it shows in place of the slot's.
+    pub fn details(&mut self, panel: &[String]) -> bool {
+        let steady = panel == self.panel_seen.as_slice();
+        self.panel_seen = panel.to_vec();
+        let said = (self.times_said, panel.to_vec());
+        let Some((_, _, Some(name))) = &self.said else {
+            return false;
+        };
+        if !steady || !panel.contains(name) || self.panel_said.as_ref() == Some(&said) {
+            return false;
+        }
+        self.panel_said = Some(said);
+        true
     }
 
     /// Python's `adding` defaults to False.
@@ -154,6 +189,7 @@ impl BoxReader {
         }
         let opened = self.said.as_ref().is_none_or(|said| said.0 != frame);
         self.said = Some(key);
+        self.times_said += 1;
         let r#where = if slot < BOX_SLOTS {
             own(
                 slots::GRID,

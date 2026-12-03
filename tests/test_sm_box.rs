@@ -137,6 +137,42 @@ fn test_a_slot_is_not_said_until_it_has_read_the_same_polls_running() {
     assert_eq!(shown.at(31), ["Party 2, Nyah"]);
 }
 
+const MAGNEMITE: [&str; 6] = ["Pokédex No.", "054", "Name", "Magnemite", "Spark", "Lv.5"];
+const DART_HALF: [&str; 6] = ["Pokédex No.", "001", "Name", "Magnemite", "Dart", "Lv."];
+const DART: [&str; 6] = ["Pokédex No.", "001", "Name", "Rowlet", "Dart", "Lv.10"];
+
+fn words(panel: &[&str]) -> Vec<String> {
+    panel.iter().map(|word| word.to_string()).collect()
+}
+
+/// Turning from Spark to Dart, a poll read Dart's name over the last one's species, "001 Name
+/// Magnemite" (us_pc): the panel is said once it names the slot's Pokémon and reads the same
+/// two polls running, once a slot is said, again on coming back to it, and never for an empty
+/// slot, over which it keeps the last Pokémon's.
+#[test]
+fn test_the_panel_is_the_slot_s_details_once_it_names_its_pokemon_and_holds() {
+    let mut shown = Box::new();
+    shown.party(&["Dart", "Spark"]);
+    assert_eq!(shown.at(31), ["Party 2, Spark"]);
+    let said: Vec<bool> = (0..3)
+        .map(|_| shown.reader.details(&words(&MAGNEMITE)))
+        .collect();
+    assert_eq!(said, [false, true, false]);
+    assert_eq!(shown.at(30), ["Party 1, Dart"]);
+    let said: Vec<bool> = [MAGNEMITE, DART_HALF, DART, DART]
+        .iter()
+        .map(|panel| shown.reader.details(&words(panel)))
+        .collect();
+    assert_eq!(said, [false, false, false, true]);
+    assert_eq!(shown.at(32), ["Party 3, empty"]);
+    let said: Vec<bool> = (0..2)
+        .map(|_| shown.reader.details(&words(&DART)))
+        .collect();
+    assert_eq!(said, [false, false]);
+    assert_eq!(shown.at(30), ["Party 1, Dart"]);
+    assert!(shown.reader.details(&words(&DART)));
+}
+
 #[test]
 fn test_nothing_is_said_where_the_box_is_not_the_save_s() {
     let mut shown = Box::new();

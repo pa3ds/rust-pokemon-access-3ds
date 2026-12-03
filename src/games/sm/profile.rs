@@ -48,7 +48,7 @@ use crate::games::common::pictures::{EMPTY, pane_words};
 use crate::games::common::pokemon;
 use crate::games::common::scenes::{Scene, Scenes};
 use crate::games::common::screen::{self, Pictures, ScreenText, ScreenTextReader};
-use crate::games::common::screen_announce::{Heard, ScreenAnnouncer};
+use crate::games::common::screen_announce::{Heard, ScreenAnnouncer, one_line};
 use crate::games::common::screen_order;
 use crate::games::common::session::Profile;
 use crate::games::sm::anchors::{CONFIRM_BOXES, CONFIRM_TEXTS, NAME_ENTRY, SunAnchors};
@@ -430,6 +430,7 @@ pub struct SunProfile {
     /// while it is not up (`_confirming`).
     confirm_seen: RefCell<Vec<String>>,
     confirm_said: RefCell<Vec<String>>,
+    pauses: bool,
     /// The Pokédex is running with nothing on screen read: a page whose layout no sweep has
     /// found yet.
     pub(crate) blank: Cell<bool>,
@@ -1106,6 +1107,7 @@ impl SunProfile {
             plate_said: RefCell::new(Vec::new()),
             confirm_seen: RefCell::new(Vec::new()),
             confirm_said: RefCell::new(Vec::new()),
+            pauses: ui.pauses,
             blank: Cell::new(false),
             blank_asks: Cell::new(0),
             battle: RefCell::new(battle),
@@ -1585,14 +1587,19 @@ impl SunProfile {
                 } else {
                     texts
                 };
-                let texts =
+                let mut texts =
                     labelled_rows(&types_after_moves(&texts, |r#box| self._move_name(r#box))?);
-                // The rest of a screen written again is read from what is on it, its values each
-                // after its label too: the Box's panel turned to another Pokémon said "HP Attack
-                // ... 26/36 18" (us_pc). Not the summary's, whose stats' names are pictures read
-                // as one line (`chart_stats`): its numbers came apart, "19/19 20 7 12 13 14".
                 if app.as_deref() == Some(BOX_APP) {
-                    on_screen = labelled_rows(&on_screen);
+                    // The top screen is the panel alone, the slot's details, said once written
+                    // whole (`box.BoxReader.details`).
+                    let panel: Vec<ScreenText> =
+                        on_screen.iter().filter(|p| p.top).cloned().collect();
+                    let words: Vec<String> = panel.iter().map(|p| p.text.clone()).collect();
+                    if self.r#box.borrow_mut().details(&words) {
+                        self._box_panel(&panel);
+                    }
+                    on_screen.retain(|p| !p.top);
+                    texts.retain(|text| !text.top);
                 }
                 texts
             } else {
@@ -1845,6 +1852,19 @@ impl SunProfile {
         let mut cursors = cursors;
         cursors.items.push(CursorItem::new(plates, pieces, opened));
         Ok(cursors)
+    }
+
+    /// Say the PC Box's top-screen panel as its slot's details, queued after it, as a screen
+    /// rewritten is read: each value after its label, as one line.
+    fn _box_panel(&self, panel: &[ScreenText]) {
+        let pieces = labelled_rows(panel);
+        let groups: Vec<String> = screen_order::panels_of(&pieces, &pieces, true)
+            .iter()
+            .map(|group| screen_order::join(group, self.pauses))
+            .collect();
+        let line = one_line(&groups);
+        (self.log)(&format!("details: {line}"));
+        self.speech.say(&line, Category::Screen);
     }
 
     /// Does the TextBox hang from a pane of this name, at any depth?

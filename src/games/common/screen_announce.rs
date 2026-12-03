@@ -1328,7 +1328,7 @@ impl ScreenAnnouncer {
                     let rest = py::slice_from(&group, first.len() as i64).to_vec();
                     text = format!("{} {}", join(&first, self.pauses), gathering.count);
                     if !rest.is_empty() {
-                        text = line(&[text, join(&rest, self.pauses)]);
+                        text = one_line(&[text, join(&rest, self.pauses)]);
                     }
                 }
                 if gathering.quiet {
@@ -1350,7 +1350,7 @@ impl ScreenAnnouncer {
             (texts, roots) = (vec![gathering.count.clone()], vec![0]);
         }
         if !texts.is_empty() {
-            let line = line(&texts);
+            let line = one_line(&texts);
             let r#where = roots
                 .iter()
                 .collect::<IndexSet<_>>()
@@ -1503,7 +1503,7 @@ impl ScreenAnnouncer {
             .map(|(text, _root)| text.clone())
             .collect();
         if !texts.is_empty() {
-            let line = line(&texts);
+            let line = one_line(&texts);
             let r#where = parts
                 .values()
                 .collect::<IndexSet<_>>()
@@ -1627,7 +1627,7 @@ fn hinted(
 
 /// Panels said as one line, a comma between two where the first ends no sentence, for the pause
 /// a line of its own had: "In Bag: 9, A spray-type medicine for treating wounds.".
-fn line(parts: &[String]) -> String {
+pub fn one_line(parts: &[String]) -> String {
     let mut out = String::new();
     for part in parts {
         if let Some(last) = out.chars().last() {

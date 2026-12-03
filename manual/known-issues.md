@@ -166,9 +166,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   again after a turn.
 - **The PC Box** says each slot as the cursor comes to it, "row 1, column 6, Slowpoke" or "Party
   1, Rowlet" or "row 1, column 5, empty", and then the Pokémon's whole summary on the top screen
-  at once, each value after its label, ending with its name and level. Moving between Pokémon,
-  the summary can be said while the game is still writing it: half one Pokémon's and half the
-  next's, or its values after its labels. The slot's own name is always right.
+  at once, each value after its label, ending with its name and level. The summary comes a
+  moment after the slot, once the game has finished writing it.
 - **The Pokédex's list** says each entry where the cursor lands, "001 Rowlet", "012 ?????":
   entries passed while you hold a direction are not said. An entry's page is read whole as it
   opens.
