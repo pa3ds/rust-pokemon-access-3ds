@@ -193,6 +193,23 @@ fn test_a_battle_s_party_screens_are_known_by_their_views() {
     }
 }
 
+/// The summary's stats page, which its memo is drawn over, is its own view's layouts
+/// (us_pc): their works while it is on the view list, and none once gone.
+#[test]
+fn test_the_summary_s_stats_page_is_known_by_its_view_s_layouts() {
+    let (memory, _vtables) = game(ULTRA_LAYOUT);
+    let classes = FakeClasses::new(memory.clone());
+    let mut anchors = SunAnchors::with(memory.clone(), names(&memory), INSTANCE, ULTRA_LAYOUT);
+    anchors.poll().unwrap();
+    assert!(anchors.stats_works.borrow().is_empty());
+    memory.u32(VIEW, &[classes.add(&sm_anchors::stats_page())]);
+    anchors.poll().unwrap();
+    assert_eq!(*anchors.stats_works.borrow(), HashSet::from([WORK]));
+    memory.u32(VIEWS + 4, &[0]);
+    anchors.poll().unwrap();
+    assert!(anchors.stats_works.borrow().is_empty());
+}
+
 /// The hero select pushes the keyboard's frame on its own frame manager, no process of its own
 /// (sun_opening, spike 325): its MainSystem is handed over as the chain reaches it.
 #[test]

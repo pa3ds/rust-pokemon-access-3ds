@@ -1504,20 +1504,25 @@ impl SunProfile {
             // The summary turned back to its stats, from the memo drawn over them, says them as a
             // page turned to: nothing else left the top screen, and they came back unsaid. Read
             // as words come on screen are, labels with their values and the stats as one line.
-            let top: HashSet<i64> = screen
-                .on_screen
-                .iter()
-                .filter(|p| p.top)
-                .map(|p| p.root)
-                .collect();
             self.summary_pages
                 .borrow_mut()
-                .poll(app.as_deref() == Some(SUMMARY_APP), &top)?;
-            // Under the memo the stats stay on screen, and the bottom screen's moves and Ability
-            // under a card, none of them shown and not heard as another Pokémon is turned to: its
-            // stats and moves were said with its memo (us_pc).
-            let covered = self.summary_pages.borrow().covered();
-            let card = if covered.is_empty() {
+                .poll(app.as_deref() == Some(SUMMARY_APP))?;
+            // Under the memo the stats page stays drawn, its layouts its own view's, and the
+            // bottom screen's moves and Ability under a card, none of them shown and not heard as
+            // another Pokémon is turned to: its stats and moves were said with its memo (us_pc).
+            let memo = self.summary_pages.borrow().memo();
+            let mut covered: HashSet<i64> = HashSet::new();
+            if memo && let Some(anchors) = &self.anchors {
+                let works = self.layouts.works();
+                covered = anchors
+                    .borrow()
+                    .stats_works
+                    .borrow()
+                    .iter()
+                    .filter_map(|w| works.get(w).copied())
+                    .collect();
+            }
+            let card = if !memo {
                 None
             } else {
                 let bottom: Vec<ScreenText> = screen
@@ -1529,7 +1534,7 @@ impl SunProfile {
                 self._move_card(&bottom)?
             };
             let mut on_screen = screen.on_screen.clone();
-            if !covered.is_empty() {
+            if !covered.is_empty() || card.is_some() {
                 let shown = |piece: &ScreenText| -> Result<bool> {
                     Ok(!covered.contains(&piece.root)
                         && match card {

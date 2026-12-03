@@ -31,7 +31,7 @@
 //!   class, handed over as a partial find, and swept for as well.
 //! - ADR-0035: every read is to the byte, and only where Sun keeps its objects.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -142,6 +142,14 @@ pub fn party_views() -> Vec<String> {
     ]
 }
 
+/// The summary's stats page, the draw its `App::Status::UpperMainDraw` builds, on the view list
+/// beside the memo's `App::Status::UpperMemoDraw`: the memo is drawn over it, which stays drawn
+/// (`sm.summary`; us_pc, the view list followed over its tape). `STATS_PAGE`: a function, since
+/// its name is made.
+pub fn stats_page() -> String {
+    mangled("App::Tool::FieldStatusUpperDraw")
+}
+
 /// A battle's action menu, which keeps its own choice (`SunAnchors.chosen_action`). `ACT_SELECT`:
 /// a function, since its name is made.
 pub fn act_select() -> String {
@@ -223,6 +231,9 @@ pub struct SunAnchors {
     /// A battle's party list or a Pokémon's choices in it (`PARTY_VIEWS`), as the views were
     /// last followed, or 0.
     pub party_view: Cell<i64>,
+    /// The works of the summary's stats page's layouts (`STATS_PAGE`), as the views were last
+    /// followed.
+    pub stats_works: RefCell<HashSet<i64>>,
     /// The class of the app running, as the last follow was told.
     running: Option<String>,
 }
@@ -254,6 +265,7 @@ impl SunAnchors {
             bag_view: Cell::new(0),
             confirm_view: Cell::new(0),
             party_view: Cell::new(0),
+            stats_works: RefCell::new(HashSet::new()),
             running: None,
         }
     }
@@ -318,6 +330,8 @@ impl SunAnchors {
         self.confirm_view.set(0);
         self.party_view.set(0);
         let (act_select, item_confirm, party_views) = (act_select(), item_confirm(), party_views());
+        let stats_page_class = stats_page();
+        let mut stats: Vec<i64> = Vec::new();
         for view in self.words(self.word(manager + VIEWS)?, VIEW_SLOTS)? {
             let name = self.class(view)?;
             if let Some(name) = &name
@@ -325,6 +339,7 @@ impl SunAnchors {
             {
                 out.push((view, name.clone()));
             }
+            let stats_page = name.as_deref() == Some(stats_page_class.as_str());
             if name.as_deref() == Some(act_select.as_str()) {
                 self.act_view.set(view);
             }
@@ -360,10 +375,15 @@ impl SunAnchors {
             if 0 < count && count <= MOST_WORKS {
                 let table = self.words(self.word(util + UTIL_WORKS)?, WORK_ENTRY * count)?;
                 for &lytwk in table.iter().step_by(WORK_ENTRY as usize) {
-                    out.extend(self.drawinfo(lytwk)?);
+                    let work = self.word(lytwk + LYTWK_WORK)?;
+                    if stats_page {
+                        stats.push(work);
+                    }
+                    out.extend(self.drawinfo_of(work)?);
                 }
             }
         }
+        *self.stats_works.borrow_mut() = stats.into_iter().collect();
         Ok(out)
     }
 
@@ -496,7 +516,10 @@ impl SunAnchors {
     }
 
     fn drawinfo(&self, lytwk: i64) -> Result<Option<Led>> {
-        let work = self.word(lytwk + LYTWK_WORK)?;
+        self.drawinfo_of(self.word(lytwk + LYTWK_WORK)?)
+    }
+
+    fn drawinfo_of(&self, work: i64) -> Result<Option<Led>> {
         let info = work + lyt::WORK_DRAWINFO;
         if work != 0 && self.class(info)?.as_deref() == Some(lyt::DRAWINFO_CLASS) {
             return Ok(Some((info, lyt::DRAWINFO_CLASS.to_string())));

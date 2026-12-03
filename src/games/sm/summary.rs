@@ -39,7 +39,6 @@
 //! - ADR-0043: a page is said as it is turned to, from the frame's own page.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
 use std::rc::Rc;
 
 use indexmap::IndexMap;
@@ -297,8 +296,8 @@ impl SummaryTypes {
     }
 }
 
-/// Whether the summary has just turned back to its stats, and what of its top screen the memo
-/// covers, by the page its frame keeps.
+/// Whether the summary has just turned back to its stats, or shows its memo, by the page its
+/// frame keeps.
 pub struct Pages {
     memory: Rc<dyn Memory>,
     frame: Rc<dyn Fn() -> Result<Option<i64>>>,
@@ -308,10 +307,6 @@ pub struct Pages {
     since: i64,
     /// The page it last turned from.
     before: Option<i64>,
-    /// The top screen's layouts on the stats, the memo's left out.
-    stats: HashSet<i64>,
-    /// The top screen's layouts that came with the memo.
-    memo: HashSet<i64>,
 }
 
 impl Pages {
@@ -329,14 +324,11 @@ impl Pages {
             page: None,
             since: 2,
             before: None,
-            stats: HashSet::new(),
-            memo: HashSet::new(),
         }
     }
 
-    /// Read the page shown while the summary is `running`, `top` its top screen's layouts;
-    /// forget it otherwise. Python's `top` defaults to none.
-    pub fn poll(&mut self, running: bool, top: &HashSet<i64>) -> Result<()> {
+    /// Read the page shown while the summary is `running`; forget it otherwise.
+    pub fn poll(&mut self, running: bool) -> Result<()> {
         let frame = if running { (self.frame)()? } else { None };
         let page = match frame {
             None => None,
@@ -350,30 +342,16 @@ impl Pages {
             self.before = Some(was);
         }
         self.page = page;
-        match page {
-            None => {
-                self.stats = HashSet::new();
-                self.memo = HashSet::new();
-            }
-            // The memo lingers a poll on the stats turned back to.
-            Some(STATS) => self.stats = top.difference(&self.memo).copied().collect(),
-            Some(MEMO) => {
-                let came: Vec<i64> = top.difference(&self.stats).copied().collect();
-                self.memo.extend(came);
-            }
-            Some(_) => {}
-        }
         Ok(())
     }
 
-    /// The stats' layouts while the memo is drawn over them, still on screen under it: turned
-    /// to another Pokémon on the memo, they were written again and said with it (us_pc).
-    pub fn covered(&self) -> HashSet<i64> {
-        if self.page == Some(MEMO) {
-            self.stats.clone()
-        } else {
-            HashSet::new()
-        }
+    /// Whether the memo is shown. The game draws it over the stats page, which stays drawn
+    /// under it, and turns the bottom screen's card over the moves (both decompiles: the frame's
+    /// page turned to 1 shows its `UpperMemoDraw` and plays the `LowerMainDraw`'s two animations,
+    /// and nothing hides the stats' draw): turned to another Pokémon on the memo, its stats and
+    /// moves were written again and said with it (us_pc).
+    pub fn memo(&self) -> bool {
+        self.page == Some(MEMO)
     }
 
     /// Whether the summary turned back from its memo to its stats a poll ago, the memo off the
