@@ -727,14 +727,52 @@ fn test_a_mart_s_list_says_the_item_under_its_cursor_by_its_number() {
         opened,
     };
     memory.write(item, &4u16.to_le_bytes());
-    assert_eq!(reader.poll().unwrap(), Some(focus("Poké Ball", true)));
-    assert_eq!(reader.poll().unwrap(), None);
+    assert_eq!(reader.poll(|_| Ok(String::new())).unwrap(), Some(focus("Poké Ball", true)));
+    assert_eq!(reader.poll(|_| Ok(String::new())).unwrap(), None);
     memory.write(item, &18u16.to_le_bytes());
-    assert_eq!(reader.poll().unwrap(), Some(focus("Antidote", false)));
+    assert_eq!(reader.poll(|_| Ok(String::new())).unwrap(), Some(focus("Antidote", false)));
     assert_eq!(reader.showing().as_deref(), Some("Antidote"));
     memory.u32(DRAW, &[0]);
-    assert_eq!(reader.poll().unwrap(), None);
+    assert_eq!(reader.poll(|_| Ok(String::new())).unwrap(), None);
     assert_eq!(reader.showing(), None);
+}
+
+/// Past the last item `ShopDraw` keeps that item (us_pokemart); `ShopFrame`'s row and the rows
+/// scrolled past add up to the items there, and that row's word is said.
+#[test]
+fn test_a_mart_s_quit_is_said_by_the_word_on_its_row() {
+    let memory = FakeMemory::new();
+    let classes = FakeClasses::new(memory.clone());
+    let frame = DRAW + 0x400;
+    memory.u32(DRAW, &[classes.add(shop::CLASS)]);
+    memory.u32(frame, &[classes.add(shop::FRAME)]);
+    let mut items = vec![String::new(); 4];
+    items.push("Poké Ball".to_string());
+    let mut reader = ShopReader::new(
+        memory.clone(),
+        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Some(Rc::new(SunText {
+            files: IndexMap::from([(shop::ITEM_NAMES, items)]),
+        })),
+        ULTRA_LAYOUT.shop_item,
+    );
+    reader.track([DRAW, frame], false);
+    memory.write(DRAW + 0xC4, &4u16.to_le_bytes());
+    memory.u32(frame + shop::FRAME_COUNT, &[1]);
+    let rows = |row: i64| Ok(["Poké Ball", "Quit"][row as usize].to_string());
+    let focus = |label: &str, opened: bool| Focus {
+        source: DRAW,
+        label: label.to_string(),
+        index: 0,
+        count: 0,
+        opened,
+    };
+    assert_eq!(reader.poll(rows).unwrap(), Some(focus("Poké Ball", true)));
+    memory.write(frame + shop::FRAME_ROW, &1u16.to_le_bytes());
+    assert_eq!(reader.poll(rows).unwrap(), Some(focus("Quit", false)));
+    assert_eq!(reader.showing().as_deref(), Some("Quit"));
+    memory.write(frame + shop::FRAME_ROW, &0u16.to_le_bytes());
+    assert_eq!(reader.poll(rows).unwrap(), Some(focus("Poké Ball", false)));
 }
 
 /// A list cursor stood over the HP box as the battle opened, "Rockruff7" said before "A wild

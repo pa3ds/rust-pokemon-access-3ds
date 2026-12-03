@@ -9,8 +9,13 @@
 //! App::Shop::ShopDraw  +0xc4 u16 the item under the cursor, its number in the item names (system
 //!                      text file 36, Sun's numbering): 4 Poké Ball, 17 Potion, 18 Antidote,
 //!                      22 Paralyze Heal
-//! App::Shop::ShopFrame +0x7c u16 the row, from 0
+//! App::Shop::ShopFrame +0x70 u32 the items in the list
+//!                      +0x7c u16 the row on screen, from 0   +0x7e u16 the rows scrolled past
 //! ```
+//!
+//! Past the last item is Quit, where the row and the rows scrolled past add up to the items (the
+//! frame's own test, `App::Shop::ShopFrame` in both decompiles), and `ShopDraw` keeps the last item:
+//! Quit was said only by its description (us_pokemart). The word on its row is said there.
 //!
 //! The item is said with the price on its row, "Potion $200", and the money, the count in the bag
 //! and the description are screen text, said as they change, as ORAS's are (`priced`, spike 318):
@@ -27,7 +32,7 @@ use std::rc::Rc;
 
 use indexmap::IndexMap;
 
-use crate::core::binary::u16;
+use crate::core::binary::{u16, u32};
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::games::common::announce::Focus;
@@ -36,6 +41,10 @@ use crate::games::sm::text::SunText;
 use crate::py::Result;
 
 pub const CLASS: &str = "N3App4Shop8ShopDrawE";
+pub const FRAME: &str = "N3App4Shop9ShopFrameE";
+pub const FRAME_COUNT: i64 = 0x70;
+pub const FRAME_ROW: i64 = 0x7C;
+pub const FRAME_SCROLL: i64 = 0x7E;
 /// System text file 36, the items' names by number, in Sun's numbering.
 pub const ITEM_NAMES: i64 = 36;
 /// The start of the names of the list's rows' TextBoxes, `Text_ItemName_00` on: while they are on
@@ -71,9 +80,10 @@ pub struct ShopReader {
     names: Rc<ClassNames>,
     text: Option<Rc<SunText>>,
     item: Option<i64>,
-    draws: Vec<i64>,
+    /// The `ShopDraw`s and `ShopFrame`s found.
+    objects: Vec<i64>,
     /// The draw and the item said last.
-    shown: Option<(i64, i64)>,
+    shown: Option<(i64, String)>,
 }
 
 impl ShopReader {
@@ -90,19 +100,19 @@ impl ShopReader {
             names,
             text,
             item,
-            draws: Vec::new(),
+            objects: Vec::new(),
             shown: None,
         }
     }
 
     /// Python's `adding` defaults to False.
-    pub fn track(&mut self, draws: impl IntoIterator<Item = i64>, adding: bool) {
-        self.draws = if adding {
-            let mut kept = self.draws.clone();
-            kept.extend(draws.into_iter().filter(|d| !self.draws.contains(d)));
+    pub fn track(&mut self, objects: impl IntoIterator<Item = i64>, adding: bool) {
+        self.objects = if adding {
+            let mut kept = self.objects.clone();
+            kept.extend(objects.into_iter().filter(|o| !self.objects.contains(o)));
             kept
         } else {
-            draws.into_iter().collect()
+            objects.into_iter().collect()
         };
     }
 
@@ -113,37 +123,32 @@ impl ShopReader {
 
     /// The item said last while the list is up, None while it is not.
     pub fn showing(&self) -> Option<String> {
-        let (Some(shown), Some(text)) = (self.shown, &self.text) else {
-            return None;
-        };
-        text.line(ITEM_NAMES, shown.1)
+        self.shown.as_ref().map(|shown| shown.1.clone())
     }
 
-    /// The item the cursor has come to, if it has moved or the list just opened.
-    pub fn poll(&mut self) -> Result<Option<Focus>> {
+    /// The item the cursor has come to, if it has moved or the list just opened. On Quit,
+    /// `row_word` gives the word on that row of the list as it is now (Python's default, ""
+    /// for every row, is `|_row| Ok(String::new())`).
+    pub fn poll(&mut self, row_word: impl Fn(i64) -> Result<String>) -> Result<Option<Focus>> {
         let (Some(item), Some(text)) = (self.item, self.text.clone()) else {
             return Ok(None);
         };
-        let mut draw = None;
-        for &d in &self.draws {
-            if self.names.of_object(d)?.as_deref() == Some(CLASS) {
-                draw = Some(d);
-                break;
-            }
-        }
-        let Some(draw) = draw else {
+        let Some(draw) = self.of(CLASS)? else {
             self.shown = None;
             return Ok(None);
         };
-        let number = u16(&self.memory.read(draw + item, 2)?, 0)?;
-        let Some(name) = text.line(ITEM_NAMES, number) else {
+        let name = match self.quit_row()? {
+            Some(row) => Some(row_word(row)?),
+            None => text.line(ITEM_NAMES, u16(&self.memory.read(draw + item, 2)?, 0)?),
+        };
+        let Some(name) = name.filter(|name| !name.is_empty()) else {
             return Ok(None);
         };
-        let opened = self.shown.is_none_or(|(shown, _)| shown != draw);
-        if !opened && self.shown == Some((draw, number)) {
+        let opened = self.shown.as_ref().is_none_or(|(shown, _)| *shown != draw);
+        if !opened && self.shown.as_ref() == Some(&(draw, name.clone())) {
             return Ok(None);
         }
-        self.shown = Some((draw, number));
+        self.shown = Some((draw, name.clone()));
         // Its place in the list is only logged (`Announcements.focus`), so it is not read.
         Ok(Some(Focus {
             source: draw,
@@ -152,5 +157,33 @@ impl ShopReader {
             count: 0,
             opened,
         }))
+    }
+
+    /// The cursor's row on screen while it is on Quit, past the last item.
+    fn quit_row(&self) -> Result<Option<i64>> {
+        let Some(frame) = self.of(FRAME)? else {
+            return Ok(None);
+        };
+        let data = self
+            .memory
+            .read(frame + FRAME_COUNT, FRAME_SCROLL + 2 - FRAME_COUNT)?;
+        let (row, count) = (u16(&data, FRAME_ROW - FRAME_COUNT)?, u32(&data, 0)?);
+        // A frame whose list is not built yet counts no items, and is not on Quit.
+        Ok(
+            if count != 0 && row + u16(&data, FRAME_SCROLL - FRAME_COUNT)? == count {
+                Some(row)
+            } else {
+                None
+            },
+        )
+    }
+
+    fn of(&self, name: &str) -> Result<Option<i64>> {
+        for &o in &self.objects {
+            if self.names.of_object(o)?.as_deref() == Some(name) {
+                return Ok(Some(o));
+            }
+        }
+        Ok(None)
     }
 }

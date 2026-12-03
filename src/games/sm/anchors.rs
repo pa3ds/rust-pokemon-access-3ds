@@ -419,7 +419,11 @@ impl SunAnchors {
             if self.class(event)?.as_deref() == Some(talk::EVENT) {
                 out.push((event, talk::EVENT.to_string()));
             }
-            let draw = self.word(self.word(event + SHOP_FRAME)? + FRAME_DRAW)?;
+            let frame = self.word(event + SHOP_FRAME)?;
+            if self.class(frame)?.as_deref() == Some(shop::FRAME) {
+                out.push((frame, shop::FRAME.to_string()));
+            }
+            let draw = self.word(frame + FRAME_DRAW)?;
             if self.class(draw)?.as_deref() == Some(shop::CLASS) {
                 out.push((draw, shop::CLASS.to_string()));
             }

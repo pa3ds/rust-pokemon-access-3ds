@@ -82,6 +82,7 @@ pub fn heap_classes() -> Vec<&'static str> {
         talk::MENU_CLASS,
         langselect::CLASS,
         shop::CLASS,
+        shop::FRAME,
     ]);
     classes.extend(r#box::CLASSES);
     classes.push(common_lyt::DRAWINFO_CLASS);
@@ -260,6 +261,9 @@ pub struct SunProfile {
     prices: RefCell<IndexMap<String, String>>,
     /// The TextBoxes of a Mart's list's rows, its names and prices: the shop reader's.
     shop_rows: RefCell<HashSet<i64>>,
+    /// The TextBoxes of a Mart's list's names, top row first. They stay put as the list
+    /// scrolls, their words moving through them, so one is read afresh as Quit is reached.
+    shop_names: RefCell<Vec<i64>>,
     /// The battle's action menu's button last said as its cursor's item, or 0 while the menu
     /// takes no input (`_action`).
     action_said: Cell<i64>,
@@ -733,6 +737,7 @@ impl SunProfile {
             stats_said: RefCell::new(None),
             prices: RefCell::new(IndexMap::new()),
             shop_rows: RefCell::new(HashSet::new()),
+            shop_names: RefCell::new(Vec::new()),
             action_said: Cell::new(0),
             blank: Cell::new(false),
             blank_asks: Cell::new(0),
@@ -936,6 +941,12 @@ impl SunProfile {
                 }
             }
             *self.prices.borrow_mut() = shop::priced(&names, &prices);
+            *self.shop_names.borrow_mut() = py::sorted_by_lt(names.iter().collect(), |a, b| {
+                -a.row < -b.row
+            })
+            .into_iter()
+            .map(|piece| piece.r#box)
+            .collect();
             let rows: HashSet<i64> = names.iter().chain(&prices).map(|p| p.r#box).collect();
             *self.shop_rows.borrow_mut() = rows.clone();
             if !rows.is_empty() {
@@ -1109,6 +1120,16 @@ impl SunProfile {
         );
         cursors.items.push(item);
         Ok(cursors)
+    }
+
+    /// The word on a Mart's list's row now: read afresh, as the list scrolls onto Quit.
+    fn _shop_row(&self, row: i64) -> Result<String> {
+        let names = self.shop_names.borrow().clone();
+        if row < names.len() as i64 {
+            self.screen.borrow().text_of(names[row as usize])
+        } else {
+            Ok(String::new())
+        }
     }
 
     /// Whether a name entry is up: one of the `NAME_ENTRY` objects found is still one.
@@ -1653,7 +1674,7 @@ impl Profile for SunProfile {
             .track(found.of(&[langselect::CLASS]), adding);
         self.shop
             .borrow_mut()
-            .track(found.of(&[shop::CLASS]), adding);
+            .track(found.of(&[shop::CLASS, shop::FRAME]), adding);
         let boxed: Vec<i64> = r#box::CLASSES
             .iter()
             .flat_map(|&name| found.of(&[name]))
@@ -1774,7 +1795,7 @@ impl Profile for SunProfile {
     fn poll_menus(&self) -> Result<bool> {
         let (shown, shop_item, mut item) = self.phase("menus", || {
             let shown = self.langselect.borrow_mut().poll()?;
-            let shop_item = self.shop.borrow_mut().poll()?;
+            let shop_item = self.shop.borrow_mut().poll(|row| self._shop_row(row))?;
             let item = match &shop_item {
                 Some(item) => Some(item.clone()),
                 None => self.r#box.borrow_mut().poll()?,

@@ -9,7 +9,7 @@ use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
 use crate::games::common::lyt;
 use crate::games::sm::anchors::{self as sm_anchors, SunAnchors};
-use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, field, msgwin, talk};
+use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, field, msgwin, shop, talk};
 
 const INSTANCE: i64 = 0x0067206C;
 const MANAGER: i64 = 0x34000000;
@@ -194,6 +194,24 @@ fn test_the_name_entry_is_reached_through_its_caller_s_frame_manager() {
     assert!(found.as_ref().is_some_and(
         |found| found.heap.get(&system).map(String::as_str) == Some(sm_anchors::NAME_ENTRY)
     ));
+}
+
+/// The Mart is an event whose +0x80 is its `ShopFrame`, the frame's +0x5c its `ShopDraw`: the
+/// frame's row and the draw's item are read (us_pokemart).
+#[test]
+fn test_a_mart_s_frame_and_draw_are_reached_through_its_event() {
+    let (frame, draw) = (0x3401E000, 0x3401F000);
+    let (memory, _vtables) = game(SUN_LAYOUT);
+    let classes = FakeClasses::new(memory.clone());
+    memory.u32(EVENT + sm_anchors::SHOP_FRAME, &[frame]);
+    memory.u32(frame, &[classes.add(shop::FRAME)]);
+    memory.u32(frame + sm_anchors::FRAME_DRAW, &[draw]);
+    memory.u32(draw, &[classes.add(shop::CLASS)]);
+    let found = SunAnchors::with(memory.clone(), names(&memory), INSTANCE, SUN_LAYOUT)
+        .poll()
+        .unwrap()
+        .expect("found");
+    assert_eq!(found.of(&[shop::FRAME, shop::CLASS]), vec![frame, draw]);
 }
 
 /// A talk ended and another begun is news, the views' with it unchanged are not; and after
