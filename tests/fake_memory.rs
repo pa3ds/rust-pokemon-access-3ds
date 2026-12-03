@@ -17,6 +17,9 @@ pub const PAGE: i64 = 0x1000;
 #[derive(Default)]
 pub struct FakeMemory {
     pages: RefCell<IndexMap<i64, Vec<u8>>>,
+    /// Called after each read with its address and size, as a Python test replaces
+    /// `memory.read`: the game writing between two reads.
+    pub after_read: RefCell<Option<Box<dyn Fn(&FakeMemory, i64, i64)>>>,
 }
 
 impl FakeMemory {
@@ -56,14 +59,20 @@ impl FakeMemory {
 
 impl Memory for FakeMemory {
     fn read(&self, address: i64, size: i64) -> Result<Vec<u8>> {
-        let pages = self.pages.borrow();
-        Ok((address..address + size)
-            .map(|at| {
-                pages
-                    .get(&(at & !(PAGE - 1)))
-                    .map_or(0, |page| page[(at & (PAGE - 1)) as usize])
-            })
-            .collect())
+        let data = {
+            let pages = self.pages.borrow();
+            (address..address + size)
+                .map(|at| {
+                    pages
+                        .get(&(at & !(PAGE - 1)))
+                        .map_or(0, |page| page[(at & (PAGE - 1)) as usize])
+                })
+                .collect()
+        };
+        if let Some(after) = &*self.after_read.borrow() {
+            after(self, address, size);
+        }
+        Ok(data)
     }
 }
 

@@ -11,8 +11,9 @@
 //! (`separators`).
 //!
 //! Words are reported once they read the same on two polls, so a string caught halfway through
-//! being written is not spoken. A message window's line objects are TextBoxes too; the dialogue
-//! reader owns those, and passes them in to be left out.
+//! being written is not spoken. What a screen shows, its cursors' words among it, is read again at
+//! once where it may have been read as the game rewrote it (`torn`). A message window's line
+//! objects are TextBoxes too; the dialogue reader owns those, and passes them in to be left out.
 //!
 //! Each piece of a screen is its own TextBox — the party screen draws "L", "5", "19", "/" and
 //! "19" as five — so `screen_order.join` puts pieces drawn side by side back together, from where
@@ -686,7 +687,19 @@ impl ScreenTextReader {
             }
             return Ok((None, false));
         };
-        let text = self.text(&head)?;
+        let mut text = self.text(&head)?;
+        if let Some(last) = self.last.get(&r#box)
+            && torn(&last.text, &text)
+        {
+            // Its length is read with its head and its words a few reads later, and a read
+            // between them caught a row being rewritten as its list scrolled, the last row's
+            // length over the next row's words: "Aurora Vei" where "Acrobatics" had been (sun_pc).
+            // Read again at once, the two reads back to back, it reads whole.
+            let again = self.text(&self.memory.read(r#box, head.len() as i64)?)?;
+            if !again.is_empty() {
+                text = again;
+            }
+        }
         if text.is_empty() {
             return Ok((None, false));
         }
@@ -972,6 +985,16 @@ fn text(layouts: &Layouts, memory: &dyn Memory, head: &[u8]) -> Result<String> {
     };
     let pages: Vec<&str> = spoken.iter().map(|page| page.text.as_str()).collect();
     Ok(py::split(&pages.join(" ")).join(" "))
+}
+
+/// Could a TextBox's words be a read made as the game rewrote them, their length from one
+/// moment and their words from another: the last words' length over the next words, or the next
+/// words' length over the last, cutting them short or running them on?
+pub fn torn(before: &str, now: &str) -> bool {
+    now != before
+        && (now.chars().count() == before.chars().count()
+            || before.starts_with(now)
+            || now.starts_with(before))
 }
 
 /// Have the piece's words moved more than a glyph since they were `seen`? A difficulty button

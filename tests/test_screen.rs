@@ -338,6 +338,49 @@ fn test_words_still_being_written_are_heard_only_once_they_hold() {
     assert_eq!(game.heard(), words(&[("NORMAL", true)]));
 }
 
+/// The last words' length over the next words, "Aurora Vei" where "Acrobatics" had been
+/// (sun_pc): read again at once, the game has set the length.
+#[test]
+fn test_words_read_as_the_game_rewrote_them_are_read_again() {
+    let (mut game, _work, _group, value) = settled();
+    game.write(value, "FASTER");
+    game.memory.u16(value + lyt::LENGTH, "SLOW".len() as i64);
+    let words = u32_at(&game.memory, value + lyt::TEXT);
+    *game.memory.after_read.borrow_mut() = Some(Box::new(move |memory, address, _size| {
+        if address == words {
+            memory.u16(value + lyt::LENGTH, "FASTER".len() as i64);
+        }
+    }));
+    game.heard();
+    let texts: Vec<&str> = game
+        .polled
+        .on_screen
+        .iter()
+        .map(|p| p.text.as_str())
+        .collect();
+    assert_eq!(texts, ["TEXT SPEED", "FASTER"]);
+}
+
+#[test]
+fn test_words_of_the_same_length_written_whole_are_read_as_they_are() {
+    let (mut game, _work, _group, value) = settled();
+    game.write(value, "FAST");
+    game.heard();
+    let texts: Vec<&str> = game
+        .polled
+        .on_screen
+        .iter()
+        .map(|p| p.text.as_str())
+        .collect();
+    assert_eq!(texts, ["TEXT SPEED", "FAST"]);
+}
+
+fn u32_at(memory: &FakeMemory, address: i64) -> i64 {
+    i64::from(u32::from_le_bytes(
+        memory.read(address, 4).unwrap().try_into().unwrap(),
+    ))
+}
+
 #[test]
 fn test_a_screen_opening_marks_its_pieces_as_coming_with_it() {
     let (mut game, ..) = options();
