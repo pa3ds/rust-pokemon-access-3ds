@@ -121,14 +121,14 @@ impl Battle {
 
 const TRAYS: i64 = 0x30700000;
 
-/// Lass Madison's tray on Route 1 showed `BG_Ball` and `IconBall_00` and "1" was said after
-/// "You are challenged by Lass Madison!", and she had one Pokémon (spike 318). The player's tray
-/// and the background are not counted.
+/// Hau's tray in Iki Town queued two balls and revealed them one at a time, and two polls
+/// before the second said "1" (sun_iki_town_festival_2): the queue tells both at once, in the
+/// order the tray shuffled them. The player's tray is not counted, nor a tray not shown.
 #[test]
-fn test_a_trainer_s_party_is_the_balls_its_tray_shows_once_they_hold() {
+fn test_a_trainer_s_party_is_the_balls_its_tray_queues_once_they_hold() {
     let memory = FakeMemory::new();
     let classes = FakeClasses::new(memory.clone());
-    let (ball_class, picture) = (classes.add(hp::BALL_CLASS), classes.add(lyt::PICTURE_CLASS));
+    let ball_class = classes.add(hp::BALL_CLASS);
     let fake = FakeLayouts::with_shape(&memory, &classes, SHAPE);
     let (work, root) = fake.screen_with(BOX, true, false);
     fake.project(work, 400.0);
@@ -137,23 +137,23 @@ fn test_a_trainer_s_party_is_the_balls_its_tray_shows_once_they_hold() {
         Rc::new(ClassNames::new(memory.clone(), CODE)),
         fake.layouts.clone(),
     );
-    for (side, tray) in [BOX + 0x1000, BOX + 0x2000].into_iter().enumerate() {
+    let queues: [[i64; 6]; 2] = [[4, 1, 0, -1, -1, -1], [3, 0, -1, -1, -1, -1]];
+    for (side, (tray, queue)) in [BOX + 0x1000, BOX + 0x2000]
+        .into_iter()
+        .zip(queues)
+        .enumerate()
+    {
         let side = side as i64;
         fake.pane(tray, root);
-        let mut names: Vec<Vec<u8>> = vec![b"BG_Ball".to_vec()];
-        names.extend((0..6).map(|n| format!("IconBall_{n:02}").into_bytes()));
-        for (i, name) in names.into_iter().enumerate() {
-            let i = i as i64;
-            let ball = tray + 0x100 * (i + 1);
-            fake.pane_with_vtable(ball, tray, Some(picture));
-            let mut padded = name;
-            padded.resize(16, 0);
-            memory.write(ball + SHAPE.name, &padded);
-            fake.visible(ball, (i <= 3 && i != 2) || (side == 0 && i == 1));
-        }
         memory.u32(TRAYS + side * 0x80, &[ball_class]);
         memory.u32(TRAYS + side * 0x80 + hp::BALL_TRAY, &[tray]);
         memory.u32(TRAYS + side * 0x80 + hp::BALL_SIDE, &[side]);
+        for (i, ball) in queue.into_iter().enumerate() {
+            memory.u32(
+                TRAYS + side * 0x80 + hp::BALL_QUEUE + 4 * i as i64,
+                &[ball & 0xFFFFFFFF],
+            );
+        }
     }
     fake.track().unwrap();
     reader.track([TRAYS, TRAYS + 0x80], false).unwrap();
@@ -163,6 +163,9 @@ fn test_a_trainer_s_party_is_the_balls_its_tray_shows_once_they_hold() {
     reader.paged();
     let polled: Vec<Option<i64>> = (0..3).map(|_| reader.poll().unwrap()).collect();
     assert_eq!(polled, [None, Some(2), None]);
+    fake.visible(BOX + 0x2000, false);
+    fake.layouts.refresh();
+    assert_eq!(reader.count().unwrap(), None);
 }
 
 fn piece(r#box: i64, text: &str, panel: i64, row: f64, left: f64, root: i64) -> ScreenText {

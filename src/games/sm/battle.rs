@@ -53,7 +53,6 @@ use crate::core::rtti::ClassNames;
 use crate::core::words::own;
 use crate::games::common::battle::{Battler, GAUGE_RECORD, MAX_ASKS, REASK, RECORD_PARAM, SIGNS};
 use crate::games::common::layout::Layouts;
-use crate::games::common::lyt::PICTURE_CLASS;
 use crate::games::common::pokemon;
 use crate::games::common::screen::ScreenText;
 use crate::py::{self, Error, Result};
@@ -68,10 +67,10 @@ pub const ENEMY: i64 = 1;
 pub const BALL_CLASS: &str = "N3btl13BtlvGaugeBallE";
 pub const BALL_TRAY: i64 = 0x14;
 pub const BALL_SIDE: i64 = 0x1C;
-pub const BALL_HEAD: i64 = 0x20;
-/// The start of the six balls' pictures' names, `IconBall_00` to `IconBall_05`, beside the tray's
-/// own `BG_Ball`, which is always shown (a wild battle on Route 1, spike 318).
-pub const BALL_PANE: &[u8] = b"IconBall";
+/// Six s32s, the balls the tray reveals, in the order it reveals them, -1 past the last.
+pub const BALL_QUEUE: i64 = 0x48;
+pub const BALL_HEAD: i64 = BALL_QUEUE + 6 * 4;
+pub const BALLS: i64 = 6;
 /// Screen polls the tray is looked for from the battle's first page, as gen 6's.
 pub const TRAY_POLLS: i64 = 10;
 /// Sun and Moon's last species, Marshadow.
@@ -333,16 +332,21 @@ impl SunBattleReader {
 /// How many Pokémon a trainer has, told once a battle after its first page, as gen 6's
 /// (`gen6.screens.battle.OpponentsParty`): the balls the trainer's tray shows.
 ///
-/// The tray is `btl::BtlvGaugeBall`, one a side (decompiled, spike 318). It sets each of six ball
-/// pictures visible for a Pokémon, whole, poisoned or fainted, and hides it for none or an Egg:
+/// The tray is `btl::BtlvGaugeBall`, one a side (decompiled, spike 318). As it sets its pane
+/// shown, it queues a ball for each Pokémon, whole, poisoned or fainted, none for an Egg or an
+/// empty place, and its update reveals them one every three frames, in an order it shuffles
+/// (both in Sun's decompile, `FUN_1018f5fc` and the tray's `vf2`):
 ///
 /// ```text
-/// BtlvGaugeBall  +0x14 -> the tray's pane, the balls' pictures under it, `IconBall_00`
-///                       to `IconBall_05`, beside `BG_Ball`
+/// BtlvGaugeBall  +0x14 -> the tray's pane
 ///                +0x1c u32 its side, 1 the trainer's
+///                +0x48 six s32s, the balls queued, -1 past the last
 /// ```
 ///
-/// The balls are shown one after another as the tray comes on, so a count holds for a poll.
+/// Counted by the balls already drawn, a trainer of two was told "1" when two polls fell before
+/// the second (sun_iki_town_festival_2); the queue is whole as the pane shows. The pane is set
+/// shown and the queue filled in one frame, so a count still holds for a poll, against a poll's
+/// reads falling either side of it.
 pub struct SunOpponentsParty {
     memory: Rc<dyn Memory>,
     names: Rc<ClassNames>,
@@ -415,7 +419,7 @@ impl SunOpponentsParty {
         Ok(count)
     }
 
-    /// The balls the trainer's tray shows, or None while it is not on screen.
+    /// The balls the trainer's tray queues, or None while it is not on screen.
     pub fn count(&self) -> Result<Option<i64>> {
         for &tray in &self.trays {
             let head = self.memory.read(tray, BALL_HEAD)?;
@@ -424,32 +428,22 @@ impl SunOpponentsParty {
             {
                 continue;
             }
-            let pane = u32(&head, BALL_TRAY)?;
-            let Some(r#where) = self.layouts.placement(pane)?.filter(|at| at.shown) else {
+            if self
+                .layouts
+                .placement(u32(&head, BALL_TRAY)?)?
+                .is_none_or(|at| !at.shown)
+            {
                 return Ok(None);
-            };
-            let kinds = self.layouts.tree(r#where.root);
+            }
             let mut balls = 0;
-            for p in self.under(r#where.root, pane) {
-                if kinds.get(&p).map(String::as_str) == Some(PICTURE_CLASS)
-                    && self.layouts.name(p)?.starts_with(BALL_PANE)
-                    && self.layouts.placement(p)?.is_some_and(|shown| shown.shown)
-                {
+            for i in 0..BALLS {
+                if u32(&head, BALL_QUEUE + 4 * i)? < BALLS {
                     balls += 1;
                 }
             }
             return Ok((balls != 0).then_some(balls));
         }
         Ok(None)
-    }
-
-    fn under(&self, root: i64, pane: i64) -> Vec<i64> {
-        let mut out: Vec<i64> = Vec::new();
-        for child in self.layouts.children(root, pane) {
-            out.push(child);
-            out.extend(self.under(root, child));
-        }
-        out
     }
 }
 
