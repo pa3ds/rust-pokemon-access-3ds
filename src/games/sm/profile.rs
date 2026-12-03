@@ -45,6 +45,7 @@ use crate::games::common::field::things::{Field, Interactable, Naming, describe}
 use crate::games::common::layout::{Layouts, MAX_DEPTH};
 use crate::games::common::lyt as common_lyt;
 use crate::games::common::pictures::{EMPTY, pane_words};
+use crate::games::common::pokemon;
 use crate::games::common::scenes::{Scene, Scenes};
 use crate::games::common::screen::{self, Pictures, ScreenText, ScreenTextReader};
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer};
@@ -414,6 +415,9 @@ pub struct SunProfile {
     /// The battle's action menu's button last said as its cursor's item, or 0 while the menu
     /// takes no input (`_action`).
     action_said: Cell<i64>,
+    /// The Bag's party plate's words as last said, or none while no plate is chosen
+    /// (`_plate`).
+    plate_said: RefCell<Vec<String>>,
     /// The item confirmation's words as the last poll read them, and as last said, or none
     /// while it is not up (`_confirming`).
     confirm_seen: RefCell<Vec<String>>,
@@ -1089,6 +1093,7 @@ impl SunProfile {
             shop_rows: RefCell::new(HashSet::new()),
             shop_names: RefCell::new(Vec::new()),
             action_said: Cell::new(0),
+            plate_said: RefCell::new(Vec::new()),
             confirm_seen: RefCell::new(Vec::new()),
             confirm_said: RefCell::new(Vec::new()),
             blank: Cell::new(false),
@@ -1624,6 +1629,7 @@ impl SunProfile {
             }
             let items = std::mem::take(&mut cursors.items);
             cursors.items = bag_items(&mut self.bag_words.borrow_mut(), items, &chosen);
+            let cursors = self._plate(cursors, &screen.on_screen)?;
             let pocket = self.bag.borrow().pocket.clone();
             let texts = match pocket {
                 // The pocket is the frame's title, and the game writes its word again at every
@@ -1782,6 +1788,56 @@ impl SunProfile {
         *self.confirm_said.borrow_mut() = words;
         cursors.items.push(CursorItem::new(view, pieces, opened));
         Ok(cursors)
+    }
+
+    /// The cursors with the Bag's party plate under its cursor as an item of its own while
+    /// the Bag asks which Pokémon (`bag.BagSource.plate`): its words, "Nyah Lv. 8 1/25", once the
+    /// plate shows its Pokémon's name, as the plate chosen opens to; a plate still closing
+    /// showed the last one's. Said as it changes.
+    fn _plate(&self, cursors: CursorPoll, on_screen: &[ScreenText]) -> Result<CursorPoll> {
+        let found = self.bag.borrow().plate()?;
+        let held = match found {
+            None => None,
+            Some((_plates, _number, param)) => {
+                pokemon::read(&*self.memory, &self.names, param, summary::SPECIES_MAX)?
+            }
+        };
+        let (Some((plates, number, _param)), Some(held)) = (found, held) else {
+            self.plate_said.borrow_mut().clear();
+            return Ok(cursors);
+        };
+        let pane = format!("{}{number:02}", bag::PLATE_PANE);
+        let mut under: Vec<ScreenText> = Vec::new();
+        for piece in on_screen {
+            if self._under(piece.r#box, &pane)? {
+                under.push(piece.clone());
+            }
+        }
+        let pieces = screen_order::by_rows(under);
+        let words: Vec<String> = pieces.iter().map(|piece| piece.text.clone()).collect();
+        if !words.contains(&held.nickname) || words == *self.plate_said.borrow() {
+            return Ok(cursors);
+        }
+        let opened = self.plate_said.borrow().is_empty();
+        *self.plate_said.borrow_mut() = words;
+        let mut cursors = cursors;
+        cursors.items.push(CursorItem::new(plates, pieces, opened));
+        Ok(cursors)
+    }
+
+    /// Does the TextBox hang from a pane of this name, at any depth?
+    fn _under(&self, r#box: i64, name: &str) -> Result<bool> {
+        let mut at = r#box;
+        for _ in 0..MAX_DEPTH {
+            at = u32(&self.layouts.pane(at)?, common_lyt::PARENT)?;
+            if at == 0 {
+                return Ok(false);
+            }
+            if self.layouts.pane_name(at)? == name {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// The cursors, each over a list said by the row the list itself shows under it

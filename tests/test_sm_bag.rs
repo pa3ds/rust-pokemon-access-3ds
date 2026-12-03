@@ -270,3 +270,57 @@ fn test_a_row_caught_with_the_last_name_cut_waits_for_its_words() {
         ["Paralyze Heal", "Potion"]
     );
 }
+
+/// us_bag's Give: the frame's plates, their cursor from 6 to 0 to 1 as the keys choose, the
+/// party from their IntermediateData's PokeParty; in a battle, its party's own PokemonParams.
+#[test]
+fn test_the_plate_chosen_is_its_partys_while_the_keys_choose() {
+    let memory = FakeMemory::new();
+    let classes = FakeClasses::new(memory.clone());
+    let (plates, data, party, params) = (0x303D2FFC, 0x32DE33FC, 0x33F7F9B8, 0x30500000);
+    memory.u32(PROCESS, &[classes.add(bag::PROCESS)]);
+    memory.u32(
+        PROCESS + ULTRA_LAYOUT.bag_frame.unwrap_or((0, 0, 0)).0,
+        &[FRAME],
+    );
+    memory.u32(FRAME, &[classes.add(bag::FRAME)]);
+    memory.u32(FRAME + bag::PLATES, &[plates]);
+    memory.u32(plates, &[classes.add(bag::PLATES_CLASS)]);
+    memory.u32(plates + bag::PLATE_PARTY, &[data]);
+    memory.u32(data, &[party]);
+    memory.u32(party, &(0..6).map(|i| params + 0x100 * i).collect::<Vec<_>>());
+    let text = SunText {
+        files: IndexMap::from([
+            (shop::ITEM_NAMES, items()),
+            (
+                bag::POCKET_NAMES,
+                POCKETS.iter().map(|p| p.to_string()).collect(),
+            ),
+        ]),
+    };
+    let mut source = bag::BagSource::new(
+        memory.clone(),
+        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Some(Rc::new(text)),
+        shop::ITEM_NAMES,
+        Rc::new(|| Some(PROCESS)),
+        ULTRA_LAYOUT.bag_frame,
+        ULTRA_LAYOUT.bag_medicine,
+        Rc::new(|| 0),
+        None,
+    );
+    let mut chosen = |number: i64, keys: bool| {
+        memory.u16(plates + bag::PLATE, number);
+        memory.write(plates + bag::CHOOSING, &[u8::from(keys)]);
+        source.poll(&cursors(&["Potion"])).unwrap();
+        source.plate().unwrap()
+    };
+    assert_eq!(chosen(6, false), None);
+    assert_eq!(chosen(0, true), Some((plates, 0, params)));
+    assert_eq!(chosen(1, true), Some((plates, 1, params + 0x100)));
+    assert_eq!(chosen(1, false), None);
+    let mut battle = vec![0, 0, 0x30600000];
+    battle.extend((0..6).map(|i| params + 0x10 * i));
+    memory.u32(data, &battle);
+    assert_eq!(chosen(2, true), Some((plates, 2, params + 0x20)));
+}

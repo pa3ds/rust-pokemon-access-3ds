@@ -36,7 +36,8 @@ the Game Boy games. Nothing here is taken from its code.
   many buildings' doors are called by the game's own words.
 - **Ultra Sun and Ultra Moon**: read as Sun and Moon are, and checked so far in the opening, up
   to your first Pokémon on Route 1 and its Pokémon Center: dialogue with who is speaking,
-  choices, menus, the Bag, the party, a wild battle and its Bag, catching a Pokémon and its
+  choices, menus, the Bag and the Pokémon you choose there to give or use an item, the party, the
+  PC Box, a wild battle and its Bag, catching a Pokémon and its
   Pokédex entry, a Poké Mart's buy list, and the map's doors, things and people, with
   pathfinding.
 

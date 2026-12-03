@@ -101,6 +101,26 @@ pub const BATTLE_POCKET_NAMES: i64 = 12;
 /// A battle's pocket, counted from HP/PP Restore's, -> its name's line in `BATTLE_POCKET_NAMES`,
 /// each seen in us_battle_bag.
 pub const BATTLE_POCKET_LINES: [(i64, i64); 4] = [(0, 53), (1, 54), (2, 55), (3, 56)];
+/// The frame's `app::bag::BagPokemon`, the party's plates beside the list (`plate`).
+pub const PLATES: i64 = 0x7C;
+pub const PLATES_CLASS: &str = "N3app3bag10BagPokemonE";
+/// The plates' party, an `App::PokeList::IntermediateData`; the plate under their cursor, a
+/// u16, 6 for none; and a byte, 1 while the keys choose a plate (both decompiles: Bag +0xc0e4 moves
+/// the cursor, +0xde4 takes the keys only so).
+pub const PLATE_PARTY: i64 = 0x8C;
+pub const PLATE: i64 = 0x1C6;
+pub const CHOOSING: i64 = 0x1CA;
+pub const KEYS: u8 = 1;
+pub const PARTY_SIZE: i64 = 6;
+/// The IntermediateData: a `pml::PokeParty` at +0x00, or another at +0x04, or in a battle its
+/// party at +0x08 and six PokemonParams from +0x0c (`GetPokeConst`); a PokeParty's first words are
+/// its six PokemonParams.
+pub const PARTY_DATA: i64 = 0x24;
+pub const BATTLE_PARTY: i64 = 0x08;
+pub const BATTLE_MEMBERS: i64 = 0x0C;
+/// A plate's pane, `PartsPoke_00` to `PartsPoke_05` by its number: the one chosen shows its
+/// Pokémon's name, level and HP, the others their level (us_bag).
+pub const PLATE_PANE: &str = "PartsPoke_";
 
 /// `lines.get(pocket)`.
 fn pocket_line(lines: &[(i64, i64)], pocket: i64) -> Option<i64> {
@@ -282,6 +302,50 @@ impl BagSource {
             _ => IndexMap::new(),
         };
         Ok((chosen, title))
+    }
+
+    /// The party plate the cursor is on while the Bag asks which Pokémon an item is for, by
+    /// the frame the last poll found: the plates' object, the plate's number and its Pokémon's
+    /// PokemonParam; None otherwise. Its words were never said, the list's layout's rows the
+    /// list cursor's: "Which Pokémon do you want to give this item to?", and then nothing
+    /// (us_bag, filed again with six Pokémon).
+    pub fn plate(&self) -> Result<Option<(i64, i64, i64)>> {
+        let plates = match self.at {
+            Some(at) => u32(&self.memory.read(at + PLATES, 4)?, 0)?,
+            None => 0,
+        };
+        if !readable(plates, CHOOSING + 1)
+            || self.names.of_object(plates)?.as_deref() != Some(PLATES_CLASS)
+        {
+            return Ok(None);
+        }
+        let head = self.memory.read(plates, CHOOSING + 1)?;
+        let (number, data) = (u16(&head, PLATE)?, u32(&head, PLATE_PARTY)?);
+        if head[CHOOSING as usize] != KEYS || number >= PARTY_SIZE || !readable(data, PARTY_DATA)
+        {
+            return Ok(None);
+        }
+        let held = self.memory.read(data, PARTY_DATA)?;
+        let party = match u32(&held, 0)? {
+            0 => u32(&held, 4)?,
+            first => first,
+        };
+        let param = if party != 0 {
+            if readable(party, 4 * PARTY_SIZE) {
+                u32(&self.memory.read(party + 4 * number, 4)?, 0)?
+            } else {
+                0
+            }
+        } else if u32(&held, BATTLE_PARTY)? != 0 {
+            u32(&held, BATTLE_MEMBERS + 4 * number)?
+        } else {
+            0
+        };
+        Ok(if param != 0 {
+            Some((plates, number, param))
+        } else {
+            None
+        })
     }
 
     /// The Bag's frame: its process's, or where no Bag process runs, as in a battle, its
