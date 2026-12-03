@@ -133,8 +133,9 @@ pub type Held = IndexMap<i64, (CursorItem, i64)>;
 /// scrolls under a cursor that stays put, the rows are redrawn a frame or two late, and a press
 /// said "012" and then "????? 012", "?????021" and then "????? 020" (spike 317). An item over more
 /// than `WHOLE_LIST` pieces is the list read at once and is dropped. One whose number is the
-/// `entry` the list's own place has chosen is ready at once: the place had moved 0.6 s before its
-/// entry was said, each entry the right one (us_pokedex). Python's `entry` defaults to None.
+/// `entry` the list's own place names is ready at once, on the poll that sees the list move:
+/// waiting for the place to hold still a poll as well was heard as lag, and said nothing while a
+/// direction was held (us_pokedex). Python's `entry` defaults to None.
 pub fn settled(
     held: &mut Held,
     items: Vec<CursorItem>,
@@ -1059,10 +1060,6 @@ impl SunProfile {
         } else {
             IndexMap::new()
         };
-        let still = places == *self.places.borrow()
-            && places
-                .values()
-                .all(|&(_row, scroll)| scroll.fract() == 0.0);
         // A list scrolled since the last poll, by its own view: another list come or gone is
         // no scroll, as Box Search's choices come with a condition and go back to it.
         let scrolled = places.iter().any(|(view, &(_row, scroll))| {
@@ -1078,10 +1075,10 @@ impl SunProfile {
             (self.log)(&format!("lists: {}", lists::places_repr(&places)));
         }
         if self.app.borrow().as_deref() == Some(POKEDEX) {
-            // The list holding still a poll names its entry, its number the rows scrolled and
-            // the cursor's row past the first (`lists`).
+            // The list's place names its entry, its number the rows scrolled and the cursor's row
+            // past the first (`lists`), while its scroll stands on a row.
             let entry = match places.values().next() {
-                Some(&(row, scroll)) if still => Some(row + py::int(scroll)? + 1),
+                Some(&(row, scroll)) if scroll.fract() == 0.0 => Some(row + py::int(scroll)? + 1),
                 _ => None,
             };
             // A cursor over more pieces than an item holds is over the list at once, the rows'
