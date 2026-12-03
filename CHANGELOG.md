@@ -1,5 +1,62 @@
 # Changelog
 
+## [0.16.0] - 2026-12-03
+
+### Added
+
+- In Sun and Moon, the Bag says the item under the cursor and the pocket as you turn to it, a TM's
+  type and category beside their labels, and the Bag's own sort with `Y`, as in the other games.
+- In a Sun and Moon battle, the action menu is said as you move on it, each move says its type
+  and category, and the Bag says its pockets, "Empty" for an empty one, the item you choose and
+  the party plate you choose it for, "Nyah Lv. 8 1/25".
+- In Sun and Moon, a summary's move rows say each move's type, turning back to the stats page
+  says the stats again, and the memo page says the Pokémon you turned to.
+- In Sun and Moon, the PC Box says each slot's Pokémon, then its details, each value after its
+  label. Box Search says each list's choice under the cursor, and the Pokédex says its entry as
+  soon as the cursor lands on it.
+- In Sun and Moon, whoever you talk to with `A` is named, and the Rotom Dex's lines are said as
+  Rotom's.
+- In Sun and Moon, the map names signs, boards and fishing spots, and says heights as in the other
+  games. The professor's lab lists its two floors apart.
+- With `descriptions` on, Kukui's call, Meowth waking you, the Z-Ring and the amulet are described
+  in Sun, and Sun's descriptions come in every language pa3ds speaks.
+- The nickname keyboard is read, and a name entry's digits are said at once.
+- An option on the Help menu copies a link that always downloads the newest pa3ds.
+- pa3ds now requires Azahar 2127.0 or later, especially for Sun, Moon, Ultra Sun and Ultra Moon,
+  and tells you when yours is older. It still runs on older versions for now, but may crash the
+  emulator in some cases.
+
+### Changed
+
+- In Sun and Moon, scene spots are no longer listed, and `P` no longer leads to them or round
+  them.
+- `P` finds no new way while the game holds you in a scene, a talk or a menu, so a way is not
+  said again at every step a script walks you; it is found once you are free to walk.
+- In Sun and Moon, pa3ds reads each screen as the game itself reaches it, so menus, lists and
+  battles are said sooner after a key, and more reliably.
+
+### Fixed
+
+- A key held by the screen reader no longer stops pa3ds's keys from working.
+- Hopefully fixed a few cases of partial, "torn" words being said while the game rewrites them,
+  and other cases of things being said in a garbled way.
+- In Ultra Sun, symbols for a 3DS button such as A, B, X or Y are said as the button's name.
+- The number of Pokémon the opponent has in a trainer battle is counted correctly.
+- A navigation key pressed while an area is still loading, or while pathfinding is running, is no
+  longer dropped.
+- While pa3ds waits for a game to start, it says why. pa3ds now attaches correctly to an emulator
+  with other background processes running, so linking a real 3DS console to Azahar works with it
+  again.
+
+### Known issues
+
+- In Sun and Moon, leaving a summary says the whole party again.
+- In Sun and Moon, choosing a Pokémon in the party can say its held item after the question, as
+  in "What would you like to do with Puka?, Magnet".
+- In Sun and Moon, the save screen's clock can be said without its colon, "1012" for 10:12.
+- Touch mode is not yet implemented for Sun, Moon, Ultra Sun and Ultra Moon, so Ultra Sun can only
+  be played up to Hau’oli City: the Poké Finder tutorial needs the touchscreen.
+
 ## [0.15.0] - 2026-11-28
 
 ### Added
