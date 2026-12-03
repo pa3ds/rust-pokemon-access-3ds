@@ -958,6 +958,19 @@ fn test_a_level_up_s_stats_are_read_whole_once_they_have_slid_in() {
         &[89.0, 200.0, 89.0, 200.0, 89.0, 200.0],
     );
     assert!(stat_rows(&party).is_none());
+    // The Bag's party plates in a battle, "Lv." and a level each, in one column (us_battle_bag).
+    let plates: Vec<ScreenText> = panel(&["5", "8", "5", "5", "10", "5"], &[], &[89.0; 6])
+        .into_iter()
+        .map(|piece| ScreenText {
+            text: if piece.r#box % 10 == 1 {
+                "Lv.".to_string()
+            } else {
+                piece.text.clone()
+            },
+            ..piece
+        })
+        .collect();
+    assert!(stat_rows(&plates).is_none());
 }
 
 /// Ultra Sun's summary of Rowlet (spike 318): the names are pictures, two side by side read as

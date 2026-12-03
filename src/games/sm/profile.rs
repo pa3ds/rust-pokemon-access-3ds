@@ -2248,13 +2248,16 @@ pub fn stat_rows(on_screen: &[ScreenText]) -> Option<(String, HashSet<i64>)> {
     }
     for rows in by_root.values() {
         // Six names in one column: the panel shares its layout with the party slot's name and
-        // level, "Rowlet 10", and a party's slots stand in two columns.
+        // level, "Rowlet 10", and a party's slots stand in two columns. Six names of their own:
+        // the Bag's party plates are six rows of "Lv." and a level, said "Lv. 5, Lv. 8, ..." as
+        // a battle's Bag opened (us_battle_bag).
         for (name, _said, _pieces) in rows {
             let mut column: Vec<&StatRow> = rows
                 .iter()
                 .filter(|row| name.glyph > 0.0 && (row.0.left - name.left).abs() < name.glyph)
                 .collect();
-            if column.len() == STAT_ROWS {
+            let distinct: HashSet<&str> = column.iter().map(|row| row.0.text.as_str()).collect();
+            if column.len() == STAT_ROWS && distinct.len() == STAT_ROWS {
                 py::sort_by_lt(&mut column, |a, b| -a.0.row < -b.0.row);
                 let said: Vec<&str> = column.iter().map(|row| row.1.as_str()).collect();
                 let boxes: HashSet<i64> = column
