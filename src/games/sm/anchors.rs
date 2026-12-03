@@ -132,6 +132,16 @@ pub const CONFIRM_FRAME: i64 = 0x90;
 pub const FRAME_LISTENER: i64 = 0x18;
 pub const CONFIRM_PLACE: i64 = 0x3C;
 
+/// A battle's party list, and a Pokémon's Switch and Restore, which the action menu stays under
+/// with POKÉMON chosen (us_battle_bag, spike 325's view list). `PARTY_VIEWS`: a function, since
+/// its names are made; a `frozenset` only tested, and iterated by the tests sorted.
+pub fn party_views() -> Vec<String> {
+    vec![
+        mangled("btl::app::BattleUIPokeListLowerDraw"),
+        mangled("App::PokeList::PokeListSimpleDraw"),
+    ]
+}
+
 /// A battle's action menu, which keeps its own choice (`SunAnchors.chosen_action`). `ACT_SELECT`:
 /// a function, since its name is made.
 pub fn act_select() -> String {
@@ -210,6 +220,9 @@ pub struct SunAnchors {
     pub bag_view: Cell<i64>,
     /// A battle's item confirmation, as the views were last followed, or 0.
     pub confirm_view: Cell<i64>,
+    /// A battle's party list or a Pokémon's choices in it (`PARTY_VIEWS`), as the views were
+    /// last followed, or 0.
+    pub party_view: Cell<i64>,
     /// The class of the app running, as the last follow was told.
     running: Option<String>,
 }
@@ -240,6 +253,7 @@ impl SunAnchors {
             act_view: Cell::new(0),
             bag_view: Cell::new(0),
             confirm_view: Cell::new(0),
+            party_view: Cell::new(0),
             running: None,
         }
     }
@@ -302,7 +316,8 @@ impl SunAnchors {
         self.act_view.set(0);
         self.bag_view.set(0);
         self.confirm_view.set(0);
-        let (act_select, item_confirm) = (act_select(), item_confirm());
+        self.party_view.set(0);
+        let (act_select, item_confirm, party_views) = (act_select(), item_confirm(), party_views());
         for view in self.words(self.word(manager + VIEWS)?, VIEW_SLOTS)? {
             let name = self.class(view)?;
             if let Some(name) = &name
@@ -318,6 +333,11 @@ impl SunAnchors {
             }
             if name.as_deref() == Some(item_confirm.as_str()) {
                 self.confirm_view.set(view);
+            }
+            if let Some(name) = &name
+                && party_views.contains(name)
+            {
+                self.party_view.set(view);
             }
             if let Some(&at) = self.cursors.get(name.as_deref().unwrap_or("")) {
                 let cursor = self.word(view + at)?;

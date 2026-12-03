@@ -121,6 +121,11 @@ pub const SETTLE: i64 = 3;
 /// Polls a list is taken to be scrolling after its scroll changes: the poll it is seen, and
 /// the next, as its rows are redrawn a poll later (Box Search's types, us_pc).
 pub const SCROLL_POLLS: i64 = 2;
+/// Follows of the chains (`ANCHOR_EVERY`) that must find none of the screens a battle's action
+/// menu stays under before its choice is said (`_action`): a gap between two of them, up to 0.2 s,
+/// is seen by one. A battle polls its screen six or so times a second, and ten polls' wait left
+/// "bag" unsaid as the Bag closed and the player moved on (us_battle_bag).
+pub const OVER_FOLLOWS: i64 = 2;
 /// The most pieces one Pokédex item holds: its first menu's, "Alola Pokédex 3 9", three.
 pub const WHOLE_LIST: usize = 4;
 /// Seconds between follows of the GameManager's chains (`anchors`), and at once as an app starts,
@@ -415,6 +420,8 @@ pub struct SunProfile {
     /// The battle's action menu's button last said as its cursor's item, or 0 while the menu
     /// takes no input (`_action`).
     action_said: Cell<i64>,
+    /// Follows of the chains since one found a screen the action menu stays under.
+    over_since: Cell<i64>,
     /// The Bag's party plate's words as last said, or none while no plate is chosen
     /// (`_plate`).
     plate_said: RefCell<Vec<String>>,
@@ -1093,6 +1100,7 @@ impl SunProfile {
             shop_rows: RefCell::new(HashSet::new()),
             shop_names: RefCell::new(Vec::new()),
             action_said: Cell::new(0),
+            over_since: Cell::new(OVER_FOLLOWS),
             plate_said: RefCell::new(Vec::new()),
             confirm_seen: RefCell::new(Vec::new()),
             confirm_said: RefCell::new(Vec::new()),
@@ -1156,6 +1164,17 @@ impl SunProfile {
         let anchored = self.phase("anchors", || {
             anchors.borrow_mut().poll_running(app.as_deref())
         })?;
+        let over = {
+            let anchors = anchors.borrow();
+            anchors.bag_view.get() != 0
+                || anchors.confirm_view.get() != 0
+                || anchors.party_view.get() != 0
+        };
+        self.over_since.set(if over {
+            0
+        } else {
+            self.over_since.get() + 1
+        });
         if let Some(anchored) = anchored {
             let names: Vec<&String> = anchored.heap.values().collect();
             let counted: Vec<String> = most_common(&names)
@@ -1686,17 +1705,15 @@ impl SunProfile {
     fn action(&self, cursors: CursorPoll) -> Result<CursorPoll> {
         // The menu keeps its state, taking input, with BAG chosen all the while the Bag is up,
         // and its button drawn a moment as the item's confirmation opened said "bag" again
-        // (us_battle_bag).
+        // (us_battle_bag). So with POKÉMON chosen under the party list, and the menu alone on
+        // the view list for up to 0.2 s as one of the party's screens gave way to the next:
+        // "pokémon" was said between the list, a Pokémon's Switch and Restore, and the Bag
+        // Restore opens (us_battle_bag, filed again with six Pokémon).
         let chosen = match &self.anchors {
-            None => None,
-            Some(anchors) => {
-                let anchors = anchors.borrow();
-                if anchors.bag_view.get() != 0 || anchors.confirm_view.get() != 0 {
-                    None
-                } else {
-                    anchors.chosen_action()?
-                }
+            Some(anchors) if self.over_since.get() >= OVER_FOLLOWS => {
+                anchors.borrow().chosen_action()?
             }
+            _ => None,
         };
         let placement = match chosen {
             None => None,

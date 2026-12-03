@@ -172,6 +172,27 @@ fn test_the_action_menu_s_own_choice_is_its_chosen_button_while_it_takes_input()
     }
 }
 
+/// The party list and a Pokémon's Switch and Restore, which the action menu stays under
+/// (us_battle_bag): known while on the view list, and not once gone.
+#[test]
+fn test_a_battle_s_party_screens_are_known_by_their_views() {
+    let (memory, _vtables) = game(ULTRA_LAYOUT);
+    let classes = FakeClasses::new(memory.clone());
+    let mut anchors = SunAnchors::with(memory.clone(), names(&memory), INSTANCE, ULTRA_LAYOUT);
+    let mut views = sm_anchors::party_views();
+    views.sort();
+    for name in views {
+        let view = 0x34019000;
+        memory.u32(view, &[classes.add(&name)]);
+        memory.u32(VIEWS + 8, &[view]);
+        anchors.poll().unwrap();
+        assert_eq!(anchors.party_view.get(), view);
+        memory.u32(VIEWS + 8, &[0]);
+        anchors.poll().unwrap();
+        assert_eq!(anchors.party_view.get(), 0);
+    }
+}
+
 /// The hero select pushes the keyboard's frame on its own frame manager, no process of its own
 /// (sun_opening, spike 325): its MainSystem is handed over as the chain reaches it.
 #[test]
