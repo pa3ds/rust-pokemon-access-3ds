@@ -225,3 +225,34 @@ fn test_a_pocket_s_slide_says_no_two_items_and_a_carried_item_is_said_as_it_move
         ["Potion", "Potion"]
     );
 }
+
+/// What `bag_items` says over the polls, each the frame's name and the cursor's words, from a
+/// `_bag_words` of its own.
+fn bag_said(polls: &[(&str, &[&str])]) -> Vec<String> {
+    let mut bag_words = BagWords::new();
+    let mut out: Vec<String> = Vec::new();
+    for (name, words) in polls {
+        let found = bag_items(&mut bag_words, cursors(words).items, &chosen(name));
+        out.extend(found.iter().map(|each| {
+            each.pieces
+                .iter()
+                .map(|p| p.text.as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+        }));
+    }
+    out
+}
+
+/// us_pokemart's Sell: the row read as the game wrote it, "Poké B", the frame on Poké Ball.
+#[test]
+fn test_a_row_caught_half_written_waits_for_its_words() {
+    assert_eq!(
+        bag_said(&[
+            ("Potion", &["Potion"]),
+            ("Poké Ball", &["Poké B"]),
+            ("Poké Ball", &["Poké Ball"]),
+        ]),
+        ["Potion", "Poké Ball"]
+    );
+}

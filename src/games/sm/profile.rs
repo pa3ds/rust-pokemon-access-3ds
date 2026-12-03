@@ -204,7 +204,9 @@ pub type BagWords = IndexMap<i64, (Vec<String>, bool, String)>;
 /// chosen, or, none naming it, the words not naming the one it had chosen before: a TM is chosen
 /// by its number, "TM01", and its row says its move, "Work Up". The words the cursor last had,
 /// either item cut so, are no move: the frame a poll behind the slide, or the slide ending on
-/// them. An item carried with Y is said again as it moves, its words the same (us_bag).
+/// them. An item carried with Y is said again as it moves, its words the same (us_bag). A row
+/// caught as the game writes it, the chosen item's name cut short, "Poké B" (us_pokemart's Sell),
+/// waits a poll for its words.
 pub fn bag_items(
     bag_words: &mut BagWords,
     items: Vec<CursorItem>,
@@ -217,6 +219,11 @@ pub fn bag_items(
             out.push(item);
             continue;
         };
+        if item.pieces.iter().any(|piece| {
+            !piece.text.is_empty() && piece.text != *name && name.starts_with(&piece.text)
+        }) {
+            continue;
+        }
         let (last, last_cut, left) =
             bag_words
                 .get(&item.cursor)
