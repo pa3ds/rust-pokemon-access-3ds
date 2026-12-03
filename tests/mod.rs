@@ -88,6 +88,7 @@ mod test_rpc;
 mod test_rtti;
 mod test_scenes;
 mod test_screen;
+mod test_screen_order_top_down;
 mod test_script;
 mod test_scrolled;
 mod test_search_shapes;

@@ -240,6 +240,7 @@ pub struct ScreenAnnouncer {
     speech: Rc<Speech>,
     log: Log,
     pauses: bool,
+    top_down: bool,
     clocks: Box<dyn Clocked>,
     /// Roots of the layouts a cursor has been over, for as long as those layouts live.
     menus: HashSet<i64>,
@@ -302,23 +303,26 @@ impl ScreenAnnouncer {
 
     /// `ScreenAnnouncer(speech, log, pauses)`: clocks of no game's.
     pub fn with(speech: Rc<Speech>, log: Log, pauses: bool) -> Self {
-        ScreenAnnouncer::with_clocks(speech, log, pauses, None)
+        ScreenAnnouncer::with_clocks(speech, log, pauses, None, false)
     }
 
     /// `clocks` leave unsaid what ticks, turns or scores, asked once a poll; where no game
     /// times anything, clocks of no game's, which leave clocks alone and rows turned unsaid
-    /// all the same.
+    /// all the same. `top_down` reads a layout's table row by row, not in the order it was
+    /// built (`panels_of`): Sun's and the Ultra games'.
     pub fn with_clocks(
         speech: Rc<Speech>,
         log: Log,
         pauses: bool,
         clocks: Option<Box<dyn Clocked>>,
+        top_down: bool,
     ) -> Self {
         let clocks = clocks.unwrap_or_else(|| Box::new(Clocks::new(log.clone())));
         ScreenAnnouncer {
             speech,
             log,
             pauses,
+            top_down,
             clocks,
             menus: HashSet::new(),
             gathering: None,
@@ -943,7 +947,7 @@ impl ScreenAnnouncer {
         }
         let shown = with_row_mates(shown, on_screen, kept, labels);
         let stayed = self.with_what_stayed(&shown, on_screen, said, labels, left);
-        for pieces in panels_of(&stayed, on_screen) {
+        for pieces in panels_of(&stayed, on_screen, self.top_down) {
             if pieces.is_empty() {
                 continue;
             }
@@ -1482,7 +1486,7 @@ impl ScreenAnnouncer {
             .collect();
         let (lead, first) = &rewrite.lead;
         let mut parts: IndexMap<String, i64> = IndexMap::new();
-        for group in panels_of(&pieces, on_screen) {
+        for group in panels_of(&pieces, on_screen, self.top_down) {
             let text = join(&group, self.pauses);
             // Nor what a cursor has just said: the Bag's, back on Exp. Share as the pocket
             // changed, and the panel's own "Exp. Share" after it (movie30).

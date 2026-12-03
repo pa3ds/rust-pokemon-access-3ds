@@ -1204,6 +1204,7 @@ impl Gen6Profile {
                 )
                 .keeping(kept_clocks),
             )),
+            false,
         );
         // The scenes the game shows without words, described where the player asks and the game
         // has descriptions in their language (ADR-0038), those of the other version left out.

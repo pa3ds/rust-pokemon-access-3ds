@@ -376,7 +376,11 @@ pub fn columns(pieces: &[ScreenText]) -> Vec<ScreenText> {
             .iter()
             .filter(|b| bottom - b.row < b.glyph / 2.0)
             .collect();
-        let beside = !level.is_empty()
+        // A column of one row is no table's values: the summary's stats, one line beside its
+        // Name, were read inside its table, "Name Magnemite HP 25/25, Attack 12… Type Electric
+        // Steel" (us_party).
+        let level_rows = row_count(&level.iter().map(|&b| b.clone()).collect::<Vec<_>>());
+        let beside = level_rows > 1
             && level
                 .iter()
                 .all(|b| before.iter().any(|a| side_by_side(a, b)));
@@ -476,10 +480,17 @@ pub fn with_row_mates(
 /// move's "PP 25/" and "25" likewise, because a screen can draw a label and its number in
 /// different panels while putting them side by side on one row. What the ear wants is the row.
 ///
-/// A panel that is one column is read top to bottom (`speaking_order`).
+/// A panel that is one column is read top to bottom (`speaking_order`). `top_down` reads the rest
+/// as a table too, row by row unless tables stand side by side (`columns`), as Sun and the Ultra
+/// games build a table's labels and then its values: the save's "Pokédex: Play time: 1 1:28"
+/// (sun_bag).
 ///
-/// Python's `on_screen` defaults to nothing.
-pub fn panels_of(pieces: &[ScreenText], on_screen: &[ScreenText]) -> Vec<Vec<ScreenText>> {
+/// Python's `on_screen` defaults to nothing, and `top_down` to False.
+pub fn panels_of(
+    pieces: &[ScreenText],
+    on_screen: &[ScreenText],
+    top_down: bool,
+) -> Vec<Vec<ScreenText>> {
     let mut layouts: IndexMap<i64, Vec<ScreenText>> = IndexMap::new();
     for piece in pieces {
         layouts.entry(piece.root).or_default().push(piece.clone());
@@ -487,7 +498,7 @@ pub fn panels_of(pieces: &[ScreenText], on_screen: &[ScreenText]) -> Vec<Vec<Scr
     let mut out: Vec<Vec<ScreenText>> = Vec::new();
     for group in layouts.values() {
         let mut current: Vec<ScreenText> = Vec::new();
-        for piece in distinct(speaking_order(group, on_screen)) {
+        for piece in distinct(speaking_order(group, on_screen, top_down)) {
             if let Some(last) = current.last()
                 && piece.panel != last.panel
                 && !side_by_side(last, &piece)
@@ -515,7 +526,7 @@ pub fn panels_of(pieces: &[ScreenText], on_screen: &[ScreenText]) -> Vec<Vec<Scr
 /// WEIGHT 5.5 lbs. Times encountered: 1". A panel whose groups stand side by side, as the
 /// summary's two columns of stats do (spike 47), or whose words sit beside another panel's, as
 /// the level up's labels do beside their values, keeps its build order.
-fn speaking_order(pieces: &[ScreenText], on_screen: &[ScreenText]) -> Vec<ScreenText> {
+fn speaking_order(pieces: &[ScreenText], on_screen: &[ScreenText], top_down: bool) -> Vec<ScreenText> {
     let everything = if on_screen.is_empty() {
         pieces
     } else {
@@ -532,8 +543,15 @@ fn speaking_order(pieces: &[ScreenText], on_screen: &[ScreenText]) -> Vec<Screen
             column.insert(panel);
         }
     }
+    let unplaced = |pieces: &[ScreenText]| -> Vec<ScreenText> {
+        if top_down {
+            columns(pieces)
+        } else {
+            in_rows(pieces.iter().cloned())
+        }
+    };
     if column.is_empty() {
-        return in_rows(pieces.iter().cloned());
+        return with_unplaced(unplaced(pieces), pieces);
     }
     let mut ordered: Vec<ScreenText> = Vec::new();
     for &panel in &panels {
@@ -546,9 +564,22 @@ fn speaking_order(pieces: &[ScreenText], on_screen: &[ScreenText]) -> Vec<Screen
             ordered.extend(by_rows(mine.iter().cloned()));
             ordered.extend(mine.iter().filter(|piece| piece.glyph <= 0.0).cloned());
         } else {
-            ordered.extend(in_rows(mine));
+            ordered.extend(with_unplaced(unplaced(&mine), &mine));
         }
     }
+    ordered
+}
+
+/// The pieces ordered, and any the order left out after them: `columns` reads only those
+/// placed.
+fn with_unplaced(mut ordered: Vec<ScreenText>, pieces: &[ScreenText]) -> Vec<ScreenText> {
+    let kept: HashSet<i64> = ordered.iter().map(|piece| piece.r#box).collect();
+    ordered.extend(
+        pieces
+            .iter()
+            .filter(|piece| !kept.contains(&piece.r#box))
+            .cloned(),
+    );
     ordered
 }
 
@@ -642,7 +673,7 @@ pub fn rows_of(
     }
     let ordered: Vec<ScreenText> = by_layout
         .values()
-        .flat_map(|group| speaking_order(group, on_screen))
+        .flat_map(|group| speaking_order(group, on_screen, false))
         .collect();
     for piece in ordered {
         let mut row = vec![piece.clone()];

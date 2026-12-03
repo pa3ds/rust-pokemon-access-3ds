@@ -168,6 +168,7 @@ impl Screen {
             Rc::new(|_line: &str| {}),
             pauses,
             clocks,
+            false,
         );
         Screen { backend, announcer }
     }

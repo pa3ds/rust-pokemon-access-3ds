@@ -816,7 +816,8 @@ impl SunProfile {
         });
         let cursors = CursorReader::with(layouts.clone(), names.clone(), None, true, None);
         let ui = ui.unwrap_or_default();
-        let screen_announcer = ScreenAnnouncer::with(speech.clone(), log.clone(), ui.pauses);
+        let screen_announcer =
+            ScreenAnnouncer::with_clocks(speech.clone(), log.clone(), ui.pauses, None, true);
         let people: Rc<RefCell<IndexMap<i64, Interactable>>> = Rc::default();
         let spoke: Rc<Cell<Option<(i64, Option<Naming>)>>> = Rc::default();
         let zone: Rc<Cell<Option<i64>>> = Rc::default();
