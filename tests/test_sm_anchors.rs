@@ -1,4 +1,4 @@
-//! Sun's objects followed from its GameManager (`sm.anchors`, spike A).
+//! Sun's objects followed from its GameManager (`sm.anchors`, spike 325).
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -109,7 +109,7 @@ fn game(layout: VersionLayout) -> (Rc<FakeMemory>, HashMap<&'static str, i64>) {
 
 /// ADR-0034: the X menu's util, its window and its layout, there from the field's first second
 /// and found by no sweep until the next whole one, are handed over as the chains reach them, each
-/// checked by its class (sun_getting_starter, spike A).
+/// checked by its class (sun_getting_starter, spike 325).
 #[test]
 fn test_the_game_manager_leads_to_what_the_readers_read() {
     for layout in [SUN_LAYOUT, ULTRA_LAYOUT] {
@@ -136,7 +136,7 @@ fn test_the_game_manager_leads_to_what_the_readers_read() {
     }
 }
 
-/// Through us_meeting_hau (spike A): none from the wild battle's end to Hau, and his scene's
+/// Through us_meeting_hau (spike 325): none from the wild battle's end to Hau, and his scene's
 /// `Field::EventScriptCall` from the moment he ran up.
 #[test]
 fn test_an_event_holds_the_player_while_the_game_manager_s_stack_has_one_on_top() {
@@ -173,7 +173,7 @@ fn test_the_action_menu_s_own_choice_is_its_chosen_button_while_it_takes_input()
 }
 
 /// The hero select pushes the keyboard's frame on its own frame manager, no process of its own
-/// (sun_opening, spike A): its MainSystem is handed over as the chain reaches it.
+/// (sun_opening, spike 325): its MainSystem is handed over as the chain reaches it.
 #[test]
 fn test_the_name_entry_is_reached_through_its_caller_s_frame_manager() {
     let (process, frames, record, frame, system) =

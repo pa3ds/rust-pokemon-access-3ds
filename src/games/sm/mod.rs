@@ -50,7 +50,7 @@ pub struct VersionLayout {
     /// and 0xee8 in Ultra Sun, as 68 and 73 of their functions reach it.
     pub my_status: i64,
     /// Where the GameManager keeps its lists of the layouts drawn (`anchors`): Ultra Sun's fields
-    /// from +0x54 on are 4 bytes on, a `RotomPowerManager` before them (spike A).
+    /// from +0x54 on are 4 bytes on, a `RotomPowerManager` before them (spike 325).
     pub drawn: i64,
     /// Where a battle's `BtlvUi` keeps its four HP gauges, a word a position (`anchors`).
     pub gauges: i64,
@@ -60,7 +60,7 @@ pub struct VersionLayout {
     /// slots each list has (`anchors`); the story's steps' (+0xb8, 32) are not read (`field`).
     pub actor_lists: &'static [(i64, i64)],
     /// Where the summary's `StatusFrame` keeps the Pokémon it shows (`summary`): Ultra Sun's frame
-    /// has an object of 0x30 bytes before it (spike A).
+    /// has an object of 0x30 bytes before it (spike 325).
     pub status_pokemon: i64,
     /// Where a battle's move list, `BattleUISkillSelectLowerDraw`, keeps its `MenuCursor`
     /// (`anchors`): 4 bytes on in Ultra Sun, as its own code updates it in each decompile.
@@ -126,7 +126,7 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
 /// paths hold others. System text files from 36 on (the level's 21 is Sun's) are four or five on,
 /// the item names' 36 at 40, the language choice's 51 at 55 and the place names' 67 at 72; a
 /// Mart's list keeps its item at `ShopDraw` +0xc4, as Sun's does. Its decompile against Sun's
-/// (spike A, 2026-11-29): the GameManager 4 bytes on from +0x54, a battle's gauges 0x1c on, and
+/// (spike 325, 2026-11-29): the GameManager 4 bytes on from +0x54, a battle's gauges 0x1c on, and
 /// the placement data's lists 8 on from the steps and 0x18 on from the props, its things' list 28
 /// slots.
 pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {

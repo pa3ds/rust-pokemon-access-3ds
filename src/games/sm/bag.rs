@@ -1,11 +1,11 @@
 //! The Bag's cursor source in Sun and the Ultra games: the item under its cursor and its pocket,
-//! from the Bag's own frame (spike A, us_bag).
+//! from the Bag's own frame (spike 325, us_bag).
 //!
 //! pa3ds found the Bag's cursor by where its pane is drawn and said the row's words; the top screen's
 //! pocket, count and description were the details, so a quick move said the item left's words with
 //! the next one's name ("Paralyze Heal" moving onto Potion), and the pocket and the money came with
 //! every item of a pocket just turned to ("Items MONEY $36,112, times 11 ..."). The Bag keeps what it
-//! has chosen (spike A's `objects` over us_bag, a quarter second a sample, both fields changing the
+//! has chosen (spike 325's `objects` over us_bag, a quarter second a sample, both fields changing the
 //! sample the cursor or the pocket did):
 //!
 //! ```text

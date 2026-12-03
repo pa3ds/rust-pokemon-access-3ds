@@ -1,7 +1,7 @@
 //! The types a summary's Pokémon has, which it draws as two icons, `Icon_SkillType` both, no word on
 //! them, and gen 6 names by their textures, which Sun's layouts do not give pa3ds (spike 318).
 //!
-//! The summary's frame keeps the Pokémon shown (spike A, both decompiles):
+//! The summary's frame keeps the Pokémon shown (spike 325, both decompiles):
 //!
 //! ```text
 //! App::Status::StatusFrame  +0x70 -> its pml::pokepara::PokemonParam (Ultra Sun +0x74),

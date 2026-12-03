@@ -17,7 +17,7 @@
 //! Field::Fieldmap::State  (heap 32)
 //!     +0x14 -> the field, which has no class of its own, in a block of 0x1a0 of heap 0x21,
 //!              whose own blocks a walk passes over (`heaps.UNREAD`); the GameManager's +0x2c
-//!              too (spike A):
+//!              too (spike 325):
 //!         +0x78 -> the area loaded, which has none either: +0x00 u16 its number in the ROM's
 //!                  event data, 21 for the player's house (+0x04 in the Ultra games, 29), the
 //!                  two bytes after it never written (the decompile)

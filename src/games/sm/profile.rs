@@ -620,7 +620,7 @@ impl SunProfile {
         });
         let party_beeped = ui.trainer_party == PARTY_BEEPS;
         // What the readers read, followed from the GameManager as the game reaches it, where a
-        // sweep found it seconds on: the X menu's util waited for the next whole sweep (spike A).
+        // sweep found it seconds on: the X menu's util waited for the next whole sweep (spike 325).
         let anchors = game_manager.map(|game_manager| {
             Rc::new(RefCell::new(SunAnchors::with(
                 memory.clone(),

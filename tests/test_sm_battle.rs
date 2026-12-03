@@ -228,7 +228,7 @@ fn test_each_side_is_said_from_its_panel_with_the_sign_of_the_pokemon_its_gauge_
 }
 
 /// A gauge's +0x24 is its position, 0 to 3, the enemy's side odd: a wild battle builds one at 3
-/// for the ally an SOS call brings, which was taken for the player's (spike A).
+/// for the ally an SOS call brings, which was taken for the player's (spike 325).
 #[test]
 fn test_a_gauge_at_an_odd_position_is_the_enemy_s() {
     let mut battle = Battle::new();

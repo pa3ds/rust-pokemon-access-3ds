@@ -1,5 +1,5 @@
 //! What Sun's GameManager leads to: the objects its readers read, reached as the game reaches them,
-//! from the moment the game builds them, where a sweep found them seconds on (spike A,
+//! from the moment the game builds them, where a sweep found them seconds on (spike 325,
 //! `docs/findings/sun-objects.md`).
 //!
 //! The GameManager's instance pointer is a variable of the executable's that the ROM's `static.crs`
@@ -158,7 +158,7 @@ pub const NAME_ENTRY: &str = "N3App8StrInput10MainSystemE";
 /// record at the manager's +0x10, its cell at the record's +0x10, the `MainSystem` at the frame's
 /// +0x1c; run as a process, as the PC Box's names are, the frame is at its +0x38 (the decompile).
 /// Live, the hero select's led to it all through the player's name (sun_opening, 128.8 s to 178.8 s)
-/// and the Pokédex's through Rowlet's nickname (sun_getting_starter, from 252.8 s), spike A.
+/// and the Pokédex's through Rowlet's nickname (sun_getting_starter, from 252.8 s), spike 325.
 pub const SCREENS: [(&[i64], &str); 7] = [
     (&[0x5C], r#box::FRAME),
     (&[0x54], r#box::STATUS),
@@ -328,7 +328,7 @@ impl SunAnchors {
     }
 
     /// The field the GameManager holds, `Field::Fieldmap`, which has no class of its own; 0
-    /// while the field is not up (`FieldProc::vf3`, spike A).
+    /// while the field is not up (`FieldProc::vf3`, spike 325).
     pub fn fieldmap(&self) -> Result<i64> {
         let manager = self.manager()?;
         if manager != 0 {
@@ -360,7 +360,7 @@ impl SunAnchors {
     }
 
     /// Whether an event of the game's holds the player: the top of the GameManager's event
-    /// stack, empty while they walk free. Through us_meeting_hau (spike A) it held nothing from
+    /// stack, empty while they walk free. Through us_meeting_hau (spike 325) it held nothing from
     /// the wild battle's end to Hau, `Field::EventXMenu` while the X menu was open, the battle's
     /// events through it, and `Field::EventScriptCall` from the moment Hau ran up.
     pub fn held(&self) -> Result<bool> {

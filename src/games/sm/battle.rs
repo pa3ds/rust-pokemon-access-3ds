@@ -23,7 +23,7 @@
 //! gauge  +0x0c -> the battle record of the Pokémon shown, whose +0x00 is its PokemonParam, as
 //!                 ORAS's (spike 66); +0x0c u16 species, +0x0e u16 maximum HP, +0x10 current HP
 //!        +0x20 -> its panel    +0x24 u32 its position, 0 to 3: the player's side even, the
-//!                 enemy's odd (spike A)
+//!                 enemy's odd (spike 325)
 //!        +0x28 u32 the HP the box shows    +0x2c u32 the HP it is counting towards
 //! ```
 //!
@@ -222,7 +222,7 @@ impl SunBattleReader {
                 continue;
             }
             // A wild battle builds a gauge at 3 too, for the ally an SOS call brings to the
-            // enemy's side: taken for anything but 1 the enemy's, it was the player's (spike A).
+            // enemy's side: taken for anything but 1 the enemy's, it was the player's (spike 325).
             let player = u32(&head, GAUGE_POSITION)? % 2 == 0;
             let Some((name, level, hp, r#box)) = &readings[&panel] else {
                 continue;

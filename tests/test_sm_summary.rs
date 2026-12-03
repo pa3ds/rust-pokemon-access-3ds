@@ -62,7 +62,7 @@ fn record(species: i64) -> Vec<u8> {
     out
 }
 
-/// Sun's frame keeps it at +0x70 and Ultra Sun's at +0x74, an object before it (spike A):
+/// Sun's frame keeps it at +0x70 and Ultra Sun's at +0x74, an object before it (spike 325):
 /// read at Ultra Sun's +0x88 and +0x90, a file the frame loads in Sun, Sun's read none.
 #[test]
 fn test_the_summary_reads_the_pokemon_its_frame_keeps_in_each_version() {
