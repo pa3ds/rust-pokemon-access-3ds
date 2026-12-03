@@ -89,6 +89,7 @@ fn names_as_it_turns(layout: &VersionLayout) {
         Rc::new(|| Some(PROCESS)),
         layout.bag_frame,
         layout.bag_medicine,
+        Rc::new(|| 0),
     );
     chose(17, medicine);
     assert_eq!(source.poll(&cursors(&[])).unwrap(), (IndexMap::new(), None));

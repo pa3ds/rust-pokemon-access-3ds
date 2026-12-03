@@ -169,6 +169,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   at once, each value after its label, ending with its name and level. While you carry a
   Pokémon, a slot says what it held when the cursor last passed it with nothing carried, and only
   its place if it has not been passed since the box was turned to.
+- **The Bag can say a pocket's other items as you turn to it**, in a battle too: "Status
+  Restore, Paralyze Heal, Antidote", where only Paralyze Heal is under the cursor.
 - **The Pokédex's list** says each entry where the cursor lands, "001 Rowlet", "012 ?????":
   entries passed while you hold a direction are not said. An entry's page is read whole as it
   opens.
@@ -184,8 +186,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **Checked only in the opening**: the language choice, your house and Route 1 up to your
   first Pokémon, a wild battle and Hau's, and Route 1's Pokémon Center: dialogue, choices, the
   map and pathfinding, the menu, the Options screen, the Bag, the party, the summary, battles,
-  the nurse and the Poké Mart's counter and buy list. The other menus are read as in Sun and
-  Moon but not yet checked.
+  a battle's Bag and catching a Pokémon, the nurse and the Poké Mart's counter and buy list.
+  The other menus are read as in Sun and Moon but not yet checked; a battle's party list, to
+  switch Pokémon, not at all.
 - **What only the touch screen answers cannot be answered**: Rotom's questions on the field,
   which battle style, day or night, how you feel, and the Poké Finder, the Rotom Dex's camera,
   whose tutorial the story makes you finish. Their choices are said as screen text, but touch

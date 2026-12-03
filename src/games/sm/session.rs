@@ -86,6 +86,7 @@ pub fn start(
                         summary::MOVE_NAMES,
                         summary::MOVE_DESCRIPTIONS,
                         bag::POCKET_NAMES,
+                        bag::BATTLE_POCKET_NAMES,
                     ],
                 )
             },

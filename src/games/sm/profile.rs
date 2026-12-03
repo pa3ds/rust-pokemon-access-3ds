@@ -49,7 +49,7 @@ use crate::games::common::screen::{self, Pictures, ScreenText, ScreenTextReader}
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer};
 use crate::games::common::screen_order;
 use crate::games::common::session::Profile;
-use crate::games::sm::anchors::{NAME_ENTRY, SunAnchors};
+use crate::games::sm::anchors::{CONFIRM_BOXES, CONFIRM_TEXTS, NAME_ENTRY, SunAnchors};
 use crate::games::sm::apps::{self, RunningApp};
 use crate::games::sm::bag::{self, BagSource};
 use crate::games::sm::battle::{self, SunBattleReader, SunOpponentsParty};
@@ -399,6 +399,10 @@ pub struct SunProfile {
     /// The battle's action menu's button last said as its cursor's item, or 0 while the menu
     /// takes no input (`_action`).
     action_said: Cell<i64>,
+    /// The item confirmation's words as the last poll read them, and as last said, or none
+    /// while it is not up (`_confirming`).
+    confirm_seen: RefCell<Vec<String>>,
+    confirm_said: RefCell<Vec<String>>,
     /// The Pokédex is running with nothing on screen read: a page whose layout no sweep has
     /// found yet.
     pub(crate) blank: Cell<bool>,
@@ -758,11 +762,18 @@ impl SunProfile {
             IndexMap::new(),
             match &text {
                 None => HashSet::new(),
-                Some(text) => bag::POCKET_LINES
-                    .iter()
-                    .filter_map(|&(_, line)| text.line(bag::POCKET_NAMES, line))
-                    .filter(|pocket| !pocket.is_empty())
-                    .collect(),
+                Some(text) => [
+                    (bag::POCKET_NAMES, &bag::POCKET_LINES[..]),
+                    (bag::BATTLE_POCKET_NAMES, &bag::BATTLE_POCKET_LINES[..]),
+                ]
+                .into_iter()
+                .flat_map(|(file, lines)| {
+                    lines
+                        .iter()
+                        .filter_map(move |&(_, line)| text.line(file, line))
+                })
+                .filter(|pocket| !pocket.is_empty())
+                .collect(),
             },
         );
         // Words apart (`words_apart`), and the move panel's category one of the panel's words:
@@ -854,20 +865,6 @@ impl SunProfile {
         // and who is there (`box`).
         let r#box = BoxReader::new(panes.clone(), names.clone());
         let running = Rc::new(RefCell::new(RunningApp::new(memory.clone(), names.clone())));
-        // The Bag's frame names the item under its cursor and its pocket (`bag`), as gen 6's Bag
-        // does, its details said once the screen names the item.
-        let bag = BagSource::new(
-            panes.clone(),
-            names.clone(),
-            text.clone(),
-            shop::ITEM_NAMES,
-            {
-                let running = running.clone();
-                Rc::new(move || running.borrow().process())
-            },
-            layout.unwrap_or(SUN_LAYOUT).bag_frame,
-            layout.unwrap_or(SUN_LAYOUT).bag_medicine,
-        );
         // The HP box is the battle reader's to say, from the gauges behind its panels (spike 124).
         let battle = SunBattleReader::new(panes.clone(), names.clone(), layouts.clone());
         // How many Pokémon a trainer has, from the balls of its tray, said or beeped as the
@@ -890,6 +887,29 @@ impl SunProfile {
                 layout.unwrap_or(SUN_LAYOUT),
             )))
         });
+        // The Bag's frame names the item under its cursor and its pocket (`bag`), as gen 6's Bag
+        // does, its details said once the screen names the item. Built after the anchors, which
+        // Python's lambda reaches through `self`.
+        let bag = BagSource::new(
+            panes.clone(),
+            names.clone(),
+            text.clone(),
+            shop::ITEM_NAMES,
+            {
+                let running = running.clone();
+                Rc::new(move || running.borrow().process())
+            },
+            layout.unwrap_or(SUN_LAYOUT).bag_frame,
+            layout.unwrap_or(SUN_LAYOUT).bag_medicine,
+            {
+                let anchors = anchors.clone();
+                Rc::new(move || {
+                    anchors
+                        .as_ref()
+                        .map_or(0, |anchors| anchors.borrow().bag_view.get())
+                })
+            },
+        );
         // The field: the player's zone and cell and what is around them (spike 113), walked by
         // ORAS's navigator, and P's way found through the walls out of the ROM (spike 114).
         // Without them, P says where the thing is and that no way is known.
@@ -994,6 +1014,15 @@ impl SunProfile {
                     _ => Ok(Words::new()),
                 })
             },
+            {
+                let (anchors, app) = (anchors.clone(), app.clone());
+                Box::new(move || match &anchors {
+                    Some(anchors) if app.borrow().as_deref() == Some(BATTLE) => {
+                        anchors.borrow().confirmed()
+                    }
+                    _ => Ok(Words::new()),
+                })
+            },
         ]);
         SunProfile {
             memory,
@@ -1033,6 +1062,8 @@ impl SunProfile {
             shop_rows: RefCell::new(HashSet::new()),
             shop_names: RefCell::new(Vec::new()),
             action_said: Cell::new(0),
+            confirm_seen: RefCell::new(Vec::new()),
+            confirm_said: RefCell::new(Vec::new()),
             blank: Cell::new(false),
             blank_asks: Cell::new(0),
             battle: RefCell::new(battle),
@@ -1262,6 +1293,7 @@ impl SunProfile {
         let mut cursors = cursors_off(cursors, |piece| self.battle.borrow().owns(piece));
         if self.app.borrow().as_deref() == Some(BATTLE) {
             cursors = self.action(cursors)?;
+            cursors = self._confirming(cursors, &screen.on_screen)?;
         }
         // A chase ends with an item to say, whatever a screen's own rules then hold of it.
         self.cursor_said.set(!cursors.items.is_empty());
@@ -1461,6 +1493,27 @@ impl SunProfile {
                 texts
             };
             let (chosen, title) = self.bag.borrow_mut().poll(&cursors)?;
+            // An empty pocket's word is drawn in its list's layout, no cursor over it, and was
+            // never said: "Battle Items" alone (us_battle_bag). Its list is no menu while empty
+            // and no cursor is over it: as Kukui's Bag opened its pocket read empty a poll, the
+            // cursor already on Potion, and the plate's "Lv.7" was said
+            // (sun_kukui_catching_tutorial).
+            let over: HashSet<i64> = cursors
+                .under
+                .iter()
+                .flat_map(|under| under.iter().map(|piece| piece.root))
+                .collect();
+            let empty: Vec<i64> = self
+                .bag
+                .borrow()
+                .empty
+                .iter()
+                .copied()
+                .filter(|root| !over.contains(root))
+                .collect();
+            for root in empty {
+                cursors.lists.insert(root, HashSet::new());
+            }
             let items = std::mem::take(&mut cursors.items);
             cursors.items = bag_items(&mut self.bag_words.borrow_mut(), items, &chosen);
             let pocket = self.bag.borrow().pocket.clone();
@@ -1517,9 +1570,19 @@ impl SunProfile {
     /// over the menu's layout. Ultra Sun's cursor is hidden, and a pane shown alone over the
     /// Pokémon's own button was taken for one: "Dart Lv.5 23/23" (us_meeting_hau).
     fn action(&self, cursors: CursorPoll) -> Result<CursorPoll> {
+        // The menu keeps its state, taking input, with BAG chosen all the while the Bag is up,
+        // and its button drawn a moment as the item's confirmation opened said "bag" again
+        // (us_battle_bag).
         let chosen = match &self.anchors {
             None => None,
-            Some(anchors) => anchors.borrow().chosen_action()?,
+            Some(anchors) => {
+                let anchors = anchors.borrow();
+                if anchors.bag_view.get() != 0 || anchors.confirm_view.get() != 0 {
+                    None
+                } else {
+                    anchors.chosen_action()?
+                }
+            }
         };
         let placement = match chosen {
             None => None,
@@ -1554,6 +1617,62 @@ impl SunProfile {
             opened,
         );
         cursors.items.push(item);
+        Ok(cursors)
+    }
+
+    /// The cursors with the battle's item confirmation's item as an item of its own: its
+    /// name, count and description, "Great Ball 1 A good, high-performance Poké Ball…", as it
+    /// opens and as left and right turn to the pocket's other items, its pocket's name left to
+    /// the Bag's title. Left to Use, a menu's cursor that never moves, they were never said, and
+    /// twenty seconds of turning between Poké Ball and Great Ball went silent; read as the
+    /// screen's changes, they came apart, "1", the description, "12", and "Poké Balls", the
+    /// name of 12 Poké Balls, was taken for the pocket's (us_battle_bag). The game writes them
+    /// in one frame, and a poll read them half written once in a hundred, the new count beside
+    /// the old name: said once they read the same two polls running.
+    fn _confirming(&self, cursors: CursorPoll, on_screen: &[ScreenText]) -> Result<CursorPoll> {
+        let view = match &self.anchors {
+            None => 0,
+            Some(anchors) => anchors.borrow().confirm_view.get(),
+        };
+        let data = if view != 0 {
+            self.memory
+                .read(view + CONFIRM_TEXTS, 4 * CONFIRM_BOXES)?
+        } else {
+            Vec::new()
+        };
+        let boxes: Vec<i64> = (0..data.len() as i64 / 4)
+            .map(|index| u32(&data, 4 * index))
+            .collect::<Result<_>>()?;
+        let placement = if !boxes.is_empty() && boxes[0] != 0 {
+            self.layouts.placement(boxes[0])?
+        } else {
+            None
+        };
+        let Some(placement) = placement else {
+            self.confirm_seen.borrow_mut().clear();
+            self.confirm_said.borrow_mut().clear();
+            return Ok(cursors);
+        };
+        let shown: HashMap<i64, &ScreenText> =
+            on_screen.iter().map(|piece| (piece.r#box, piece)).collect();
+        // The name, then the count, then the description.
+        let pieces: Vec<ScreenText> = [boxes[1], boxes[2], boxes[3]]
+            .iter()
+            .filter_map(|r#box| shown.get(r#box).map(|&piece| piece.clone()))
+            .collect();
+        let words: Vec<String> = pieces.iter().map(|piece| piece.text.clone()).collect();
+        let mut cursors = cursors;
+        cursors
+            .lists
+            .insert(placement.root, boxes.iter().copied().collect());
+        let held = words == *self.confirm_seen.borrow();
+        *self.confirm_seen.borrow_mut() = words.clone();
+        if pieces.is_empty() || !held || words == *self.confirm_said.borrow() {
+            return Ok(cursors);
+        }
+        let opened = self.confirm_said.borrow().is_empty();
+        *self.confirm_said.borrow_mut() = words;
+        cursors.items.push(CursorItem::new(view, pieces, opened));
         Ok(cursors)
     }
 

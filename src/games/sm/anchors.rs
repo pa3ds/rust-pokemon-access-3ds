@@ -45,7 +45,7 @@ use crate::games::common::lyt;
 use crate::games::sm::heaps::readable;
 use crate::games::sm::moved::{Word, Words};
 use crate::games::sm::{
-    SUN_LAYOUT, VersionLayout, apps, battle, r#box, camera, field, langselect, lists, msgwin, shop,
+    SUN_LAYOUT, VersionLayout, apps, bag, battle, r#box, camera, field, langselect, lists, msgwin, shop,
     summary, talk,
 };
 use crate::py::Result;
@@ -112,6 +112,25 @@ pub fn cursors() -> IndexMap<String, i64> {
     .map(|(name, at)| (mangled(name), at))
     .collect()
 }
+
+/// A battle's item confirmation: the item chosen from the Bag, its count and description, which
+/// left and right turn to the pocket's other items, and Use. `ITEM_CONFIRM`: a function, since its
+/// name is made.
+pub fn item_confirm() -> String {
+    mangled("btl::app::BattleUIItemConfirmLowerDraw")
+}
+
+/// Where the confirmation keeps its TextBoxes, the pocket's name, the item's, its count and its
+/// description, which it writes in one frame (Ultra Sun's `Battle` module +0xa2bb4; us_battle_bag,
+/// spike 325).
+pub const CONFIRM_TEXTS: i64 = 0xB4;
+pub const CONFIRM_BOXES: i64 = 4;
+/// The confirmation's `btl::BattleUIItemConfirmFrame`, a pointer 0x18 into it, and the frame's
+/// item, its place in the pocket, 0 to 1 and back as left and right turned between Poké Ball and
+/// Great Ball (us_battle_bag, spike 325).
+pub const CONFIRM_FRAME: i64 = 0x90;
+pub const FRAME_LISTENER: i64 = 0x18;
+pub const CONFIRM_PLACE: i64 = 0x3C;
 
 /// A battle's action menu, which keeps its own choice (`SunAnchors.chosen_action`). `ACT_SELECT`:
 /// a function, since its name is made.
@@ -187,6 +206,11 @@ pub struct SunAnchors {
     last: IndexMap<&'static str, Vec<Led>>,
     /// The battle's action menu, as the views were last followed, or 0.
     act_view: Cell<i64>,
+    /// The Bag's view, as the views were last followed, or 0: a battle's Bag is reached by it
+    /// (`bag`).
+    pub bag_view: Cell<i64>,
+    /// A battle's item confirmation, as the views were last followed, or 0.
+    pub confirm_view: Cell<i64>,
     /// The class of the app running, as the last follow was told.
     running: Option<String>,
 }
@@ -215,6 +239,8 @@ impl SunAnchors {
             cursors,
             last: IndexMap::new(),
             act_view: Cell::new(0),
+            bag_view: Cell::new(0),
+            confirm_view: Cell::new(0),
             running: None,
         }
     }
@@ -275,7 +301,9 @@ impl SunAnchors {
     fn views(&self, manager: i64) -> Result<Vec<Led>> {
         let mut out: Vec<Led> = Vec::new();
         self.act_view.set(0);
-        let act_select = act_select();
+        self.bag_view.set(0);
+        self.confirm_view.set(0);
+        let (act_select, item_confirm) = (act_select(), item_confirm());
         for view in self.words(self.word(manager + VIEWS)?, VIEW_SLOTS)? {
             let name = self.class(view)?;
             if let Some(name) = &name
@@ -285,6 +313,12 @@ impl SunAnchors {
             }
             if name.as_deref() == Some(act_select.as_str()) {
                 self.act_view.set(view);
+            }
+            if name.as_deref() == Some(bag::VIEW) {
+                self.bag_view.set(view);
+            }
+            if name.as_deref() == Some(item_confirm.as_str()) {
+                self.confirm_view.set(view);
             }
             if let Some(&at) = self.cursors.get(name.as_deref().unwrap_or("")) {
                 let cursor = self.word(view + at)?;
@@ -380,6 +414,25 @@ impl SunAnchors {
         Ok(Words::from([(
             view,
             Word::Bytes(self.memory.read(view + ACT_CHOSEN, size)?),
+        )]))
+    }
+
+    /// Every tick: the item confirmation's item, its place in the pocket, of the confirmation
+    /// the chains last found (`moved.Moved`).
+    pub fn confirmed(&self) -> Result<Words> {
+        let view = self.confirm_view.get();
+        let frame = if view != 0 {
+            self.word(view + CONFIRM_FRAME)?
+        } else {
+            0
+        };
+        let place = frame - FRAME_LISTENER + CONFIRM_PLACE;
+        if frame == 0 || !readable(place, 4) {
+            return Ok(Words::new());
+        }
+        Ok(Words::from([(
+            view,
+            Word::Bytes(self.memory.read(place, 4)?),
         )]))
     }
 

@@ -25,10 +25,31 @@
 //! Free Space (and the Ultra games' Rotom Powers), in another order than the frame numbers them; a
 //! pocket not seen is not named (`POCKET_LINES`).
 //!
+//! **A battle's Bag** is the same frame, which the battle builds in its own Bag mode, no `BagProc`
+//! running: the battle loads the Bag's module and its draw is among the UI views (us_battle_bag,
+//! spike 325's view list, a quarter second a sample, 2026-12-01):
+//!
+//! ```text
+//!     app::bag::BagDraw   +0xb8 (from the view list's pointer, 4 bytes into the draw)
+//!                               -> 0x18 into its app::bag::BagFrame
+//!     app::bag::BagFrame  +0x28 -> its setup, whose first byte is 2 in a battle (the decompile's
+//!                               pocket tables, Bag module +0xd058)
+//!                         +0x6c u32 the battle's pocket: Ultra Sun's 1 HP/PP Restore, 2 Status
+//!                               Restore, 3 Poké Balls, 4 Battle Items, each as the pocket turned;
+//!                               Sun's one less, its battle pockets one fewer
+//!                               (`item::GetBattlePocketID`; Kukui's tutorial), as its field ones
+//!                         +0x64 0 all through: the item is the row's words alone
+//!                         +0xd4 u32 a pocket, its count of items: 1, 2, 2 and 0, as shown
+//! ```
+//!
+//! Its pockets are pictures, named in the battle's own text, system text file 12, lines 53 to 56
+//! (`BATTLE_POCKET_LINES`), the same in both games.
+//!
 //! Bound by:
 //! - ADR-0043: a screen's cursor is read from its own objects, its details said once the screen
 //!   names its item.
 
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use indexmap::IndexMap;
@@ -53,10 +74,25 @@ pub const TM_CATEGORY: &str = "Parts_WazaBunrui";
 /// The frame's pocket, counted from Medicine's, -> its name's line in `POCKET_NAMES`, each seen
 /// in us_bag and sun_bag.
 pub const POCKET_LINES: [(i64, i64); 6] = [(0, 0), (1, 1), (2, 3), (3, 4), (4, 5), (5, 6)];
+pub const VIEW: &str = "N3app3bag7BagDrawE";
+/// Where the Bag's view keeps its frame, a pointer `FRAME_LISTENER` bytes into it.
+pub const VIEW_FRAME: i64 = 0xB8;
+pub const FRAME_LISTENER: i64 = 0x18;
+/// Each pocket's count of items, a word a pocket by the frame's number (the decompile's pocket
+/// tables; 1, 2, 2 and 0 over us_battle_bag's pockets, as shown).
+pub const COUNTS: i64 = 0xD4;
+pub const SETUP: i64 = 0x28;
+/// The first byte of the frame's setup in a battle's Bag.
+pub const BATTLE_MODE: u8 = 2;
+/// System text file 12, the battle's own words.
+pub const BATTLE_POCKET_NAMES: i64 = 12;
+/// A battle's pocket, counted from HP/PP Restore's, -> its name's line in `BATTLE_POCKET_NAMES`,
+/// each seen in us_battle_bag.
+pub const BATTLE_POCKET_LINES: [(i64, i64); 4] = [(0, 53), (1, 54), (2, 55), (3, 56)];
 
-/// `POCKET_LINES.get(pocket)`.
-fn pocket_line(pocket: i64) -> Option<i64> {
-    POCKET_LINES
+/// `lines.get(pocket)`.
+fn pocket_line(lines: &[(i64, i64)], pocket: i64) -> Option<i64> {
+    lines
         .iter()
         .find(|&&(frame, _)| frame == pocket)
         .map(|&(_, line)| line)
@@ -70,6 +106,7 @@ pub struct BagSource {
     text: Option<Rc<SunText>>,
     items: i64,
     process: Rc<dyn Fn() -> Option<i64>>,
+    view: Rc<dyn Fn() -> i64>,
     frame: Option<(i64, i64, i64)>,
     medicine: i64,
     /// The list's cursor: the one whose words named the item the frame had chosen. Sun's
@@ -85,12 +122,19 @@ pub struct BagSource {
     pub pocket: Option<String>,
     /// The frame, as the last poll found it.
     at: Option<i64>,
+    /// Whether the last poll found the frame by the Bag's view, no Bag process running.
+    viewed: bool,
+    /// The layouts of a battle's Bag's list while its pocket is empty, which then shows its
+    /// empty word with no cursor over it. A set only tested and subtracted from.
+    pub empty: HashSet<i64>,
 }
 
 impl BagSource {
-    /// `process` is the running process; `frame` the version's (process -> frame, item,
-    /// pocket) offsets, None where they are not measured, and `medicine` its number for the
-    /// first pocket; `items` the item names' file.
+    /// `process` is the running process and `view` the Bag's view the chains last found, or
+    /// 0; `frame` the version's (process -> frame, item, pocket) offsets, None where they are
+    /// not measured, and `medicine` its number for the first pocket; `items` the item names'
+    /// file. Python's `view` defaults to `lambda: 0`.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         memory: Rc<dyn Memory>,
         names: Rc<ClassNames>,
@@ -99,6 +143,7 @@ impl BagSource {
         process: Rc<dyn Fn() -> Option<i64>>,
         frame: Option<(i64, i64, i64)>,
         medicine: i64,
+        view: Rc<dyn Fn() -> i64>,
     ) -> Self {
         BagSource {
             memory,
@@ -106,6 +151,7 @@ impl BagSource {
             text,
             items,
             process,
+            view,
             frame,
             medicine,
             cursor: None,
@@ -113,6 +159,8 @@ impl BagSource {
             pocket_number: None,
             pocket: None,
             at: None,
+            viewed: false,
+            empty: HashSet::new(),
         }
     }
 
@@ -129,8 +177,9 @@ impl BagSource {
     }
 
     /// The list's cursor -> the name of the item the Bag has chosen, and the pocket's name
-    /// where it has changed, from the poll the list's cursor is first known; nothing while the
-    /// Bag is not up or a pocket is empty.
+    /// where it has changed, from the poll the list's cursor is first known, or in a battle's
+    /// Bag, which names no item, from the poll it is found; nothing while the Bag is not up or
+    /// a pocket is empty.
     pub fn poll(
         &mut self,
         cursors: &CursorPoll,
@@ -138,6 +187,7 @@ impl BagSource {
         if !cursors.items.is_empty() {
             self.seen = cursors.items.clone();
         }
+        self.empty = HashSet::new();
         let frame = self.frame_at()?;
         self.at = frame;
         let (Some(frame), Some(text), Some((_at, item_at, pocket_at))) =
@@ -165,43 +215,83 @@ impl BagSource {
                 self.cursor = Some(item.cursor);
             }
         }
-        let Some(cursor) = self.cursor else {
+        let battle = self.battle(frame)?;
+        if self.cursor.is_none() && !battle {
             return Ok((IndexMap::new(), None));
-        };
+        }
+        let counted = frame + COUNTS + 4 * pocket;
+        if battle && readable(counted, 4) && u32(&self.memory.read(counted, 4)?, 0)? == 0 {
+            // ponytail: the list's layout is its cursor's last; a Bag opened on an empty pocket
+            // has had none, and says only the pocket's name.
+            self.empty = self
+                .seen
+                .iter()
+                .flat_map(|item| item.pieces.iter().map(|piece| piece.root))
+                .collect();
+        }
         let mut title = None;
         if Some(pocket) != self.pocket_number {
             self.pocket_number = Some(pocket);
-            let line = pocket_line(pocket - self.medicine);
-            self.pocket = line.and_then(|line| text.line(POCKET_NAMES, line));
+            let (file, lines): (i64, &[(i64, i64)]) = if battle {
+                (BATTLE_POCKET_NAMES, &BATTLE_POCKET_LINES)
+            } else {
+                (POCKET_NAMES, &POCKET_LINES)
+            };
+            let line = pocket_line(lines, pocket - self.medicine);
+            self.pocket = line.and_then(|line| text.line(file, line));
             title = self.pocket.clone();
         }
-        let chosen = match name {
-            None => IndexMap::new(),
-            Some(name) => IndexMap::from([(cursor, name)]),
+        let chosen = match (name, self.cursor) {
+            (Some(name), Some(cursor)) => IndexMap::from([(cursor, name)]),
+            _ => IndexMap::new(),
         };
         Ok((chosen, title))
     }
 
-    fn frame_at(&self) -> Result<Option<i64>> {
-        let process = (self.process)();
-        let (Some(frame), Some(process)) = (self.frame, process) else {
+    /// The Bag's frame: its process's, or where no Bag process runs, as in a battle, its
+    /// view's (`viewed`).
+    fn frame_at(&mut self) -> Result<Option<i64>> {
+        self.viewed = false;
+        let Some(layout) = self.frame else {
             return Ok(None);
         };
-        if self.names.of_object(process)?.as_deref() != Some(PROCESS) {
-            return Ok(None);
-        }
-        let at = process + frame.0;
-        let frame = if readable(at, 4) {
-            u32(&self.memory.read(at, 4)?, 0)?
-        } else {
-            0
+        let process = (self.process)();
+        let frame = match process {
+            Some(process) if self.names.of_object(process)?.as_deref() == Some(PROCESS) => {
+                let at = process + layout.0;
+                if readable(at, 4) {
+                    u32(&self.memory.read(at, 4)?, 0)?
+                } else {
+                    0
+                }
+            }
+            _ => {
+                let view = (self.view)();
+                if view != 0 && self.names.of_object(view)?.as_deref() == Some(VIEW) {
+                    let frame = u32(&self.memory.read(view + VIEW_FRAME, 4)?, 0)? - FRAME_LISTENER;
+                    self.viewed = true;
+                    frame
+                } else {
+                    return Ok(None);
+                }
+            }
         };
         Ok(
-            if frame != 0 && self.names.of_object(frame)?.as_deref() == Some(FRAME) {
+            if frame > 0 && self.names.of_object(frame)?.as_deref() == Some(FRAME) {
                 Some(frame)
             } else {
                 None
             },
         )
+    }
+
+    /// Whether the frame, found by its view, is a battle's Bag, by its setup's mode. A frame
+    /// its process holds is the field's, and is not asked.
+    fn battle(&self, frame: i64) -> Result<bool> {
+        if !self.viewed {
+            return Ok(false);
+        }
+        let setup = u32(&self.memory.read(frame + SETUP, 4)?, 0)?;
+        Ok(readable(setup, 1) && self.memory.read(setup, 1)? == [BATTLE_MODE])
     }
 }
