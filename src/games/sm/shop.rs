@@ -55,23 +55,26 @@ pub const PRICE_PANE: &[u8] = b"Text_ItemPrice";
 
 /// Each row's item -> its price, said with it as ORAS says a Mart's row, "Potion $200". Every
 /// row's words hang from one pane, so a price is its name's by the row they share on screen: by
-/// the pane, every item read the last row's $100 (spike 318, Route 1's Mart).
+/// the pane, every item read the last row's $100 (spike 318, Route 1's Mart). Each price goes to
+/// the name nearest it, so Quit, the one row with no price, was said with none, where taking
+/// each name's nearest price said "Quit $400", the row above's (us_pokemart).
 pub fn priced(names: &[ScreenText], prices: &[ScreenText]) -> IndexMap<String, String> {
-    let Some(first) = prices.first() else {
-        return IndexMap::new();
-    };
-    let mut out: IndexMap<String, String> = IndexMap::new();
-    for name in names {
-        // `min(..., key=...)`: the first of equals, a later one only where strictly nearer.
-        let mut best = first;
-        for price in &prices[1..] {
-            if (price.row - name.row).abs() < (best.row - name.row).abs() {
-                best = price;
+    let mut rows: IndexMap<String, String> = IndexMap::new();
+    for price in prices {
+        // `min(..., key=..., default=None)`: the first of equals, a later one only where
+        // strictly nearer.
+        let mut best: Option<&ScreenText> = None;
+        for name in names {
+            if best.is_none_or(|best| (name.row - price.row).abs() < (best.row - price.row).abs())
+            {
+                best = Some(name);
             }
         }
-        out.insert(name.text.clone(), best.text.clone());
+        if let Some(name) = best {
+            rows.insert(name.text.clone(), price.text.clone());
+        }
     }
-    out
+    rows
 }
 
 /// The item under a Poké Mart list's cursor, said as it changes.

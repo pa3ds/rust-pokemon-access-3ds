@@ -818,8 +818,10 @@ fn test_a_mart_s_item_is_priced_by_the_row_its_price_shares_on_screen() {
         at("Poké Ball", 90.0),
         at("Paralyze Heal", 30.0),
         at("Awakening", 10.0),
+        at("Quit", -10.0),
     ];
     let prices = [at("$200", 90.5), at("$300", 30.5), at("$100", 10.5)];
+    // Quit has no price of its own, and is not given the row above's (us_pokemart).
     assert_eq!(
         shop::priced(&names, &prices),
         IndexMap::from([
