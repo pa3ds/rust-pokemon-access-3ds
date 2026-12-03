@@ -46,6 +46,18 @@ pub const BOX_SEARCH_LISTS: [[i64; 4]; 2] = [[0x34, 0x8C, 0xA8, 0x10], [0x34, 0x
 pub const VIEW_LIST: i64 = 0x88;
 pub const LIST_ROW: i64 = 0x18;
 pub const LIST_SCROLL: i64 = 0x6C;
+/// A `PaneList`'s table of its rows' panes (+0x0c how many), the place of its top row in its
+/// layout, and a row's height (`GetPosPaneIndex`).
+pub const LIST_PANES: i64 = 0x08;
+pub const LIST_TOP: i64 = 0x20;
+pub const LIST_HEIGHT: i64 = 0x28;
+/// Bytes a row takes in the table, its pane's address first.
+pub const PANE_ENTRY: i64 = 0x20;
+pub const MOST_PANES: i64 = 32;
+/// A pane's own place up and down within its parent, which `GetPosPaneIndex` adds up.
+pub const PANE_Y: i64 = 0x20;
+/// Units a row's pane may stand off its place and be the row's.
+pub const ROW_SLACK: f64 = 0.5;
 /// List views kept, each checked by its class before it is read.
 pub const KEPT: usize = 4;
 
@@ -57,6 +69,9 @@ pub struct ListPlaces {
     memory: Rc<dyn Memory>,
     names: Rc<ClassNames>,
     views: Vec<i64>,
+    /// Each view's `PaneList`, as `places` last read it.
+    lists: IndexMap<i64, i64>,
+    panes: IndexMap<i64, Vec<i64>>,
 }
 
 impl ListPlaces {
@@ -65,6 +80,8 @@ impl ListPlaces {
             memory,
             names,
             views: Vec::new(),
+            lists: IndexMap::new(),
+            panes: IndexMap::new(),
         }
     }
 
@@ -79,18 +96,21 @@ impl ListPlaces {
     /// Another app has started: its lists are its own, and the last one's are gone.
     pub fn forget(&mut self) {
         self.views.clear();
+        self.lists.clear();
+        self.panes.clear();
     }
 
     /// Each list's place by its view, the newest view's first, of the views still lists
     /// with a list: Box Search's choices have none while the conditions are up.
-    pub fn places(&self) -> Result<IndexMap<i64, Place>> {
+    pub fn places(&mut self) -> Result<IndexMap<i64, Place>> {
         let mut out: IndexMap<i64, Place> = IndexMap::new();
-        for &view in &self.views {
+        for view in self.views.clone() {
             if self.names.of_object(view)?.as_deref() != Some(LIST_VIEW) {
                 continue;
             }
             let listed = u32(&self.memory.read(view + VIEW_LIST, 4)?, 0)?;
             if listed != 0 {
+                self.lists.insert(view, listed);
                 out.insert(
                     view,
                     (
@@ -101,6 +121,51 @@ impl ListPlaces {
             }
         }
         Ok(out)
+    }
+
+    /// The pane showing the list's `row` on screen, as the list finds it (`GetPosPaneIndex`):
+    /// of its panes, the one whose place in its layout, its own and its parents' but the root's
+    /// added up (`y_of`), is the list's top less a row's height a row. None where the list is
+    /// not read this poll, or no pane stands there, as while it slides.
+    pub fn row_pane(
+        &mut self,
+        view: i64,
+        row: i64,
+        y_of: impl Fn(i64) -> Result<Option<f64>>,
+    ) -> Result<Option<i64>> {
+        let listed = self.lists.get(&view).copied().unwrap_or(0);
+        if listed == 0 {
+            return Ok(None);
+        }
+        let head = self
+            .memory
+            .read(listed + LIST_PANES, LIST_HEIGHT + 4 - LIST_PANES)?;
+        let (table, count) = (u32(&head, 0)?, u32(&head, 4)?);
+        let top = f32(&head, LIST_TOP - LIST_PANES)?;
+        let height = f32(&head, LIST_HEIGHT - LIST_PANES)?;
+        if table == 0 || !(0 < count && count <= MOST_PANES) {
+            return Ok(None);
+        }
+        let entries = self.memory.read(table, count * PANE_ENTRY)?;
+        let panes: Vec<i64> = (0..count)
+            .map(|index| u32(&entries, index * PANE_ENTRY))
+            .collect::<Result<_>>()?;
+        self.panes.insert(view, panes.clone());
+        let at = top - height * row as f64;
+        for pane in panes {
+            let y = if pane != 0 { y_of(pane)? } else { None };
+            if let Some(y) = y
+                && (y - at).abs() < ROW_SLACK
+            {
+                return Ok(Some(pane));
+            }
+        }
+        Ok(None)
+    }
+
+    /// The panes of the list's rows, as `row_pane` last read them.
+    pub fn panes(&self, view: i64) -> Vec<i64> {
+        self.panes.get(&view).cloned().unwrap_or_default()
     }
 }
 

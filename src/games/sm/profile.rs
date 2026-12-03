@@ -21,7 +21,7 @@ use std::rc::Rc;
 use indexmap::IndexMap;
 
 use crate::app::most_common;
-use crate::core::binary::u32;
+use crate::core::binary::{f32, u32};
 use crate::core::config::{HIDDEN_OFF, Navigation, PARTY_BEEPS, PARTY_OFF, Ui};
 use crate::core::discovery::Found;
 use crate::core::heaps::ReadEach;
@@ -41,12 +41,13 @@ use crate::games::common::field::guide::FieldSource;
 use crate::games::common::field::keys::Bindings;
 use crate::games::common::field::navigate::{self, Navigator};
 use crate::games::common::field::things::{Field, Interactable, Naming, describe};
-use crate::games::common::layout::Layouts;
+use crate::games::common::layout::{Layouts, MAX_DEPTH};
 use crate::games::common::lyt as common_lyt;
 use crate::games::common::pictures::pane_words;
 use crate::games::common::scenes::{Scene, Scenes};
 use crate::games::common::screen::{self, Pictures, ScreenText, ScreenTextReader};
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer};
+use crate::games::common::screen_order;
 use crate::games::common::session::Profile;
 use crate::games::sm::anchors::{NAME_ENTRY, SunAnchors};
 use crate::games::sm::apps::{self, RunningApp};
@@ -257,6 +258,10 @@ pub struct SunProfile {
     places: RefCell<IndexMap<i64, lists::Place>>,
     /// Screen polls since a list's scroll last changed.
     since_scroll: Cell<i64>,
+    /// Each list's cursor, by the list's view, as its items were over its rows (`_rowed`).
+    row_cursors: RefCell<IndexMap<i64, i64>>,
+    /// The words of the row each list's cursor last said (`_rowed`).
+    row_said: RefCell<IndexMap<i64, Vec<String>>>,
     pub summary_pages: RefCell<summary::Pages>,
     pub screen: RefCell<ScreenTextReader>,
     pub cursors: RefCell<CursorReader>,
@@ -798,6 +803,8 @@ impl SunProfile {
             lists: RefCell::new(lists),
             places: RefCell::new(IndexMap::new()),
             since_scroll: Cell::new(SCROLL_POLLS),
+            row_cursors: RefCell::new(IndexMap::new()),
+            row_said: RefCell::new(IndexMap::new()),
             summary_pages: RefCell::new(summary_pages),
             screen: RefCell::new(screen),
             cursors: RefCell::new(cursors),
@@ -1048,7 +1055,7 @@ impl SunProfile {
         self.blank
             .set(self.app.borrow().as_deref() == Some(POKEDEX) && screen.on_screen.is_empty());
         let places = if matches!(self.app.borrow().as_deref(), Some(POKEDEX | BOX_SEARCH)) {
-            self.lists.borrow().places()?
+            self.lists.borrow_mut().places()?
         } else {
             IndexMap::new()
         };
@@ -1088,6 +1095,12 @@ impl SunProfile {
             });
         } else if !self.held.borrow().is_empty() {
             self.held.borrow_mut().clear();
+        }
+        if self.app.borrow().as_deref() == Some(BOX_SEARCH) {
+            cursors = self._rowed(cursors, &places, &screen.on_screen)?;
+        } else {
+            self.row_cursors.borrow_mut().clear();
+            self.row_said.borrow_mut().clear();
         }
         // A list scrolling under its cursor brings rows on screen that are no item of the
         // cursor's: Box Search's said "Steel" as its types scrolled, and "F" as its letters jumped
@@ -1276,6 +1289,98 @@ impl SunProfile {
         );
         cursors.items.push(item);
         Ok(cursors)
+    }
+
+    /// The cursors, each over a list said by the row the list itself shows under it
+    /// (`lists.ListPlaces.row_pane`), once: a row passing under a cursor that does not move is
+    /// said as the cursor's move, and a row the cursor seems over that is not the list's, put
+    /// right. Box Search's types scrolled under a cursor that stood over "Poison" and then over
+    /// "Psychic" while the list went from Ground to Fire, its top screen naming each (us_pc).
+    fn _rowed(
+        &self,
+        cursors: CursorPoll,
+        places: &IndexMap<i64, lists::Place>,
+        on_screen: &[ScreenText],
+    ) -> Result<CursorPoll> {
+        let mut items = cursors.items.clone();
+        for (&view, &(row, _scroll)) in places {
+            let pane = self
+                .lists
+                .borrow_mut()
+                .row_pane(view, row, |pane| self._pane_y(pane))?;
+            let table = self.lists.borrow().panes(view);
+            let mut over: Vec<&CursorItem> = Vec::new();
+            for item in &items {
+                for &each in &table {
+                    if self._hangs_from(item.pieces[0].r#box, each)? {
+                        over.push(item);
+                        break;
+                    }
+                }
+            }
+            for item in &over {
+                self.row_cursors.borrow_mut().insert(view, item.cursor);
+            }
+            let cursor = self.row_cursors.borrow().get(&view).copied();
+            let mut hanging: Vec<ScreenText> = Vec::new();
+            if let Some(pane) = pane {
+                for piece in on_screen {
+                    if self._hangs_from(piece.r#box, pane)? {
+                        hanging.push(piece.clone());
+                    }
+                }
+            }
+            let pieces = screen_order::by_rows(hanging);
+            let Some(cursor) = cursor else {
+                continue;
+            };
+            let words: Vec<String> = pieces.iter().map(|piece| piece.text.clone()).collect();
+            if over.iter().any(|item| item.opened) {
+                // Opening over it, the cursor says what it is over, with a condition's value
+                // beside its row, "Type 1— Normal", which its row's words lack.
+                self.row_said.borrow_mut().insert(view, words);
+                continue;
+            }
+            // Its moves are its rows': mid-slide, no row stands under it, and the cursor's own
+            // item is no row's.
+            items.retain(|item| item.cursor != cursor || item.opened);
+            if !pieces.is_empty() && self.row_said.borrow().get(&view) != Some(&words) {
+                items.push(CursorItem::new(cursor, pieces, false));
+                self.row_said.borrow_mut().insert(view, words);
+            }
+        }
+        Ok(CursorPoll { items, ..cursors })
+    }
+
+    /// Where a pane stands up and down in its layout, as a list finds its rows: its own place
+    /// and its parents' but the root's, added up (`lists.ListPlaces.row_pane`).
+    fn _pane_y(&self, pane: i64) -> Result<Option<f64>> {
+        let (mut total, mut at) = (0.0, pane);
+        for _ in 0..MAX_DEPTH {
+            let head = self.layouts.pane(at)?;
+            let parent = u32(&head, common_lyt::PARENT)?;
+            if parent == 0 {
+                return Ok(Some(total));
+            }
+            total += f32(&head, lists::PANE_Y)?;
+            at = parent;
+        }
+        Ok(None)
+    }
+
+    /// Does the TextBox hang from the pane, at any depth?
+    fn _hangs_from(&self, r#box: i64, pane: i64) -> Result<bool> {
+        let mut at = r#box;
+        for _ in 0..MAX_DEPTH {
+            if at == pane {
+                return Ok(true);
+            }
+            at = u32(&self.layouts.pane(at)?, common_lyt::PARENT)?;
+            if at == 0 {
+                return Ok(false);
+            }
+        }
+        Ok(false)
     }
 
     /// The TextBox naming the move of the summary's move row (`summary.MOVE_ROW`) a pane hangs
