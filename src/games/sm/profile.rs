@@ -127,24 +127,37 @@ pub type Held = IndexMap<i64, (CursorItem, i64)>;
 /// The Pokédex's cursor items once each has stood `SETTLE` polls with no newer one: as its list
 /// scrolls under a cursor that stays put, the rows are redrawn a frame or two late, and a press
 /// said "012" and then "????? 012", "?????021" and then "????? 020" (spike 317). An item over more
-/// than `WHOLE_LIST` pieces is the list read at once and is dropped.
-pub fn settled(held: &mut Held, items: Vec<CursorItem>) -> Result<Vec<CursorItem>> {
+/// than `WHOLE_LIST` pieces is the list read at once and is dropped. One whose number is the
+/// `entry` the list's own place has chosen is ready at once: the place had moved 0.6 s before its
+/// entry was said, each entry the right one (us_pokedex). Python's `entry` defaults to None.
+pub fn settled(
+    held: &mut Held,
+    items: Vec<CursorItem>,
+    entry: Option<i64>,
+) -> Result<Vec<CursorItem>> {
     for item in items {
         if item.pieces.len() <= WHOLE_LIST {
             held.insert(item.cursor, (counted(item)?, 0));
         }
     }
-    let ready: Vec<CursorItem> = held
-        .values()
-        .filter(|(_item, polls)| *polls >= SETTLE)
-        .map(|(item, _polls)| item.clone())
+    let number = entry.map(|entry| format!("{entry:03}"));
+    let ready: IndexMap<i64, CursorItem> = held
+        .iter()
+        .filter(|(_cursor, (item, polls))| {
+            *polls >= SETTLE
+                || item
+                    .pieces
+                    .iter()
+                    .any(|piece| Some(&piece.text) == number.as_ref())
+        })
+        .map(|(&cursor, (item, _polls))| (cursor, item.clone()))
         .collect();
     *held = std::mem::take(held)
         .into_iter()
-        .filter(|(_cursor, (_item, polls))| *polls < SETTLE)
+        .filter(|(cursor, _)| !ready.contains_key(cursor))
         .map(|(cursor, (item, polls))| (cursor, (item, polls + 1)))
         .collect();
-    Ok(ready)
+    Ok(ready.into_values().collect())
 }
 
 /// A Pokédex's item with its two counts said as caught and seen: "Alola Pokédex 3 9" has a
@@ -1028,6 +1041,16 @@ impl SunProfile {
             .set(self.app.borrow().as_deref() == Some(POKEDEX) && screen.on_screen.is_empty());
         if self.app.borrow().as_deref() == Some(POKEDEX) {
             let place = self.dex.borrow().place()?;
+            // The list holding still a poll names its entry, its number the rows scrolled and
+            // the cursor's row past the first (`dex`).
+            let entry = match place {
+                Some((row, scrolled))
+                    if place == self.dex_place.get() && scrolled.fract() == 0.0 =>
+                {
+                    Some(row + py::int(scrolled)? + 1)
+                }
+                _ => None,
+            };
             if place != self.dex_place.get() {
                 self.dex_place.set(place);
                 (self.log)(&format!("dex list: {}", dex::place_repr(place)));
@@ -1036,7 +1059,7 @@ impl SunProfile {
             // numbers among them, which the row cursor says, or over an entry's page, one number
             // on it, which it would keep from being said as a screen ("rootpane").
             let items = std::mem::take(&mut cursors.items);
-            cursors.items = settled(&mut self.held.borrow_mut(), items)?;
+            cursors.items = settled(&mut self.held.borrow_mut(), items, entry)?;
             cursors.under.retain(|under| {
                 under.len() <= WHOLE_LIST
                     || under.iter().filter(|p| py::isdigit(&p.text)).count() > 1

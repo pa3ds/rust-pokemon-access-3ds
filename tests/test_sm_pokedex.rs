@@ -38,7 +38,7 @@ fn settle(polls: Vec<Vec<CursorItem>>) -> Vec<String> {
     let mut held = Held::new();
     let mut said: Vec<String> = Vec::new();
     for items in polls {
-        said.extend(settled(&mut held, items).unwrap().iter().map(|found| {
+        said.extend(settled(&mut held, items, None).unwrap().iter().map(|found| {
             found
                 .pieces
                 .iter()
