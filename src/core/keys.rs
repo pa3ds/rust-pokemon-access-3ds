@@ -71,12 +71,16 @@ pub const VK_CONTROL: i64 = 0x11;
 pub const VK_MENU: i64 = 0x12;
 /// Insert and caps lock, which NVDA takes as its own modifier, and the two Windows keys: a key
 /// pressed while one is held is the screen reader's or Windows's. Insert and R is NVDA's OCR, and
-/// pa3ds took it for R and said the battle's side. Whether one is held is asked
-/// of Windows and of pa3ds's own hook (`track`): NVDA swallows its modifier in its own hook, so
-/// Windows never marks it held, but pa3ds's hook, installed after NVDA's, is called first and sees it
-/// go down and up. Asking Windows alone kept the Windows keys only, and insert and R still reached
-/// pa3ds as R.
+/// pa3ds took it for R and said the battle's side. Whether one is held is pa3ds's own hook's word
+/// (`track`): NVDA swallows its modifier in its own hook, so Windows never marks it held, but pa3ds's
+/// hook, installed after NVDA's, is called first and sees it go down and up. Asking Windows alone
+/// kept the Windows keys only, and insert and R still reached pa3ds as R.
 pub const ELSEWHERE: [i64; 4] = [0x2D, 0x14, 0x5B, 0x5C];
+/// The keys of `ELSEWHERE` Windows is asked about as well, the Windows keys: not insert or caps
+/// lock. Windows held insert down long after it came up, its release swallowed by a hook after its
+/// press got through, and every key of pa3ds's passed through as NVDA's through restart after
+/// restart of pa3ds.
+pub const ASKED: [i64; 2] = [0x5B, 0x5C];
 /// The bit `GetAsyncKeyState` sets while a key is held.
 pub const DOWN: i64 = 0x8000;
 
@@ -476,7 +480,7 @@ impl State {
                     && !held(VK_CONTROL)
                     && !held(VK_MENU)
                     && lock(&self.elsewhere).is_empty()
-                    && !ELSEWHERE.iter().any(|&key| held(key))
+                    && !ASKED.iter().any(|&key| held(key))
                     && front
                 {
                     self.shift_down.store(true, Ordering::SeqCst);
@@ -499,7 +503,7 @@ impl State {
                 let (ctrl, alt, shift) = (held(VK_CONTROL), held(VK_MENU), held(VK_SHIFT));
                 let name = modified(&key_name(event.vkCode as i64), ctrl, alt, shift);
                 let elsewhere =
-                    !lock(&self.elsewhere).is_empty() || ELSEWHERE.iter().any(|&key| held(key));
+                    !lock(&self.elsewhere).is_empty() || ASKED.iter().any(|&key| held(key));
                 let keys: Vec<String> = self
                     .keys
                     .iter()

@@ -15,7 +15,8 @@ use indexmap::IndexMap;
 use crate::core::azahar::{self, Asked, Wanted};
 use crate::core::keyfile::{self, Bindings};
 use crate::core::keys::{
-    Released, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, bound, modified, shifted, track,
+    ASKED, ELSEWHERE, Released, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, bound, modified, shifted,
+    track,
 };
 
 const LIST: &str = "list";
@@ -1340,6 +1341,17 @@ fn test_nvdas_modifier_is_held_from_the_hooks_own_events() {
     assert_eq!(held, HashSet::from([caps_lock]));
     track(&mut held, caps_lock, WM_KEYUP, false);
     assert!(held.is_empty());
+}
+
+/// Windows held insert down long after it came up, and every key of pa3ds's passed through
+/// as NVDA's: insert and caps lock are the hook's word alone.
+#[test]
+fn test_windows_is_asked_about_its_own_keys_and_not_the_screen_readers() {
+    let (insert, caps_lock) = (0x2D, 0x14);
+    let asked: HashSet<i64> = ASKED.into_iter().collect();
+    let elsewhere: HashSet<i64> = ELSEWHERE.into_iter().collect();
+    assert!(asked.is_subset(&elsewhere) && asked != elsewhere);
+    assert!(!ASKED.contains(&insert) && !ASKED.contains(&caps_lock));
 }
 
 /// Issue 23: insert's release went to an NVDA dialog, and every key of pa3ds's stayed dead after
