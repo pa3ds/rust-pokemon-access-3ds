@@ -21,24 +21,39 @@ use crate::games::sm::profile::{self, Held, SunProfile, settled};
 const CURSOR: i64 = 0x30024024;
 
 fn item(words: &[&str]) -> CursorItem {
+    item_on(words, 0)
+}
+
+/// Python's `item(*words, root=root)`.
+fn item_on(words: &[&str], root: i64) -> CursorItem {
     CursorItem::new(
         CURSOR,
         words
             .iter()
             .enumerate()
-            .map(|(n, word)| ScreenText::new(n as i64, *word, false))
+            .map(|(n, word)| {
+                let mut piece = ScreenText::new(n as i64, *word, false);
+                piece.root = root;
+                piece
+            })
             .collect(),
         false,
     )
 }
 
-/// Python makes a `SunProfile` with nothing but its `_held` and asks its `_settled`: here the
-/// function it calls, given a `_held` of its own.
 fn settle(polls: Vec<Vec<CursorItem>>) -> Vec<String> {
+    settle_steady(polls, false)
+}
+
+/// Python makes a `SunProfile` with nothing but its `_held` and `_pages` and asks its
+/// `_settled`: here the function it calls, given a `_held` and `_pages` of its own.
+fn settle_steady(polls: Vec<Vec<CursorItem>>, steady: bool) -> Vec<String> {
     let mut held = Held::new();
+    let mut pages: IndexMap<i64, i64> = IndexMap::new();
     let mut said: Vec<String> = Vec::new();
     for items in polls {
-        said.extend(settled(&mut held, items, None).unwrap().iter().map(|found| {
+        let found = settled(&mut held, &mut pages, items, None, steady).unwrap();
+        said.extend(found.iter().map(|found| {
             found
                 .pieces
                 .iter()
@@ -55,6 +70,26 @@ fn test_an_entry_redrawn_a_poll_later_is_said_once_as_it_settles() {
     let mut polls = vec![vec![item(&["012"])], vec![item(&["?????", "012"])]];
     polls.extend((0..profile::SETTLE).map(|_| Vec::new()));
     assert_eq!(settle(polls), ["????? 012"]);
+}
+
+/// The Habitat page's islands came three polls late; a page sliding in waits them still.
+#[test]
+fn test_a_move_on_the_page_last_said_on_waits_a_poll_and_another_page_waits_them_all() {
+    let (page, other) = (0x3188CEF0, 0x31956DCC);
+    let mut polls = vec![vec![item_on(&["Melemele Island"], page)]];
+    polls.extend((0..profile::SETTLE).map(|_| Vec::new()));
+    polls.extend([
+        vec![item_on(&["Akala Island"], page)],
+        vec![],
+        vec![item_on(&["There is no QR Code"], other)],
+        vec![],
+        vec![item_on(&["Poni Island"], page)],
+        vec![],
+    ]);
+    assert_eq!(
+        settle_steady(polls, true),
+        ["Melemele Island", "Akala Island", "Poni Island"]
+    );
 }
 
 #[test]

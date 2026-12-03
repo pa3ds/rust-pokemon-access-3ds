@@ -135,11 +135,19 @@ pub type Held = IndexMap<i64, (CursorItem, i64)>;
 /// than `WHOLE_LIST` pieces is the list read at once and is dropped. One whose number is the
 /// `entry` the list's own place names is ready at once, on the poll that sees the list move:
 /// waiting for the place to hold still a poll as well was heard as lag, and said nothing while a
-/// direction was held (us_pokedex). Python's `entry` defaults to None.
+/// direction was held (us_pokedex). On a screen `steady`, no list on it and the same layouts drawn
+/// as the poll before, an item on the page its cursor's last was said on is ready once it has
+/// stood a poll: the first menu and the Habitat page's islands waited three, said 0.5 s after the
+/// X menu's would have been (sun_pokedex). A page coming or going waits them still: the cursor
+/// passes over its words as it slides, "There is no QR Code ..." again as it closed, "Pikipek010"
+/// (us_pokedex). Python's `entry` defaults to None and `steady` to False; `pages` is its `_pages`,
+/// the layout, by its root, of each Pokédex cursor's item last said.
 pub fn settled(
     held: &mut Held,
+    pages: &mut IndexMap<i64, i64>,
     items: Vec<CursorItem>,
     entry: Option<i64>,
+    steady: bool,
 ) -> Result<Vec<CursorItem>> {
     for item in items {
         if item.pieces.len() <= WHOLE_LIST {
@@ -149,15 +157,24 @@ pub fn settled(
     let number = entry.map(|entry| format!("{entry:03}"));
     let ready: IndexMap<i64, CursorItem> = held
         .iter()
-        .filter(|(_cursor, (item, polls))| {
+        .filter(|(cursor, (item, polls))| {
             *polls >= SETTLE
                 || item
                     .pieces
                     .iter()
                     .any(|piece| Some(&piece.text) == number.as_ref())
+                || (steady
+                    && *polls >= 1
+                    && !item.pieces.is_empty()
+                    && pages.get(*cursor) == Some(&item.pieces[0].root))
         })
         .map(|(&cursor, (item, _polls))| (cursor, item.clone()))
         .collect();
+    for (&cursor, item) in &ready {
+        if let Some(first) = item.pieces.first() {
+            pages.insert(cursor, first.root);
+        }
+    }
     *held = std::mem::take(held)
         .into_iter()
         .filter(|(cursor, _)| !ready.contains_key(cursor))
@@ -280,6 +297,8 @@ pub struct SunProfile {
     name_entries: RefCell<Vec<i64>>,
     /// The Pokédex's cursors' latest items and the polls each has stood (`settled`).
     held: RefCell<Held>,
+    /// The layout, by its root, of each Pokédex cursor's item last said (`settled`).
+    pages: RefCell<IndexMap<i64, i64>>,
     /// A Mart's list is on screen with its shop object not found yet.
     shop_wanted: Cell<bool>,
     shop_asked: Cell<bool>,
@@ -819,6 +838,7 @@ impl SunProfile {
             app,
             name_entries: RefCell::new(Vec::new()),
             held: RefCell::new(IndexMap::new()),
+            pages: RefCell::new(IndexMap::new()),
             shop_wanted: Cell::new(false),
             shop_asked: Cell::new(false),
             stats_seen: RefCell::new(None),
@@ -965,8 +985,14 @@ impl SunProfile {
         // no news, and a layout drawn at the last read is given a read more: put away for one
         // poll at each key typed, Ultra Sun's nickname keyboard said its title again and again
         // and reopened its cursor (us_getting_starter).
-        if let Some(anchors) = &self.anchors {
-            let drawn = anchors.borrow().drawn()?;
+        let drawn = match &self.anchors {
+            None => None,
+            Some(anchors) => anchors.borrow().drawn()?,
+        };
+        let steady = drawn
+            .as_ref()
+            .is_some_and(|drawn| !drawn.is_empty() && *drawn == *self.drawn_before.borrow());
+        {
             if let Some(drawn) = drawn
                 && !drawn.is_empty()
             {
@@ -1085,13 +1111,20 @@ impl SunProfile {
             // numbers among them, which the row cursor says, or over an entry's page, one number
             // on it, which it would keep from being said as a screen ("rootpane").
             let items = std::mem::take(&mut cursors.items);
-            cursors.items = settled(&mut self.held.borrow_mut(), items, entry)?;
+            cursors.items = settled(
+                &mut self.held.borrow_mut(),
+                &mut self.pages.borrow_mut(),
+                items,
+                entry,
+                steady && places.is_empty(),
+            )?;
             cursors.under.retain(|under| {
                 under.len() <= WHOLE_LIST
                     || under.iter().filter(|p| py::isdigit(&p.text)).count() > 1
             });
-        } else if !self.held.borrow().is_empty() {
+        } else if !self.held.borrow().is_empty() || !self.pages.borrow().is_empty() {
             self.held.borrow_mut().clear();
+            self.pages.borrow_mut().clear();
         }
         if self.app.borrow().as_deref() == Some(BOX_SEARCH) {
             cursors = self._rowed(cursors, &places, &screen.on_screen)?;
