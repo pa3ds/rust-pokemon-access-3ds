@@ -592,7 +592,27 @@ impl SunProfile {
             // reader is held while it asks this.
             let screen_memory = panes.clone();
             Rc::new(move |pane| {
+                // The words of every TextBox in the pane's layout, each as the screen reads it.
+                let layout_words = |pane: i64| -> Result<Vec<String>> {
+                    let Some(r#where) = layouts.placement(pane)? else {
+                        return Ok(Vec::new());
+                    };
+                    let mut out: Vec<String> = Vec::new();
+                    for (r#box, kind) in layouts.tree(r#where.root) {
+                        if kind == common_lyt::TEXTBOX_CLASS {
+                            let words = screen::text_of(&layouts, screen_memory.as_ref(), r#box)?;
+                            out.push(py::split(&words).join(" "));
+                        }
+                    }
+                    Ok(out)
+                };
                 let name = layouts.name(pane)?;
+                let parent = u32(&layouts.pane(pane)?, common_lyt::PARENT)?;
+                let held = if parent != 0 {
+                    layouts.pane_name(parent)?
+                } else {
+                    String::new()
+                };
                 if rstrip_nul(&name) == summary::ICON {
                     // The Pokémon's two icons and each move row's share a name, each told by the
                     // pane it hangs from: `PartsType_01` its second type, a `PartsSkillPlt_` row
@@ -600,6 +620,19 @@ impl SunProfile {
                     if let Some(r#move) = move_name(&layouts, pane)? {
                         let words = screen::text_of(&layouts, screen_memory.as_ref(), r#move)?;
                         return Ok(move_types.get(&words).cloned());
+                    }
+                    if held == bag::TM_TYPE {
+                        // The Bag's TM, its move named after its number, "TM01 Work Up"
+                        // (us_party).
+                        for words in layout_words(pane)? {
+                            let after = words.split_once(' ').map_or("", |(_, after)| after);
+                            if let Some(word) = move_types.get(after)
+                                && !word.is_empty()
+                            {
+                                return Ok(Some(word.clone()));
+                            }
+                        }
+                        return Ok(None);
                     }
                     let mut at = pane;
                     for _ in 0..summary::ICON_DEPTH {
@@ -626,8 +659,15 @@ impl SunProfile {
                 if rstrip_nul(&name) == summary::CATEGORY_ICON {
                     // The move panel's category, a picture Sun names in no words: its move is told
                     // by the description beside it, and said in words of pa3ds's own.
-                    let parts = u32(&layouts.pane(pane)?, common_lyt::PARENT)?;
-                    if parts == 0 || layouts.pane_name(parts)? != summary::CATEGORY_PARTS {
+                    let parts = parent;
+                    if held == bag::TM_CATEGORY {
+                        // The Bag's TM, told by its move's description on its screen (us_party).
+                        let kind = layout_words(pane)?
+                            .into_iter()
+                            .find_map(|words| described.get(&words).copied());
+                        return Ok(kind.map(|kind| own(summary::CATEGORY_WORDS[kind as usize], &[])));
+                    }
+                    if parts == 0 || held != summary::CATEGORY_PARTS {
                         return Ok(None);
                     }
                     let panel = u32(&layouts.pane(parts)?, common_lyt::PARENT)?;
@@ -691,16 +731,25 @@ impl SunProfile {
         );
         // Words apart (`words_apart`), and the move panel's category one of the panel's words:
         // hung from a pane of its own, it was left out of a move's details where it had not
-        // changed, the first move from Tackle to Leafage said with no category.
+        // changed, the first move from Tackle to Leafage said with no category. So is a Bag's
+        // TM's type, read apart before its panel, "Normal, TYPE POWER —" (us_party).
         screen.set_reworded({
             let layouts = layouts.clone();
             Rc::new(move |found| {
                 let found = words_apart(found)?;
+                let own_pane = |r#box: i64, piece: &ScreenText| -> Result<bool> {
+                    if !piece.picture {
+                        return Ok(false);
+                    }
+                    let name = layouts.name(r#box)?;
+                    let name = rstrip_nul(&name);
+                    Ok(name == summary::CATEGORY_ICON
+                        || (name == summary::ICON
+                            && layouts.pane_name(piece.parent)? == bag::TM_TYPE))
+                };
                 let mut out: IndexMap<i64, ScreenText> = IndexMap::new();
                 for (r#box, piece) in found {
-                    let piece = if piece.picture
-                        && rstrip_nul(&layouts.name(r#box)?) == summary::CATEGORY_ICON
-                    {
+                    let piece = if own_pane(r#box, &piece)? {
                         let parent = u32(&layouts.pane(piece.parent)?, common_lyt::PARENT)?;
                         ScreenText {
                             parent: if parent != 0 { parent } else { piece.parent },

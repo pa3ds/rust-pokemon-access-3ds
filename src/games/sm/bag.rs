@@ -45,6 +45,10 @@ pub const PROCESS: &str = "N3app3bag7BagProcE";
 pub const FRAME: &str = "N3app3bag8BagFrameE";
 /// System text file 2, the pockets' names (Sun's numbering).
 pub const POCKET_NAMES: i64 = 2;
+/// The pane a TM's type icon (`summary.ICON`) hangs from on the Bag's top screen (us_party).
+pub const TM_TYPE: &str = "Parts_WazaType";
+/// The pane a TM's category icon (`summary.CATEGORY_ICON`) hangs from there.
+pub const TM_CATEGORY: &str = "Parts_WazaBunrui";
 /// The frame's pocket, counted from Medicine's, -> its name's line in `POCKET_NAMES`, each seen
 /// in us_bag and sun_bag.
 pub const POCKET_LINES: [(i64, i64); 6] = [(0, 0), (1, 1), (2, 3), (3, 4), (4, 5), (5, 6)];
