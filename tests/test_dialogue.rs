@@ -375,6 +375,33 @@ fn test_a_new_message_starts_again_from_its_first_page() {
 }
 
 #[test]
+fn test_a_message_caught_as_its_buffer_is_rewritten_waits_a_poll() {
+    let mut scene = Scene::new(false);
+    scene.message("You defeated Hau!");
+    scene.r#type(0, "You defeated Hau!");
+    assert_eq!(scene.said(), texts(&["You defeated Hau!"]));
+    // The next message's length over the last one's words, the line still showing them.
+    scene.memory.u16(BUFFER + 0x0A, "Hoo-wah!".chars().count() as i64);
+    scene.r#type(0, "You");
+    assert_eq!(scene.said(), texts(&[]));
+    scene.message("Hoo-wah!");
+    scene.r#type(0, "Hoo");
+    assert_eq!(scene.said(), texts(&["Hoo-wah!"]));
+}
+
+#[test]
+fn test_a_shorter_message_beginning_like_the_last_is_said_a_poll_late() {
+    let mut scene = Scene::new(false);
+    scene.message("Right? Right?");
+    scene.r#type(0, "Right? Right?");
+    scene.said();
+    scene.message("Right?");
+    scene.r#type(0, "Ri");
+    assert_eq!(scene.said(), texts(&[]));
+    assert_eq!(scene.said(), texts(&["Right?"]));
+}
+
+#[test]
 fn test_the_same_message_opened_again_is_said_again() {
     let mut scene = Scene::new(false);
     scene.message("Hello.");

@@ -150,6 +150,9 @@ struct Progress {
     seen: bool,
     /// Polls in a row the box has been off screen since it was seen showing that page.
     hidden: i64,
+    /// A message read once as the last one cut short or run on, which may be a read made as the
+    /// game rewrote the buffer (`torn`).
+    doubted: Option<Vec<u8>>,
 }
 
 impl Progress {
@@ -172,6 +175,7 @@ impl Progress {
             written_said: Vec::new(),
             seen: false,
             hidden: 0,
+            doubted: None,
         }
     }
 }
@@ -387,6 +391,14 @@ impl DialogueReader {
 
         let buffer = u32(&head, msgwin::MESSAGE)?;
         let message = strbuf::raw(&*self.memory, buffer, MAX_MESSAGE)?;
+        if buffer == progress.buffer
+            && progress.doubted.as_deref() != Some(message.as_slice())
+            && torn(progress.message.as_deref(), &message)
+        {
+            progress.doubted = Some(message);
+            return Ok(Vec::new());
+        }
+        progress.doubted = None;
         if progress.message.as_deref() != Some(message.as_slice()) || buffer != progress.buffer {
             let pages_of = match pages(&message) {
                 Ok(pages_of) => pages_of,
@@ -654,6 +666,24 @@ fn written_text(
         window: address,
         text: py::split(&text).join(" "),
     })])
+}
+
+/// Could this message be the one before read as the game rewrote its buffer: the new length
+/// over the old words, the old message cut short or run on into what lay past it? A read of
+/// the buffer's length and then of its words straddled the rewrite in sun_meeting_hau, "You
+/// defeat" for "You defeated Pokémon Trainer Hau!" with the length of "Hoooo-wah!", and "You
+/// will battle me, right? I know you" before Hau's next line. A message that truly is such waits
+/// a poll, said when it reads the same again.
+fn torn(before: Option<&[u8]>, now: &[u8]) -> bool {
+    match before {
+        Some(before) => {
+            !before.is_empty()
+                && !now.is_empty()
+                && now != before
+                && (before.starts_with(now) || now.starts_with(before))
+        }
+        None => false,
+    }
 }
 
 /// Could this typed line be the start of some line of the message?
