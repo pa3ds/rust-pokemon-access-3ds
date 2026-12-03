@@ -187,8 +187,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   the nurse and the Poké Mart's counter and buy list. The other menus are read as in Sun and
   Moon but not yet checked.
 - **What only the touch screen answers cannot be answered**: Rotom's questions on the field,
-  which battle style, day or night, how you feel, and at least one tutorial the story makes you
-  finish. Their choices are said as screen text, but touch mode finds nothing to touch.
+  which battle style, day or night, how you feel, and the Poké Finder, the Rotom Dex's camera,
+  whose tutorial the story makes you finish. Their choices are said as screen text, but touch
+  mode finds nothing to touch.
 - **Ultra Moon** has not been tried at all: it is read as Ultra Sun.
 - **Only the opening cutscene is described** with `descriptions` on, in English.
 - Everything listed for Sun and Moon above applies too.
