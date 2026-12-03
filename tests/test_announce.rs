@@ -1801,6 +1801,35 @@ fn test_details_that_change_with_the_cursor_are_said_whole_once_settled() {
     assert_eq!(screen.on(&everything), ["Category Power 40 Accuracy 100"]);
 }
 
+/// Ultra Sun hangs a move's description from its panel's pane, under the labels and values
+/// and back at their left: the values were read after every label, "Category Power Accuracy 40
+/// 100" (us_party).
+#[test]
+fn test_a_panel_whose_description_hangs_under_its_values_reads_each_label_with_its_value() {
+    let mut screen = Screen::new();
+    let tackle = vec![piece(1, "Tackle", -120.0, 70.0, MENU)];
+    let under = Kw { parent: 5, ..PLAIN };
+    let panel = vec![
+        piece_kw(10, "Category", -194.0, 2.0, SUMMARY, under),
+        piece_kw(11, "Power", -194.0, -18.0, SUMMARY, under),
+        piece_kw(12, "Accuracy", -194.0, -38.0, SUMMARY, under),
+        piece_kw(13, "40", -104.0, -18.0, SUMMARY, under),
+        piece_kw(14, "100", -104.0, -38.0, SUMMARY, under),
+        piece_kw(15, "A physical attack.", -194.0, -83.0, SUMMARY, under),
+    ];
+    let everything = cat(&[&tackle, &panel]);
+    screen.say(args(
+        &[changed(&panel[3])],
+        vec![CursorItem::new(0x0C, tackle.clone(), false)],
+        &everything,
+    ));
+    assert_eq!(screen.on(&everything), NOTHING);
+    assert_eq!(
+        screen.on(&everything),
+        ["Category Power 40 Accuracy 100 A physical attack."]
+    );
+}
+
 /// With menus set to interrupt, a move's power cut off the move it belonged to, and the Mart's
 /// description its count in the bag: the item interrupts, its details queue.
 #[test]

@@ -330,7 +330,10 @@ pub fn under_their_labels(pieces: Vec<ScreenText>) -> Vec<ScreenText> {
 /// a screen opening reads it (`_speaking_order`). A move's panel builds its labels and then its
 /// values, "Category Power 40"; the PC Box's summary builds its stats and then its moves, between
 /// their rows, and read row by row they came interleaved, "SP. ATK: 68, MOVES LEARNED, SP. DEF:
-/// 58, Bubble Beam", where opening it read each down (or_organize_boxes).
+/// 58, Bubble Beam", where opening it read each down (or_organize_boxes). What a column runs on
+/// with below the one before it is read after their rows: Ultra Sun hangs a move's description
+/// under its values, and with it the values were read after all their labels, "Category Power
+/// Accuracy 40 100" (us_party).
 pub fn columns(pieces: &[ScreenText]) -> Vec<ScreenText> {
     let mut columns: Vec<Vec<ScreenText>> = Vec::new();
     for piece in pieces.iter().filter(|p| p.glyph > 0.0) {
@@ -358,12 +361,25 @@ pub fn columns(pieces: &[ScreenText]) -> Vec<ScreenText> {
     }
     let mut tables: Vec<Vec<Vec<ScreenText>>> = Vec::new();
     for column in columns {
-        let beside = tables.last().is_some_and(|table: &Vec<Vec<ScreenText>>| {
-            let before = &table[table.len() - 1];
-            column
+        let before: &[ScreenText] = match tables.last() {
+            Some(table) => &table[table.len() - 1],
+            None => &[],
+        };
+        // `min(..., default=0.0)` over floats: the first unless a later one is strictly less.
+        let mut bottom = before.first().map_or(0.0, |p| p.row);
+        for p in before.iter().skip(1) {
+            if p.row < bottom {
+                bottom = p.row;
+            }
+        }
+        let level: Vec<&ScreenText> = column
+            .iter()
+            .filter(|b| bottom - b.row < b.glyph / 2.0)
+            .collect();
+        let beside = !level.is_empty()
+            && level
                 .iter()
-                .all(|b| before.iter().any(|a| side_by_side(a, b)))
-        });
+                .all(|b| before.iter().any(|a| side_by_side(a, b)));
         if beside {
             tables.last_mut().expect("checked above").push(column);
         } else {
