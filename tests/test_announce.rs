@@ -1851,7 +1851,7 @@ fn test_a_value_turned_where_its_row_stands_brings_no_details_again() {
         vec![CursorItem::new(0x0C, effects.clone(), true)],
         &cat(&[&effects, &style]),
     ));
-    let shown = cat(&[&effects, &style, &[words.clone()]]);
+    let shown = cat(&[&effects, &style, std::slice::from_ref(&words)]);
     screen.say(args(
         &[changed(&words)],
         vec![CursorItem::new(0x0C, style.clone(), false)],
@@ -1867,7 +1867,7 @@ fn test_a_value_turned_where_its_row_stands_brings_no_details_again() {
             ..changed(&style[1])
         },
     ];
-    let shown = cat(&[&effects, &turned, &[words.clone()]]);
+    let shown = cat(&[&effects, &turned, std::slice::from_ref(&words)]);
     let mut said = screen.say(args(
         &[],
         vec![CursorItem::new(0x0C, turned.clone(), false)],
