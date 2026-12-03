@@ -1366,10 +1366,52 @@ impl SunProfile {
             };
             let words: Vec<String> = pieces.iter().map(|piece| piece.text.clone()).collect();
             if over.iter().any(|item| item.opened) {
-                // Opening over it, the cursor says what it is over, with a condition's value
-                // beside its row, "Type 1— Normal", which its row's words lack. A choice list
-                // opening on no condition hides its row's dash from the cursor a poll, which
-                // said "empty"; the row has it, "—", as moving onto it says (us_pc).
+                // Opening over it, the cursor says what it is over. A choice list closing is
+                // drawn a moment more, its rows beside the condition the cursor comes back to:
+                // left with B, nothing chosen, that said "Move— V", "Ability— B", "Type 1—
+                // Normal" (us_pc), "Pokémon— B" (sun_pc), where the dash is the condition's
+                // value. Another list's rows are none of it. A choice list opening on no
+                // condition hides its row's dash from the cursor a poll, which said "empty";
+                // the row has it, "—", as moving onto it says (us_pc).
+                let others: Vec<i64> = self
+                    .row_cursors
+                    .borrow()
+                    .keys()
+                    .copied()
+                    .filter(|&other| other != view)
+                    .collect();
+                let closing: Vec<i64> = others
+                    .iter()
+                    .flat_map(|&other| self.lists.borrow().panes(other))
+                    .collect();
+                let mut kept: Vec<CursorItem> = Vec::new();
+                for item in items {
+                    if !over.contains(&item) {
+                        kept.push(item);
+                        continue;
+                    }
+                    let mut pieces: Vec<ScreenText> = Vec::new();
+                    for piece in &item.pieces {
+                        let mut hangs = false;
+                        for &pane in &closing {
+                            if self._hangs_from(piece.r#box, pane)? {
+                                hangs = true;
+                                break;
+                            }
+                        }
+                        if !hangs {
+                            pieces.push(piece.clone());
+                        }
+                    }
+                    kept.push(CursorItem { pieces, ..item });
+                }
+                items = kept;
+                let cursors_over: HashSet<i64> = over.iter().map(|each| each.cursor).collect();
+                over = items
+                    .iter()
+                    .filter(|item| cursors_over.contains(&item.cursor))
+                    .cloned()
+                    .collect();
                 let empty = vec![own(EMPTY, &[])];
                 items = items
                     .into_iter()
