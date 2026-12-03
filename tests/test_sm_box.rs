@@ -1,5 +1,5 @@
-//! Sun's PC Box: the slot under the cursor and the Pokémon in it, from the Box's own objects, laid
-//! out as Sun's Route 1 Pokémon Center has them.
+//! Sun's PC Box: the slot under the cursor and the Pokémon in it, the slot from the Box's frame and
+//! the Pokémon from the save's boxes and the party the Box keeps, laid out as us_pc has them.
 
 use std::rc::Rc;
 
@@ -10,8 +10,11 @@ use crate::games::common::pokemon;
 use crate::games::sm::r#box::{self, BoxReader};
 
 const FRAME: i64 = 0x30000BCC;
-const STATUS: i64 = 0x30001BFC;
-const PARAM: i64 = 0x30000258;
+const PROCESS: i64 = 0x30001000;
+const WORK: i64 = 0x30409144;
+const SETTINGS: i64 = 0x32DE3298;
+const STORAGE: i64 = 0x33000000;
+const PARAMS: i64 = 0x30500000;
 
 struct Box {
     memory: Rc<FakeMemory>,
@@ -23,31 +26,61 @@ impl Box {
         let memory = FakeMemory::new();
         let classes = FakeClasses::new(memory.clone());
         memory.u32(FRAME, &[classes.add(r#box::FRAME)]);
-        memory.u32(STATUS, &[classes.add(r#box::STATUS)]);
-        memory.u32(STATUS + r#box::PANEL, &[PARAM]);
-        memory.u32(
-            PARAM,
-            &[
-                classes.add(pokemon::PARAM_CLASS),
-                PARAM + pokemon::RECORD_IN_PARAM,
-            ],
-        );
+        memory.u32(PROCESS, &[classes.add(r#box::PROCESS)]);
+        memory.u32(PROCESS + r#box::WORK, &[WORK]);
+        memory.u32(PROCESS + r#box::SETTINGS, &[SETTINGS]);
+        memory.u32(WORK, &[SETTINGS]);
+        memory.u32(SETTINGS + r#box::STORED, &[STORAGE]);
+        memory.u32(STORAGE, &[classes.add(r#box::STORAGE)]);
+        let param_class = classes.add(pokemon::PARAM_CLASS);
+        for index in 0..6 {
+            let param = PARAMS + 0x200 * index;
+            memory.u32(WORK + r#box::PARTY + 4 * index, &[param]);
+            memory.u32(param, &[param_class, param + pokemon::RECORD_IN_PARAM]);
+        }
         let mut reader = BoxReader::new(
             memory.clone(),
             Rc::new(ClassNames::new(memory.clone(), CODE)),
+            Rc::new(|| Some(PROCESS)),
         );
-        reader.track([FRAME, STATUS], false);
+        reader.track([FRAME], false);
         Box { memory, reader }
     }
 
-    /// Put the cursor on `slot` over `nickname`, or an empty slot, and poll till it settles.
-    fn at(&mut self, slot: i64, nickname: Option<&str>) -> Vec<String> {
-        self.memory.u32(FRAME + r#box::SLOT, &[slot]);
+    /// The party as the Box keeps it, closed up, the rest empty.
+    fn party(&self, nicknames: &[&str]) {
+        for index in 0..6 {
+            let held = match nicknames.get(index) {
+                Some(nickname) => record_of(nickname, pokemon::FEMALE, 79),
+                None => vec![0u8; pokemon::RECORD_SIZE as usize],
+            };
+            self.memory.write(
+                PARAMS + 0x200 * index as i64 + pokemon::RECORD_IN_PARAM,
+                &held,
+            );
+        }
+    }
+
+    fn stored(&self, shown: i64, slot: i64, nickname: Option<&str>) {
         let held = match nickname {
             None => vec![0u8; pokemon::RECORD_SIZE as usize],
             Some(nickname) => record_of(nickname, pokemon::FEMALE, 79),
         };
-        self.memory.write(PARAM + pokemon::RECORD_IN_PARAM, &held);
+        self.memory.write(
+            STORAGE + r#box::RECORDS + (shown * 30 + slot) * pokemon::RECORD_SIZE,
+            &held,
+        );
+    }
+
+    /// `at(slot)`: box 0 shown.
+    fn at(&mut self, slot: i64) -> Vec<String> {
+        self.at_in(slot, 0)
+    }
+
+    /// Put the cursor on `slot` of box `shown`, and poll till it settles.
+    fn at_in(&mut self, slot: i64, shown: i64) -> Vec<String> {
+        self.memory.u32(FRAME + r#box::SLOT, &[slot]);
+        self.memory.u16(SETTINGS + r#box::SHOWN, shown);
         (0..r#box::STEADY + 1)
             .filter_map(|_| self.reader.poll().unwrap())
             .map(|focus| focus.label)
@@ -58,41 +91,57 @@ impl Box {
 #[test]
 fn test_a_slot_is_said_by_its_row_and_column_with_the_pokemon_in_it_or_empty() {
     let mut shown = Box::new();
-    assert_eq!(shown.at(5, Some("Slowpoke")), ["row 1, column 6, Slowpoke"]);
-    assert_eq!(shown.at(4, None), ["row 1, column 5, empty"]);
-    assert_eq!(shown.at(30, Some("Rowlet")), ["Party 1, Rowlet"]);
-    assert!(shown.at(30, Some("Rowlet")).is_empty());
+    shown.party(&["Dart", "Nyah"]);
+    shown.stored(0, 5, Some("Slowpoke"));
+    assert_eq!(shown.at(5), ["row 1, column 6, Slowpoke"]);
+    assert_eq!(shown.at(4), ["row 1, column 5, empty"]);
+    assert_eq!(shown.at(30), ["Party 1, Dart"]);
+    assert!(shown.at(30).is_empty());
+    assert_eq!(shown.at(35), ["Party 6, empty"]);
 }
 
-/// The panel showed the slot before's Pokémon a poll or two after the cursor moved.
 #[test]
-fn test_a_slot_is_not_said_until_the_panel_has_caught_up_with_the_cursor() {
+fn test_a_slot_is_said_by_the_box_shown() {
     let mut shown = Box::new();
-    shown.at(30, Some("Rowlet"));
+    shown.stored(0, 0, Some("Slowpoke"));
+    shown.stored(1, 0, Some("Wingull"));
+    assert_eq!(shown.at(0), ["row 1, column 1, Slowpoke"]);
+    assert_eq!(shown.at_in(0, 1), ["row 1, column 1, Wingull"]);
+}
+
+/// Carrying Dart, Party 1, into the box's first slot: the party closed up, Nyah its first,
+/// and Dart in the box, read from the save and the Box's party, not from what each slot showed
+/// when last passed, which the party closing up left stale (us_pc).
+#[test]
+fn test_a_pokemon_put_down_is_said_where_it_went_and_the_party_closed_up() {
+    let mut shown = Box::new();
+    shown.party(&["Dart", "Nyah", "Spark"]);
+    assert_eq!(shown.at(30), ["Party 1, Dart"]);
+    shown.memory.write(FRAME + 4, &[9]);
+    assert_eq!(shown.at(0), ["row 1, column 1, empty"]);
+    shown.party(&["Nyah", "Spark"]);
+    shown.stored(0, 0, Some("Dart"));
+    assert_eq!(shown.reader.poll().unwrap(), None, "not yet steady");
+    assert_eq!(shown.at(0), ["row 1, column 1, Dart"]);
+    assert_eq!(shown.at(31), ["Party 2, Spark"]);
+    assert_eq!(shown.at(32), ["Party 3, empty"]);
+}
+
+#[test]
+fn test_a_slot_is_not_said_until_it_has_read_the_same_polls_running() {
+    let mut shown = Box::new();
+    shown.party(&["Dart", "Nyah"]);
+    shown.at(30);
     shown.memory.u32(FRAME + r#box::SLOT, &[31]);
-    assert_eq!(
-        shown.reader.poll().unwrap(),
-        None,
-        "Party 2 still showing Rowlet"
-    );
-    assert_eq!(shown.at(31, Some("Wingull")), ["Party 2, Wingull"]);
+    assert_eq!(shown.reader.poll().unwrap(), None);
+    assert_eq!(shown.at(31), ["Party 2, Nyah"]);
 }
 
-/// Carrying Rowlet over the box, the panel showed Rowlet on every slot and each was said as
-/// Rowlet's (spike 318). A slot passed before says what it held, one never passed its place, and
-/// a turn of the box forgets them.
 #[test]
-fn test_while_carrying_a_slot_says_what_it_held_when_last_passed() {
+fn test_nothing_is_said_where_the_box_is_not_the_save_s() {
     let mut shown = Box::new();
-    shown.at(5, None);
-    shown.at(4, Some("Slowpoke"));
-    shown.at(30, Some("Rowlet"));
-    shown.memory.write(FRAME + r#box::STATE, &[r#box::CARRYING]);
-    assert_eq!(shown.at(5, Some("Rowlet")), ["row 1, column 6, empty"]);
-    assert_eq!(shown.at(4, Some("Rowlet")), ["row 1, column 5, Slowpoke"]);
-    assert_eq!(shown.at(3, Some("Rowlet")), ["row 1, column 4"]);
-    shown.memory.write(FRAME + r#box::STATE, &[r#box::TURNING]);
-    shown.reader.poll().unwrap();
-    shown.memory.write(FRAME + r#box::STATE, &[r#box::CARRYING]);
-    assert_eq!(shown.at(5, Some("Rowlet")), ["row 1, column 6"]);
+    shown.memory.u32(SETTINGS + r#box::STORED, &[0]);
+    assert!(shown.at(0).is_empty());
+    shown.memory.u32(WORK, &[0]);
+    assert!(shown.at(30).is_empty());
 }

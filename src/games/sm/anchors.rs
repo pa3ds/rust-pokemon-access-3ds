@@ -171,7 +171,7 @@ pub const POSITIONS: i64 = 4;
 /// as a count would. Each digit of the player's name was said late, a key at a time (sun_opening);
 /// in Rowlet's name entry it is in heap 0x2b (`heaps.NAME_ENTRY_HEAPS`, spike 322).
 pub const NAME_ENTRY: &str = "N3App8StrInput10MainSystemE";
-/// The process running's own screen objects: the PC Box's frames, the summary's, the language
+/// The process running's own screen objects: the PC Box's frame, the summary's, the language
 /// choice's upper draw, and the name entry's `MainSystem`. Followed from any process, each end
 /// checked by its class. The name entry is a frame its caller pushes on its own frame manager, not a
 /// process: the hero select's at the process's +0x28, the Pokédex's at +0x30 then +0x64, the top
@@ -179,9 +179,8 @@ pub const NAME_ENTRY: &str = "N3App8StrInput10MainSystemE";
 /// +0x1c; run as a process, as the PC Box's names are, the frame is at its +0x38 (the decompile).
 /// Live, the hero select's led to it all through the player's name (sun_opening, 128.8 s to 178.8 s)
 /// and the Pokédex's through Rowlet's nickname (sun_getting_starter, from 252.8 s), spike 325.
-pub const SCREENS: [(&[i64], &str); 7] = [
+pub const SCREENS: [(&[i64], &str); 6] = [
     (&[0x5C], r#box::FRAME),
-    (&[0x54], r#box::STATUS),
     (&[0x3C], summary::FRAME),
     (&[0x34, 0x54], langselect::CLASS),
     (&[0x28, 0x10, 0x10, 0x1C], NAME_ENTRY),

@@ -881,8 +881,11 @@ impl SunProfile {
         );
         // The PC Box's slots are icons with no words; the Box's objects say where the cursor is
         // and who is there (`box`).
-        let r#box = BoxReader::new(panes.clone(), names.clone());
         let running = Rc::new(RefCell::new(RunningApp::new(memory.clone(), names.clone())));
+        let r#box = BoxReader::new(panes.clone(), names.clone(), {
+            let running = running.clone();
+            Rc::new(move || running.borrow().process())
+        });
         // The HP box is the battle reader's to say, from the gauges behind its panels (spike 124).
         let battle = SunBattleReader::new(panes.clone(), names.clone(), layouts.clone());
         // How many Pokémon a trainer has, from the balls of its tray, said or beeped as the

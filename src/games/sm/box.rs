@@ -1,55 +1,70 @@
 //! The PC Box in Sun and the Ultra games: the slot under the cursor and who is in it.
 //!
 //! The Box draws its slots as icons with no words, and the generic reader said nothing as the
-//! cursor crossed them. The Box's own objects know both (Sun's Route 1 Pokémon Center, a Slowpoke
-//! put in Box 1's sixth slot, driven live):
+//! cursor crossed them. The Box's own objects know the slot (Sun's Route 1 Pokémon Center, a
+//! Slowpoke put in Box 1's sixth slot, driven live), and its process who is in each (both
+//! decompiles, then live over us_pc, a sample every 0.05 s, 2026-12-02):
 //!
 //! ```text
-//! App::Box::BoxLowBgFrame          +0x108 u32 the slot under the cursor: 0 to 29 the box's, six
-//!                                  to a row from the top left, 30 to 35 the party's in order
-//! App::Box::BoxUppPokeStatusFrame  +0x30 -> the PokemonParam of the top screen's panel, the
-//!                                  Pokémon under the cursor: Slowpoke on its slot, nothing on
-//!                                  an empty one (`common.pokemon`)
+//! App::Box::BoxLowBgFrame  +0x04 u8 its state: 9 while a Pokémon is carried
+//!                          +0x108 u32 the slot under the cursor: 0 to 29 the box's, six to a
+//!                          row from the top left, 30 to 35 the party's in order
+//! App::Box::Proc           +0x34 -> its work, no class of its own: +0x00 -> the settings,
+//!                                   +0x1c six PokemonParams, the party as the Box shows it
+//!                          +0x48 -> its settings: +0x04 -> Savedata::BoxPokemon, the save's
+//!                                   boxes; u16 +0x60 the box shown
+//! Savedata::BoxPokemon     +0x04 the boxes' records, 30 of 0xE8 bytes a box
+//!                          (`common.pokemon`)
 //! ```
 //!
-//! The box itself is the screen's title, which the screen reader says as it turns. The save's boxes
-//! (`Savedata::BoxPokemon`) are a block far larger than ADR-0035 let pa3ds read until Azahar 2127.0,
-//! and are not read: the slot under the cursor needs none.
+//! The Box writes a box's records into the save as a Pokémon is put down, and keeps the party in
+//! its work until it closes, closed up as one leaves it: Dart put in the box left "Nyah Spark Grim
+//! Joey Puka" and the box "Dart", in the poll the cursor put it down. A Pokémon carried stays in
+//! its slot until then.
+//!
+//! pa3ds once named a slot by the top screen's panel, which shows the Pokémon carried while one is,
+//! and said what a slot held when last passed: the party closing up and the swaps left that stale,
+//! a Pokémon said in the box that was in the party (us_pc, heard in play, 2026-12-02).
+//!
+//! The box itself is the screen's title, which the screen reader says as it turns.
 //!
 //! Bound by:
-//! - ADR-0035: the panel's PokemonParam is a small block a sweep found.
+//! - ADR-0035: as amended for the save, reads to the byte, along the game's own pointers, of an
+//!   object its RTTI names.
 //! - ADR-0043: a screen's cursor is read from its own objects.
 
 use std::rc::Rc;
 
-use indexmap::IndexMap;
-
-use crate::core::binary::u32;
+use crate::core::binary::{u16, u32};
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::core::words::own;
 use crate::games::common::announce::Focus;
 use crate::games::common::{pokemon, slots};
-use crate::py::{Error, Result};
+use crate::py::Result;
 
 pub const FRAME: &str = "N3App3Box13BoxLowBgFrameE";
-pub const STATUS: &str = "N3App3Box21BoxUppPokeStatusFrameE";
-pub const CLASSES: [&str; 2] = [FRAME, STATUS];
+pub const CLASSES: [&str; 1] = [FRAME];
+pub const PROCESS: &str = "N3App3Box4ProcE";
+pub const STORAGE: &str = "N8Savedata10BoxPokemonE";
 pub const SLOT: i64 = 0x108;
-pub const PANEL: i64 = 0x30;
+pub const WORK: i64 = 0x34;
+pub const SETTINGS: i64 = 0x48;
+/// The work's six PokemonParams, the party's slots in order.
+pub const PARTY: i64 = 0x1C;
+/// The settings' `Savedata::BoxPokemon`, and the box shown, a u16.
+pub const STORED: i64 = 0x04;
+pub const SHOWN: i64 = 0x60;
+pub const RECORDS: i64 = 0x04;
+pub const BOXES: i64 = 32;
 pub const BOX_SLOTS: i64 = 30;
 pub const COLUMNS: i64 = 6;
-/// The frame's u8 state: 3 browsing, 7 a Pokémon's menu open, 9 carrying one, 0x2f for the few
-/// polls a box turns (Sun's Route 1 Center, spike 318).
-pub const STATE: i64 = 0x04;
-pub const CARRYING: u8 = 9;
-pub const TURNING: u8 = 0x2F;
-/// A slot not passed since the box was turned to: said by its place alone while carrying.
-pub const UNKNOWN: &str = "\0unknown";
 /// Polls running that must read the same slot and Pokémon before it is said.
 pub const STEADY: i64 = 3;
 /// The Ultra games' last species.
 pub const SPECIES_MAX: i64 = 809;
+/// A slot whose Pokémon the Box's objects did not give.
+pub const UNREAD: &str = "\0unread";
 
 /// (the frame, the slot, the Pokémon's nickname or None for an empty slot).
 type Key = (i64, i64, Option<String>);
@@ -58,12 +73,8 @@ type Key = (i64, i64, Option<String>);
 pub struct BoxReader {
     memory: Rc<dyn Memory>,
     names: Rc<ClassNames>,
+    process: Rc<dyn Fn() -> Option<i64>>,
     found: Vec<i64>,
-    /// Each slot's Pokémon as last read with none carried, None for an empty one: what a
-    /// slot is said to hold while one is carried, when the panel shows the carried one.
-    known: IndexMap<i64, Option<String>>,
-    carried: Option<String>,
-    frame: Option<i64>,
     said: Option<Key>,
     /// What the last poll read, and how many polls running have read it.
     seen: Option<Key>,
@@ -71,14 +82,17 @@ pub struct BoxReader {
 }
 
 impl BoxReader {
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>) -> Self {
+    /// `process` is the process running, once named (`apps.RunningApp.process`).
+    pub fn new(
+        memory: Rc<dyn Memory>,
+        names: Rc<ClassNames>,
+        process: Rc<dyn Fn() -> Option<i64>>,
+    ) -> Self {
         BoxReader {
             memory,
             names,
+            process,
             found: Vec::new(),
-            known: IndexMap::new(),
-            carried: None,
-            frame: None,
             said: None,
             seen: None,
             steady: 0,
@@ -98,52 +112,33 @@ impl BoxReader {
 
     /// What the cursor has come to, if it has moved or the Pokémon under it changed.
     pub fn poll(&mut self) -> Result<Option<Focus>> {
-        let frame = self.live(FRAME)?;
-        let status = self.live(STATUS)?;
-        let (Some(frame), Some(status)) = (frame, status) else {
+        let mut frame: Option<i64> = None;
+        for &f in &self.found {
+            if self.names.of_object(f)?.as_deref() == Some(FRAME) {
+                frame = Some(f);
+                break;
+            }
+        }
+        let process = (self.process)();
+        let (Some(frame), Some(process)) = (frame, process) else {
             self.said = None;
             return Ok(None);
         };
-        if Some(frame) != self.frame {
-            (self.frame, self.known, self.carried) = (Some(frame), IndexMap::new(), None);
-        }
-        let Some(&state) = self.memory.read(frame + STATE, 1)?.first() else {
-            return Err(Error::index("index out of range"));
-        };
-        if state == TURNING {
-            // Another box: what its slots hold is not known until they are passed again.
-            self.known.retain(|&slot, _name| slot >= BOX_SLOTS);
+        if self.names.of_object(process)?.as_deref() != Some(PROCESS) {
+            self.said = None;
+            return Ok(None);
         }
         let slot = u32(&self.memory.read(frame + SLOT, 4)?, 0)?;
         if slot >= BOX_SLOTS + slots::PARTY_SLOTS {
             return Ok(None);
         }
-        let param = u32(&self.memory.read(status + PANEL, 4)?, 0)?;
-        let held = pokemon::read(&*self.memory, &self.names, param, SPECIES_MAX)?;
-        let shown = held.map(|held| held.nickname);
-        let name = if state == CARRYING {
-            // The panel is the carried Pokémon's: a slot holds what it held when last passed.
-            // One taken in a swap leaves the one carried before in the slot.
-            if let Some(shown) = shown {
-                if let Some(carried) = &self.carried
-                    && shown != *carried
-                {
-                    self.known.insert(slot, Some(carried.clone()));
-                }
-                self.carried = Some(shown);
-            }
-            self.known
-                .get(&slot)
-                .cloned()
-                .unwrap_or_else(|| Some(UNKNOWN.to_string()))
-        } else {
-            self.carried = None;
-            shown
-        };
+        let name = self.held(process, slot)?;
+        if name.as_deref() == Some(UNREAD) {
+            return Ok(None);
+        }
         let key = (frame, slot, name.clone());
-        // The panel follows the cursor a poll or two late: "row 1, column 6, empty" came 40 ms
-        // before the Slowpoke there, and "Party 2, Rowlet" 30 ms before the Wingull, so a slot is
-        // said once `STEADY` polls running agree on it.
+        // The cursor and what a slot holds can each move a poll before the other, the party
+        // closing up as a Pokémon is put down: a slot is said once `STEADY` polls agree on it.
         if self.said.as_ref() == Some(&key) {
             self.steady = 0;
             return Ok(None);
@@ -159,9 +154,6 @@ impl BoxReader {
         }
         let opened = self.said.as_ref().is_none_or(|said| said.0 != frame);
         self.said = Some(key);
-        if state != CARRYING {
-            self.known.insert(slot, name.clone());
-        }
         let r#where = if slot < BOX_SLOTS {
             own(
                 slots::GRID,
@@ -174,7 +166,6 @@ impl BoxReader {
             own(slots::PARTY, &[("number", &(slot - BOX_SLOTS + 1))])
         };
         let label = match name {
-            Some(name) if name == UNKNOWN => r#where,
             None => own(slots::EMPTY_SLOT, &[("slot", &r#where)]),
             Some(name) => format!("{}, {name}", r#where),
         };
@@ -187,12 +178,38 @@ impl BoxReader {
         }))
     }
 
-    fn live(&self, name: &str) -> Result<Option<i64>> {
-        for &f in &self.found {
-            if self.names.of_object(f)?.as_deref() == Some(name) {
-                return Ok(Some(f));
-            }
+    /// The nickname of the Pokémon in the slot, None for none, or `UNREAD`.
+    fn held(&self, process: i64, slot: i64) -> Result<Option<String>> {
+        let unread = Ok(Some(UNREAD.to_string()));
+        let settings = u32(&self.memory.read(process + SETTINGS, 4)?, 0)?;
+        if settings == 0 {
+            return unread;
         }
-        Ok(None)
+        if slot >= BOX_SLOTS {
+            let work = u32(&self.memory.read(process + WORK, 4)?, 0)?;
+            if work == 0 || u32(&self.memory.read(work, 4)?, 0)? != settings {
+                return unread;
+            }
+            let param = u32(
+                &self
+                    .memory
+                    .read(work + PARTY + 4 * (slot - BOX_SLOTS), 4)?,
+                0,
+            )?;
+            let held = if param != 0 {
+                pokemon::read(&*self.memory, &self.names, param, SPECIES_MAX)?
+            } else {
+                None
+            };
+            return Ok(held.map(|held| held.nickname));
+        }
+        let head = self.memory.read(settings, SHOWN + 2)?;
+        let (storage, shown) = (u32(&head, STORED)?, u16(&head, SHOWN)?);
+        if self.names.of_object(storage)?.as_deref() != Some(STORAGE) || shown >= BOXES {
+            return unread;
+        }
+        let record = storage + RECORDS + (shown * BOX_SLOTS + slot) * pokemon::RECORD_SIZE;
+        let held = pokemon::stored(&*self.memory, record, SPECIES_MAX)?;
+        Ok(held.map(|held| held.nickname))
     }
 }
