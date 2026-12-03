@@ -256,3 +256,17 @@ fn test_a_row_caught_half_written_waits_for_its_words() {
         ["Potion", "Poké Ball"]
     );
 }
+
+/// us_bag: turning from Medicine to the Free Space, the row read "Paraly", the last item's
+/// name cut to the new one's length, the frame on Potion.
+#[test]
+fn test_a_row_caught_with_the_last_name_cut_waits_for_its_words() {
+    assert_eq!(
+        bag_said(&[
+            ("Paralyze Heal", &["Paralyze Heal"]),
+            ("Potion", &["Paraly"]),
+            ("Potion", &["Potion"]),
+        ]),
+        ["Paralyze Heal", "Potion"]
+    );
+}
