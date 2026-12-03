@@ -288,7 +288,10 @@ fn test_the_plate_chosen_is_its_partys_while_the_keys_choose() {
     memory.u32(plates, &[classes.add(bag::PLATES_CLASS)]);
     memory.u32(plates + bag::PLATE_PARTY, &[data]);
     memory.u32(data, &[party]);
-    memory.u32(party, &(0..6).map(|i| params + 0x100 * i).collect::<Vec<_>>());
+    memory.u32(
+        party,
+        &(0..6).map(|i| params + 0x100 * i).collect::<Vec<_>>(),
+    );
     let text = SunText {
         files: IndexMap::from([
             (shop::ITEM_NAMES, items()),

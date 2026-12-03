@@ -381,7 +381,9 @@ fn test_a_message_caught_as_its_buffer_is_rewritten_waits_a_poll() {
     scene.r#type(0, "You defeated Hau!");
     assert_eq!(scene.said(), texts(&["You defeated Hau!"]));
     // The next message's length over the last one's words, the line still showing them.
-    scene.memory.u16(BUFFER + 0x0A, "Hoo-wah!".chars().count() as i64);
+    scene
+        .memory
+        .u16(BUFFER + 0x0A, "Hoo-wah!".chars().count() as i64);
     scene.r#type(0, "You");
     assert_eq!(scene.said(), texts(&[]));
     scene.message("Hoo-wah!");

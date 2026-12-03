@@ -261,8 +261,6 @@ fn test_a_column_of_centred_rows_is_a_list() {
         })
         .collect();
     sort.poll(poll_of(&moved, "Potion", false), &moved).unwrap();
-    let (line, _) = sort
-        .poll(poll_of(&moved, "Potion", false), &moved)
-        .unwrap();
+    let (line, _) = sort.poll(poll_of(&moved, "Potion", false), &moved).unwrap();
     assert_eq!(line, said("between Paralyze Heal and Awakening"));
 }

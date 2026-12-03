@@ -227,9 +227,7 @@ impl BoxReader {
                 return unread;
             }
             let param = u32(
-                &self
-                    .memory
-                    .read(work + PARTY + 4 * (slot - BOX_SLOTS), 4)?,
+                &self.memory.read(work + PARTY + 4 * (slot - BOX_SLOTS), 4)?,
                 0,
             )?;
             let held = if param != 0 {

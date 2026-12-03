@@ -526,7 +526,11 @@ pub fn panels_of(
 /// WEIGHT 5.5 lbs. Times encountered: 1". A panel whose groups stand side by side, as the
 /// summary's two columns of stats do (spike 47), or whose words sit beside another panel's, as
 /// the level up's labels do beside their values, keeps its build order.
-fn speaking_order(pieces: &[ScreenText], on_screen: &[ScreenText], top_down: bool) -> Vec<ScreenText> {
+fn speaking_order(
+    pieces: &[ScreenText],
+    on_screen: &[ScreenText],
+    top_down: bool,
+) -> Vec<ScreenText> {
     let everything = if on_screen.is_empty() {
         pieces
     } else {

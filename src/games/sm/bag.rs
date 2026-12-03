@@ -321,8 +321,7 @@ impl BagSource {
         }
         let head = self.memory.read(plates, CHOOSING + 1)?;
         let (number, data) = (u16(&head, PLATE)?, u32(&head, PLATE_PARTY)?);
-        if head[CHOOSING as usize] != KEYS || number >= PARTY_SIZE || !readable(data, PARTY_DATA)
-        {
+        if head[CHOOSING as usize] != KEYS || number >= PARTY_SIZE || !readable(data, PARTY_DATA) {
             return Ok(None);
         }
         let held = self.memory.read(data, PARTY_DATA)?;

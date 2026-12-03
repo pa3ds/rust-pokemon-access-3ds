@@ -59,8 +59,8 @@ use crate::games::sm::r#box::{self, BoxReader};
 use crate::games::sm::field::{self, Fieldmap, SunFieldReader, Walls};
 use crate::games::sm::gametext::SunGameText;
 use crate::games::sm::heaps::InMemory;
-use crate::games::sm::moved::{self, CHASE, Moved, Word, Words};
 use crate::games::sm::langselect::{self, LangSelectReader};
+use crate::games::sm::moved::{self, CHASE, Moved, Word, Words};
 use crate::games::sm::shop::{self, ShopReader};
 use crate::games::sm::talk::{self, Speakers};
 use crate::games::sm::text::SunText;
@@ -1774,8 +1774,7 @@ impl SunProfile {
             Some(anchors) => anchors.borrow().confirm_view.get(),
         };
         let data = if view != 0 {
-            self.memory
-                .read(view + CONFIRM_TEXTS, 4 * CONFIRM_BOXES)?
+            self.memory.read(view + CONFIRM_TEXTS, 4 * CONFIRM_BOXES)?
         } else {
             Vec::new()
         };

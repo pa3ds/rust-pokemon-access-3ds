@@ -45,8 +45,8 @@ use crate::games::common::lyt;
 use crate::games::sm::heaps::readable;
 use crate::games::sm::moved::{Word, Words};
 use crate::games::sm::{
-    SUN_LAYOUT, VersionLayout, apps, bag, battle, r#box, camera, field, langselect, lists, msgwin, shop,
-    summary, talk,
+    SUN_LAYOUT, VersionLayout, apps, bag, battle, r#box, camera, field, langselect, lists, msgwin,
+    shop, summary, talk,
 };
 use crate::py::Result;
 
