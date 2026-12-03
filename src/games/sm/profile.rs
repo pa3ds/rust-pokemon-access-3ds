@@ -469,13 +469,13 @@ impl SunProfile {
                     // The Pokémon's two icons and each move row's share a name, each told by the
                     // pane it hangs from: `PartsType_01` its second type, a `PartsSkillPlt_` row
                     // its move's.
-                    let mut climbed = vec![pane];
+                    if let Some(r#move) = move_name(&layouts, pane)? {
+                        let words = screen::text_of(&layouts, screen_memory.as_ref(), r#move)?;
+                        return Ok(move_types.get(&words).cloned());
+                    }
+                    let mut at = pane;
                     for _ in 0..summary::ICON_DEPTH {
-                        let at = u32(
-                            &layouts.pane(climbed[climbed.len() - 1])?,
-                            common_lyt::PARENT,
-                        )?;
-                        climbed.push(at);
+                        at = u32(&layouts.pane(at)?, common_lyt::PARENT)?;
                         let held = if at != 0 {
                             layouts.pane_name(at)?
                         } else {
@@ -491,20 +491,6 @@ impl SunProfile {
                         {
                             let index: usize = tail.parse().unwrap_or_default();
                             return summary_types.word(index);
-                        }
-                        if held.starts_with(summary::MOVE_ROW) && climbed.len() > 3 {
-                            let row = match layouts.placement(pane)? {
-                                None => Vec::new(),
-                                Some(r#where) => layouts.children(r#where.root, climbed[2]),
-                            };
-                            for r#box in row {
-                                if layouts.pane_name(r#box)? == summary::ROW_NAME {
-                                    let words =
-                                        screen::text_of(&layouts, screen_memory.as_ref(), r#box)?;
-                                    return Ok(move_types.get(&words).cloned());
-                                }
-                            }
-                            return Ok(None);
                         }
                     }
                     return Ok(None);
@@ -1026,7 +1012,7 @@ impl SunProfile {
                 } else {
                     texts
                 };
-                labelled_rows(&texts)
+                labelled_rows(&types_after_moves(&texts, |r#box| self._move_name(r#box))?)
             } else {
                 texts
             };
@@ -1122,6 +1108,12 @@ impl SunProfile {
         Ok(cursors)
     }
 
+    /// The TextBox naming the move of the summary's move row (`summary.MOVE_ROW`) a pane hangs
+    /// under, or None.
+    fn _move_name(&self, pane: i64) -> Result<Option<i64>> {
+        move_name(&self.layouts, pane)
+    }
+
     /// The word on a Mart's list's row now: read afresh, as the list scrolls onto Quit.
     fn _shop_row(&self, row: i64) -> Result<String> {
         let names = self.shop_names.borrow().clone();
@@ -1189,6 +1181,32 @@ impl SunProfile {
         self.screen_announcer.borrow_mut().place(&name, None);
         Ok(())
     }
+}
+
+/// `SunProfile._move_name`, a function of the layouts alone, which the screen reader's
+/// `pictures`, built before the profile, asks too.
+fn move_name(layouts: &Layouts, pane: i64) -> Result<Option<i64>> {
+    let mut climbed = vec![pane];
+    for _ in 0..summary::ICON_DEPTH {
+        let at = u32(&layouts.pane(climbed[climbed.len() - 1])?, common_lyt::PARENT)?;
+        if at == 0 {
+            return Ok(None);
+        }
+        climbed.push(at);
+        if layouts.pane_name(at)?.starts_with(summary::MOVE_ROW) && climbed.len() > 3 {
+            let row = match layouts.placement(pane)? {
+                None => Vec::new(),
+                Some(r#where) => layouts.children(r#where.root, climbed[2]),
+            };
+            for r#box in row {
+                if layouts.pane_name(r#box)? == summary::ROW_NAME {
+                    return Ok(Some(r#box));
+                }
+            }
+            return Ok(None);
+        }
+    }
+    Ok(None)
 }
 
 /// What the game calls the place an exit from `here` into `there` arrives in, or None when
@@ -1488,6 +1506,32 @@ pub fn chart_stats(texts: &[ScreenText], names: &[String]) -> Vec<ScreenText> {
             }
         })
         .collect()
+}
+
+/// Each move row's type icon read straight after its move's name, which `move_of` gives for a
+/// picture under a move row. Drawn under the name, it stands on the row of the Pokémon's name
+/// across the page, and was read after that: "Dart Normal L9 Tackle PP35/35" (us_party).
+pub fn types_after_moves(
+    texts: &[ScreenText],
+    move_of: impl Fn(i64) -> Result<Option<i64>>,
+) -> Result<Vec<ScreenText>> {
+    let boxes: HashSet<i64> = texts.iter().map(|text| text.r#box).collect();
+    let mut out: Vec<ScreenText> = Vec::new();
+    for text in texts {
+        let name = if text.picture && text.follows == 0 {
+            move_of(text.r#box)?
+        } else {
+            None
+        };
+        out.push(match name {
+            Some(name) if boxes.contains(&name) => ScreenText {
+                follows: name,
+                ..text.clone()
+            },
+            _ => text.clone(),
+        });
+    }
+    Ok(out)
 }
 
 /// Each piece read straight after the one left of it on its row (`ScreenText.follows`): the

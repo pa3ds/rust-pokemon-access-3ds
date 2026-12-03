@@ -26,7 +26,8 @@ use crate::games::common::session::Profile;
 use crate::games::sm::heaps::{self, Heaps};
 use crate::games::sm::langselect::{self, LangSelectReader, Shown};
 use crate::games::sm::profile::{
-    SunProfile, chart_stats, counted_rows, cursors_off, labelled_rows, stat_rows, words_apart,
+    SunProfile, chart_stats, counted_rows, cursors_off, labelled_rows, stat_rows, types_after_moves,
+    words_apart,
 };
 use crate::games::sm::shop::{self, ShopReader};
 use crate::games::sm::talk::Speakers;
@@ -1040,6 +1041,42 @@ fn test_the_pc_box_summary_reads_each_value_after_its_label() {
         join(&in_rows(labelled_rows(&texts)), false),
         "Name Rowlet HP 15/33 Attack 13 Sp. Atk 16 Nature Timid Moves Learned Leafage"
     );
+}
+
+/// The summary's moves page as us_party drew it: Tackle's type icon is drawn under Tackle, on
+/// the row of Dart's name across the page, and was read after Dart, "Dart Normal L9".
+#[test]
+fn test_a_move_s_type_is_read_after_the_move_not_beside_the_pokemon_s_name() {
+    let (root, name, level, row, icon) = (0x3040EBA0, 0x10, 0x20, 0x30, 0x40);
+    let pieces: [(i64, &str, i64, f64, f64, bool); 9] = [
+        (1, "Dart", name, -114.0, 79.0, false),
+        (2, "L", level, -108.0, 58.0, false),
+        (3, "9", level, -100.0, 57.0, false),
+        (4, "Tackle", row, 22.0, 106.0, false),
+        (5, "PP", row, 81.0, 86.0, false),
+        (6, "35", row, 98.0, 86.0, false),
+        (7, "/", row, 107.0, 86.0, false),
+        (8, "35", row, 118.0, 86.0, false),
+        (9, "Normal", icon, 14.0, 86.0, true),
+    ];
+    let texts: Vec<ScreenText> = pieces
+        .iter()
+        .map(|&(r#box, text, parent, left, at, picture)| ScreenText {
+            left,
+            right: left + 7.5 * text.chars().count() as f64,
+            row: at,
+            glyph: 16.0,
+            root,
+            parent,
+            panel: root + 0xD4,
+            picture,
+            ..ScreenText::new(r#box, text, false)
+        })
+        .collect();
+    let moved = types_after_moves(&texts, |r#box| Ok((r#box == 9).then_some(4))).unwrap();
+    let read = join(&in_rows(labelled_rows(&moved)), false);
+    assert!(!read.contains("Dart Normal"), "{read}");
+    assert!(read.contains("Tackle Normal"), "{read}");
 }
 
 #[test]
