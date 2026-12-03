@@ -65,8 +65,7 @@ pub fn priced(names: &[ScreenText], prices: &[ScreenText]) -> IndexMap<String, S
         // strictly nearer.
         let mut best: Option<&ScreenText> = None;
         for name in names {
-            if best.is_none_or(|best| (name.row - price.row).abs() < (best.row - price.row).abs())
-            {
+            if best.is_none_or(|best| (name.row - price.row).abs() < (best.row - price.row).abs()) {
                 best = Some(name);
             }
         }

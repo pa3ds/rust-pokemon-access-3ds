@@ -115,7 +115,10 @@ impl BagSource {
     /// The list's cursor -> the name of the item the Bag has chosen, and the pocket's name
     /// where it has changed, from the poll the list's cursor is first known; nothing while the
     /// Bag is not up or a pocket is empty.
-    pub fn poll(&mut self, cursors: &CursorPoll) -> Result<(IndexMap<i64, String>, Option<String>)> {
+    pub fn poll(
+        &mut self,
+        cursors: &CursorPoll,
+    ) -> Result<(IndexMap<i64, String>, Option<String>)> {
         if !cursors.items.is_empty() {
             self.seen = cursors.items.clone();
         }
@@ -137,7 +140,10 @@ impl BagSource {
         };
         for item in &self.seen {
             if let Some(name) = &name
-                && item.pieces.iter().any(|piece| piece.text.contains(name.as_str()))
+                && item
+                    .pieces
+                    .iter()
+                    .any(|piece| piece.text.contains(name.as_str()))
             {
                 self.cursor = Some(item.cursor);
             }

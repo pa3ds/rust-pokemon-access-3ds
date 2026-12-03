@@ -26,8 +26,8 @@ use crate::games::common::session::Profile;
 use crate::games::sm::heaps::{self, Heaps};
 use crate::games::sm::langselect::{self, LangSelectReader, Shown};
 use crate::games::sm::profile::{
-    SunProfile, chart_stats, counted_rows, cursors_off, labelled_rows, stat_rows, types_after_moves,
-    words_apart,
+    SunProfile, chart_stats, counted_rows, cursors_off, labelled_rows, stat_rows,
+    types_after_moves, words_apart,
 };
 use crate::games::sm::shop::{self, ShopReader};
 use crate::games::sm::talk::Speakers;
@@ -728,10 +728,16 @@ fn test_a_mart_s_list_says_the_item_under_its_cursor_by_its_number() {
         opened,
     };
     memory.write(item, &4u16.to_le_bytes());
-    assert_eq!(reader.poll(|_| Ok(String::new())).unwrap(), Some(focus("Poké Ball", true)));
+    assert_eq!(
+        reader.poll(|_| Ok(String::new())).unwrap(),
+        Some(focus("Poké Ball", true))
+    );
     assert_eq!(reader.poll(|_| Ok(String::new())).unwrap(), None);
     memory.write(item, &18u16.to_le_bytes());
-    assert_eq!(reader.poll(|_| Ok(String::new())).unwrap(), Some(focus("Antidote", false)));
+    assert_eq!(
+        reader.poll(|_| Ok(String::new())).unwrap(),
+        Some(focus("Antidote", false))
+    );
     assert_eq!(reader.showing().as_deref(), Some("Antidote"));
     memory.u32(DRAW, &[0]);
     assert_eq!(reader.poll(|_| Ok(String::new())).unwrap(), None);

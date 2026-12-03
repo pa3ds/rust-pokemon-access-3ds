@@ -1845,7 +1845,13 @@ fn test_a_value_turned_where_its_row_stands_brings_no_details_again() {
         piece(3, "Battle Style", -120.0, 50.0, MENU),
         piece(4, "Switch", 0.0, 50.0, MENU),
     ];
-    let words = piece(9, "You can choose whether to be asked.", -150.0, -90.0, PANEL);
+    let words = piece(
+        9,
+        "You can choose whether to be asked.",
+        -150.0,
+        -90.0,
+        PANEL,
+    );
     screen.say(args(
         &[],
         vec![CursorItem::new(0x0C, effects.clone(), true)],

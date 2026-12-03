@@ -208,12 +208,17 @@ pub fn bag_items(
             out.push(item);
             continue;
         };
-        let (last, last_cut, left) = bag_words
-            .get(&item.cursor)
-            .cloned()
-            .unwrap_or((Vec::new(), false, name.clone()));
+        let (last, last_cut, left) =
+            bag_words
+                .get(&item.cursor)
+                .cloned()
+                .unwrap_or((Vec::new(), false, name.clone()));
         let named = naming(&item, name, &left);
-        let words: Vec<String> = named.pieces.iter().map(|piece| piece.text.clone()).collect();
+        let words: Vec<String> = named
+            .pieces
+            .iter()
+            .map(|piece| piece.text.clone())
+            .collect();
         let cut = named.pieces != item.pieces;
         let cursor = item.cursor;
         if named.opened || words != last || !(cut || last_cut) {
@@ -676,7 +681,9 @@ impl SunProfile {
                         let kind = layout_words(pane)?
                             .into_iter()
                             .find_map(|words| described.get(&words).copied());
-                        return Ok(kind.map(|kind| own(summary::CATEGORY_WORDS[kind as usize], &[])));
+                        return Ok(
+                            kind.map(|kind| own(summary::CATEGORY_WORDS[kind as usize], &[]))
+                        );
                     }
                     if parts == 0 || held != summary::CATEGORY_PARTS {
                         return Ok(None);
@@ -1182,12 +1189,11 @@ impl SunProfile {
                 }
             }
             *self.prices.borrow_mut() = shop::priced(&names, &prices);
-            *self.shop_names.borrow_mut() = py::sorted_by_lt(names.iter().collect(), |a, b| {
-                -a.row < -b.row
-            })
-            .into_iter()
-            .map(|piece| piece.r#box)
-            .collect();
+            *self.shop_names.borrow_mut() =
+                py::sorted_by_lt(names.iter().collect(), |a, b| -a.row < -b.row)
+                    .into_iter()
+                    .map(|piece| piece.r#box)
+                    .collect();
             let rows: HashSet<i64> = names.iter().chain(&prices).map(|p| p.r#box).collect();
             *self.shop_rows.borrow_mut() = rows.clone();
             if !rows.is_empty() {
@@ -1684,7 +1690,10 @@ impl SunProfile {
 fn move_name(layouts: &Layouts, pane: i64) -> Result<Option<i64>> {
     let mut climbed = vec![pane];
     for _ in 0..summary::ICON_DEPTH {
-        let at = u32(&layouts.pane(climbed[climbed.len() - 1])?, common_lyt::PARENT)?;
+        let at = u32(
+            &layouts.pane(climbed[climbed.len() - 1])?,
+            common_lyt::PARENT,
+        )?;
         if at == 0 {
             return Ok(None);
         }
