@@ -43,7 +43,7 @@ use crate::games::common::field::navigate::{self, Navigator};
 use crate::games::common::field::things::{Field, Interactable, Naming, describe};
 use crate::games::common::layout::{Layouts, MAX_DEPTH};
 use crate::games::common::lyt as common_lyt;
-use crate::games::common::pictures::pane_words;
+use crate::games::common::pictures::{EMPTY, pane_words};
 use crate::games::common::scenes::{Scene, Scenes};
 use crate::games::common::screen::{self, Pictures, ScreenText, ScreenTextReader};
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer};
@@ -1306,11 +1306,11 @@ impl SunProfile {
                 .borrow_mut()
                 .row_pane(view, row, |pane| self._pane_y(pane))?;
             let table = self.lists.borrow().panes(view);
-            let mut over: Vec<&CursorItem> = Vec::new();
+            let mut over: Vec<CursorItem> = Vec::new();
             for item in &items {
                 for &each in &table {
                     if self._hangs_from(item.pieces[0].r#box, each)? {
-                        over.push(item);
+                        over.push(item.clone());
                         break;
                     }
                 }
@@ -1334,7 +1334,29 @@ impl SunProfile {
             let words: Vec<String> = pieces.iter().map(|piece| piece.text.clone()).collect();
             if over.iter().any(|item| item.opened) {
                 // Opening over it, the cursor says what it is over, with a condition's value
-                // beside its row, "Type 1— Normal", which its row's words lack.
+                // beside its row, "Type 1— Normal", which its row's words lack. A choice list
+                // opening on no condition hides its row's dash from the cursor a poll, which
+                // said "empty"; the row has it, "—", as moving onto it says (us_pc).
+                let empty = vec![own(EMPTY, &[])];
+                items = items
+                    .into_iter()
+                    .map(|item| {
+                        if !pieces.is_empty()
+                            && over.contains(&item)
+                            && item.opened
+                            && item
+                                .pieces
+                                .iter()
+                                .map(|piece| piece.text.clone())
+                                .collect::<Vec<_>>()
+                                == empty
+                        {
+                            CursorItem::new(item.cursor, pieces.clone(), true)
+                        } else {
+                            item
+                        }
+                    })
+                    .collect();
                 self.row_said.borrow_mut().insert(view, words);
                 continue;
             }
