@@ -132,13 +132,19 @@ pub const CONFIRM_FRAME: i64 = 0x90;
 pub const FRAME_LISTENER: i64 = 0x18;
 pub const CONFIRM_PLACE: i64 = 0x3C;
 
-/// A battle's party list, and a Pokémon's Switch and Restore, which the action menu stays under
-/// with POKÉMON chosen (us_battle_bag, spike 325's view list). `PARTY_VIEWS`: a function, since
-/// its names are made; a `frozenset` only tested, and iterated by the tests sorted.
-pub fn party_views() -> Vec<String> {
+/// The screens a battle's action menu stays under, its choice kept: the party list, a Pokémon's
+/// Switch and Restore, the Bag and the item's confirmation (us_battle_bag, spike 325's view list).
+/// The Bag's list is on the list a follow before its `BagDraw`, and Restore's Bag said "pokémon"
+/// between the two; no class of the `Battle` module builds one (Ultra Sun's decompile), so in a
+/// battle it is the Bag's. `UNDER_ACTION`: a function, since its names are made; a `frozenset`
+/// only tested, and iterated by the tests sorted.
+pub fn under_action() -> Vec<String> {
     vec![
         mangled("btl::app::BattleUIPokeListLowerDraw"),
         mangled("App::PokeList::PokeListSimpleDraw"),
+        mangled("app::tool::PaneListView"),
+        bag::VIEW.to_string(),
+        item_confirm(),
     ]
 }
 
@@ -228,9 +234,9 @@ pub struct SunAnchors {
     pub bag_view: Cell<i64>,
     /// A battle's item confirmation, as the views were last followed, or 0.
     pub confirm_view: Cell<i64>,
-    /// A battle's party list or a Pokémon's choices in it (`PARTY_VIEWS`), as the views were
-    /// last followed, or 0.
-    pub party_view: Cell<i64>,
+    /// Whether a screen the action menu stays under (`UNDER_ACTION`) was on the view list
+    /// as the views were last followed.
+    pub over_action: Cell<bool>,
     /// The works of the summary's stats page's layouts (`STATS_PAGE`), as the views were last
     /// followed.
     pub stats_works: RefCell<HashSet<i64>>,
@@ -264,7 +270,7 @@ impl SunAnchors {
             act_view: Cell::new(0),
             bag_view: Cell::new(0),
             confirm_view: Cell::new(0),
-            party_view: Cell::new(0),
+            over_action: Cell::new(false),
             stats_works: RefCell::new(HashSet::new()),
             running: None,
         }
@@ -328,8 +334,9 @@ impl SunAnchors {
         self.act_view.set(0);
         self.bag_view.set(0);
         self.confirm_view.set(0);
-        self.party_view.set(0);
-        let (act_select, item_confirm, party_views) = (act_select(), item_confirm(), party_views());
+        self.over_action.set(false);
+        let (act_select, item_confirm, under_action) =
+            (act_select(), item_confirm(), under_action());
         let stats_page_class = stats_page();
         let mut stats: Vec<i64> = Vec::new();
         for view in self.words(self.word(manager + VIEWS)?, VIEW_SLOTS)? {
@@ -350,9 +357,9 @@ impl SunAnchors {
                 self.confirm_view.set(view);
             }
             if let Some(name) = &name
-                && party_views.contains(name)
+                && under_action.contains(name)
             {
-                self.party_view.set(view);
+                self.over_action.set(true);
             }
             if let Some(&at) = self.cursors.get(name.as_deref().unwrap_or("")) {
                 let cursor = self.word(view + at)?;

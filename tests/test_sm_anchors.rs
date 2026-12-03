@@ -172,24 +172,27 @@ fn test_the_action_menu_s_own_choice_is_its_chosen_button_while_it_takes_input()
     }
 }
 
-/// The party list and a Pokémon's Switch and Restore, which the action menu stays under
-/// (us_battle_bag): known while on the view list, and not once gone.
+/// The party list, a Pokémon's Switch and Restore, the Bag, its list built a follow before
+/// it, and the item's confirmation (us_battle_bag): known while on the view list, and not once
+/// gone.
 #[test]
-fn test_a_battle_s_party_screens_are_known_by_their_views() {
+fn test_the_screens_a_battle_s_action_menu_stays_under_are_known_by_their_views() {
     let (memory, _vtables) = game(ULTRA_LAYOUT);
-    let classes = FakeClasses::new(memory.clone());
+    // Past the classes `game` added, which a second allocator from its start would write over.
+    let classes = FakeClasses::starting(memory.clone(), CODE.0 + 0x8000);
     let mut anchors = SunAnchors::with(memory.clone(), names(&memory), INSTANCE, ULTRA_LAYOUT);
-    let mut views = sm_anchors::party_views();
+    let mut views = sm_anchors::under_action();
+    assert!(views.contains(&"N3app4tool12PaneListViewE".to_string()));
     views.sort();
-    for name in views {
-        let view = 0x34019000;
+    for (i, name) in views.into_iter().enumerate() {
+        let view = 0x34019000 + 0x1000 * i as i64;
         memory.u32(view, &[classes.add(&name)]);
         memory.u32(VIEWS + 8, &[view]);
         anchors.poll().unwrap();
-        assert_eq!(anchors.party_view.get(), view);
+        assert!(anchors.over_action.get());
         memory.u32(VIEWS + 8, &[0]);
         anchors.poll().unwrap();
-        assert_eq!(anchors.party_view.get(), 0);
+        assert!(!anchors.over_action.get());
     }
 }
 

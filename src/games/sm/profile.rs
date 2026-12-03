@@ -122,9 +122,9 @@ pub const SETTLE: i64 = 3;
 /// the next, as its rows are redrawn a poll later (Box Search's types, us_pc).
 pub const SCROLL_POLLS: i64 = 2;
 /// Follows of the chains (`ANCHOR_EVERY`) that must find none of the screens a battle's action
-/// menu stays under before its choice is said (`_action`): a gap between two of them, up to 0.2 s,
-/// is seen by one. A battle polls its screen six or so times a second, and ten polls' wait left
-/// "bag" unsaid as the Bag closed and the player moved on (us_battle_bag).
+/// menu stays under (`anchors.UNDER_ACTION`) before its choice is said (`_action`): a gap between
+/// two of them, up to 0.2 s, is seen by one. A battle polls its screen six or so times a second,
+/// and ten polls' wait left "bag" unsaid as the Bag closed and the player moved on (us_battle_bag).
 pub const OVER_FOLLOWS: i64 = 2;
 /// The most pieces one Pokédex item holds: its first menu's, "Alola Pokédex 3 9", three.
 pub const WHOLE_LIST: usize = 4;
@@ -1166,13 +1166,7 @@ impl SunProfile {
         let anchored = self.phase("anchors", || {
             anchors.borrow_mut().poll_running(app.as_deref())
         })?;
-        let over = {
-            let anchors = anchors.borrow();
-            anchors.bag_view.get() != 0
-                || anchors.confirm_view.get() != 0
-                || anchors.party_view.get() != 0
-        };
-        self.over_since.set(if over {
+        self.over_since.set(if anchors.borrow().over_action.get() {
             0
         } else {
             self.over_since.get() + 1
