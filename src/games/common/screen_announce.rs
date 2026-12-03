@@ -198,6 +198,10 @@ struct Gathering {
     /// each move between them read again the card the tabs had changed
     /// (x_cyllage_boutique_fitting_room).
     rows: i64,
+    /// The item is the cursor's last, its words written again where they stood: a value turned on
+    /// its row. With nothing else changed, its details are those already heard: Ultra Sun's options
+    /// said Battle Style's description again at each turn of its value (us_options).
+    turned: bool,
 }
 
 impl Gathering {
@@ -223,6 +227,7 @@ impl Gathering {
             written: HashSet::new(),
             menu: 0,
             rows: 0,
+            turned: false,
         }
     }
 }
@@ -251,6 +256,9 @@ pub struct ScreenAnnouncer {
     /// place the poll after: the Bag's said "Pokéblock Kit" as it opened and again 0.2 s later
     /// (movie30).
     opened: IndexMap<i64, (String, i64)>,
+    /// The cursor and the words of each TextBox of the item it last said
+    /// (`_Gathering.turned`).
+    item_words: (i64, IndexMap<i64, String>),
     /// (cursor, layout of its item, its list) -> every panel its moves along that list have
     /// changed. Ember to Scratch changes only the description, and the move's power and accuracy
     /// went unsaid. Kept a layout at a time: the battle's move to forget, changed as the cursor
@@ -318,6 +326,7 @@ impl ScreenAnnouncer {
             rewrite: None,
             held: (IndexSet::new(), IndexSet::new()),
             opened: IndexMap::new(),
+            item_words: (0, IndexMap::new()),
             detail_panels: IndexMap::new(),
             polls: 0,
             cursor_said: IndexMap::new(),
@@ -580,6 +589,24 @@ impl ScreenAnnouncer {
             // the key changed: the bag's cursor came back with the pocket name, and "MEDICINE"
             // was read as the details of the Potion under it. A move drops the details of the
             // item before it unsaid, as the player has moved on, but not the panels they were in.
+            // A turn keeps some of the row's words, its label, as a list scrolled under a cursor
+            // standing still does not, and is a move, not a cursor opening.
+            let row: IndexMap<i64, String> = item
+                .pieces
+                .iter()
+                .map(|p| (p.r#box, p.text.clone()))
+                .collect();
+            let (cursor, before) = &self.item_words;
+            let turned = *cursor == item.cursor
+                && row.len() == before.len()
+                && row.keys().all(|r#box| before.contains_key(r#box))
+                && row != *before
+                && row
+                    .iter()
+                    .any(|(r#box, written)| before.get(r#box) == Some(written))
+                && !item.opened
+                && !held;
+            self.item_words = (item.cursor, row);
             if !item.opened || held {
                 if let Some(gathering) = &self.gathering {
                     self.detail_panels
@@ -591,6 +618,7 @@ impl ScreenAnnouncer {
                     item: text.clone(),
                     menu: item.pieces[0].root,
                     rows: item.rows,
+                    turned,
                     ..Gathering::new(item.cursor, item.quiet, count, held)
                 });
             }
@@ -1206,6 +1234,9 @@ impl ScreenAnnouncer {
         self.gathering = None;
         let kept = self.detail_panels.entry(gathering.kept()).or_default();
         kept.extend(gathering.panels.iter().copied());
+        if gathering.turned && gathering.panels.is_empty() && gathering.joined.is_empty() {
+            return HashSet::new();
+        }
         let mut panels = kept.clone();
         panels.extend(gathering.joined.iter().copied());
         // Words hung under a label are of the label's panel: the Bag's TM pocket hangs each number

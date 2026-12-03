@@ -1830,6 +1830,67 @@ fn test_a_panel_whose_description_hangs_under_its_values_reads_each_label_with_i
     );
 }
 
+/// Ultra Sun's options say each row's description as their details, and turning Battle
+/// Style's value, which leaves the description as it was, said it again at each turn (us_options,
+/// 55 s); Omega Ruby's turn says the value alone. Another row, its description unchanged, still
+/// hears it.
+#[test]
+fn test_a_value_turned_where_its_row_stands_brings_no_details_again() {
+    let mut screen = Screen::new();
+    let effects = vec![
+        piece(1, "Battle Effects", -120.0, 70.0, MENU),
+        piece(2, "On", 0.0, 70.0, MENU),
+    ];
+    let style = vec![
+        piece(3, "Battle Style", -120.0, 50.0, MENU),
+        piece(4, "Switch", 0.0, 50.0, MENU),
+    ];
+    let words = piece(9, "You can choose whether to be asked.", -150.0, -90.0, PANEL);
+    screen.say(args(
+        &[],
+        vec![CursorItem::new(0x0C, effects.clone(), true)],
+        &cat(&[&effects, &style]),
+    ));
+    let shown = cat(&[&effects, &style, &[words.clone()]]);
+    screen.say(args(
+        &[changed(&words)],
+        vec![CursorItem::new(0x0C, style.clone(), false)],
+        &shown,
+    ));
+    for _ in 0..DETAIL_POLLS {
+        screen.on(&shown);
+    }
+    let turned = vec![
+        style[0].clone(),
+        ScreenText {
+            text: "Set".to_string(),
+            ..changed(&style[1])
+        },
+    ];
+    let shown = cat(&[&effects, &turned, &[words.clone()]]);
+    let mut said = screen.say(args(
+        &[],
+        vec![CursorItem::new(0x0C, turned.clone(), false)],
+        &shown,
+    ));
+    for _ in 0..DETAIL_MAX_POLLS {
+        said.extend(screen.on(&shown));
+    }
+    assert_eq!(said, ["Battle Style Set"]);
+    let mut said = screen.say(args(
+        &[],
+        vec![CursorItem::new(0x0C, effects.clone(), false)],
+        &shown,
+    ));
+    for _ in 0..DETAIL_MAX_POLLS {
+        said.extend(screen.on(&shown));
+    }
+    assert_eq!(
+        said,
+        ["Battle Effects On", "You can choose whether to be asked."]
+    );
+}
+
 /// With menus set to interrupt, a move's power cut off the move it belonged to, and the Mart's
 /// description its count in the bag: the item interrupts, its details queue.
 #[test]
