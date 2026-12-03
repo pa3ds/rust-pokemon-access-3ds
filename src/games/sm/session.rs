@@ -62,7 +62,7 @@ pub fn start(
     let raw: Rc<dyn Memory> = Rc::new(RpcMemory::new(rpc.clone()));
     let save = savedata::SaveLanguage::new(
         raw.clone(),
-        Rc::new(ClassNames::new(raw, CODE_SPAN)),
+        Rc::new(ClassNames::new(raw.clone(), CODE_SPAN)),
         &exports,
         game.layout,
     );
@@ -231,6 +231,7 @@ pub fn start(
             tones: setup.tones.clone(),
             types,
             game_manager: exports.get(savedata::INSTANCE).copied(),
+            now: Some(raw),
         },
     ));
 

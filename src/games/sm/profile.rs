@@ -330,6 +330,7 @@ pub struct Options {
     pub tones: Option<Rc<Tones>>,
     pub types: Option<summary::Types>,
     pub game_manager: Option<i64>,
+    pub now: Option<Rc<dyn Memory>>,
 }
 
 /// Sun's readers, and what each sweep and poll does with them.
@@ -519,7 +520,8 @@ impl SunProfile {
     /// words for the cutscenes, by demo or the line before (`scenes.load`), each beat worded by
     /// `said` (`Described.said`). `layout` is where the version running keeps what Sun's readers
     /// read (`sm.VersionLayout`). `game_manager` is where the executable keeps the GameManager's
-    /// instance pointer, as `static.crs` names it, whose chains are followed (`anchors`).
+    /// instance pointer, as `static.crs` names it, whose chains are followed (`anchors`). `now`
+    /// reads memory as asked, never from a phase's fetch, as the Bag's frame is read (`bag`).
     pub fn with(
         memory: Rc<dyn Memory>,
         names: Rc<ClassNames>,
@@ -545,6 +547,7 @@ impl SunProfile {
             tones,
             types,
             game_manager,
+            now,
         } = options;
         // The layout readers follow pointers down each layout's tree to its words, a pointer out
         // of Sun's memory read as zeros.
@@ -914,6 +917,7 @@ impl SunProfile {
                         .map_or(0, |anchors| anchors.borrow().bag_view.get())
                 })
             },
+            now.map(|now| Rc::new(InMemory::new(now)) as Rc<dyn Memory>),
         );
         // The field: the player's zone and cell and what is around them (spike 113), walked by
         // ORAS's navigator, and P's way found through the walls out of the ROM (spike 114).

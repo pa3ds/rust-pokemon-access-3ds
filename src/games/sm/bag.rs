@@ -45,6 +45,13 @@
 //! Its pockets are pictures, named in the battle's own text, system text file 12, lines 53 to 56
 //! (`BATTLE_POCKET_LINES`), the same in both games.
 //!
+//! The frame's choice is read as the poll comes to it, after the list's words: a poll's reads are
+//! fetched together as it begins, in no order, and one fetch read the pocket a frame before the
+//! game wrote it and the row after, "Poké Ball" said before its pocket, "Poké Balls" (us_battle_bag
+//! at 136.42 s, and again at 146.87 s; sun_kukui_catching_tutorial). The game writes the pocket and
+//! the rows in one frame: sampled every 0.2 ms over us_battle_bag's turns, nothing in the frame or
+//! its draw changes before the pocket does (2026-12-02).
+//!
 //! Bound by:
 //! - ADR-0043: a screen's cursor is read from its own objects, its details said once the screen
 //!   names its item.
@@ -107,6 +114,7 @@ fn pocket_line(lines: &[(i64, i64)], pocket: i64) -> Option<i64> {
 /// changes, while the Bag runs.
 pub struct BagSource {
     memory: Rc<dyn Memory>,
+    now: Rc<dyn Memory>,
     names: Rc<ClassNames>,
     text: Option<Rc<SunText>>,
     items: i64,
@@ -143,7 +151,8 @@ impl BagSource {
     /// `process` is the running process and `view` the Bag's view the chains last found, or
     /// 0; `frame` the version's (process -> frame, item, pocket) offsets, None where they are
     /// not measured, and `medicine` its number for the first pocket; `items` the item names'
-    /// file. Python's `view` defaults to `lambda: 0`.
+    /// file. `now` reads the frame's choice as asked, where `memory` may answer from reads
+    /// fetched as the poll began. Python's `view` defaults to `lambda: 0`, and `now` to None.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         memory: Rc<dyn Memory>,
@@ -154,8 +163,10 @@ impl BagSource {
         frame: Option<(i64, i64, i64)>,
         medicine: i64,
         view: Rc<dyn Fn() -> i64>,
+        now: Option<Rc<dyn Memory>>,
     ) -> Self {
         BagSource {
+            now: now.unwrap_or_else(|| memory.clone()),
             memory,
             names,
             text,
@@ -220,7 +231,7 @@ impl BagSource {
             self.pocket = None;
             return Ok((IndexMap::new(), None));
         };
-        let data = self.memory.read(frame + item_at, pocket_at + 4 - item_at)?;
+        let data = self.now.read(frame + item_at, pocket_at + 4 - item_at)?;
         let (number, pocket) = (u16(&data, 0)?, u32(&data, pocket_at - item_at)?);
         let name = if number != 0 {
             text.line(self.items, number)

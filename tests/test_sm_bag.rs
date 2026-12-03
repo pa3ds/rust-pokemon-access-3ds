@@ -90,6 +90,7 @@ fn names_as_it_turns(layout: &VersionLayout) {
         layout.bag_frame,
         layout.bag_medicine,
         Rc::new(|| 0),
+        None,
     );
     chose(17, medicine);
     assert_eq!(source.poll(&cursors(&[])).unwrap(), (IndexMap::new(), None));
@@ -133,6 +134,46 @@ fn names_as_it_turns(layout: &VersionLayout) {
 fn test_the_bag_names_its_item_and_its_pocket_as_it_turns() {
     names_as_it_turns(&ULTRA_LAYOUT);
     names_as_it_turns(&SUN_LAYOUT);
+}
+
+/// us_battle_bag: the poll's fetch read the pocket a frame before the game wrote it and the
+/// row after, "Poké Ball" said before "Poké Balls". The pocket is read as asked.
+#[test]
+fn test_the_frame_s_choice_is_read_as_the_poll_comes_to_it() {
+    let (fetched, now) = (FakeMemory::new(), FakeMemory::new());
+    let classes = FakeClasses::new(fetched.clone());
+    fetched.u32(PROCESS, &[classes.add(bag::PROCESS)]);
+    let (frame_at, item_at, pocket_at) = ULTRA_LAYOUT.bag_frame.unwrap_or((0, 0, 0));
+    fetched.u32(PROCESS + frame_at, &[FRAME]);
+    fetched.u32(FRAME, &[classes.add(bag::FRAME)]);
+    for (memory, (item, pocket)) in [(&fetched, (17, 1)), (&now, (4, 2))] {
+        memory.u16(FRAME + item_at, item);
+        memory.u32(FRAME + pocket_at, &[pocket]);
+    }
+    let text = SunText {
+        files: IndexMap::from([
+            (shop::ITEM_NAMES, items()),
+            (
+                bag::POCKET_NAMES,
+                POCKETS.iter().map(|p| p.to_string()).collect(),
+            ),
+        ]),
+    };
+    let mut source = bag::BagSource::new(
+        fetched.clone(),
+        Rc::new(ClassNames::new(fetched.clone(), CODE)),
+        Some(Rc::new(text)),
+        shop::ITEM_NAMES,
+        Rc::new(|| Some(PROCESS)),
+        ULTRA_LAYOUT.bag_frame,
+        ULTRA_LAYOUT.bag_medicine,
+        Rc::new(|| 0),
+        Some(now.clone()),
+    );
+    assert_eq!(
+        source.poll(&cursors(&["Poké Ball"])).unwrap(),
+        (chosen("Poké Ball"), Some("Items".into()))
+    );
 }
 
 /// us_party's pocket turns read "Poké Ball, Work Up" and "Oran Berry, Work Up" a poll, the
