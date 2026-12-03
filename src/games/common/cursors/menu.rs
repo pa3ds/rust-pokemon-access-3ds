@@ -27,7 +27,7 @@ use crate::games::common::layout::Layouts;
 use crate::games::common::lyt;
 use crate::games::common::screen::ScreenText;
 use crate::games::common::screen_order::{distinct, in_rows};
-use crate::py::{self, Result};
+use crate::py::Result;
 
 /// Units a cursor's width or height may differ from the pane it sits on: the Bag's is 157 by 42
 /// on rows of 150 by 30, the Pokéblock Case's 52 by 52 on cells of 50 by 50 (spike 196).
@@ -112,23 +112,8 @@ impl MenuCursors {
             if inside.is_empty() {
                 inside = self.pictures_inside(&rect)?;
             }
-            let mut rows: HashSet<(i64, i64)> = HashSet::new();
-            for piece in &inside {
-                if piece.parent != piece.root {
-                    for row in self.rows_of(piece)?.iter() {
-                        rows.insert((piece.root, row));
-                    }
-                }
-            }
-            self.rows.extend(
-                on_screen
-                    .iter()
-                    .filter(|piece| {
-                        rows.contains(&(piece.root, piece.parent))
-                            || rows.contains(&(piece.root, piece.panel))
-                    })
-                    .map(|piece| piece.r#box),
-            );
+            let rows = self.panes.rows_of(&inside)?;
+            self.rows.extend(Panes::row_boxes(&rows, on_screen));
             if let Some(blank) = &self.blank
                 && inside.iter().all(|piece| piece.picture)
             {
@@ -165,27 +150,6 @@ impl MenuCursors {
             }
         }
         Ok(())
-    }
-
-    /// The row a cursor is over and the rows drawn like it: its words' parent's, or, where
-    /// that pane stands alone, its panel's. Each row of the PC's menus is a panel of its own, its
-    /// words two panes below, and the rows the cursor was not on, "Log Out", "Organize Items",
-    /// were said as new (movie6).
-    ///
-    /// Python's `_rows`: `rows` is the field it adds to.
-    fn rows_of(&self, piece: &ScreenText) -> Result<py::PySet> {
-        let alike = self.panes.alike(piece.root, piece.parent, false)?;
-        if alike.len() == 1 && piece.panel != 0 && piece.panel != piece.parent {
-            let panels = self.panes.alike(piece.root, piece.panel, false)?;
-            if panels.len() > 1 {
-                return Ok(panels);
-            }
-            // The fitting room's list is a column of cards, each in a pane of its own, the
-            // cursor on the middle one and the next and the last peeking at the screen's edges:
-            // their names were said as each move's details (x_cyllage_boutique_fitting_room).
-            return self.panes.alike_in(piece.root, piece.parent, piece.panel);
-        }
-        Ok(alike)
     }
 
     /// The words under the one pane the cursor sits on, centred where it is and of about its

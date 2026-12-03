@@ -326,8 +326,53 @@ impl Panes {
         Ok(py::PySet::of([row]).union(&py::PySet::of(alike)))
     }
 
+    /// (root, row) for the rows drawn like the ones a cursor is over (`inside`), its own
+    /// among them (`rows_like`). A set only tested and taken the least of.
+    pub fn rows_of(&self, inside: &[ScreenText]) -> Result<HashSet<(i64, i64)>> {
+        let mut rows: HashSet<(i64, i64)> = HashSet::new();
+        for piece in inside {
+            if piece.parent != piece.root {
+                for row in self.rows_like(piece)?.iter() {
+                    rows.insert((piece.root, row));
+                }
+            }
+        }
+        Ok(rows)
+    }
+
+    /// The TextBoxes on screen in these rows (`rows_of`): a cursor's list's, its to say.
+    pub fn row_boxes(rows: &HashSet<(i64, i64)>, on_screen: &[ScreenText]) -> HashSet<i64> {
+        on_screen
+            .iter()
+            .filter(|piece| {
+                rows.contains(&(piece.root, piece.parent))
+                    || rows.contains(&(piece.root, piece.panel))
+            })
+            .map(|piece| piece.r#box)
+            .collect()
+    }
+
+    /// The row a cursor is over and the rows drawn like it: its words' parent's, or, where
+    /// that pane stands alone, its panel's. Each row of the PC's menus is a panel of its own, its
+    /// words two panes below, and the rows the cursor was not on, "Log Out", "Organize Items",
+    /// were said as new (movie6).
+    pub fn rows_like(&self, piece: &ScreenText) -> Result<py::PySet> {
+        let alike = self.alike(piece.root, piece.parent, false)?;
+        if alike.len() == 1 && piece.panel != 0 && piece.panel != piece.parent {
+            let panels = self.alike(piece.root, piece.panel, false)?;
+            if panels.len() > 1 {
+                return Ok(panels);
+            }
+            // The fitting room's list is a column of cards, each in a pane of its own, the
+            // cursor on the middle one and the next and the last peeking at the screen's edges:
+            // their names were said as each move's details (x_cyllage_boutique_fitting_room).
+            return self.alike_in(piece.root, piece.parent, piece.panel);
+        }
+        Ok(alike)
+    }
+
     /// A row and the rows drawn like it anywhere in its panel, in one column: its class, at
-    /// its x and of its size, each under a pane of its own (`MenuCursors._rows`).
+    /// its x and of its size, each under a pane of its own (`rows_like`).
     pub fn alike_in(&self, root: i64, row: i64, panel: i64) -> Result<py::PySet> {
         let tree = self.layouts.tree(root);
         let ((x, _y), (width, height)) = (self.place(row)?, self.size(row)?);

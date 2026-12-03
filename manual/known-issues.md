@@ -169,8 +169,6 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   at once, each value after its label, ending with its name and level. While you carry a
   Pokémon, a slot says what it held when the cursor last passed it with nothing carried, and only
   its place if it has not been passed since the box was turned to.
-- **The Bag can say a pocket's other items as you turn to it**, in a battle too: "Status
-  Restore, Paralyze Heal, Antidote", where only Paralyze Heal is under the cursor.
 - **The Pokédex's list** says each entry where the cursor lands, "001 Rowlet", "012 ?????":
   entries passed while you hold a direction are not said. An entry's page is read whole as it
   opens.

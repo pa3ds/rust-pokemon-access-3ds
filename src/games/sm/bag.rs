@@ -124,6 +124,11 @@ pub struct BagSource {
     at: Option<i64>,
     /// Whether the last poll found the frame by the Bag's view, no Bag process running.
     viewed: bool,
+    /// The layouts of the Bag's list, its cursor's, while the Bag is up: its rows are the
+    /// cursor's to say. Its next row coming into view as a pocket turned was said as words come
+    /// on screen, "Status Restore, Paralyze Heal, Antidote" (us_battle_bag), "Paralyze Heal
+    /// Lumiose Galette" (sun_bag). A set only tested.
+    pub lists: HashSet<i64>,
     /// The layouts of a battle's Bag's list while its pocket is empty, which then shows its
     /// empty word with no cursor over it. A set only tested and subtracted from.
     pub empty: HashSet<i64>,
@@ -160,6 +165,7 @@ impl BagSource {
             pocket: None,
             at: None,
             viewed: false,
+            lists: HashSet::new(),
             empty: HashSet::new(),
         }
     }
@@ -187,6 +193,7 @@ impl BagSource {
         if !cursors.items.is_empty() {
             self.seen = cursors.items.clone();
         }
+        self.lists = HashSet::new();
         self.empty = HashSet::new();
         let frame = self.frame_at()?;
         self.at = frame;
@@ -219,15 +226,18 @@ impl BagSource {
         if self.cursor.is_none() && !battle {
             return Ok((IndexMap::new(), None));
         }
+        // ponytail: the list's layout is its cursor's last; a battle's Bag, naming no item to
+        // tell its cursor by, takes every cursor's, and one opened on an empty pocket has had
+        // none, and says only the pocket's name.
+        self.lists = self
+            .seen
+            .iter()
+            .filter(|item| self.cursor.is_none_or(|cursor| cursor == item.cursor))
+            .flat_map(|item| item.pieces.iter().map(|piece| piece.root))
+            .collect();
         let counted = frame + COUNTS + 4 * pocket;
         if battle && readable(counted, 4) && u32(&self.memory.read(counted, 4)?, 0)? == 0 {
-            // ponytail: the list's layout is its cursor's last; a Bag opened on an empty pocket
-            // has had none, and says only the pocket's name.
-            self.empty = self
-                .seen
-                .iter()
-                .flat_map(|item| item.pieces.iter().map(|piece| piece.root))
-                .collect();
+            self.empty = self.lists.clone();
         }
         let mut title = None;
         if Some(pocket) != self.pocket_number {

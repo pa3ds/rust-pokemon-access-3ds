@@ -1511,8 +1511,26 @@ impl SunProfile {
                 .copied()
                 .filter(|root| !over.contains(root))
                 .collect();
+            // The Bag list's rows are its cursor's (`bag.BagSource.lists`).
+            let listed: Vec<ScreenText> = {
+                let bag = self.bag.borrow();
+                cursors
+                    .under
+                    .iter()
+                    .flatten()
+                    .filter(|piece| bag.lists.contains(&piece.root))
+                    .cloned()
+                    .collect()
+            };
             for root in empty {
                 cursors.lists.insert(root, HashSet::new());
+            }
+            if !listed.is_empty() {
+                let rows = self
+                    .cursors
+                    .borrow()
+                    .rows_like(&listed, &screen.on_screen)?;
+                cursors.rows.extend(rows);
             }
             let items = std::mem::take(&mut cursors.items);
             cursors.items = bag_items(&mut self.bag_words.borrow_mut(), items, &chosen);

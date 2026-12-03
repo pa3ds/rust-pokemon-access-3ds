@@ -126,6 +126,16 @@ impl CursorReader {
         self.menus.track(windows)
     }
 
+    /// The TextBoxes on screen in the rows drawn like those a cursor is over (`inside`): its
+    /// list's, as `CursorPoll.rows` holds an app menu's (`Panes.rows_of`).
+    pub fn rows_like(
+        &self,
+        inside: &[ScreenText],
+        on_screen: &[ScreenText],
+    ) -> Result<HashSet<i64>> {
+        Ok(Panes::row_boxes(&self.panes.rows_of(inside)?, on_screen))
+    }
+
     /// The app menus' cursors on screen, as of the last poll (`MenuCursors.shown`).
     pub fn windows(&self) -> Vec<i64> {
         self.menus.shown.clone()
