@@ -24,7 +24,9 @@ use crate::games::sm::profile::{Options, REQUIRED, STAT_NAMES, SunProfile, heap_
 use crate::games::sm::text::SunText;
 use crate::games::sm::walls::SunWalls;
 use crate::games::sm::zones::SunZones;
-use crate::games::sm::{SunMoon, apps, field, heaps, langselect, lyt, savedata, shop, summary};
+use crate::games::sm::{
+    SunMoon, apps, bag, field, heaps, langselect, lyt, savedata, shop, summary,
+};
 use crate::py::{PySet, Result};
 
 /// The RomFS file where the executable names what it exports (`pa3ds.core.cro`).
@@ -82,6 +84,7 @@ pub fn start(
                         STAT_NAMES.0,
                         summary::TYPE_NAMES,
                         summary::MOVE_NAMES,
+                        bag::POCKET_NAMES,
                     ],
                 )
             },

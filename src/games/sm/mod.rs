@@ -69,6 +69,9 @@ pub struct VersionLayout {
     /// a word each by the button's number, FIGHT first (`anchors.SunAnchors.chosen_action`): Ultra
     /// Sun's +0x458, as each decompile fills them from the menu's button table.
     pub act_buttons: i64,
+    /// Where the Bag's process keeps its `BagFrame`, and where the frame keeps the item under the
+    /// cursor and the pocket (`bag`); None where not measured, Sun's as yet.
+    pub bag_frame: Option<(i64, i64, i64)>,
 }
 
 impl VersionLayout {
@@ -112,6 +115,7 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     status_pokemon: 0x70,
     skill_cursor: 0x1C0,
     act_buttons: 0x448,
+    bag_frame: None,
 };
 /// Ultra Sun's, read against Sun's in its ROM and its bedroom (spike 317, 2026-11-23): every class
 /// the readers find has Sun's name, and every field of each is where Sun's is but a move model's,
@@ -156,6 +160,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     status_pokemon: 0x74,
     skill_cursor: 0x1C4,
     act_buttons: 0x458,
+    bag_frame: Some((0x54, 0x64, 0x6C)),
 };
 
 /// `GAME`: a function, since a `String` and a `HashSet` cannot be built in a constant.
@@ -191,6 +196,7 @@ pub fn layout_of(title: i64) -> VersionLayout {
 }
 
 pub mod apps;
+pub mod bag;
 pub mod battle;
 pub mod camera;
 pub mod field;

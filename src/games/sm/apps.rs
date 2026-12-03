@@ -118,6 +118,11 @@ impl RunningApp {
         Ok(Some((pointer, name)))
     }
 
+    /// The process running now, once it has been named.
+    pub fn process(&self) -> Option<i64> {
+        self.process
+    }
+
     /// The class of the process running now, the poll it can first be read, where it started
     /// unnamed; else None.
     pub fn late_name(&mut self) -> Result<Option<String>> {

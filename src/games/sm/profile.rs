@@ -50,6 +50,7 @@ use crate::games::common::screen_announce::{Heard, ScreenAnnouncer};
 use crate::games::common::session::Profile;
 use crate::games::sm::anchors::{NAME_ENTRY, SunAnchors};
 use crate::games::sm::apps::{self, RunningApp};
+use crate::games::sm::bag::{self, BagSource};
 use crate::games::sm::battle::{self, SunBattleReader, SunOpponentsParty};
 use crate::games::sm::r#box::{self, BoxReader};
 use crate::games::sm::field::{self, Fieldmap, SunFieldReader, Walls};
@@ -241,6 +242,7 @@ pub struct SunProfile {
     pub langselect: RefCell<LangSelectReader>,
     pub shop: RefCell<ShopReader>,
     pub r#box: RefCell<BoxReader>,
+    pub bag: RefCell<BagSource>,
     /// The class of the app running, as `poll_app` last learnt it. Shared with the dialogue's
     /// `says_retyped`.
     app: Rc<RefCell<Option<String>>>,
@@ -270,7 +272,8 @@ pub struct SunProfile {
     pub opponents: Option<RefCell<SunOpponentsParty>>,
     party_beeped: bool,
     tones: Option<Rc<Tones>>,
-    pub apps: RefCell<RunningApp>,
+    /// Shared with the Bag's source, which asks it for the process running.
+    pub apps: Rc<RefCell<RunningApp>>,
     pub anchors: Option<Rc<RefCell<SunAnchors>>>,
     /// When the GameManager's chains were last followed.
     anchored: Cell<f64>,
@@ -526,6 +529,7 @@ impl SunProfile {
                 })
             })
         };
+        // The Bag's pockets are titles its frame says (`bag`), each left unsaid on the screen.
         let mut screen = ScreenTextReader::with(
             panes.clone(),
             names.clone(),
@@ -535,7 +539,14 @@ impl SunProfile {
                 .and_then(|text| text.line(lyt::LEVEL_WORDS.0, lyt::LEVEL_WORDS.1)),
             Some(picture),
             IndexMap::new(),
-            HashSet::new(),
+            match &text {
+                None => HashSet::new(),
+                Some(text) => bag::POCKET_LINES
+                    .iter()
+                    .filter_map(|&(_, line)| text.line(bag::POCKET_NAMES, line))
+                    .filter(|pocket| !pocket.is_empty())
+                    .collect(),
+            },
         );
         screen.set_reworded(Rc::new(|found| Ok(words_apart(found))));
         let cursors = CursorReader::with(layouts.clone(), names.clone(), None, true, None);
@@ -592,6 +603,20 @@ impl SunProfile {
         // The PC Box's slots are icons with no words; the Box's objects say where the cursor is
         // and who is there (`box`).
         let r#box = BoxReader::new(panes.clone(), names.clone());
+        let running = Rc::new(RefCell::new(RunningApp::new(memory.clone(), names.clone())));
+        // The Bag's frame names the item under its cursor and its pocket (`bag`), as gen 6's Bag
+        // does, its details said once the screen names the item.
+        let bag = BagSource::new(
+            panes.clone(),
+            names.clone(),
+            text.clone(),
+            shop::ITEM_NAMES,
+            {
+                let running = running.clone();
+                Rc::new(move || running.borrow().process())
+            },
+            layout.unwrap_or(SUN_LAYOUT).bag_frame,
+        );
         // The HP box is the battle reader's to say, from the gauges behind its panels (spike 124).
         let battle = SunBattleReader::new(panes.clone(), names.clone(), layouts.clone());
         // How many Pokémon a trainer has, from the balls of its tray, said or beeped as the
@@ -604,7 +629,6 @@ impl SunProfile {
             ))
         });
         let party_beeped = ui.trainer_party == PARTY_BEEPS;
-        let running = RunningApp::new(memory.clone(), names.clone());
         // What the readers read, followed from the GameManager as the game reaches it, where a
         // sweep found it seconds on: the X menu's util waited for the next whole sweep (spike A).
         let anchors = game_manager.map(|game_manager| {
@@ -699,6 +723,7 @@ impl SunProfile {
             langselect: RefCell::new(langselect),
             shop: RefCell::new(shop),
             r#box: RefCell::new(r#box),
+            bag: RefCell::new(bag),
             app,
             name_entries: RefCell::new(Vec::new()),
             held: RefCell::new(IndexMap::new()),
@@ -715,7 +740,7 @@ impl SunProfile {
             opponents,
             party_beeped,
             tones,
-            apps: RefCell::new(running),
+            apps: running,
             anchors,
             anchored: Cell::new(-ANCHOR_EVERY),
             drawn_before: RefCell::new(HashSet::new()),
@@ -994,6 +1019,18 @@ impl SunProfile {
             } else {
                 texts
             };
+            let (chosen, title) = self.bag.borrow_mut().poll(&cursors)?;
+            let pocket = self.bag.borrow().pocket.clone();
+            let texts = match pocket {
+                // The pocket is the frame's title, and the game writes its word again at every
+                // move, which read the money hung beside it as changed: "MONEY $36,112" with
+                // every item (us_bag).
+                Some(pocket) => texts
+                    .into_iter()
+                    .filter(|text| text.text != pocket)
+                    .collect(),
+                None => texts,
+            };
             let texts = self._without_plates(texts)?;
             // A layout built again where it was is the one that was there, and a menu stays a
             // menu, as in ORAS.
@@ -1005,8 +1042,8 @@ impl SunProfile {
                 &Heard::new(texts, screen.on_screen.clone()),
                 Some(&roots),
                 None,
-                None,
-                None,
+                Some(&chosen),
+                title.as_deref(),
             )?;
         }
         let party = match &self.opponents {
