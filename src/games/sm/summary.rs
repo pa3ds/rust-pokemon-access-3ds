@@ -74,6 +74,22 @@ pub const ICON_DEPTH: i64 = 5;
 /// System text file 113, the moves' names by number (Sun's numbering).
 pub const MOVE_NAMES: i64 = 113;
 pub const MOVE_DATA: &str = "a/0/1/1";
+/// A move's entry's category byte, after its type and its quality: Tackle and Peck 1, Growl 0,
+/// Ember and Thunderbolt 2, in Sun and Ultra Sun.
+pub const MOVE_CATEGORY: i64 = 2;
+/// System text file 112, the moves' descriptions by number (Sun's numbering).
+pub const MOVE_DESCRIPTIONS: i64 = 112;
+/// The move panel's picture of its move's category, under `Parts_SkillType` beside "Category".
+pub const CATEGORY_ICON: &[u8] = b"IconType_00";
+pub const CATEGORY_PARTS: &str = "Parts_SkillType";
+/// The move panel's description, the panel's only word that tells its move.
+pub const DESCRIPTION: &str = "Desc_01";
+/// Words of pa3ds's own for the categories, which Sun's text names nowhere (`words.ftl`).
+pub const CATEGORY_WORDS: [&str; 3] = [
+    "move-category-status",
+    "move-category-physical",
+    "move-category-special",
+];
 pub const SPECIES_MAX: i64 = 809;
 /// The summary's pages: the Pokémon's stats, its first, and its memo.
 pub const STATS: i64 = 0;
@@ -87,6 +103,8 @@ pub struct Types {
     pub entries: Vec<Vec<u8>>,
     /// Each move's type, by its number.
     pub moves: Vec<i64>,
+    /// Each move's category, by its number: 0 status, 1 physical, 2 special.
+    pub categories: Vec<i64>,
 }
 
 /// `entry[at]`, an IndexError past its end.
@@ -116,7 +134,15 @@ impl Types {
             .iter()
             .map(|&at| byte(pack, at))
             .collect::<Result<_>>()?;
-        Ok(Types { entries, moves })
+        let categories = offsets
+            .iter()
+            .map(|&at| byte(pack, at + MOVE_CATEGORY))
+            .collect::<Result<_>>()?;
+        Ok(Types {
+            entries,
+            moves,
+            categories,
+        })
     }
 
     /// The species' types, one where both are the same; none for a species not there. Python's
@@ -139,6 +165,30 @@ impl Types {
             vec![first, second]
         })
     }
+}
+
+/// Each move's description, its lines joined as the screen reads them -> the move's category,
+/// by number alike: the move panel names its move by nothing else. A description two moves of
+/// other categories share names none, nor does a category past special's.
+pub fn by_description(
+    descriptions: &[Option<String>],
+    categories: &[i64],
+) -> IndexMap<String, i64> {
+    let mut kinds: IndexMap<String, Vec<i64>> = IndexMap::new();
+    for (line, &kind) in descriptions.iter().zip(categories) {
+        let words = crate::py::split(line.as_deref().unwrap_or("")).join(" ");
+        if !words.is_empty() {
+            let kept = kinds.entry(words).or_default();
+            if !kept.contains(&kind) {
+                kept.push(kind);
+            }
+        }
+    }
+    kinds
+        .into_iter()
+        .filter(|(_words, kind)| kind.len() == 1 && kind[0] < CATEGORY_WORDS.len() as i64)
+        .map(|(words, kind)| (words, kind[0]))
+        .collect()
 }
 
 /// The words for a summary's type icons, by the Pokémon it shows.

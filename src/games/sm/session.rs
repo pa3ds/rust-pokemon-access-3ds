@@ -84,6 +84,7 @@ pub fn start(
                         STAT_NAMES.0,
                         summary::TYPE_NAMES,
                         summary::MOVE_NAMES,
+                        summary::MOVE_DESCRIPTIONS,
                         bag::POCKET_NAMES,
                     ],
                 )

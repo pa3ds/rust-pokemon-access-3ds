@@ -445,6 +445,17 @@ impl SunProfile {
                 .collect(),
             _ => HashMap::new(),
         };
+        // Each move's description, as the screen reads it -> its category (`summary`). Built
+        // before `types` goes to the summary's reader, as `move_types` is.
+        let described: IndexMap<String, i64> = match (&text, &types) {
+            (Some(text), Some(types)) => summary::by_description(
+                &(0..types.categories.len() as i64)
+                    .map(|number| text.line(summary::MOVE_DESCRIPTIONS, number))
+                    .collect::<Vec<_>>(),
+                &types.categories,
+            ),
+            _ => IndexMap::new(),
+        };
         let summary_types = Rc::new(summary::SummaryTypes::with(
             panes.clone(),
             names.clone(),
@@ -508,6 +519,29 @@ impl SunProfile {
                     }
                     return Ok(None);
                 }
+                if rstrip_nul(&name) == summary::CATEGORY_ICON {
+                    // The move panel's category, a picture Sun names in no words: its move is told
+                    // by the description beside it, and said in words of pa3ds's own.
+                    let parts = u32(&layouts.pane(pane)?, common_lyt::PARENT)?;
+                    if parts == 0 || layouts.pane_name(parts)? != summary::CATEGORY_PARTS {
+                        return Ok(None);
+                    }
+                    let panel = u32(&layouts.pane(parts)?, common_lyt::PARENT)?;
+                    let beside = match layouts.placement(pane)? {
+                        Some(r#where) if panel != 0 => layouts.children(r#where.root, panel),
+                        _ => Vec::new(),
+                    };
+                    let mut words = String::new();
+                    for r#box in beside {
+                        if layouts.pane_name(r#box)? == summary::DESCRIPTION {
+                            words = screen::text_of(&layouts, screen_memory.as_ref(), r#box)?;
+                            break;
+                        }
+                    }
+                    return Ok(described
+                        .get(&words)
+                        .map(|&kind| own(summary::CATEGORY_WORDS[kind as usize], &[])));
+                }
                 // The summary draws its stats' names as pictures, ParamName_00 to _05, in the
                 // order of the game's own names for them (spike 318).
                 let name = layouts.name(pane)?;
@@ -551,7 +585,31 @@ impl SunProfile {
                     .collect(),
             },
         );
-        screen.set_reworded(Rc::new(|found| Ok(words_apart(found))));
+        // Words apart (`words_apart`), and the move panel's category one of the panel's words:
+        // hung from a pane of its own, it was left out of a move's details where it had not
+        // changed, the first move from Tackle to Leafage said with no category.
+        screen.set_reworded({
+            let layouts = layouts.clone();
+            Rc::new(move |found| {
+                let found = words_apart(found);
+                let mut out: IndexMap<i64, ScreenText> = IndexMap::new();
+                for (r#box, piece) in found {
+                    let piece = if piece.picture
+                        && rstrip_nul(&layouts.name(r#box)?) == summary::CATEGORY_ICON
+                    {
+                        let parent = u32(&layouts.pane(piece.parent)?, common_lyt::PARENT)?;
+                        ScreenText {
+                            parent: if parent != 0 { parent } else { piece.parent },
+                            ..piece
+                        }
+                    } else {
+                        piece
+                    };
+                    out.insert(r#box, piece);
+                }
+                Ok(out)
+            })
+        });
         let cursors = CursorReader::with(layouts.clone(), names.clone(), None, true, None);
         let ui = ui.unwrap_or_default();
         let screen_announcer = ScreenAnnouncer::with(speech.clone(), log.clone(), ui.pauses);

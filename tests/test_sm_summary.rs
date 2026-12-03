@@ -151,3 +151,34 @@ fn test_the_summary_opening_on_its_stats_is_no_turn_back() {
     }
     assert_eq!(heard, [false, false, false]);
 }
+
+/// The panel shows no move's name, only its description, read with its lines joined. A
+/// description two moves of other categories share names none; one they share names theirs.
+#[test]
+fn test_a_move_panels_category_is_its_descriptions_moves() {
+    let descriptions: Vec<Option<String>> = [
+        Some(""),
+        Some("A physical attack in which the user charges and\nslams."),
+        Some("The user growls."),
+        Some("Same words."),
+        Some("Same words."),
+        Some("Alike."),
+        Some("Alike."),
+        None,
+    ]
+    .iter()
+    .map(|line| line.map(str::to_string))
+    .collect();
+    let categories = [0, 1, 0, 1, 2, 2, 2, 1];
+    assert_eq!(
+        summary::by_description(&descriptions, &categories),
+        IndexMap::from([
+            (
+                "A physical attack in which the user charges and slams.".to_string(),
+                1
+            ),
+            ("The user growls.".to_string(), 0),
+            ("Alike.".to_string(), 2),
+        ])
+    );
+}
