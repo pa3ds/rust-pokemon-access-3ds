@@ -38,6 +38,7 @@ use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
 use crate::games::sm::heaps::readable;
+use crate::games::sm::moved::{Word, Words};
 use crate::games::sm::text::SunText;
 use crate::py::Result;
 
@@ -82,6 +83,8 @@ pub struct BagSource {
     pocket_number: Option<i64>,
     /// The name of the pocket open, while the frame names it: the Bag's title.
     pub pocket: Option<String>,
+    /// The frame, as the last poll found it.
+    at: Option<i64>,
 }
 
 impl BagSource {
@@ -109,7 +112,20 @@ impl BagSource {
             seen: Vec::new(),
             pocket_number: None,
             pocket: None,
+            at: None,
         }
+    }
+
+    /// Every tick: the item and pocket the frame the last poll found has chosen
+    /// (`moved.Moved`).
+    pub fn words(&self) -> Result<Words> {
+        let (Some(at), Some((_at, item_at, pocket_at))) = (self.at, self.frame) else {
+            return Ok(Words::new());
+        };
+        Ok(Words::from([(
+            at,
+            Word::Bytes(self.memory.read(at + item_at, pocket_at + 4 - item_at)?),
+        )]))
     }
 
     /// The list's cursor -> the name of the item the Bag has chosen, and the pocket's name
@@ -123,6 +139,7 @@ impl BagSource {
             self.seen = cursors.items.clone();
         }
         let frame = self.frame_at()?;
+        self.at = frame;
         let (Some(frame), Some(text), Some((_at, item_at, pocket_at))) =
             (frame, self.text.clone(), self.frame)
         else {

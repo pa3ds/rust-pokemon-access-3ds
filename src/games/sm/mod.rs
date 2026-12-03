@@ -240,3 +240,5 @@ pub mod savedata;
 pub mod summary;
 
 pub mod anchors;
+
+pub mod moved;

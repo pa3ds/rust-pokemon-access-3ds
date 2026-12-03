@@ -52,6 +52,11 @@ impl CursorPanes {
         }
     }
 
+    /// The cursor panes on screen at the last poll.
+    pub fn shown(&self) -> Vec<i64> {
+        self.fits.keys().copied().collect()
+    }
+
     /// Report the item under each of Sun's cursor panes on screen.
     pub fn poll(
         &mut self,

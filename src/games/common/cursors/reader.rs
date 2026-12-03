@@ -131,6 +131,11 @@ impl CursorReader {
         self.menus.shown.clone()
     }
 
+    /// Sun's cursor panes on screen, as of the last poll (`CursorPanes`).
+    pub fn cursor_panes(&self) -> Vec<i64> {
+        self.cursor_panes.shown()
+    }
+
     /// Is there a named cursor on screen whose place each tick should sample?
     pub fn sampling(&self) -> bool {
         self.lists.sampling()

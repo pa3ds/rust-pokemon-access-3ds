@@ -103,6 +103,7 @@ mod test_sm_box;
 mod test_sm_camera;
 mod test_sm_field;
 mod test_sm_gametext;
+mod test_sm_moved;
 mod test_sm_pokedex;
 mod test_sm_savedata;
 mod test_sm_screen;

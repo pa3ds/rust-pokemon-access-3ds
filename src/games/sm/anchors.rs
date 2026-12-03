@@ -43,6 +43,7 @@ use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::games::common::lyt;
 use crate::games::sm::heaps::readable;
+use crate::games::sm::moved::{Word, Words};
 use crate::games::sm::{
     SUN_LAYOUT, VersionLayout, apps, battle, r#box, camera, field, langselect, lists, msgwin, shop,
     summary, talk,
@@ -367,6 +368,19 @@ impl SunAnchors {
         }
         let pane = self.word(view + self.layout.act_buttons + 4 * chosen)?;
         Ok(if pane != 0 { Some((view, pane)) } else { None })
+    }
+
+    /// Every tick: the action menu's choice and state, of the menu the chains last found
+    /// (`moved.Moved`).
+    pub fn action(&self) -> Result<Words> {
+        let (view, size) = (self.act_view.get(), ACT_STATE + 4 - ACT_CHOSEN);
+        if view == 0 || !readable(view + ACT_CHOSEN, size) {
+            return Ok(Words::new());
+        }
+        Ok(Words::from([(
+            view,
+            Word::Bytes(self.memory.read(view + ACT_CHOSEN, size)?),
+        )]))
     }
 
     /// Whether an event of the game's holds the player: the top of the GameManager's event

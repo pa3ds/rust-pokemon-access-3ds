@@ -45,14 +45,21 @@ fn settle(polls: Vec<Vec<CursorItem>>) -> Vec<String> {
     settle_steady(polls, false)
 }
 
+fn settle_steady(polls: Vec<Vec<CursorItem>>, steady: bool) -> Vec<String> {
+    settle_chased(polls, steady, &[])
+}
+
+/// What the polls say, those numbered in `chased` a chase's.
+///
 /// Python makes a `SunProfile` with nothing but its `_held` and `_pages` and asks its
 /// `_settled`: here the function it calls, given a `_held` and `_pages` of its own.
-fn settle_steady(polls: Vec<Vec<CursorItem>>, steady: bool) -> Vec<String> {
+fn settle_chased(polls: Vec<Vec<CursorItem>>, steady: bool, chased: &[usize]) -> Vec<String> {
     let mut held = Held::new();
     let mut pages: IndexMap<i64, i64> = IndexMap::new();
     let mut said: Vec<String> = Vec::new();
-    for items in polls {
-        let found = settled(&mut held, &mut pages, items, None, steady).unwrap();
+    for (index, items) in polls.into_iter().enumerate() {
+        let chase = chased.contains(&index);
+        let found = settled(&mut held, &mut pages, items, None, steady, chase).unwrap();
         said.extend(found.iter().map(|found| {
             found
                 .pieces
@@ -89,6 +96,29 @@ fn test_a_move_on_the_page_last_said_on_waits_a_poll_and_another_page_waits_them
     assert_eq!(
         settle_steady(polls, true),
         ["Melemele Island", "Akala Island", "Poni Island"]
+    );
+}
+
+/// A chase polls each tick until an item comes: one held from before stands still through
+/// its empty polls, and the one it stops on has stood its first poll.
+#[test]
+fn test_a_chase_ages_only_the_item_it_stops_on() {
+    let page = 0x3188CEF0;
+    let polls = vec![
+        vec![item_on(&["Melemele Island"], page)],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+    ];
+    assert!(settle_chased(polls, false, &[1, 2, 3, 4]).is_empty());
+    let settle = profile::SETTLE as usize;
+    let mut polls = vec![vec![item_on(&["Melemele Island"], page)]];
+    polls.extend((0..settle).map(|_| Vec::new()));
+    polls.extend([vec![item_on(&["Akala Island"], page)], vec![]]);
+    assert_eq!(
+        settle_chased(polls, true, &[settle + 1]),
+        ["Melemele Island", "Akala Island"]
     );
 }
 

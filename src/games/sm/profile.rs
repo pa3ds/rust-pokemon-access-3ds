@@ -57,6 +57,7 @@ use crate::games::sm::r#box::{self, BoxReader};
 use crate::games::sm::field::{self, Fieldmap, SunFieldReader, Walls};
 use crate::games::sm::gametext::SunGameText;
 use crate::games::sm::heaps::InMemory;
+use crate::games::sm::moved::{self, CHASE, Moved, Word, Words};
 use crate::games::sm::langselect::{self, LangSelectReader};
 use crate::games::sm::shop::{self, ShopReader};
 use crate::games::sm::talk::{self, Speakers};
@@ -141,14 +142,16 @@ pub type Held = IndexMap<i64, (CursorItem, i64)>;
 /// X menu's would have been (sun_pokedex). A page coming or going waits them still: the cursor
 /// passes over its words as it slides, "There is no QR Code ..." again as it closed, "Pikipek010"
 /// (us_pokedex). Python's `entry` defaults to None and `steady` to False; `pages` is its `_pages`,
-/// the layout, by its root, of each Pokédex cursor's item last said.
+/// the layout, by its root, of each Pokédex cursor's item last said; `chased` its `_chased`.
 pub fn settled(
     held: &mut Held,
     pages: &mut IndexMap<i64, i64>,
     items: Vec<CursorItem>,
     entry: Option<i64>,
     steady: bool,
+    chased: bool,
 ) -> Result<Vec<CursorItem>> {
+    let new: HashSet<i64> = items.iter().map(|item| item.cursor).collect();
     for item in items {
         if item.pieces.len() <= WHOLE_LIST {
             held.insert(item.cursor, (counted(item)?, 0));
@@ -175,10 +178,15 @@ pub fn settled(
             pages.insert(cursor, first.root);
         }
     }
+    // A chase polls each tick until an item comes: the item it stops on has stood its first
+    // poll, and one held from before has stood none, so is not said mid-move as settled.
     *held = std::mem::take(held)
         .into_iter()
         .filter(|(cursor, _)| !ready.contains_key(cursor))
-        .map(|(cursor, (item, polls))| (cursor, (item, polls + 1)))
+        .map(|(cursor, (item, polls))| {
+            let aged = !chased || new.contains(&cursor);
+            (cursor, (item, polls + i64::from(aged)))
+        })
         .collect();
     Ok(ready.into_values().collect())
 }
@@ -344,7 +352,7 @@ pub struct SunProfile {
     /// The game's names for the stats, HP to Speed, where its text is read.
     stat_names: Vec<String>,
     pub summary_types: Rc<summary::SummaryTypes>,
-    pub lists: RefCell<lists::ListPlaces>,
+    pub lists: Rc<RefCell<lists::ListPlaces>>,
     /// The running screen's lists' places at the last screen poll (`lists`).
     places: RefCell<IndexMap<i64, lists::Place>>,
     /// Screen polls since a list's scroll last changed.
@@ -355,14 +363,14 @@ pub struct SunProfile {
     row_said: RefCell<IndexMap<i64, Vec<String>>>,
     pub summary_pages: RefCell<summary::Pages>,
     pub screen: RefCell<ScreenTextReader>,
-    pub cursors: RefCell<CursorReader>,
+    pub cursors: Rc<RefCell<CursorReader>>,
     pub screen_announcer: RefCell<ScreenAnnouncer>,
     pub speakers: Rc<Speakers>,
     pub announcements: Rc<RefCell<Announcements>>,
     pub langselect: RefCell<LangSelectReader>,
     pub shop: RefCell<ShopReader>,
     pub r#box: RefCell<BoxReader>,
-    pub bag: RefCell<BagSource>,
+    pub bag: Rc<RefCell<BagSource>>,
     /// The class of the app running, as `poll_app` last learnt it. Shared with the dialogue's
     /// `says_retyped`.
     app: Rc<RefCell<Option<String>>>,
@@ -405,6 +413,16 @@ pub struct SunProfile {
     pub anchors: Option<Rc<RefCell<SunAnchors>>>,
     /// When the GameManager's chains were last followed.
     anchored: Cell<f64>,
+    /// A cursor's move polls the screen at once and each tick after until the cursor's item is
+    /// said, read every tick from what the last screen poll found (`moved`).
+    pub moved: RefCell<Moved>,
+    /// Ticks the move last read is still chased for.
+    chasing: Cell<i64>,
+    /// Whether the screen poll running is a chase's, which the polls a wait counts are not:
+    /// the Pokédex's settle and Box Search's scroll are waits for the screen's own redraws.
+    chased: Cell<bool>,
+    /// Whether the last screen poll's cursors had an item to say.
+    cursor_said: Cell<bool>,
     /// The works the drawn lists held at their last read that held any (`_poll_screen`). A set
     /// only tested.
     drawn_before: RefCell<HashSet<i64>>,
@@ -856,7 +874,7 @@ impl SunProfile {
         // player chose, as in gen 6.
         let opponents = (ui.trainer_party != PARTY_OFF).then(|| {
             RefCell::new(SunOpponentsParty::new(
-                panes,
+                panes.clone(),
                 names.clone(),
                 layouts.clone(),
             ))
@@ -938,6 +956,45 @@ impl SunProfile {
             },
         );
         let _ = naming.set(navigator.naming());
+        let lists = Rc::new(RefCell::new(lists));
+        let cursors = Rc::new(RefCell::new(cursors));
+        let bag = Rc::new(RefCell::new(bag));
+        // A cursor's move polls the screen at once and each tick after until the cursor's item is
+        // said, read every tick from what the last screen poll found (`moved`).
+        let moved = Moved::new(vec![
+            {
+                let (cursors, panes) = (cursors.clone(), panes.clone());
+                Box::new(move || {
+                    let mut words = Words::new();
+                    let (shown, windows) = {
+                        let cursors = cursors.borrow();
+                        (cursors.cursor_panes(), cursors.windows())
+                    };
+                    for pane in shown.into_iter().chain(windows) {
+                        let (x, y) = moved::place(panes.as_ref(), pane)?;
+                        words.insert(pane, Word::Place(x, y));
+                    }
+                    Ok(words)
+                })
+            },
+            {
+                let bag = bag.clone();
+                Box::new(move || bag.borrow().words())
+            },
+            {
+                let lists = lists.clone();
+                Box::new(move || lists.borrow().words())
+            },
+            {
+                let (anchors, app) = (anchors.clone(), app.clone());
+                Box::new(move || match &anchors {
+                    Some(anchors) if app.borrow().as_deref() == Some(BATTLE) => {
+                        anchors.borrow().action()
+                    }
+                    _ => Ok(Words::new()),
+                })
+            },
+        ]);
         SunProfile {
             memory,
             phase: phases,
@@ -948,21 +1005,21 @@ impl SunProfile {
             dialogue: RefCell::new(dialogue),
             stat_names,
             summary_types,
-            lists: RefCell::new(lists),
+            lists,
             places: RefCell::new(IndexMap::new()),
             since_scroll: Cell::new(SCROLL_POLLS),
             row_cursors: RefCell::new(IndexMap::new()),
             row_said: RefCell::new(IndexMap::new()),
             summary_pages: RefCell::new(summary_pages),
             screen: RefCell::new(screen),
-            cursors: RefCell::new(cursors),
+            cursors,
             screen_announcer: RefCell::new(screen_announcer),
             speakers,
             announcements,
             langselect: RefCell::new(langselect),
             shop: RefCell::new(shop),
             r#box: RefCell::new(r#box),
-            bag: RefCell::new(bag),
+            bag,
             app,
             name_entries: RefCell::new(Vec::new()),
             held: RefCell::new(IndexMap::new()),
@@ -985,6 +1042,10 @@ impl SunProfile {
             apps: running,
             anchors,
             anchored: Cell::new(-ANCHOR_EVERY),
+            moved: RefCell::new(moved),
+            chasing: Cell::new(0),
+            chased: Cell::new(false),
+            cursor_said: Cell::new(false),
             drawn_before: RefCell::new(HashSet::new()),
             scenes,
             windows: RefCell::new(Vec::new()),
@@ -1107,6 +1168,45 @@ impl SunProfile {
         Ok(true)
     }
 
+    /// Poll the language choice, a Poké Mart's list and the PC Box, which say their own
+    /// items. Returns whether one said anything.
+    fn own_menus(&self) -> Result<bool> {
+        let shown = self.langselect.borrow_mut().poll()?;
+        let shop_item = self.shop.borrow_mut().poll(|row| self._shop_row(row))?;
+        let mut item = match &shop_item {
+            Some(item) => Some(item.clone()),
+            None => self.r#box.borrow_mut().poll()?,
+        };
+        if let Some(shop_item) = shop_item {
+            let price = self.prices.borrow().get(&shop_item.label).cloned();
+            if let Some(price) = price.filter(|price| !price.is_empty()) {
+                // As ORAS says a Mart's row, "Potion $200": the price is on the item's row.
+                item = Some(Focus {
+                    label: format!("{} {price}", shop_item.label),
+                    ..shop_item
+                });
+            }
+        }
+        if let Some(item) = &item {
+            self.announcements.borrow_mut().focus(item, "menu", false);
+        }
+        let Some(shown) = shown else {
+            return Ok(item.is_some());
+        };
+        if let Some(title) = &shown.title {
+            (self.log)(&format!("screen shown: {title}"));
+            self.speech.say(title, Category::Screen);
+        }
+        self.announcements
+            .borrow_mut()
+            .focus(&shown.focus, "menu", false);
+        if let Some(help) = &shown.help {
+            (self.log)(&format!("screen shown: {help}"));
+            self.speech.say(help, Category::Screen);
+        }
+        Ok(true)
+    }
+
     fn _poll_screen(&self) -> Result<()> {
         // Only what the last frames drew is on screen: a list built before it is shown, as the save
         // question's Yes and No are, is not read until it is (`anchors.SunAnchors.drawn`). A
@@ -1163,6 +1263,8 @@ impl SunProfile {
         if self.app.borrow().as_deref() == Some(BATTLE) {
             cursors = self.action(cursors)?;
         }
+        // A chase ends with an item to say, whatever a screen's own rules then hold of it.
+        self.cursor_said.set(!cursors.items.is_empty());
         let naming = self.naming()?;
         if naming {
             for item in &mut cursors.items {
@@ -1248,6 +1350,7 @@ impl SunProfile {
                 items,
                 entry,
                 steady && places.is_empty(),
+                self.chased.get(),
             )?;
             cursors.under.retain(|under| {
                 under.len() <= WHOLE_LIST
@@ -1269,7 +1372,7 @@ impl SunProfile {
         self.since_scroll.set(if scrolled {
             0
         } else {
-            self.since_scroll.get() + 1
+            self.since_scroll.get() + i64::from(!self.chased.get())
         });
         let scrolling: HashSet<i64> = if self.app.borrow().as_deref() == Some(BOX_SEARCH)
             && self.since_scroll.get() < SCROLL_POLLS
@@ -2363,45 +2466,31 @@ impl Profile for SunProfile {
         Ok(said)
     }
 
-    /// Poll the language choice, a Poké Mart's list and the PC Box. Returns whether it said
-    /// anything.
+    /// Every tick: poll the language choice, a Poké Mart's list and the PC Box, and chase a
+    /// cursor that has moved, the screen polled now and each tick until its item is said, at
+    /// most `moved.CHASE` ticks. Returns whether it said anything or polled the screen.
     fn poll_menus(&self) -> Result<bool> {
-        let (shown, shop_item, mut item) = self.phase("menus", || {
-            let shown = self.langselect.borrow_mut().poll()?;
-            let shop_item = self.shop.borrow_mut().poll(|row| self._shop_row(row))?;
-            let item = match &shop_item {
-                Some(item) => Some(item.clone()),
-                None => self.r#box.borrow_mut().poll()?,
-            };
-            Ok((shown, shop_item, item))
-        })?;
-        if let Some(shop_item) = shop_item {
-            let price = self.prices.borrow().get(&shop_item.label).cloned();
-            if let Some(price) = price.filter(|price| !price.is_empty()) {
-                // As ORAS says a Mart's row, "Potion $200": the price is on the item's row.
-                item = Some(Focus {
-                    label: format!("{} {price}", shop_item.label),
-                    ..shop_item
-                });
+        let said = self.phase("menus", || {
+            let said = self.own_menus()?;
+            if self.moved.borrow_mut().moved()? {
+                self.chasing.set(CHASE);
+            } else if !self.moved.borrow().chasing() {
+                self.chasing.set(0);
             }
+            Ok(said)
+        })?;
+        if self.chasing.get() == 0 {
+            return Ok(said);
         }
-        if let Some(item) = &item {
-            self.announcements.borrow_mut().focus(item, "menu", false);
-        }
-        let Some(shown) = shown else {
-            return Ok(item.is_some());
-        };
-        if let Some(title) = &shown.title {
-            (self.log)(&format!("screen shown: {title}"));
-            self.speech.say(title, Category::Screen);
-        }
-        self.announcements
-            .borrow_mut()
-            .focus(&shown.focus, "menu", false);
-        if let Some(help) = &shown.help {
-            (self.log)(&format!("screen shown: {help}"));
-            self.speech.say(help, Category::Screen);
-        }
+        self.chased.set(true);
+        let polled = self.poll_screen();
+        self.chased.set(false);
+        polled?;
+        self.chasing.set(if self.cursor_said.get() {
+            0
+        } else {
+            self.chasing.get() - 1
+        });
         Ok(true)
     }
 

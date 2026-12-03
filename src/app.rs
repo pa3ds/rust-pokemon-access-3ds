@@ -809,10 +809,12 @@ fn session(
         })
     };
     let between: Rc<dyn Fn()> = {
-        let (poll_dialogue, answer_keys, poll_screen) = (
+        let (poll_dialogue, answer_keys, poll_screen, profile, screen) = (
             poll_dialogue.clone(),
             answer_keys.clone(),
             poll_screen.clone(),
+            profile.clone(),
+            screen.clone(),
         );
         let walking = heap_walk.is_some();
         Rc::new(move || {
@@ -821,8 +823,16 @@ fn session(
             // keys, the menus' cursors and the field waited it out every 2 s (sun_4.ctm,
             // 2026-09-26). It reads nothing a poll reads by until it has finished, so a poll
             // halfway through reads what the last walk found, as it would just before this one.
+            // A cursor's move is chased here too: a screen's walk comes as it opens, as the
+            // player sets off through it, and its first moves waited for the screen poll for
+            // 3.6 s of the party's (us_party).
             if walking {
                 raise(answer_keys());
+                raise(profile.poll_menus().map(|polled| {
+                    if polled {
+                        screen.wait(time::monotonic());
+                    }
+                }));
                 raise(poll_screen());
             }
         })

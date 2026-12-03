@@ -33,6 +33,7 @@ use indexmap::{IndexMap, IndexSet};
 use crate::core::binary::{f32, u32};
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
+use crate::games::sm::moved::{Word, Words};
 use crate::py::Result;
 
 pub const LIST_VIEW: &str = "N3app4tool12PaneListViewE";
@@ -71,6 +72,8 @@ pub struct ListPlaces {
     views: Vec<i64>,
     /// Each view's `PaneList`, as `places` last read it.
     lists: IndexMap<i64, i64>,
+    /// The `PaneList` of each view `places` last found a list on.
+    placed: IndexMap<i64, i64>,
     panes: IndexMap<i64, Vec<i64>>,
 }
 
@@ -81,6 +84,7 @@ impl ListPlaces {
             names,
             views: Vec::new(),
             lists: IndexMap::new(),
+            placed: IndexMap::new(),
             panes: IndexMap::new(),
         }
     }
@@ -97,6 +101,7 @@ impl ListPlaces {
     pub fn forget(&mut self) {
         self.views.clear();
         self.lists.clear();
+        self.placed.clear();
         self.panes.clear();
     }
 
@@ -104,6 +109,7 @@ impl ListPlaces {
     /// with a list: Box Search's choices have none while the conditions are up.
     pub fn places(&mut self) -> Result<IndexMap<i64, Place>> {
         let mut out: IndexMap<i64, Place> = IndexMap::new();
+        self.placed.clear();
         for view in self.views.clone() {
             if self.names.of_object(view)?.as_deref() != Some(LIST_VIEW) {
                 continue;
@@ -111,6 +117,7 @@ impl ListPlaces {
             let listed = u32(&self.memory.read(view + VIEW_LIST, 4)?, 0)?;
             if listed != 0 {
                 self.lists.insert(view, listed);
+                self.placed.insert(view, listed);
                 out.insert(
                     view,
                     (
@@ -119,6 +126,24 @@ impl ListPlaces {
                     ),
                 );
             }
+        }
+        Ok(out)
+    }
+
+    /// Every tick: each list `places` last found, its row and, standing on a whole row, the
+    /// rows scrolled (`moved.Moved`); a list sliding is one move as it sets off and one as it
+    /// stops.
+    pub fn words(&self) -> Result<Words> {
+        let mut out = Words::new();
+        for (&view, &listed) in &self.placed {
+            let row = u32(&self.memory.read(listed + LIST_ROW, 4)?, 0)?;
+            let scroll = f32(&self.memory.read(listed + LIST_SCROLL, 4)?, 0)?;
+            let whole = if scroll.fract() == 0.0 {
+                Some(scroll)
+            } else {
+                None
+            };
+            out.insert(view, Word::Row(row, whole));
         }
         Ok(out)
     }
