@@ -32,6 +32,7 @@ use crate::core::speech::{Category, Speech};
 use crate::core::tones::{Tones, beeps};
 use crate::core::words::own;
 use crate::games::common::announce::{Announcements, Focus};
+use crate::games::common::bag_sort::BagSort;
 use crate::games::common::battle::{MAX_ASKS, REASK};
 use crate::games::common::cursors::reader::CursorReader;
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
@@ -371,6 +372,9 @@ pub struct SunProfile {
     pub shop: RefCell<ShopReader>,
     pub r#box: RefCell<BoxReader>,
     pub bag: Rc<RefCell<BagSource>>,
+    /// An item picked up with Y is said as it is carried, as gen 6's is: the list's cursor
+    /// stays on it as the list shifts round it, and said nothing (sun_bag).
+    bag_sort: RefCell<BagSort>,
     /// The class of the app running, as `poll_app` last learnt it. Shared with the dialogue's
     /// `says_retyped`.
     app: Rc<RefCell<Option<String>>>,
@@ -979,6 +983,10 @@ impl SunProfile {
         let lists = Rc::new(RefCell::new(lists));
         let cursors = Rc::new(RefCell::new(cursors));
         let bag = Rc::new(RefCell::new(bag));
+        let bag_sort = BagSort::new({
+            let bag = bag.clone();
+            Rc::new(move || bag.borrow().carrying())
+        });
         // A cursor's move polls the screen at once and each tick after until the cursor's item is
         // said, read every tick from what the last screen poll found (`moved`).
         let moved = Moved::new(vec![
@@ -1049,6 +1057,7 @@ impl SunProfile {
             shop: RefCell::new(shop),
             r#box: RefCell::new(r#box),
             bag,
+            bag_sort: RefCell::new(bag_sort),
             app,
             name_entries: RefCell::new(Vec::new()),
             held: RefCell::new(IndexMap::new()),
@@ -1493,6 +1502,15 @@ impl SunProfile {
                 texts
             };
             let (chosen, title) = self.bag.borrow_mut().poll(&cursors)?;
+            let (carried, polled) = self
+                .bag_sort
+                .borrow_mut()
+                .poll(cursors, &screen.on_screen)?;
+            let mut cursors = polled;
+            if let Some(carried) = carried {
+                (self.log)(&format!("bag sort: {carried}"));
+                self.speech.say(&carried, Category::Menu);
+            }
             // An empty pocket's word is drawn in its list's layout, no cursor over it, and was
             // never said: "Battle Items" alone (us_battle_bag). Its list is no menu while empty
             // and no cursor is over it: as Kukui's Bag opened its pocket read empty a poll, the

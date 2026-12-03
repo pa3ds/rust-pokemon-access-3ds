@@ -46,10 +46,11 @@ use crate::games::common::screen_announce::Heard;
 use crate::games::gen6::apps::RunningApp;
 use crate::games::gen6::game::CursorShapes;
 use crate::games::gen6::rom::archives::GameText;
+use crate::games::common::bag_sort;
 use crate::games::gen6::screens::registered::Registered;
 use crate::games::gen6::screens::townmap::OwnLists;
 use crate::games::gen6::screens::{
-    bag, bag_sort, battle_bag, boxes, counts, mart, partyicons, pokedex, reminder, rows, scrolled,
+    bag, battle_bag, boxes, counts, mart, partyicons, pokedex, reminder, rows, scrolled,
     shiny, summary, townmap,
 };
 use crate::py::{Error, Result};

@@ -21,6 +21,7 @@
 //! A reader that only one engine has lives in its package (`games.gen6`, `games.sm`).
 
 pub mod announce;
+pub mod bag_sort;
 pub mod battle;
 pub mod cursors;
 pub mod dialogue;

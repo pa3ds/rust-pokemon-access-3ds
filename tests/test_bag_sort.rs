@@ -3,9 +3,9 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use crate::games::common::bag_sort::BagSort;
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
 use crate::games::common::screen::ScreenText;
-use crate::games::gen6::screens::bag_sort::BagSort;
 
 const ROOT: i64 = 0x8296418;
 const ORDER: [&str; 4] = ["Amulet Coin", "Macho Brace", "Icy Rock", "Shell Bell"];
@@ -219,4 +219,50 @@ fn test_walking_the_list_says_nothing_and_leaves_the_cursor_its_line() {
     for word in ORDER {
         assert_eq!(bag.poll_under(&ORDER, word, true), (None, 1), "{word}");
     }
+}
+
+/// sun_bag: Sun centres each row's words, so they start at different places.
+#[test]
+fn test_a_column_of_centred_rows_is_a_list() {
+    let centred: Vec<ScreenText> = ["Antidote", "Potion", "Paralyze Heal", "Awakening"]
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            let half = 3.0 * name.chars().count() as f64;
+            ScreenText {
+                root: ROOT,
+                ..ScreenText::placed(
+                    0x100 + i as i64,
+                    *name,
+                    false,
+                    60.0 - half,
+                    60.0 + half,
+                    90.0 - 30.0 * i as f64,
+                    15.0,
+                )
+            }
+        })
+        .collect();
+    let mut sort = BagSort::new(Rc::new(|| Ok(true)));
+    let (line, _) = sort
+        .poll(poll_of(&centred, "Potion", false), &centred)
+        .unwrap();
+    assert_eq!(line, said("moving Potion"));
+    // Potion carried down a place, Paralyze Heal shifted up over it.
+    let moved: Vec<ScreenText> = centred
+        .iter()
+        .map(|piece| ScreenText {
+            row: match piece.text.as_str() {
+                "Potion" => 30.0,
+                "Paralyze Heal" => 60.0,
+                _ => piece.row,
+            },
+            ..piece.clone()
+        })
+        .collect();
+    sort.poll(poll_of(&moved, "Potion", false), &moved).unwrap();
+    let (line, _) = sort
+        .poll(poll_of(&moved, "Potion", false), &moved)
+        .unwrap();
+    assert_eq!(line, said("between Paralyze Heal and Awakening"));
 }

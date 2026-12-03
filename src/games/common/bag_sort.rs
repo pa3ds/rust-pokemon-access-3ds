@@ -108,13 +108,16 @@ fn placed(under: &[ScreenText], on_screen: &[ScreenText]) -> Option<Placed> {
         return None;
     }
     let item = &under[0];
+    // Sun centres each row's words, "Potion" starting further in than "Awakening" (sun_bag).
     let column: Vec<&ScreenText> = on_screen
         .iter()
         .filter(|piece| {
             piece.root == item.root
                 && !piece.picture
                 && piece.glyph == item.glyph
-                && (piece.left - item.left).abs() < SAME_COLUMN
+                && ((piece.left - item.left).abs() < SAME_COLUMN
+                    || (piece.left + piece.right - item.left - item.right).abs() / 2.0
+                        < SAME_COLUMN)
         })
         .collect();
     if column.len() < ROWS {

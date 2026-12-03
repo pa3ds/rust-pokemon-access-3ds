@@ -78,6 +78,11 @@ pub const VIEW: &str = "N3app3bag7BagDrawE";
 /// Where the Bag's view keeps its frame, a pointer `FRAME_LISTENER` bytes into it.
 pub const VIEW_FRAME: i64 = 0xB8;
 pub const FRAME_LISTENER: i64 = 0x18;
+/// The frame's `app::bag::BagDraw`, and the draw's byte set from Y's pick-up to the drop, which
+/// its list's own cursor stays on as the list shifts round it (both decompiles, Bag +0x42c8 in Sun;
+/// sun_bag, 1 through each of its three carries, the carried item's number beside it).
+pub const DRAW: i64 = 0x70;
+pub const CARRYING: i64 = 0xD4;
 /// Each pocket's count of items, a word a pocket by the frame's number (the decompile's pocket
 /// tables; 1, 2, 2 and 0 over us_battle_bag's pockets, as shown).
 pub const COUNTS: i64 = 0xD4;
@@ -180,6 +185,16 @@ impl BagSource {
             at,
             Word::Bytes(self.memory.read(at + item_at, pocket_at + 4 - item_at)?),
         )]))
+    }
+
+    /// Whether the Bag has an item picked up with Y, by its draw's own byte, of the frame the
+    /// last poll found (`common.bag_sort`).
+    pub fn carrying(&self) -> Result<bool> {
+        let draw = match self.at {
+            Some(at) => u32(&self.memory.read(at + DRAW, 4)?, 0)?,
+            None => 0,
+        };
+        Ok(readable(draw + CARRYING, 1) && self.memory.read(draw + CARRYING, 1)? == [1])
     }
 
     /// The list's cursor -> the name of the item the Bag has chosen, and the pocket's name
