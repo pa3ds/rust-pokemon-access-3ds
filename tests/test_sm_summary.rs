@@ -1,5 +1,6 @@
 //! A summary's types, by the ROM's personal data (`sm.summary`).
 
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use indexmap::IndexMap;
@@ -113,7 +114,7 @@ fn test_a_turn_back_to_the_stats_is_told_a_poll_after_it_by_the_frames_page() {
         let mut heard: Vec<bool> = Vec::new();
         for page in [0u8, 0, 1, 1, 1, 0, 0, 0] {
             memory.write(FRAME_AT + layout.status_page, &[page]);
-            pages.poll(true).unwrap();
+            pages.poll(true, &HashSet::new()).unwrap();
             heard.push(pages.back());
         }
         assert_eq!(
@@ -129,12 +130,50 @@ fn test_a_page_left_with_the_summary_is_no_turn_when_the_next_opens() {
     let memory = FakeMemory::new();
     let mut pages = pages(&memory, SUN_LAYOUT.status_page);
     memory.write(FRAME_AT + SUN_LAYOUT.status_page, &[1]);
-    pages.poll(true).unwrap();
-    pages.poll(false).unwrap();
+    pages.poll(true, &HashSet::new()).unwrap();
+    pages.poll(false, &HashSet::new()).unwrap();
     memory.write(FRAME_AT + SUN_LAYOUT.status_page, &[0]);
-    pages.poll(true).unwrap();
-    pages.poll(true).unwrap();
+    pages.poll(true, &HashSet::new()).unwrap();
+    pages.poll(true, &HashSet::new()).unwrap();
     assert!(!pages.back());
+}
+
+/// The memo is drawn over the stats, which stay on screen, and turning to another Pokémon on
+/// the memo wrote them again: its stats were said with its memo (us_pc, 65.5 s). The memo's own
+/// layout is never covered, though it lingers a poll on the stats turned back to.
+#[test]
+fn test_the_memo_covers_the_stats_drawn_under_it() {
+    let stats: HashSet<i64> = HashSet::from([0x30360554]);
+    let memo: HashSet<i64> = HashSet::from([0x30360554, 0x3039D020]);
+    let memory = FakeMemory::new();
+    let mut pages = pages(&memory, ULTRA_LAYOUT.status_page);
+    let mut covered: Vec<HashSet<i64>> = Vec::new();
+    for (page, top) in [
+        (0u8, &stats),
+        (1, &memo),
+        (1, &memo),
+        (0, &memo),
+        (1, &memo),
+        (0, &stats),
+    ] {
+        memory.write(FRAME_AT + ULTRA_LAYOUT.status_page, &[page]);
+        pages.poll(true, top).unwrap();
+        covered.push(pages.covered());
+    }
+    let none = HashSet::new();
+    assert_eq!(
+        covered,
+        [
+            none.clone(),
+            stats.clone(),
+            stats.clone(),
+            none.clone(),
+            stats.clone(),
+            none.clone()
+        ]
+    );
+    pages.poll(false, &HashSet::new()).unwrap();
+    assert_eq!(pages.covered(), none);
 }
 
 /// Ultra Sun's page reads 3 while the frame is built, then the stats: the stats were said
@@ -146,7 +185,7 @@ fn test_the_summary_opening_on_its_stats_is_no_turn_back() {
     let mut heard: Vec<bool> = Vec::new();
     for page in [3u8, 0, 0] {
         memory.write(FRAME_AT + ULTRA_LAYOUT.status_page, &[page]);
-        pages.poll(true).unwrap();
+        pages.poll(true, &HashSet::new()).unwrap();
         heard.push(pages.back());
     }
     assert_eq!(heard, [false, false, false]);

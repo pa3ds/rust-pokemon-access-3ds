@@ -1475,9 +1475,54 @@ impl SunProfile {
             // The summary turned back to its stats, from the memo drawn over them, says them as a
             // page turned to: nothing else left the top screen, and they came back unsaid. Read
             // as words come on screen are, labels with their values and the stats as one line.
+            let top: HashSet<i64> = screen
+                .on_screen
+                .iter()
+                .filter(|p| p.top)
+                .map(|p| p.root)
+                .collect();
             self.summary_pages
                 .borrow_mut()
-                .poll(app.as_deref() == Some(SUMMARY_APP))?;
+                .poll(app.as_deref() == Some(SUMMARY_APP), &top)?;
+            // Under the memo the stats stay on screen, and the bottom screen's moves and Ability
+            // under a card, none of them shown and not heard as another Pokémon is turned to: its
+            // stats and moves were said with its memo (us_pc).
+            let covered = self.summary_pages.borrow().covered();
+            let card = if covered.is_empty() {
+                None
+            } else {
+                let bottom: Vec<ScreenText> = screen
+                    .on_screen
+                    .iter()
+                    .filter(|p| !p.top)
+                    .cloned()
+                    .collect();
+                self._move_card(&bottom)?
+            };
+            let mut on_screen = screen.on_screen.clone();
+            if !covered.is_empty() {
+                let shown = |piece: &ScreenText| -> Result<bool> {
+                    Ok(!covered.contains(&piece.root)
+                        && match card {
+                            None => true,
+                            Some(card) => !self._hangs_from(piece.r#box, card)?,
+                        })
+                };
+                let mut kept: Vec<ScreenText> = Vec::new();
+                for p in on_screen {
+                    if shown(&p)? {
+                        kept.push(p);
+                    }
+                }
+                on_screen = kept;
+                let mut kept: Vec<ScreenText> = Vec::new();
+                for text in texts {
+                    if shown(&text)? {
+                        kept.push(text);
+                    }
+                }
+                texts = kept;
+            }
             let back: HashSet<i64> = screen
                 .on_screen
                 .iter()
@@ -1588,7 +1633,7 @@ impl SunProfile {
                 &cursors,
                 &Heard {
                     lead: back,
-                    ..Heard::new(texts, screen.on_screen.clone())
+                    ..Heard::new(texts, on_screen)
                 },
                 Some(&roots),
                 None,
@@ -1864,6 +1909,26 @@ impl SunProfile {
             }
             total += f32(&head, lists::PANE_Y)?;
             at = parent;
+        }
+        Ok(None)
+    }
+
+    /// The pane the summary's move rows (`summary.MOVE_ROW`) and its Ability hang from, which
+    /// the memo page covers with a card, its panes as shown as ever (us_pc), or None.
+    fn _move_card(&self, pieces: &[ScreenText]) -> Result<Option<i64>> {
+        for piece in pieces {
+            let mut at = piece.r#box;
+            for _ in 0..MAX_DEPTH {
+                let parent = u32(&self.layouts.pane(at)?, common_lyt::PARENT)?;
+                if parent == 0 {
+                    break;
+                }
+                let name = self.layouts.pane_name(at)?;
+                if summary::MOVE_ROW.iter().any(|row| name.starts_with(row)) {
+                    return Ok(Some(parent));
+                }
+                at = parent;
+            }
         }
         Ok(None)
     }
