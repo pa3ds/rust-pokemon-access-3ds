@@ -44,7 +44,7 @@ use crate::core::rtti::ClassNames;
 use crate::games::common::lyt;
 use crate::games::sm::heaps::readable;
 use crate::games::sm::{
-    SUN_LAYOUT, VersionLayout, apps, battle, r#box, camera, field, langselect, msgwin, shop,
+    SUN_LAYOUT, VersionLayout, apps, battle, r#box, camera, dex, field, langselect, msgwin, shop,
     summary, talk,
 };
 use crate::py::Result;
@@ -186,6 +186,8 @@ pub struct SunAnchors {
     last: IndexMap<&'static str, Vec<Led>>,
     /// The battle's action menu, as the views were last followed, or 0.
     act_view: Cell<i64>,
+    /// The class of the app running, as the last follow was told.
+    running: Option<String>,
 }
 
 impl SunAnchors {
@@ -212,6 +214,7 @@ impl SunAnchors {
             cursors,
             last: IndexMap::new(),
             act_view: Cell::new(0),
+            running: None,
         }
     }
 
@@ -220,10 +223,17 @@ impl SunAnchors {
         self.last.clear();
     }
 
+    /// `poll()`: `running` None.
+    pub fn poll(&mut self) -> Result<Option<Found>> {
+        self.poll_running(None)
+    }
+
     /// What the chains lead to, each group's objects whenever they are other than at its last
     /// follow, as a partial find; None where none has changed, or the game has no GameManager
-    /// yet.
-    pub fn poll(&mut self) -> Result<Option<Found>> {
+    /// yet. `running` is the class of the app running: the Pokédex's list is followed only in
+    /// the Pokédex (`dex`), its last steps read nowhere else.
+    pub fn poll_running(&mut self, running: Option<&str>) -> Result<Option<Found>> {
+        self.running = running.map(str::to_string);
         let manager = self.manager()?;
         if manager == 0 {
             return Ok(None);
@@ -444,7 +454,16 @@ impl SunAnchors {
         if process == 0 {
             return Ok(out);
         }
-        for (hops, name) in SCREENS {
+        let listed: Vec<i64> = [
+            &dex::CELL_CHAIN[..],
+            &[self.layout.dex_list.0, self.layout.dex_list.1],
+        ]
+        .concat();
+        let mut chains: Vec<(&[i64], &str)> = SCREENS.to_vec();
+        if self.running.as_deref() == Some(dex::PROCESS) {
+            chains.push((&listed, dex::LIST_VIEW));
+        }
+        for (hops, name) in chains {
             let at = self.follow(process, hops)?;
             if self.class(at)?.as_deref() == Some(name) {
                 out.push((at, name.to_string()));

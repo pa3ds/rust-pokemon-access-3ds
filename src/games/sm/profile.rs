@@ -61,7 +61,7 @@ use crate::games::sm::shop::{self, ShopReader};
 use crate::games::sm::talk::{self, Speakers};
 use crate::games::sm::text::SunText;
 use crate::games::sm::zones::SunZones;
-use crate::games::sm::{SUN_LAYOUT, VersionLayout, lyt, msgwin, summary};
+use crate::games::sm::{SUN_LAYOUT, VersionLayout, dex, lyt, msgwin, summary};
 use crate::py::{self, Log, Result};
 
 /// Message windows, the talk windows and utils that name their speakers, the script event that
@@ -100,7 +100,7 @@ pub fn heap_classes() -> Vec<&'static str> {
 /// Without a message window class there is nothing to read: not this game, or not this version.
 pub const REQUIRED: [&str; 2] = msgwin::CLASSES;
 /// The Pokédex's app, whose cursors' items are held till they settle (`SunProfile._settled`).
-pub const POKEDEX: &str = "N3app5zukan9ZukanProcE";
+pub const POKEDEX: &str = dex::PROCESS;
 /// The battle's app, as `apps` names it: the moment a trainer's tray is looked for from.
 pub const BATTLE: &str = "N3btl10BattleProcE";
 /// Kukui's catching tutorial on Route 1, a battle the game plays itself, not as `BATTLE`.
@@ -235,6 +235,9 @@ pub struct SunProfile {
     /// The game's names for the stats, HP to Speed, where its text is read.
     stat_names: Vec<String>,
     pub summary_types: Rc<summary::SummaryTypes>,
+    pub dex: RefCell<dex::DexList>,
+    /// The Pokédex list's place at the last screen poll (`dex`).
+    dex_place: Cell<Option<(i64, f64)>>,
     pub summary_pages: RefCell<summary::Pages>,
     pub screen: RefCell<ScreenTextReader>,
     pub cursors: RefCell<CursorReader>,
@@ -458,6 +461,7 @@ impl SunProfile {
             },
             layout.unwrap_or(SUN_LAYOUT).status_pokemon,
         ));
+        let dex = dex::DexList::new(panes.clone(), names.clone());
         let summary_pages = summary::Pages::new(
             panes.clone(),
             {
@@ -714,6 +718,8 @@ impl SunProfile {
             dialogue: RefCell::new(dialogue),
             stat_names,
             summary_types,
+            dex: RefCell::new(dex),
+            dex_place: Cell::new(None),
             summary_pages: RefCell::new(summary_pages),
             screen: RefCell::new(screen),
             cursors: RefCell::new(cursors),
@@ -787,7 +793,10 @@ impl SunProfile {
         if at_once {
             anchors.borrow_mut().started();
         }
-        let anchored = self.phase("anchors", || anchors.borrow_mut().poll())?;
+        let app = self.app.borrow().clone();
+        let anchored = self.phase("anchors", || {
+            anchors.borrow_mut().poll_running(app.as_deref())
+        })?;
         if let Some(anchored) = anchored {
             let names: Vec<&String> = anchored.heap.values().collect();
             let counted: Vec<String> = most_common(&names)
@@ -960,6 +969,11 @@ impl SunProfile {
         self.blank
             .set(self.app.borrow().as_deref() == Some(POKEDEX) && screen.on_screen.is_empty());
         if self.app.borrow().as_deref() == Some(POKEDEX) {
+            let place = self.dex.borrow().place()?;
+            if place != self.dex_place.get() {
+                self.dex_place.set(place);
+                (self.log)(&format!("dex list: {}", dex::place_repr(place)));
+            }
             // A cursor over more pieces than an item holds is over the list at once, the rows'
             // numbers among them, which the row cursor says, or over an entry's page, one number
             // on it, which it would keep from being said as a screen ("rootpane").
@@ -1767,6 +1781,7 @@ impl Profile for SunProfile {
         }
         self.summary_types
             .track(found.of(&[summary::FRAME]), adding);
+        self.dex.borrow_mut().track(found.of(&[dex::LIST_VIEW]));
         let entries = found.of(&[NAME_ENTRY]);
         let mut name_entries = self.name_entries.borrow_mut();
         if adding {
