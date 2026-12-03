@@ -183,17 +183,19 @@ pub fn settled(
     Ok(ready.into_values().collect())
 }
 
-/// A Bag cursor -> the words of its item last and whether they were cut from more.
-pub type BagWords = IndexMap<i64, (Vec<String>, bool)>;
+/// A Bag cursor -> the words of its item last, whether they were cut from more, and the name of
+/// the item the frame had chosen.
+pub type BagWords = IndexMap<i64, (Vec<String>, bool, String)>;
 
 /// `SunProfile._bag_items`, a function of what it keeps, which its test reaches without a profile.
 ///
 /// The Bag list's cursor's items as its frame names them. A pocket turning slides the list under
 /// the cursor, over the last pocket's item and the new one's at once for a poll, "Poké Ball, Work
 /// Up", "Oran Berry, Work Up" (us_party): an item is the words naming the item the frame has
-/// chosen, and the words the cursor last had, either item cut so, are no move: the frame a poll
-/// behind the slide, or the slide ending on them. An item carried with Y is said again as it
-/// moves, its words the same (us_bag).
+/// chosen, or, none naming it, the words not naming the one it had chosen before: a TM is chosen
+/// by its number, "TM01", and its row says its move, "Work Up". The words the cursor last had,
+/// either item cut so, are no move: the frame a poll behind the slide, or the slide ending on
+/// them. An item carried with Y is said again as it moves, its words the same (us_bag).
 pub fn bag_items(
     bag_words: &mut BagWords,
     items: Vec<CursorItem>,
@@ -206,30 +208,39 @@ pub fn bag_items(
             out.push(item);
             continue;
         };
-        let named = naming(&item, Some(name));
-        let words: Vec<String> = named.pieces.iter().map(|piece| piece.text.clone()).collect();
-        let cut = named.pieces != item.pieces;
-        let (last, last_cut) = bag_words
+        let (last, last_cut, left) = bag_words
             .get(&item.cursor)
             .cloned()
-            .unwrap_or((Vec::new(), false));
+            .unwrap_or((Vec::new(), false, name.clone()));
+        let named = naming(&item, name, &left);
+        let words: Vec<String> = named.pieces.iter().map(|piece| piece.text.clone()).collect();
+        let cut = named.pieces != item.pieces;
         let cursor = item.cursor;
         if named.opened || words != last || !(cut || last_cut) {
             out.push(named);
         }
-        bag_words.insert(cursor, (words, cut));
+        bag_words.insert(cursor, (words, cut, name.clone()));
     }
     out
 }
 
-/// The item's pieces naming `name`, where any do; else the item as it is.
-fn naming(item: &CursorItem, name: Option<&String>) -> CursorItem {
-    let pieces: Vec<ScreenText> = item
+/// The item's pieces naming `name`, where any do; else those not naming `left`, where any do
+/// not; else the item as it is.
+fn naming(item: &CursorItem, name: &str, left: &str) -> CursorItem {
+    let mut pieces: Vec<ScreenText> = item
         .pieces
         .iter()
-        .filter(|piece| name.is_some_and(|name| piece.text.contains(name.as_str())))
+        .filter(|piece| piece.text.contains(name))
         .cloned()
         .collect();
+    if pieces.is_empty() {
+        pieces = item
+            .pieces
+            .iter()
+            .filter(|piece| !piece.text.contains(left))
+            .cloned()
+            .collect();
+    }
     if pieces.is_empty() {
         item.clone()
     } else {

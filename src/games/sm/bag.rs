@@ -36,7 +36,7 @@ use indexmap::IndexMap;
 use crate::core::binary::{u16, u32};
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
-use crate::games::common::cursors::shared::CursorPoll;
+use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
 use crate::games::sm::heaps::readable;
 use crate::games::sm::text::SunText;
 use crate::py::Result;
@@ -74,6 +74,10 @@ pub struct BagSource {
     /// The list's cursor: the one whose words named the item the frame had chosen. Sun's
     /// cursors mark no menu rows (`CursorPoll.rows`), as gen 6's Bag finds its list's by.
     cursor: Option<i64>,
+    /// The cursors' items last said: opened from the party, the Bag's list said its first
+    /// item the poll before its process was named and then stood still, and its pocket was
+    /// unsaid, its name said with the details, until the cursor moved (us_party).
+    seen: Vec<CursorItem>,
     /// Python's `_pocket`, the frame's number, beside the public `pocket`, its name.
     pocket_number: Option<i64>,
     /// The name of the pocket open, while the frame names it: the Bag's title.
@@ -102,6 +106,7 @@ impl BagSource {
             frame,
             medicine,
             cursor: None,
+            seen: Vec::new(),
             pocket_number: None,
             pocket: None,
         }
@@ -111,6 +116,9 @@ impl BagSource {
     /// where it has changed, from the poll the list's cursor is first known; nothing while the
     /// Bag is not up or a pocket is empty.
     pub fn poll(&mut self, cursors: &CursorPoll) -> Result<(IndexMap<i64, String>, Option<String>)> {
+        if !cursors.items.is_empty() {
+            self.seen = cursors.items.clone();
+        }
         let frame = self.frame_at()?;
         let (Some(frame), Some(text), Some((_at, item_at, pocket_at))) =
             (frame, self.text.clone(), self.frame)
@@ -127,7 +135,7 @@ impl BagSource {
         } else {
             None
         };
-        for item in &cursors.items {
+        for item in &self.seen {
             if let Some(name) = &name
                 && item.pieces.iter().any(|piece| piece.text.contains(name.as_str()))
             {

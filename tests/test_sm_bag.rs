@@ -113,6 +113,18 @@ fn names_as_it_turns(layout: &VersionLayout) {
         (IndexMap::new(), None)
     );
     assert_eq!(source.pocket, None);
+    // Opened from the party: the list says its item the poll before the Bag's process is named,
+    // and stands still.
+    assert_eq!(
+        source.poll(&cursors(&["Potion"])).unwrap(),
+        (IndexMap::new(), None)
+    );
+    memory.u32(PROCESS, &[classes.add(bag::PROCESS)]);
+    chose(17, medicine);
+    assert_eq!(
+        source.poll(&cursors(&[])).unwrap(),
+        (chosen("Potion"), Some("Medicine".into()))
+    );
 }
 
 /// Python's parametrized over `ULTRA_LAYOUT` (us_bag) and `SUN_LAYOUT` (sun_bag).
@@ -122,8 +134,8 @@ fn test_the_bag_names_its_item_and_its_pocket_as_it_turns() {
     names_as_it_turns(&SUN_LAYOUT);
 }
 
-/// us_party's pocket turns read "Poké Ball, Work Up" and "Oran Berry, Work Up" a poll; us_bag
-/// moved a Potion carried with Y, "Potion" again. Python makes a `SunProfile` with nothing but
+/// us_party's pocket turns read "Poké Ball, Work Up" and "Oran Berry, Work Up" a poll, the
+/// frame on TM01 as its row says "Work Up"; us_bag moved a Potion carried with Y, "Potion" again. Python makes a `SunProfile` with nothing but
 /// its `_bag_words`: here the function it calls, given a `_bag_words` of its own.
 #[test]
 fn test_a_pocket_s_slide_says_no_two_items_and_a_carried_item_is_said_as_it_moves() {
@@ -147,7 +159,15 @@ fn test_a_pocket_s_slide_says_no_two_items_and_a_carried_item_is_said_as_it_move
         said(&[
             ("Poké Ball", &["Poké Ball"]),
             ("Poké Ball", &["Poké Ball", "Work Up"]),
-            ("Work Up", &["Work Up"]),
+            ("TM01", &["Work Up"]),
+        ]),
+        ["Poké Ball", "Work Up"]
+    );
+    assert_eq!(
+        said(&[
+            ("Poké Ball", &["Poké Ball"]),
+            ("TM01", &["Poké Ball", "Work Up"]),
+            ("TM01", &["Work Up"]),
         ]),
         ["Poké Ball", "Work Up"]
     );
