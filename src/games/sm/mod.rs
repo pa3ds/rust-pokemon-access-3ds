@@ -62,6 +62,9 @@ pub struct VersionLayout {
     /// Where the summary's `StatusFrame` keeps the Pokémon it shows (`summary`): Ultra Sun's frame
     /// has an object of 0x30 bytes before it (spike 325).
     pub status_pokemon: i64,
+    /// Where the summary's `StatusFrame` keeps the page it shows (`summary`): Ultra Sun's +0xba, as
+    /// each decompile's own page turns set it.
+    pub status_page: i64,
     /// Where a battle's move list, `BattleUISkillSelectLowerDraw`, keeps its `MenuCursor`
     /// (`anchors`): 4 bytes on in Ultra Sun, as its own code updates it in each decompile.
     pub skill_cursor: i64,
@@ -113,6 +116,7 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     balls: 0x544,
     actor_lists: &[(0x138, 24), (0x25C, 24), (0x424, 16)],
     status_pokemon: 0x70,
+    status_page: 0xB5,
     skill_cursor: 0x1C0,
     act_buttons: 0x448,
     bag_frame: None,
@@ -158,6 +162,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     balls: 0x560,
     actor_lists: &[(0x140, 24), (0x264, 28), (0x43C, 16)],
     status_pokemon: 0x74,
+    status_page: 0xBA,
     skill_cursor: 0x1C4,
     act_buttons: 0x458,
     bag_frame: Some((0x54, 0x64, 0x6C)),

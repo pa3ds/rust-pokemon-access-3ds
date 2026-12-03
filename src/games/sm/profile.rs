@@ -235,6 +235,7 @@ pub struct SunProfile {
     /// The game's names for the stats, HP to Speed, where its text is read.
     stat_names: Vec<String>,
     pub summary_types: Rc<summary::SummaryTypes>,
+    pub summary_pages: RefCell<summary::Pages>,
     pub screen: RefCell<ScreenTextReader>,
     pub cursors: RefCell<CursorReader>,
     pub screen_announcer: RefCell<ScreenAnnouncer>,
@@ -457,6 +458,14 @@ impl SunProfile {
             },
             layout.unwrap_or(SUN_LAYOUT).status_pokemon,
         ));
+        let summary_pages = summary::Pages::new(
+            panes.clone(),
+            {
+                let summary_types = summary_types.clone();
+                Rc::new(move || summary_types.frame())
+            },
+            layout.unwrap_or(SUN_LAYOUT).status_page,
+        );
         let picture: Pictures = {
             let (layouts, text) = (layouts.clone(), text.clone());
             let summary_types = summary_types.clone();
@@ -705,6 +714,7 @@ impl SunProfile {
             dialogue: RefCell::new(dialogue),
             stat_names,
             summary_types,
+            summary_pages: RefCell::new(summary_pages),
             screen: RefCell::new(screen),
             cursors: RefCell::new(cursors),
             screen_announcer: RefCell::new(screen_announcer),
@@ -992,6 +1002,26 @@ impl SunProfile {
                     .collect();
                 texts.retain(|text| !gaining.contains(&text.parent));
             }
+            // The summary turned back to its stats, from the memo drawn over them, says them as a
+            // page turned to: nothing else left the top screen, and they came back unsaid. Read
+            // as words come on screen are, labels with their values and the stats as one line.
+            self.summary_pages
+                .borrow_mut()
+                .poll(app.as_deref() == Some(SUMMARY_APP))?;
+            let back: HashSet<i64> = screen
+                .on_screen
+                .iter()
+                .filter(|p| p.top && self.summary_pages.borrow().back())
+                .map(|p| p.root)
+                .collect();
+            let written: HashSet<i64> = texts.iter().map(|text| text.r#box).collect();
+            texts.extend(
+                screen
+                    .on_screen
+                    .iter()
+                    .filter(|p| back.contains(&p.root) && !written.contains(&p.r#box))
+                    .cloned(),
+            );
             if let Some((said, boxes)) = stats {
                 texts.retain(|text| !boxes.contains(&text.r#box));
                 // Said once it has held a poll: the rows slide in one after another.
@@ -1036,7 +1066,10 @@ impl SunProfile {
             self.screen_announcer.borrow_mut().say(
                 &screen,
                 &cursors,
-                &Heard::new(texts, screen.on_screen.clone()),
+                &Heard {
+                    lead: back,
+                    ..Heard::new(texts, screen.on_screen.clone())
+                },
                 Some(&roots),
                 None,
                 Some(&chosen),

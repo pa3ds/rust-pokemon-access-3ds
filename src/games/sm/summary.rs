@@ -22,8 +22,21 @@
 //! of its entry in the ROM's move data (`a/0/1/1`, one "WD" pack of 0x28 bytes a move), Tackle
 //! Normal, Leafage Grass, Peck Flying, in Sun and Ultra Sun.
 //!
+//! The frame keeps its page too, 0 the stats and 1 the memo, as its own turns set it (vf15 and vf16 in
+//! each decompile):
+//!
+//! ```text
+//! App::Status::StatusFrame  +0xb5 u8 the page (Ultra Sun +0xba)
+//! ```
+//!
+//! The memo's layout is drawn over the stats' on the top screen, the stats' left there under it, so
+//! turning back took only the memo off the screen and the stats came back unsaid (us_party). Turned
+//! back to, the top screen is heard as a page turned to (`Pages`), as gen 6's summary is; the memo's
+//! layout is drawn afresh at each turn to it, and said as it opens.
+//!
 //! Bound by:
 //! - ADR-0035: every read is to the byte.
+//! - ADR-0043: a page is said as it is turned to, from the frame's own page.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -62,6 +75,9 @@ pub const ICON_DEPTH: i64 = 5;
 pub const MOVE_NAMES: i64 = 113;
 pub const MOVE_DATA: &str = "a/0/1/1";
 pub const SPECIES_MAX: i64 = 809;
+/// The summary's pages: the Pokémon's stats, its first, and its memo.
+pub const STATS: i64 = 0;
+pub const MEMO: i64 = 1;
 
 /// Each species' and form's two types, by the ROM's personal data, and each move's.
 ///
@@ -195,16 +211,19 @@ impl SummaryTypes {
         })
     }
 
-    fn shown(&self) -> Result<Option<pokemon::Pokemon>> {
+    /// The summary's frame, while one is known.
+    pub fn frame(&self) -> Result<Option<i64>> {
         let frames = self.frames.borrow().clone();
-        let mut frame = None;
         for f in frames {
             if self.names.of_object(f)?.as_deref() == Some(FRAME) {
-                frame = Some(f);
-                break;
+                return Ok(Some(f));
             }
         }
-        let Some(frame) = frame else {
+        Ok(None)
+    }
+
+    fn shown(&self) -> Result<Option<pokemon::Pokemon>> {
+        let Some(frame) = self.frame()? else {
             return Ok(None);
         };
         let param = u32(&self.memory.read(frame + self.pokemon_at, 4)?, 0)?;
@@ -222,5 +241,61 @@ impl SummaryTypes {
             None => Ok(None),
             Some(plain) => pokemon::parse(&plain, SPECIES_MAX),
         }
+    }
+}
+
+/// Whether the summary has just turned back to its stats, by the page its frame keeps.
+pub struct Pages {
+    memory: Rc<dyn Memory>,
+    frame: Rc<dyn Fn() -> Result<Option<i64>>>,
+    page_at: i64,
+    page: Option<i64>,
+    /// Screen polls since the page last turned.
+    since: i64,
+    /// The page it last turned from.
+    before: Option<i64>,
+}
+
+impl Pages {
+    /// `frame` is the summary's frame while one is known; `page_at` where it keeps its page
+    /// (`VersionLayout.status_page`).
+    pub fn new(
+        memory: Rc<dyn Memory>,
+        frame: Rc<dyn Fn() -> Result<Option<i64>>>,
+        page_at: i64,
+    ) -> Self {
+        Pages {
+            memory,
+            frame,
+            page_at,
+            page: None,
+            since: 2,
+            before: None,
+        }
+    }
+
+    /// Read the page shown while the summary is `running`; forget it otherwise.
+    pub fn poll(&mut self, running: bool) -> Result<()> {
+        let frame = if running { (self.frame)()? } else { None };
+        let page = match frame {
+            None => None,
+            Some(frame) => Some(i64::from(self.memory.read(frame + self.page_at, 1)?[0])),
+        };
+        self.since += 1;
+        if let (Some(page), Some(was)) = (page, self.page)
+            && page != was
+        {
+            self.since = 0;
+            self.before = Some(was);
+        }
+        self.page = page;
+        Ok(())
+    }
+
+    /// Whether the summary turned back from its memo to its stats a poll ago, the memo off the
+    /// screen since: what the top screen shows is then heard as a page turned to. Not as it
+    /// opens, its page 3 while its frame is built and then the stats (us_party).
+    pub fn back(&self) -> bool {
+        self.since == 1 && self.page == Some(STATS) && self.before == Some(MEMO)
     }
 }

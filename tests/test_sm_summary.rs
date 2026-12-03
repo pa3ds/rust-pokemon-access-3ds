@@ -95,3 +95,59 @@ fn test_the_summary_reads_the_pokemon_its_frame_keeps_in_each_version() {
         );
     }
 }
+
+const FRAME_AT: i64 = 0x30010000;
+
+fn pages(memory: &Rc<FakeMemory>, page_at: i64) -> summary::Pages {
+    summary::Pages::new(memory.clone(), Rc::new(|| Ok(Some(FRAME_AT))), page_at)
+}
+
+/// The memo is drawn over the stats, which stay on screen under it, so turning back to them
+/// took only the memo away and they went unsaid (us_party). Each version keeps its page at its
+/// own place: Sun's +0xb5, Ultra Sun's +0xba.
+#[test]
+fn test_a_turn_back_to_the_stats_is_told_a_poll_after_it_by_the_frames_page() {
+    for layout in [SUN_LAYOUT, ULTRA_LAYOUT] {
+        let memory = FakeMemory::new();
+        let mut pages = pages(&memory, layout.status_page);
+        let mut heard: Vec<bool> = Vec::new();
+        for page in [0u8, 0, 1, 1, 1, 0, 0, 0] {
+            memory.write(FRAME_AT + layout.status_page, &[page]);
+            pages.poll(true).unwrap();
+            heard.push(pages.back());
+        }
+        assert_eq!(
+            heard,
+            [false, false, false, false, false, false, true, false],
+            "{layout:?}"
+        );
+    }
+}
+
+#[test]
+fn test_a_page_left_with_the_summary_is_no_turn_when_the_next_opens() {
+    let memory = FakeMemory::new();
+    let mut pages = pages(&memory, SUN_LAYOUT.status_page);
+    memory.write(FRAME_AT + SUN_LAYOUT.status_page, &[1]);
+    pages.poll(true).unwrap();
+    pages.poll(false).unwrap();
+    memory.write(FRAME_AT + SUN_LAYOUT.status_page, &[0]);
+    pages.poll(true).unwrap();
+    pages.poll(true).unwrap();
+    assert!(!pages.back());
+}
+
+/// Ultra Sun's page reads 3 while the frame is built, then the stats: the stats were said
+/// twice as the summary opened (us_party, 63.9 s).
+#[test]
+fn test_the_summary_opening_on_its_stats_is_no_turn_back() {
+    let memory = FakeMemory::new();
+    let mut pages = pages(&memory, ULTRA_LAYOUT.status_page);
+    let mut heard: Vec<bool> = Vec::new();
+    for page in [3u8, 0, 0] {
+        memory.write(FRAME_AT + ULTRA_LAYOUT.status_page, &[page]);
+        pages.poll(true).unwrap();
+        heard.push(pages.back());
+    }
+    assert_eq!(heard, [false, false, false]);
+}
