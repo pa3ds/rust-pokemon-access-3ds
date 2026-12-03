@@ -1557,7 +1557,16 @@ impl SunProfile {
                 } else {
                     texts
                 };
-                labelled_rows(&types_after_moves(&texts, |r#box| self._move_name(r#box))?)
+                let texts =
+                    labelled_rows(&types_after_moves(&texts, |r#box| self._move_name(r#box))?);
+                // The rest of a screen written again is read from what is on it, its values each
+                // after its label too: the Box's panel turned to another Pokémon said "HP Attack
+                // ... 26/36 18" (us_pc). Not the summary's, whose stats' names are pictures read
+                // as one line (`chart_stats`): its numbers came apart, "19/19 20 7 12 13 14".
+                if app.as_deref() == Some(BOX_APP) {
+                    on_screen = labelled_rows(&on_screen);
+                }
+                texts
             } else {
                 texts
             };
