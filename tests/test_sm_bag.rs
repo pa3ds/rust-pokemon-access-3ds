@@ -1,4 +1,5 @@
-//! The Bag's cursor source in Ultra Sun: the item and pocket its frame has chosen (`sm.bag`).
+//! The Bag's cursor source in Sun and Ultra Sun: the item and pocket its frame has chosen
+//! (`sm.bag`).
 
 use std::rc::Rc;
 
@@ -9,7 +10,7 @@ use crate::core::rtti::ClassNames;
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
 use crate::games::common::screen::ScreenText;
 use crate::games::sm::text::SunText;
-use crate::games::sm::{ULTRA_LAYOUT, bag, shop};
+use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, bag, shop};
 
 const PROCESS: i64 = 0x33F68198;
 const FRAME: i64 = 0x300004E4;
@@ -56,14 +57,14 @@ fn chosen(name: &str) -> IndexMap<i64, String> {
     IndexMap::from([(CURSOR, name.to_string())])
 }
 
-#[test]
-fn test_the_bag_names_its_item_and_its_pocket_as_it_turns() {
+fn names_as_it_turns(layout: &VersionLayout) {
     // Potion in Medicine, then Poké Ball in Items: the item for the cursor whose words name it,
-    // the pocket said once as it turns (us_bag).
+    // the pocket said once as it turns. Sun numbers Medicine 0, Ultra Sun 1.
+    let (medicine, pocket_items) = (layout.bag_medicine, layout.bag_medicine + 1);
     let memory = FakeMemory::new();
     let classes = FakeClasses::new(memory.clone());
     memory.u32(PROCESS, &[classes.add(bag::PROCESS)]);
-    let (frame_at, item_at, pocket_at) = ULTRA_LAYOUT.bag_frame.unwrap_or((0, 0, 0));
+    let (frame_at, item_at, pocket_at) = layout.bag_frame.unwrap_or((0, 0, 0));
     memory.u32(PROCESS + frame_at, &[FRAME]);
     memory.u32(FRAME, &[classes.add(bag::FRAME)]);
     let chose = |item: i64, pocket: i64| {
@@ -85,20 +86,21 @@ fn test_the_bag_names_its_item_and_its_pocket_as_it_turns() {
         Some(Rc::new(text)),
         shop::ITEM_NAMES,
         Rc::new(|| Some(PROCESS)),
-        ULTRA_LAYOUT.bag_frame,
+        layout.bag_frame,
+        layout.bag_medicine,
     );
-    chose(17, 1);
+    chose(17, medicine);
     assert_eq!(source.poll(&cursors(&[])).unwrap(), (IndexMap::new(), None));
     assert_eq!(
         source.poll(&cursors(&["Potion"])).unwrap(),
         (chosen("Potion"), Some("Medicine".into()))
     );
-    chose(22, 1);
+    chose(22, medicine);
     assert_eq!(
         source.poll(&cursors(&[])).unwrap(),
         (chosen("Paralyze Heal"), None)
     );
-    chose(4, 2);
+    chose(4, pocket_items);
     assert_eq!(
         source.poll(&cursors(&["Poké Ball"])).unwrap(),
         (chosen("Poké Ball"), Some("Items".into()))
@@ -110,4 +112,11 @@ fn test_the_bag_names_its_item_and_its_pocket_as_it_turns() {
         (IndexMap::new(), None)
     );
     assert_eq!(source.pocket, None);
+}
+
+/// Python's parametrized over `ULTRA_LAYOUT` (us_bag) and `SUN_LAYOUT` (sun_bag).
+#[test]
+fn test_the_bag_names_its_item_and_its_pocket_as_it_turns() {
+    names_as_it_turns(&ULTRA_LAYOUT);
+    names_as_it_turns(&SUN_LAYOUT);
 }

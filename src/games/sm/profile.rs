@@ -721,6 +721,7 @@ impl SunProfile {
                 Rc::new(move || running.borrow().process())
             },
             layout.unwrap_or(SUN_LAYOUT).bag_frame,
+            layout.unwrap_or(SUN_LAYOUT).bag_medicine,
         );
         // The HP box is the battle reader's to say, from the gauges behind its panels (spike 124).
         let battle = SunBattleReader::new(panes.clone(), names.clone(), layouts.clone());

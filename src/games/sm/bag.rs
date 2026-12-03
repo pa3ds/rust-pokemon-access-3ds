@@ -17,11 +17,13 @@
 //!                           6 Free Space
 //! ```
 //!
+//! Sun's are the same fields, measured over sun_bag (2026-12-01), but for the pocket's number, one
+//! less: 0 Medicine to 5 Free Space (`sm.VersionLayout.bag_medicine`). Read as Ultra Sun's, Sun's
+//! Items was named Medicine and Medicine not at all, and "Items MONEY $35,366" came with every item.
+//!
 //! The pockets' names are system text file 2, Medicine, Items, Z-Crystals, TMs, Berries, Key Items,
 //! Free Space (and the Ultra games' Rotom Powers), in another order than the frame numbers them; a
-//! pocket not seen is not named (`POCKET_LINES`). Sun's decompile writes the same fields of its frame
-//! (`BagProc` +0x54, `BagFrame` +0x6c), not measured in Sun yet, so Sun's is not read
-//! (`sm.VersionLayout`).
+//! pocket not seen is not named (`POCKET_LINES`).
 //!
 //! Bound by:
 //! - ADR-0043: a screen's cursor is read from its own objects, its details said once the screen
@@ -43,8 +45,9 @@ pub const PROCESS: &str = "N3app3bag7BagProcE";
 pub const FRAME: &str = "N3app3bag8BagFrameE";
 /// System text file 2, the pockets' names (Sun's numbering).
 pub const POCKET_NAMES: i64 = 2;
-/// The frame's pocket -> its name's line in `POCKET_NAMES`, each seen in us_bag.
-pub const POCKET_LINES: [(i64, i64); 6] = [(1, 0), (2, 1), (3, 3), (4, 4), (5, 5), (6, 6)];
+/// The frame's pocket, counted from Medicine's, -> its name's line in `POCKET_NAMES`, each seen
+/// in us_bag and sun_bag.
+pub const POCKET_LINES: [(i64, i64); 6] = [(0, 0), (1, 1), (2, 3), (3, 4), (4, 5), (5, 6)];
 
 /// `POCKET_LINES.get(pocket)`.
 fn pocket_line(pocket: i64) -> Option<i64> {
@@ -63,6 +66,7 @@ pub struct BagSource {
     items: i64,
     process: Rc<dyn Fn() -> Option<i64>>,
     frame: Option<(i64, i64, i64)>,
+    medicine: i64,
     /// The list's cursor: the one whose words named the item the frame had chosen. Sun's
     /// cursors mark no menu rows (`CursorPoll.rows`), as gen 6's Bag finds its list's by.
     cursor: Option<i64>,
@@ -74,7 +78,8 @@ pub struct BagSource {
 
 impl BagSource {
     /// `process` is the running process; `frame` the version's (process -> frame, item,
-    /// pocket) offsets, None where they are not measured; `items` the item names' file.
+    /// pocket) offsets, None where they are not measured, and `medicine` its number for the
+    /// first pocket; `items` the item names' file.
     pub fn new(
         memory: Rc<dyn Memory>,
         names: Rc<ClassNames>,
@@ -82,6 +87,7 @@ impl BagSource {
         items: i64,
         process: Rc<dyn Fn() -> Option<i64>>,
         frame: Option<(i64, i64, i64)>,
+        medicine: i64,
     ) -> Self {
         BagSource {
             memory,
@@ -90,6 +96,7 @@ impl BagSource {
             items,
             process,
             frame,
+            medicine,
             cursor: None,
             pocket_number: None,
             pocket: None,
@@ -129,7 +136,7 @@ impl BagSource {
         let mut title = None;
         if Some(pocket) != self.pocket_number {
             self.pocket_number = Some(pocket);
-            let line = pocket_line(pocket);
+            let line = pocket_line(pocket - self.medicine);
             self.pocket = line.and_then(|line| text.line(POCKET_NAMES, line));
             title = self.pocket.clone();
         }
