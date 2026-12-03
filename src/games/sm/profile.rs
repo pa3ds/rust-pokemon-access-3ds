@@ -604,7 +604,7 @@ impl SunProfile {
         screen.set_reworded({
             let layouts = layouts.clone();
             Rc::new(move |found| {
-                let found = words_apart(found);
+                let found = words_apart(found)?;
                 let mut out: IndexMap<i64, ScreenText> = IndexMap::new();
                 for (r#box, piece) in found {
                     let piece = if piece.picture
@@ -1321,7 +1321,8 @@ fn move_name(layouts: &Layouts, pane: i64) -> Result<Option<i64>> {
             return Ok(None);
         }
         climbed.push(at);
-        if layouts.pane_name(at)?.starts_with(summary::MOVE_ROW) && climbed.len() > 3 {
+        let held = layouts.pane_name(at)?;
+        if summary::MOVE_ROW.iter().any(|row| held.starts_with(row)) && climbed.len() > 3 {
             let row = match layouts.placement(pane)? {
                 None => Vec::new(),
                 Some(r#where) => layouts.children(r#where.root, climbed[2]),
@@ -1374,7 +1375,7 @@ fn is_upper(c: char) -> bool {
 /// Each word and number Sun draws touching on a row, two letters or more each, moved a glyph
 /// apart so they are said apart: the Pokédex entry read "Height1'00"", "Weight3.3 lbs." and
 /// "001Rowlet" (spike 318). A level mark and its number, one letter, stay one.
-pub fn words_apart(found: IndexMap<i64, ScreenText>) -> IndexMap<i64, ScreenText> {
+pub fn words_apart(found: IndexMap<i64, ScreenText>) -> Result<IndexMap<i64, ScreenText>> {
     let mut out = found.clone();
     for second in found.values() {
         let glyph = second.glyph;
@@ -1400,20 +1401,27 @@ pub fn words_apart(found: IndexMap<i64, ScreenText>) -> IndexMap<i64, ScreenText
             continue;
         }
         // Its own row's first: the entry's rows are closer than a glyph, and Height's value stood
-        // left of Weight's, nearer than Weight; and of those the one ending nearest its start.
-        let key = |piece: &ScreenText| {
-            (
-                (piece.row - second.row).abs(),
+        // left of Weight's, nearer than Weight; and of those the one ending nearest its start. A
+        // row to the unit: Growl's "PP" stood a millionth off its number's row, its type icon on
+        // it, and "PP40/40" was said (us_party).
+        let mut keys: Vec<(i64, f64)> = Vec::new();
+        for piece in &before {
+            keys.push((
+                py::round((piece.row - second.row).abs())?,
                 (second.left - piece.right).abs(),
-            )
-        };
-        let mut first = before[0];
-        for &piece in &before[1..] {
-            let (a, b) = (key(piece), key(first));
+            ));
+        }
+        let (mut first, mut best) = (before[0], keys[0]);
+        for (&piece, &key) in before.iter().zip(&keys).skip(1) {
             // Python's tuples: the first parts unless they differ by `!=`, then `<`.
-            let less = if a.0 != b.0 { a.0 < b.0 } else { a.1 < b.1 };
+            let less = if key.0 != best.0 {
+                key.0 < best.0
+            } else {
+                key.1 < best.1
+            };
             if less {
                 first = piece;
+                best = key;
             }
         }
         let (a, b) = (py::rstrip(&first.text), py::lstrip(&second.text));
@@ -1429,16 +1437,31 @@ pub fn words_apart(found: IndexMap<i64, ScreenText>) -> IndexMap<i64, ScreenText
         {
             continue;
         }
-        out.insert(
-            second.r#box,
-            ScreenText {
-                left: first.right + glyph,
-                right: second.right + glyph,
-                ..second.clone()
-            },
-        );
+        if first.picture && !second.picture {
+            // The picture moved off the word, not the word off it: a move's type icon touches
+            // "PP", and "PP" moved right ran into its number moved right of where "PP" was, "Tackle
+            // Normal PP35/35" (us_battling_hau).
+            let shift = first.right - second.left + glyph;
+            out.insert(
+                first.r#box,
+                ScreenText {
+                    left: first.left - shift,
+                    right: first.right - shift,
+                    ..first.clone()
+                },
+            );
+        } else {
+            out.insert(
+                second.r#box,
+                ScreenText {
+                    left: first.right + glyph,
+                    right: second.right + glyph,
+                    ..second.clone()
+                },
+            );
+        }
     }
-    out
+    Ok(out)
 }
 
 /// The rows of a level-up's stats panel, a stat each.

@@ -65,8 +65,10 @@ pub const TYPE_COUNT: i64 = 18;
 pub const ICON: &[u8] = b"Icon_SkillType";
 /// The Pokémon's type icons' parents, `_00` the first type and `_01` the second.
 pub const OWN_ICON: &str = "PartsType_";
-/// The moves page's rows, the first move's `_00`.
-pub const MOVE_ROW: &str = "PartsSkillPlt_";
+/// The moves page's rows, the first move's `_00`, and a battle's move buttons, whose type icons
+/// were unsaid, "Tackle PP 35/35" where gen 6 says "Growl Normal PP 40/40" (us_battling_hau): each
+/// holds its icon's `Parts_Type` and its name in its `Main`.
+pub const MOVE_ROW: [&str; 2] = ["PartsSkillPlt_", "PartsSkill_"];
 /// The move's name, beside its type icon's `Parts_Type` in the row's `Null_Passive`.
 pub const ROW_NAME: &str = "TextBox_00";
 /// Panes climbed from a type icon to its row: Parts_Type, Null_Passive, Main, the row.

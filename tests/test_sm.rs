@@ -867,7 +867,8 @@ fn test_a_word_and_a_number_drawn_touching_are_said_apart_and_a_level_mark_is_no
             .iter()
             .map(|piece| (piece.r#box, piece.clone()))
             .collect(),
-    );
+    )
+    .unwrap();
     let joined: Vec<String> = [(1, 2), (3, 4), (5, 6), (7, 8)]
         .iter()
         .map(|(a, b)| join(&[apart[a].clone(), apart[b].clone()], false))
