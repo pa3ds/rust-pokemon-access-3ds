@@ -441,7 +441,7 @@ fn test_a_player_against_a_wall_keeps_only_their_own_side() {
 
 /// Beside Hau'oli City's way out to Route 2 the player stands 10 cells north of the city's
 /// blocks, in the next area's: with no pocket theirs every floor was open, and P aimed at
-/// cells within the Tourist Bureau's doorway that no way reaches (sun/route2_exit).
+/// cells within the Tourist Bureau's doorway that no way reaches (spike A).
 #[test]
 fn test_a_player_off_the_area_s_blocks_keeps_the_ground_nearest_them() {
     let ground = area(&places(vec![((0, 0), room())]));

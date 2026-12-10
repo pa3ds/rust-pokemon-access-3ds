@@ -649,7 +649,7 @@ impl AreaWalls {
     /// way out to Route 2 the player stands 10 cells north of the city's blocks: with no pocket
     /// theirs, every floor was open to them, a house's behind its door and a walled yard's, and
     /// P's way to the Tourist Bureau aimed at cells within its doorway that no way reaches
-    /// (sun/route2_exit, spike A).
+    /// (spike A).
     pub fn reachable(
         &self,
         standing: Cell,

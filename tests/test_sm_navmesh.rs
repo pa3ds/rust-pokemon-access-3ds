@@ -189,7 +189,7 @@ fn test_a_way_round_a_wall_is_found_over_the_mesh_and_walked_as_the_lattice_walk
 
 /// Beside Hau'oli City's way out to Route 2 the player stands 10 cells north of the city's
 /// blocks: with no rectangle within two cells, every way was left to the lattice whole, a
-/// second and more each (sun/route2_exit). Further off than a block's side no pocket is
+/// second and more each (spike A). Further off than a block's side no pocket is
 /// theirs, and the lattice finds the way as before.
 #[test]
 fn test_a_way_from_off_the_area_s_blocks_starts_in_the_nearest_rectangles() {

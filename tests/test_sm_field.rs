@@ -1281,7 +1281,7 @@ fn test_p_finds_the_way_round_the_walls_out_of_the_rom() {
 /// Beside Hau'oli City's way out to Route 2 the player stands in the next area's blocks,
 /// which the city's walls do not hold. With no floor known under them there was no search of
 /// Sun's, and the cells' took 14 s wherever nothing reached the thing: 29 s to say the way to
-/// the shuttered Shopping Mall (sun/route2_exit). Their own height is the floor there.
+/// the shuttered Shopping Mall (spike A). Their own height is the floor there.
 #[test]
 fn test_p_searches_sun_s_own_way_where_no_block_of_the_area_holds_the_player() {
     let bedroom = Bedroom::new();
