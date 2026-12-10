@@ -49,7 +49,8 @@
 //! measured. Walls are the ROM's meshes (`walls`).
 //!
 //! Bound by:
-//! - ADR-0035: every read is to the byte; a pointer out of Sun's memory is not followed.
+//! - ADR-0035: every read is to the byte; a pointer out of Sun's memory is not followed; a prop is
+//!   solid only in a scene the player's model is walked against (`PUSHED_BACK`).
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -182,11 +183,21 @@ pub const ACTOR_X: i64 = 0x14;
 pub const ACTOR_Y: i64 = 0x18;
 pub const ACTOR_Z: i64 = 0x1C;
 pub const ACTOR_HEAD: i64 = 0x20;
-/// The collision's group the prop is in, zero while it is in none: the people's bodies and the
-/// flower pots are one, the ranges they are talked to from another, warps' lines another
-/// (`prop_cells`). The shapes round two people nobody sees were in none, and the player walked
-/// through one of them (sun_5.ctm): someone whose shapes are in none is not listed (`left`).
+/// The collision's group the prop is in, the root it hangs from in its scene (`PUSHED_BACK`),
+/// zero while it is in none: the people's bodies and the flower pots are one, the ranges they are
+/// talked to from another, warps' lines another (`prop_cells`). The shapes round two people nobody
+/// sees were in none, and the player walked through one of them (sun_5.ctm): someone whose shapes
+/// are in none is not listed (`left`).
 pub const PROP_SCENE: i64 = 0x0C;
+/// Where a move model keeps the collision scenes it is pushed back by, each walked against with
+/// an actor of the model's own, as `FieldMoveModel::GetHitCntFromOshikaeshiScene` asks them (both
+/// decompiles): its +0x74 to +0xb4 are a table of the field's `CollisionSceneDefault`s, and these
+/// six the ones it walks against. A scene's +0x0c is the root its standing actors hang from, the
+/// props' group, and +0x10 the root of the moving ones'. Live over sun_house_to_iki_town (spike 325,
+/// 2026-12-03), the player's +0x78 held the group of the people's bodies and the flower pots, and
+/// none of the six the props' other groups.
+pub const PUSHED_BACK: [i64; 6] = [0x74, 0x78, 0x7C, 0x9C, 0xB0, 0xB4];
+pub const SCENE_ROOT: i64 = 0x0C;
 pub const PROP_SHAPE: i64 = 0x28;
 pub const PROP_X: i64 = 0x30;
 pub const PROP_Z: i64 = 0x38;
@@ -307,9 +318,9 @@ pub struct SunFieldReader {
     kept: RefCell<Kept>,
     /// Where the props in no collision group stand, as `shapes` last read them.
     loose: RefCell<Vec<(f64, f64)>>,
-    /// The collision's group that holds people's and props' bodies, once a drawn person has
-    /// shown which it is: the same object from one area to the next (`prop_cells`).
-    bodies: Cell<Option<i64>>,
+    /// The groups of the scenes the player is pushed back by, as `shapes` last read them
+    /// (`PUSHED_BACK`). A set only tested.
+    solid: RefCell<HashSet<i64>>,
     /// The area and the player's place when last read, to tell a model not yet placed in
     /// an area just loaded (`r#where`).
     stood: Cell<Option<(i64, (f64, f64))>>,
@@ -422,7 +433,7 @@ impl SunFieldReader {
             tracked: RefCell::new(Tracked::default()),
             kept: RefCell::new(Kept::default()),
             loose: RefCell::new(Vec::new()),
-            bodies: Cell::new(None),
+            solid: RefCell::new(HashSet::new()),
             stood: Cell::new(None),
             turn: Cell::new(0),
             angled: Cell::new(false),
@@ -564,7 +575,7 @@ impl SunFieldReader {
             .map(|(_model, _head, place)| place)
             .collect();
         let props: IndexSet<(i64, i64)> = self
-            .prop_cells(standing, &drawn)?
+            .prop_cells(standing, found.2)?
             .into_iter()
             .map(|cell| turned(cell, turn))
             .collect();
@@ -601,22 +612,18 @@ impl SunFieldReader {
     /// from its box or its cylinder, as the walls' cells are closed (`walls`), but for a prop
     /// round the player's own cell, `standing`, which cannot be solid to them.
     ///
-    /// A prop is solid when it is in the bodies' group, the collision's group that holds a
-    /// cylinder where a drawn person stands, the smallest there. The other groups hold the
-    /// range a person is talked to from, the lines of warps, the camera's boxes, and a box 950
-    /// units long across Route 1 that the player had walked into to start Kukui's scene: taken
-    /// as solid, they walled the player in at their own door and sent them round Route 1 to get
-    /// home (sun_6.ctm, 2026-09-26). Until a drawn person has shown which group it is, no prop
-    /// is taken as solid.
-    fn prop_cells(
-        &self,
-        standing: (i64, i64),
-        drawn: &[(f64, f64)],
-    ) -> Result<IndexSet<(i64, i64)>> {
-        let shapes = self.shapes(drawn)?;
+    /// A prop is solid when it is in a scene the player's model is pushed back by, as the game
+    /// walks it (`PUSHED_BACK`): the people's bodies and the flower pots. The other groups hold
+    /// the range a person is talked to from, the lines of warps, the camera's boxes, and a box
+    /// 950 units long across Route 1 that the player had walked into to start Kukui's scene:
+    /// taken as solid, they walled the player in at their own door and sent them round Route 1
+    /// to get home (sun_6.ctm, 2026-09-26). Until 2026-12-03 the bodies' group was learnt from
+    /// a cylinder where a drawn person stood, and until someone was drawn no prop was solid.
+    fn prop_cells(&self, standing: (i64, i64), player: i64) -> Result<IndexSet<(i64, i64)>> {
+        let shapes = self.shapes(player)?;
         let mut closed: IndexSet<(i64, i64)> = IndexSet::new();
         for (group, x, z, kind, data) in &shapes {
-            if Some(*group) != self.bodies.get() {
+            if !self.solid.borrow().contains(group) {
                 continue;
             }
             let cells = if kind == BOX {
@@ -634,9 +641,27 @@ impl SunFieldReader {
         Ok(closed)
     }
 
-    /// Every prop's shape in a group, as (group, x, z, its class, its data), and the bodies'
-    /// group learnt from them where a drawn person stands in one (`prop_cells`).
-    fn shapes(&self, drawn: &[(f64, f64)]) -> Result<Vec<Shaped>> {
+    /// Every prop's shape in a group, as (group, x, z, its class, its data), and the groups
+    /// `player`'s model is pushed back by (`solid`).
+    fn shapes(&self, player: i64) -> Result<Vec<Shaped>> {
+        let head = self.read(player, self.head)?;
+        let mut scenes: Vec<i64> = Vec::new();
+        if let Some(head) = &head {
+            for at in PUSHED_BACK {
+                let scene = u32(head, at)?;
+                if scene != 0 {
+                    scenes.push(scene);
+                }
+            }
+        }
+        self.fetch(&scenes, SCENE_ROOT + 4)?;
+        let mut solid: HashSet<i64> = HashSet::new();
+        for &scene in &scenes {
+            if let Some(root) = self.read(scene, SCENE_ROOT + 4)? {
+                solid.insert(u32(&root, SCENE_ROOT)?);
+            }
+        }
+        *self.solid.borrow_mut() = solid;
         let mut shapes: Vec<Shaped> = Vec::new();
         self.loose.borrow_mut().clear();
         let props = self.tracked.borrow().props.clone();
@@ -672,27 +697,6 @@ impl SunFieldReader {
                 shapes.push((group, f32(&head, PROP_X)?, f32(&head, PROP_Z)?, kind, data));
             }
         }
-        let mut bodies: Vec<(f64, i64)> = Vec::new();
-        for (group, x, z, kind, data) in &shapes {
-            if kind == CYLINDER
-                && drawn
-                    .iter()
-                    .any(|&(px, pz)| (x - px).abs() < SAME_PLACE && (z - pz).abs() < SAME_PLACE)
-            {
-                bodies.push((f32(data, CYLINDER_RADIUS)?, *group));
-            }
-        }
-        // `min(bodies)`: tuples compare by their first float, which a NaN never ties or beats.
-        let mut smallest: Option<(f64, i64)> = None;
-        for body in bodies {
-            smallest = match smallest {
-                Some(held) if !tuple_less(body, held) => Some(held),
-                _ => Some(body),
-            };
-        }
-        if let Some(smallest) = smallest {
-            self.bodies.set(Some(smallest.1));
-        }
         Ok(shapes)
     }
 
@@ -720,12 +724,12 @@ impl SunFieldReader {
         z: f64,
         shapes: &[Shaped],
     ) -> Result<Vec<((i64, i64), &'static str)>> {
-        let Some(bodies) = self.bodies.get() else {
+        if self.solid.borrow().is_empty() {
             return Ok(Vec::new());
-        };
+        }
         let mut ranges: Vec<IndexSet<(i64, i64)>> = Vec::new();
         for (group, sx, sz, kind, data) in shapes {
-            if *group != bodies
+            if !self.solid.borrow().contains(group)
                 && kind == CYLINDER
                 && (sx - x).abs() < SAME_PLACE
                 && (sz - z).abs() < SAME_PLACE
@@ -998,8 +1002,7 @@ impl SunFieldReader {
         };
         let mut out: Vec<Interactable> = Vec::new();
         let drawn = self.drawn(player, area, zone)?;
-        let places: Vec<(f64, f64)> = drawn.iter().map(|(_model, _head, place)| *place).collect();
-        let shapes = self.shapes(&places)?;
+        let shapes = self.shapes(player)?;
         for (model, head, (x, z)) in drawn {
             if self.left(x, z, &shapes) {
                 continue;
@@ -1108,9 +1111,7 @@ impl SunFieldReader {
                 self.persons_placed(area, zone)?
             };
             if !placed.is_empty() {
-                let places: Vec<(f64, f64)> =
-                    out.iter().map(|(_model, _head, place)| *place).collect();
-                let shapes = self.shapes(&places)?;
+                let shapes = self.shapes(player)?;
                 for (model, head, (x, z)) in unloaded {
                     let code = u32(&head, MODEL_CODE)?;
                     if placed.iter().any(|&(placed_code, px, pz)| {
@@ -1365,12 +1366,6 @@ impl SunFieldReader {
             Ok(None)
         }
     }
-}
-
-/// `a < b` on two `(float, int)` tuples as Python compares them: by the first items unless they
-/// differ by `!=`, which a NaN always does, and then by whether the first is less.
-fn tuple_less(a: (f64, i64), b: (f64, i64)) -> bool {
-    if a.0 != b.0 { a.0 < b.0 } else { a.1 < b.1 }
 }
 
 /// What an actor, or a record without one, of the class `name` is, in the world's cells: an

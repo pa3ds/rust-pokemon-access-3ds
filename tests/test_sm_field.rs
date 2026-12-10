@@ -56,6 +56,7 @@ const HERE: i64 = 0x30373600;
 const HERE_SHAPE: i64 = 0x30373700;
 const BODIES: i64 = 0x3036F064;
 const RANGES: i64 = 0x3036F4D8;
+const SCENE: i64 = 0x30000374;
 const TRANSLATOR: i64 = 0x3000A834;
 const BOX: i64 = 0x30373100;
 const TERRAIN: i64 = 0x30004398;
@@ -90,6 +91,7 @@ const SIZES: &[(i64, i64)] = &[
     (TERRAIN, 0x80),
     (HOLDER, field::HOLDER_SIZE),
     (NODE, field::NODE_VISIBLE + 4),
+    (SCENE, 0x48),
 ];
 
 type Span = (i64, i64);
@@ -321,6 +323,9 @@ impl Bedroom {
             memory.u32(model, &[vtables[name]]);
         }
         memory.u32(PLAYER + field::MODEL_NODE, &[0x3090D96C]);
+        // The scene the player is pushed back by whose props are the bodies' (spike 325).
+        memory.u32(PLAYER + field::PUSHED_BACK[1], &[SCENE]);
+        memory.u32(SCENE + field::SCENE_ROOT, &[BODIES]);
         floats(
             &memory,
             PLAYER + layout.model_place,
@@ -1393,9 +1398,9 @@ fn prop(bedroom: &Bedroom, actor: i64, shape: i64, group: i64, at: (f64, f64), v
 
 /// A flower pot on the porch is a box 104 units a side round a record of a unit: P led the
 /// user to the cell beside the record, inside the pot, and never said they had arrived
-/// (sun_5.ctm, 2026-09-26). The pot is in the bodies' group, which Meowth's body shows, so its
-/// cells are closed and the way ends a cell further out; the range Meowth is talked to from is
-/// another group's, and closes nothing.
+/// (sun_5.ctm, 2026-09-26). The pot is in the bodies' group, a scene the player is pushed back
+/// by, so its cells are closed and the way ends a cell further out; the range Meowth is talked
+/// to from is another group's, and closes nothing.
 #[test]
 fn test_a_path_to_a_thing_ends_where_the_player_can_stand_outside_its_prop() {
     let bedroom = Bedroom::new();
@@ -1495,7 +1500,7 @@ fn test_someone_placed_whose_model_is_not_loaded_is_listed_where_they_can_be_tal
     memory.u32(FREE + field::MODEL_DRAWN, &[holder]);
     memory.u32(holder + field::HOLDER_NODE, &[node]);
     memory.u32(node + field::NODE_VISIBLE, &[1]);
-    // Meowth's body shows which group is the bodies'; the nurse's range is another's.
+    // The nurse's range is a group of its own beside the bodies'.
     prop(
         &bedroom,
         BODY,
@@ -1533,30 +1538,35 @@ fn test_someone_placed_whose_model_is_not_loaded_is_listed_where_they_can_be_tal
     assert_eq!(people(0), [0x77]);
 }
 
-/// Taken as solid, every group walled the user in at their own door and sent them round Route
-/// 1 to get home (sun_6.ctm, 2026-09-26): without a body to go by, nothing is closed.
+/// ADR-0035: a prop is solid only in a scene the player's model is walked against. The game
+/// walks it against six of the field's collision scenes (`field.PUSHED_BACK`): a prop in one is
+/// solid with no one's body read, where until a drawn person's showed the bodies' group none
+/// was. A prop in another group, a range, a warp's line, a camera's box, walled the player in at
+/// their own door taken as solid (sun_6.ctm, 2026-09-26).
 #[test]
-fn test_no_prop_is_solid_until_a_drawn_person_shows_the_bodies_group() {
-    let bedroom = Bedroom::new();
-    prop(
-        &bedroom,
-        PROP,
-        BOX,
-        BODIES,
-        (50.5, 57.5),
-        &[
-            0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 52.0, 52.0, 150.0,
-        ],
-    );
-    let found = with_heap(&bedroom, &[(PROP, field::PROP)]);
-    let spoken = bedroom.keys(
-        &["l", "p"],
-        Some(TestWalls::walls()),
-        Some(&found),
-        None,
-        None,
-    );
-    assert_eq!(spoken.last().unwrap(), "3 north");
+fn test_a_prop_is_solid_only_in_a_scene_the_player_is_pushed_back_by() {
+    for (group, said) in [(BODIES, "1 north"), (RANGES, "3 north")] {
+        let bedroom = Bedroom::new();
+        prop(
+            &bedroom,
+            PROP,
+            BOX,
+            group,
+            (50.5, 57.5),
+            &[
+                0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 52.0, 52.0, 150.0,
+            ],
+        );
+        let found = with_heap(&bedroom, &[(PROP, field::PROP)]);
+        let spoken = bedroom.keys(
+            &["l", "p"],
+            Some(TestWalls::walls()),
+            Some(&found),
+            None,
+            None,
+        );
+        assert_eq!(spoken.last().unwrap(), said, "{group:#x}");
+    }
 }
 
 /// Outside the user's front door a box covered the cell they stood in, and P said "no path"
