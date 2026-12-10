@@ -165,6 +165,7 @@ impl Traversal for Teleporters {
                         held: None,
                         vined: false,
                         teleported: true,
+                        crossed: None,
                     }
                 } else {
                     leg

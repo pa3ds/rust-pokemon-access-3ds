@@ -337,6 +337,7 @@ impl Traversal for Vines {
                         held: None,
                         vined: true,
                         teleported: false,
+                        crossed: None,
                     };
                 }
                 _ => out.push(leg),

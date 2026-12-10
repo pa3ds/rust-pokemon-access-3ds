@@ -56,7 +56,10 @@
 //! Route 1. A warp's number is its area's own: 13 numbers serve the whole game's warps.
 //!
 //! Only the words and numbers the game itself holds are read; what they mean on the field is
-//! `field`'s.
+//! `field`'s. So is a crossing's place, out of its zone's script (`CROSSINGS`).
+//!
+//! Bound by:
+//! - ADR-0024: a crossing pressed A at is a move of P's way, to the place its case passes.
 
 use std::collections::HashSet;
 
@@ -66,6 +69,7 @@ use crate::core::binary::{self, u16, u32};
 use crate::core::rom::{Rom, lz11};
 use crate::games::common::garc::{garc_files, garc_spans};
 use crate::games::sm::layout_of;
+use crate::games::sm::script::{self, ZoneScript};
 use crate::games::sm::text::SunText;
 use crate::py::{self, Error, Kind, Result};
 
@@ -93,6 +97,8 @@ pub const KIND_BITS: i64 = 0x07;
 pub const EVENTS: &str = "a/0/8/2";
 /// Files an area has in `EVENTS`, its events first.
 pub const AREA_FILES: i64 = 11;
+/// An area's file of zone scripts, 'ZS', counted from its events (`AREA_FILES`).
+pub const SCRIPTS: i64 = 7;
 pub const ED: &[u8] = b"ED";
 pub const PEOPLE: i64 = 1;
 pub const WARPS: i64 = 2;
@@ -170,6 +176,17 @@ pub const NO_CASE: i64 = 0;
 /// until the player has the Zygarde Cube, far into the story, and Route 1's were listed as objects
 /// in play: not listed. Ultra Sun's not checked.
 pub const ZYGARDE: std::ops::Range<i64> = 5700..5706;
+/// The kinds of the things that, pressed A at, move the player past what they stand in: each a
+/// pair at one place, one a side, whose case's function first passes an angle and the place it puts
+/// the player (`script.ZoneScript.moves_to`). 0x2a is the Trainers' School's fence, at (21, 14) in
+/// both games, and 0x29 Hau'oli City's, eight pairs in Sun and six in Ultra Sun (a census of both,
+/// 2026-12-03). Things of these kinds elsewhere run a global script and move nobody.
+///
+/// A `frozenset`, only tested.
+pub const CROSSINGS: [i64; 2] = [0x29, 0x2A];
+/// World units, ten cells, a crossing's place may be from the thing and still be one: the
+/// furthest of both games' is four cells off.
+pub const CROSSING_REACH: f64 = 500.0;
 /// How an item lies (`ITEM_LIES`) when it is a ball on the ground: 232 of them, the Potions and
 /// Poké Balls.
 pub const ITEM_BALL: i64 = 2;
@@ -213,6 +230,9 @@ pub struct Record {
     pub code: i64,
     /// Its number within its area.
     pub number: i64,
+    /// For a crossing (`CROSSINGS`), the world's (x, y, z) each thing of its pair puts the
+    /// player, one a side, on both records: the field lists two things at one place as one.
+    pub crosses: Vec<(f64, f64, f64)>,
 }
 
 /// One area's records, a list a zone of the area, in the area's order.
@@ -278,6 +298,19 @@ impl SunZones {
                     ));
                 }
                 Err(error) => return Err(error),
+            }
+            let at = number * AREA_FILES + SCRIPTS;
+            if at < spans.len() as i64
+                && areas[&number]
+                    .things
+                    .iter()
+                    .flatten()
+                    .any(|record| CROSSINGS.contains(&record.kind))
+            {
+                let (begin, end) = spans[at as usize];
+                let pack = unpacked(&rom.read_part(EVENTS, start + begin, end - begin)?)?;
+                let found = crossed(&areas[&number], &script::scripts(&pack)?)?;
+                areas.insert(number, found);
             }
         }
         if areas.is_empty() {
@@ -485,6 +518,54 @@ pub fn pack_with(data: &[u8], magic: &[u8], least: i64) -> Result<Vec<Vec<u8>>> 
     Ok((0..count as usize)
         .map(|index| py::slice(data, offsets[index], offsets[index + 1]).to_vec())
         .collect())
+}
+
+/// `area` with each crossing's places on both records of its pair (`Record.crosses`), out of
+/// its zones' scripts, one a zone in the area's order.
+pub(crate) fn crossed(area: &Area, scripts: &[Option<ZoneScript>]) -> Result<Area> {
+    let mut things: Vec<Vec<Record>> = Vec::new();
+    for (part, records) in area.things.iter().enumerate() {
+        let found = scripts.get(part).and_then(Option::as_ref);
+        // Python's dict by (x, z), floats only compared: few records a part.
+        let mut places: Vec<((f64, f64), Vec<(f64, f64, f64)>)> = Vec::new();
+        for record in records {
+            let Some(found) = found else {
+                continue;
+            };
+            if !CROSSINGS.contains(&record.kind) || record.script != 0 {
+                continue;
+            }
+            let Some(to) = found.moves_to(record.code)? else {
+                continue;
+            };
+            if py::hypot(record.x - to.0, record.z - to.2) <= CROSSING_REACH {
+                let key = (record.x, record.z);
+                match places.iter_mut().find(|(at, _)| *at == key) {
+                    Some((_, all)) => all.push(to),
+                    None => places.push((key, vec![to])),
+                }
+            }
+        }
+        things.push(
+            records
+                .iter()
+                .map(|record| {
+                    let key = (record.x, record.z);
+                    match places.iter().find(|(at, _)| *at == key) {
+                        Some((_, all)) if CROSSINGS.contains(&record.kind) => Record {
+                            crosses: all.clone(),
+                            ..record.clone()
+                        },
+                        _ => record.clone(),
+                    }
+                })
+                .collect(),
+        );
+    }
+    Ok(Area {
+        things,
+        ..area.clone()
+    })
 }
 
 /// The data, LZ11-decoded where it is packed.

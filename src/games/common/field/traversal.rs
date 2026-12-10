@@ -3,8 +3,8 @@
 //!
 //! A kind is a module of its own, a `Traversal` built from what one ground has of it, and one line
 //! of `ground.TRAVERSALS`: riding (`ride`), climbing walls (`climb`), grind rails (`grind`), vines
-//! (`vines`), teleporters (`teleport`), arrow tiles (`arrow`) and Fortree Gym's rotating doors
-//! (`rotating`). The search
+//! (`vines`), teleporters (`teleport`), arrow tiles (`arrow`), Fortree Gym's rotating doors
+//! (`rotating`) and Alola's crossings, pressed A at (`cross`). The search
 //! keeps one state for each the ground has, in that order, and the floor after them on a stacked
 //! ground, which is the ground's own and read by all (`Ground._walk`). The search gives back each
 //! step of a way with its state, and each traversal names its own steps from it, "climb",
@@ -55,6 +55,11 @@ pub trait Traversal {
 
     /// Whether it has a `carry` of its own: Python asks `type(way).carry is not Traversal.carry`.
     fn carries_on(&self) -> bool {
+        false
+    }
+
+    /// Whether it has `hops` of its own: Python asks `type(way).hops is not Traversal.hops`.
+    fn hopper(&self) -> bool {
         false
     }
 
@@ -114,6 +119,12 @@ pub trait Traversal {
     /// Where the player in `cell` in `state` is carried in one move, or None.
     fn leap(&self, _ground: &Ground, _state: &[i64], _cell: Cell, _floor: i64) -> Option<Cell> {
         None
+    }
+
+    /// Where else the player in `cell` in `state` can be put in one move, besides the steps
+    /// from it, by what they do there: a crossing pressed A at (`pathfind.find`'s `hop`).
+    fn hops(&self, _ground: &Ground, _state: &[i64], _cell: Cell, _floor: i64) -> Vec<Cell> {
+        Vec::new()
     }
 
     /// How many of the search's state its own part is: one, but the rotating doors' a door each.

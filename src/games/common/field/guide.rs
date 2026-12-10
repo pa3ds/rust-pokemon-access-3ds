@@ -1733,12 +1733,22 @@ impl Guide {
         let (cells, walked) = (pathfind::cells(&path), ground.walked(&path)?);
 
         let standing = |cells: &HashSet<Cell>| -> Result<String> {
-            for thing in &r#where.interactables {
-                if thing.move_model && thing.cells().iter().any(|cell| cells.contains(cell)) {
-                    return (self.label)(thing, r#where.zone);
-                }
+            // Someone first, a Pokémon to ride, and then anything else: a crossing.
+            let there: Vec<&Interactable> = r#where
+                .interactables
+                .iter()
+                .filter(|thing| thing.cells().iter().any(|cell| cells.contains(cell)))
+                .collect();
+            // Python's stable sort by `not thing.move_model`: the first move model, or else the
+            // first of them.
+            match there
+                .iter()
+                .find(|thing| thing.move_model)
+                .or(there.first())
+            {
+                Some(thing) => (self.label)(thing, r#where.zone),
+                None => Ok(String::new()),
             }
-            Ok(String::new())
         };
 
         let (ramped, ramp_ways) = self::ramped(&ground, &cells, &walked)?;

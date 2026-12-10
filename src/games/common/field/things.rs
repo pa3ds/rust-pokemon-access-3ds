@@ -288,6 +288,11 @@ pub struct Interactable {
     /// one side (x_route-6-2.ctm, 2026-10-20); a patch of water's edge (`landform.Water`). Empty for
     /// the box.
     pub shape: Vec<Cell>,
+    /// For a crossing, each place pressing A at it puts the player, past what it stands in, and
+    /// how high, one a side: Sun's Trainers' School's fence and Hau'oli City's are each a pair of
+    /// things at one place, one a side, whose scripts move the player to a place of their own, and
+    /// the field lists two things at one place as one (`cross`). Empty for anything else.
+    pub crosses: Vec<((i64, i64), f64)>,
     /// Whether it is taken from beside it, facing it, though its cell can be stood in: a hidden
     /// item, which A finds from the cell before it (spike 145), and water, which Surf is used on
     /// from beside it, where Shift and P surfed onto it (or_water_pathfinding_weirdness).
@@ -329,6 +334,7 @@ impl Interactable {
             pushes: None,
             way_in: None,
             shape: Vec::new(),
+            crosses: Vec::new(),
             faced: false,
             talked_from: Vec::new(),
             apart: false,

@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use indexmap::IndexMap;
 
+use crate::core::folders::data_path;
 use crate::core::names::{FURNITURE, KINDS, Names, TILES};
 use crate::core::words::{ENGLISH, Words};
 use crate::games::common::field::things;
@@ -497,4 +498,35 @@ fn test_every_kind_of_slot_has_a_word() {
     .to_vec();
     tags.sort();
     assert_eq!(tags, (0..KINDS.len() as i64).collect::<Vec<_>>());
+}
+
+/// The Trainers' School's fence's slot, its cell (21, 14): Sun's zone 0x35 and Ultra Sun's 0x3e.
+const SCHOOL_FENCE: i64 = 21 << 16 | 14;
+
+/// The game names no crossing; the school's fence is shipped as one in both games' zones,
+/// as the player's names file keys it.
+#[test]
+fn test_every_language_names_the_trainers_schools_fence_in_sun_and_ultra_sun() {
+    let sm = data_path().unwrap().join("sm");
+    for table in sprite_tables(&sm) {
+        let language = table
+            .parent()
+            .unwrap()
+            .file_name()
+            .unwrap()
+            .to_str()
+            .unwrap();
+        let names = Names::load("rom", None, "", Some(&words(language, &sm))).unwrap();
+        assert_eq!(
+            names.place(0x35, SCHOOL_FENCE),
+            names.place(0x3e, SCHOOL_FENCE),
+            "{language}"
+        );
+        assert!(
+            names
+                .place(0x35, SCHOOL_FENCE)
+                .is_some_and(|name| !name.is_empty()),
+            "{language}"
+        );
+    }
 }

@@ -182,6 +182,43 @@ impl ZoneScript {
         Ok(None)
     }
 
+    /// Where the case puts the player, the world's (x, y, z), where its function's first call
+    /// passes an angle and a place, four numbers or more: a crossing's (`zones.CROSSINGS`), the
+    /// Trainers' School's fence `(270.0, 896.1, 0.0, 725.36)`, the player put west of it facing
+    /// west. None for anything else.
+    pub fn moves_to(&self, case: i64) -> Result<Option<(f64, f64, f64)>> {
+        let start = self.cases.get(&case).copied();
+        let function = match start {
+            None => None,
+            Some(start) => self.first_call(start)?,
+        };
+        let Some(function) = function else {
+            return Ok(None);
+        };
+        let mut pushed: Vec<Option<i64>> = Vec::new();
+        for (_address, op, args) in self.function(function) {
+            if *op == CALL {
+                let arguments = self::arguments(&pushed).unwrap_or_default();
+                let head = &arguments[..arguments.len().min(4)];
+                if head.len() < 4 || head.contains(&None) {
+                    return Ok(None);
+                }
+                let [_angle, x, y, z] = [0, 1, 2, 3].map(|i| float(head[i].unwrap_or(0)));
+                return Ok(if [x, y, z].iter().all(|value| value.is_finite()) {
+                    Some((x, y, z))
+                } else {
+                    None
+                });
+            }
+            if *op == SYSREQ_N {
+                pushed = Vec::new();
+            } else {
+                pushed.extend(pushes(*op, args)?);
+            }
+        }
+        Ok(None)
+    }
+
     /// `main`'s case table: each case's first instruction.
     fn switch(&self, entry: i64) -> Result<IndexMap<i64, i64>> {
         for (address, op, args) in self.function(entry) {
@@ -361,6 +398,11 @@ fn decoded(cells: &[i64]) -> Vec<Instruction> {
         index += 1 + size;
     }
     out
+}
+
+/// A cell pushed as a constant read as the float it holds: Pawn has no type but the cell.
+fn float(value: i64) -> f64 {
+    f32::from_bits((value & 0xFFFFFFFF) as u32) as f64
 }
 
 fn signed(value: i64) -> i64 {

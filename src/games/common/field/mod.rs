@@ -31,6 +31,7 @@
 pub mod arrow;
 pub mod chunk;
 pub mod climb;
+pub mod cross;
 pub mod grind;
 pub mod ground;
 pub mod guide;

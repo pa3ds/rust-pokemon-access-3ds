@@ -157,6 +157,10 @@ pub struct Leg {
     /// teleporter: the game is moving them, and the leg after it is said where it puts them
     /// (spike 258).
     pub teleported: bool,
+    /// Where it is the crossings' subclass `Crossed`, a crossing as a leg of its own, its
+    /// `faced`: whether the leg before it walks the way to face it (`cross`). None for any other
+    /// leg: Python's `isinstance(leg, Crossed)` is `crossed.is_some()`.
+    pub crossed: Option<bool>,
 }
 
 impl Leg {
@@ -170,6 +174,7 @@ impl Leg {
             held: None,
             vined: false,
             teleported: false,
+            crossed: None,
         }
     }
 
@@ -210,6 +215,20 @@ impl fmt::Display for Leg {
         if self.teleported {
             // `Teleported.__str__`.
             return write!(f, "{}", kind_said(TELEPORTER));
+        }
+        if let Some(faced) = self.crossed {
+            // `Crossed.__str__`.
+            if faced || self.direction.is_empty() {
+                return write!(f, "{}", self.how);
+            }
+            return write!(
+                f,
+                "{}",
+                own(
+                    "p-face",
+                    &[("way", &way(self.direction)), ("then", &self.how)]
+                )
+            );
         }
         if !self.how.is_empty() {
             return write!(
@@ -280,6 +299,7 @@ pub struct Options<'a> {
     pub slide: Option<&'a dyn Fn(Cell) -> Result<bool>>,
     pub stops: Option<&'a dyn Fn(Cell, &[i64]) -> Result<bool>>,
     pub leap: Option<&'a dyn Fn(&[i64], Cell) -> Option<Cell>>,
+    pub hop: Option<&'a dyn Fn(&[i64], Cell) -> Vec<Cell>>,
     pub straight: bool,
     pub diagonal: bool,
     pub part: Option<&'a dyn Fn(Cell) -> Result<i64>>,
@@ -302,6 +322,7 @@ impl Default for Options<'_> {
             slide: None,
             stops: None,
             leap: None,
+            hop: None,
             straight: true,
             diagonal: false,
             part: None,
@@ -415,7 +436,10 @@ impl Ord for Entry<'_> {
 /// `leap` says where the player in a cell with `state` is carried in one move, or None: there,
 /// and nowhere else, the one move from it, a step's worth and a turn, with no way of its own and
 /// through `through` for its state. A vine in Coumarine Gym, grabbed from beside it, carries the
-/// player up or down a level or across a gap, landing beside its other end (spike 250).
+/// player up or down a level or across a gap, landing beside its other end (spike 250). `hop`
+/// says where else the player in a cell with `state` can be put in one move, besides the steps
+/// from it: a crossing, pressed A at, puts them past a fence (`cross`). A hop costs a step for
+/// each cell it puts them on, so the estimate never overstates it, and has no way of its own.
 ///
 /// A* over (cell, heading), since a turn has a price and the same cell entered two ways is two
 /// different places to go on from. The estimate is the distance to the goals' box, which never
@@ -453,6 +477,7 @@ pub fn find(
         slide,
         stops,
         leap,
+        hop,
         straight,
         diagonal,
         part,
@@ -642,6 +667,7 @@ pub fn find(
             &slants,
             sliding,
             *leap,
+            *hop,
             &mut |direction, step, steps, after| {
                 let onward: Node = (step, direction, after);
                 // Python's `going != direction != carried`: both inequalities, chained.
@@ -964,7 +990,8 @@ fn moves(
 /// Each move a search takes from `cell` in state `now`, `find`'s and `reached`'s alike: its
 /// way, where it lands, how many cells on, and the state after it (`through`), as it was
 /// over a jump; a move `through` refuses is not taken. Where `leap` carries the player, that is
-/// the one move, with no way.
+/// the one move, with no way; where `hop` puts them, those are moves besides the steps, with no
+/// way, as many cells on as they are put.
 #[allow(clippy::too_many_arguments)]
 fn onward(
     cell: Cell,
@@ -979,6 +1006,7 @@ fn onward(
     slants: &dyn Fn(Cell, Cell) -> Result<bool>,
     sliding: &'static str,
     leap: Option<&dyn Fn(&[i64], Cell) -> Option<Cell>>,
+    hop: Option<&dyn Fn(&[i64], Cell) -> Vec<Cell>>,
     each: &mut dyn FnMut(&'static str, Cell, i64, State) -> Result<()>,
 ) -> Result<()> {
     if let Some(leap) = leap
@@ -1015,7 +1043,23 @@ fn onward(
             }
             Ok(())
         },
-    )
+    )?;
+    let hops = match hop {
+        Some(hop) if sliding.is_empty() => hop(now, cell),
+        _ => Vec::new(),
+    };
+    for to in hops {
+        let after = match through {
+            None => Some(now.to_vec()),
+            Some(through) => through(now, cell, to)?,
+        };
+        if let Some(after) = after
+            && can_walk(to)?
+        {
+            each("", to, (to.0 - cell.0).abs() + (to.1 - cell.1).abs(), after)?;
+        }
+    }
+    Ok(())
 }
 
 /// `reached`'s keyword arguments, each as the Python defaults it.
@@ -1032,6 +1076,7 @@ pub struct Reach<'a> {
     pub slide: Option<&'a dyn Fn(Cell) -> Result<bool>>,
     pub stops: Option<&'a dyn Fn(Cell, &[i64]) -> Result<bool>>,
     pub leap: Option<&'a dyn Fn(&[i64], Cell) -> Option<Cell>>,
+    pub hop: Option<&'a dyn Fn(&[i64], Cell) -> Vec<Cell>>,
 }
 
 /// Every cell inside `box` a way from `start` can end on, by `find`'s moves, with each
@@ -1041,7 +1086,7 @@ pub struct Reach<'a> {
 /// every goal at a time. On ice (`slide`), the way the player slides is part of where they are,
 /// and a way ends only where a slide stops, as `find`'s does; nor where `stops` says the player
 /// cannot, along a grind rail, though a thing beside one has a goal on its cell (spike 247).
-/// Where `leap` carries the player, it does here too.
+/// Where `leap` carries the player, it does here too, and where `hop` puts them.
 pub fn reached(
     start: Cell,
     walkable: &dyn Fn(Cell) -> Result<bool>,
@@ -1122,6 +1167,7 @@ pub fn reached(
             &slants,
             sliding,
             options.leap,
+            options.hop,
             &mut |direction, step, _, after| {
                 let way = compass_way(direction);
                 let on = if !way.is_empty() && slide(step)? {
@@ -1426,6 +1472,7 @@ pub fn legs_with(
                     held: None,
                     vined: false,
                     teleported: false,
+                    crossed: None,
                 };
             }
             _ => out.push(Leg {
@@ -1436,6 +1483,7 @@ pub fn legs_with(
                 held: None,
                 vined: false,
                 teleported: false,
+                crossed: None,
             }),
         }
     }

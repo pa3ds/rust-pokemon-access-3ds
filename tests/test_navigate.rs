@@ -1647,6 +1647,93 @@ fn test_p_says_the_way_leg_by_leg_and_the_next_leg_at_each_turn() {
     assert!(!rig.nav.guiding());
 }
 
+/// A fence across the whole chunk, crossed only with A at its pair of crossings (`crossed`).
+fn fence() -> Vec<Cell> {
+    (160..200).map(|z| (96, z)).collect()
+}
+
+/// The Trainers' School's fence, as Sun has it: a pair of things at one place, one a side,
+/// listed as one, putting the player at a place of its own past the fence from each side; the
+/// player east of it and someone west.
+fn crossed() -> Field {
+    Field {
+        interactables: vec![
+            Interactable {
+                source: 1,
+                crosses: vec![((92, 172), 0.0), ((100, 172), 0.0)],
+                ..Interactable::new("signs", "object", (96, 172))
+            },
+            Interactable {
+                source: 0x08D1E9A8,
+                move_model: true,
+                ..Interactable::new("people", "person", (88, 172))
+            },
+        ],
+        ..Field::new(0x6, (104, 172))
+    }
+}
+
+/// `nav.guide.to(where, where.interactables[1], heard.append)`: what it says.
+fn way_to_the_person(rig: &mut Rig, r#where: &Field) -> Vec<String> {
+    let heard: RefCell<Vec<String>> = RefCell::new(Vec::new());
+    rig.nav
+        .guide
+        .to(
+            r#where,
+            &r#where.interactables[1],
+            &|line: &str| heard.borrow_mut().push(line.to_string()),
+            "",
+            false,
+            None,
+            false,
+            true,
+            None,
+        )
+        .unwrap();
+    heard.into_inner()
+}
+
+/// ADR-0024: the way to someone past a fence crossed with A walks to the cell before the
+/// crossing, crosses, and walks on from where it puts the player, said by the thing's name
+/// (Sun's Trainers' School's, which P had no way past).
+#[test]
+fn test_p_crosses_a_crossing_as_a_step_of_its_way_by_what_the_list_calls_it() {
+    let r#where = crossed();
+    let mut rig = navigator(Want {
+        blocked: fence(),
+        ..on(r#where.clone())
+    });
+    assert_eq!(
+        way_to_the_person(&mut rig, &r#where),
+        ["7 west, through the object, 3 west"]
+    );
+    let walked: Vec<Cell> = (97..104).rev().map(|x| (x, 172)).collect();
+    step(&mut rig, &walked);
+    assert_eq!(said(&rig.backend), ["through the object"]);
+    step(&mut rig, &[(92, 172)]);
+    assert_eq!(from(&rig.backend, 1), ["3 west"]);
+    step(&mut rig, &[(91, 172), (90, 172), (89, 172)]);
+    assert_eq!(from(&rig.backend, 2), ["person, 1 west"]);
+}
+
+/// A crosses only facing the crossing: a way walking south along the fence to the cell
+/// before it says to face west there.
+#[test]
+fn test_a_crossing_reached_along_its_fence_says_the_way_to_face_it() {
+    let r#where = Field {
+        cell: (97, 165),
+        ..crossed()
+    };
+    let mut rig = navigator(Want {
+        blocked: fence(),
+        ..on(r#where.clone())
+    });
+    assert_eq!(
+        way_to_the_person(&mut rig, &r#where),
+        ["7 south, face west, through the object, 3 west"]
+    );
+}
+
 #[test]
 fn test_without_turn_by_turn_the_way_is_said_once_and_p_says_it_again() {
     let mut rig = navigator(Want {

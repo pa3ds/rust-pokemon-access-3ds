@@ -305,6 +305,14 @@ Each teleporter has a partner where it puts you, which sends you back once you s
 on again. Anything you can reach only through one is "past a teleporter", and `P` leads you
 there, saying the way as far as the first teleporter and how many more.
 
+**Fences you cross with A.** In Sun and Moon and the Ultra games, the Trainers' School's fence
+and several in Hau'oli City are crossed by facing them and pressing A, and the game puts you on
+the other side. `P` takes one as a step of the way, "4 north, 3 west, through the fence, 4
+south": walk to where it says, press A, and the way goes on from where you land. Where you come
+along the fence, it tells you which way to face first, "7 south, face west, through the fence".
+The list calls the school's "fence" and Hau'oli City's "object"; name one with `Shift+K` and
+`P` says your name.
+
 **Ramps.** In the Tower of Mastery, in X and Y, a ramp winds up round the tower twice, past the
 stairs on each landing to the top. `P` says each stretch of it as one step of the way, "8 west,
 up the ramp 22 east": hold that key and the ramp carries you round its curve to the next

@@ -174,6 +174,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **`P` at a counter**: talking to the nurse or a clerk from right against the counter, `P` says
   "1 south" first, a step back from where you can already talk across it. The man behind a
   Pokémon Center café's counter has no way at all: `P` says "no path".
+- **Fences you cross with A** have been crossed by `P` only on the game's map data, not yet in
+  the game. Hau'oli City's, which put you over into a yard, are listed as "object": what they
+  are is not known yet, so they are not called fences as the Trainers' School's is.
 - **Hidden items**, listed with `hidden_items = "all"`: `P` says "here" anywhere within the
   patch of ground the game gives one.
 - **A board can run its two lines together** where its second line has no quotation marks:

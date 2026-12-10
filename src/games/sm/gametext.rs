@@ -110,8 +110,6 @@ pub const NO_ZONE: i64 = 0xFFFF;
 pub const ROW_MUSIC: i64 = 0x00;
 /// A zone-table row's +0x0c u16, the zone's own file of story text.
 pub const ROW_STORY: i64 = 0x0C;
-/// An area's file of zone scripts, 'ZS', counted from its events (`zones.AREA_FILES`).
-pub const SCRIPTS: i64 = 7;
 /// A sign's kind (`zones.THING_KIND`) for a building's or a place's sign, beside a route's, a
 /// town's, a direction sign and the others (`zones.SIGNS`).
 pub const PLATE: i64 = 0x12;
@@ -593,7 +591,7 @@ fn signs_and_things(
     let mut signs: Vec<Sign> = Vec::new();
     let mut things: IndexMap<Slot, String> = IndexMap::new();
     for (&number, area) in &zones.areas {
-        let at = number * sm_zones::AREA_FILES + SCRIPTS;
+        let at = number * sm_zones::AREA_FILES + sm_zones::SCRIPTS;
         if at >= spans.len() as i64 {
             continue;
         }

@@ -480,6 +480,32 @@ impl AreaWalls {
         pockets
     }
 
+    /// These pockets and every pocket of `joined`'s cells where one of the same cells is in
+    /// them, and every one those drop into, and theirs in turn (`_below`).
+    fn joined(&self, pockets: HashSet<i64>, joined: &[Vec<Cell>]) -> HashSet<i64> {
+        let groups: Vec<HashSet<i64>> = joined
+            .iter()
+            .map(|cells| {
+                cells
+                    .iter()
+                    .filter_map(|&cell| self.pocket(cell, None))
+                    .collect()
+            })
+            .collect();
+        let mut out = pockets;
+        let mut grew = !groups.is_empty();
+        while grew {
+            grew = false;
+            for group in &groups {
+                if !group.is_disjoint(&out) && !group.is_subset(&out) {
+                    out = self.below(out.union(group).copied().collect());
+                    grew = true;
+                }
+            }
+        }
+        out
+    }
+
     /// The ledges, a closed cell each (`ledges`). A ledge's face is a floor triangle steeper
     /// than `SLANT` that falls more than `STEP`, with a wall along its foot: the cell it covers
     /// is closed, and the cell above it, the way the face looks up, open on a floor higher than
@@ -648,6 +674,8 @@ impl AreaWalls {
     /// reaches, where it should be walked up to. With `height` as well, the player's y (their
     /// model's), only the pockets of the floors at that height are theirs, and with `at`, their
     /// place in cells, only those on their side of a wall they stand against (`reachable`).
+    /// Each of `joined` is cells whose pockets are one to the player: a crossing's places, one
+    /// each side of the fence it puts them past (`cross`).
     ///
     /// A chunk has one floor a cell. Where two cells side by side hold floors that do not join
     /// — a drop with no wall along it — one of the two is closed, never `standing`: the one
@@ -664,6 +692,7 @@ impl AreaWalls {
         turn: i64,
         height: Option<f64>,
         at: Option<(f64, f64)>,
+        joined: &[Vec<Cell>],
     ) -> Result<Vec<Chunk>> {
         let keep: Option<HashSet<i64>> = match standing {
             None => None,
@@ -672,6 +701,7 @@ impl AreaWalls {
                 if found.is_empty() { None } else { Some(found) }
             }
         };
+        let keep = keep.map(|keep| self.joined(keep, joined));
         // A player walking along a wall stands in its pocket and the one behind it by turns, and
         // the navigator asks for the ground every poll while it guides: making Route 1's 111
         // tiles again at each turn took 0.14 s.

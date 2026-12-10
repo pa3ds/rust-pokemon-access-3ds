@@ -11,6 +11,7 @@ use crate::games::sm::gametext::{self, Sign};
 use crate::games::sm::script;
 use crate::games::sm::text::SunText;
 use crate::games::sm::zones::{self, Area, Record, SunZones};
+use crate::py;
 
 const PROC: i64 = 46;
 const RETN: i64 = 48;
@@ -134,6 +135,131 @@ fn test_a_pack_reads_each_zone_s_script_and_none_for_one_it_cannot() {
     let read = script::scripts(&pack).unwrap();
     assert!(read.len() == 2 && read[1].is_none());
     assert_eq!(read[0].as_ref().unwrap().line(3, None).unwrap(), Some(5));
+}
+
+/// A zone's script as the Trainers' School's: each case calls a function of its own handing
+/// a helper these numbers, the last pushed first, as Pawn passes them.
+fn crossing_script(cases: &[(i64, Vec<f64>)]) -> Vec<u8> {
+    let rel = |at: i64, target: i64| (target - at) & 0xFFFFFFFF;
+    let bits = |number: f64| (number as f32).to_bits() as i64;
+
+    let mut code: Vec<i64> = vec![PROC, RETN]; // 0x00 the helper
+    let mut starts: Vec<i64> = Vec::new();
+    for (_case, numbers) in cases {
+        starts.push(4 * code.len() as i64);
+        code.push(PROC);
+        for &number in numbers.iter().rev() {
+            code.extend([script::PUSH_C, bits(number)]);
+        }
+        code.extend([push(4 * numbers.len() as i64), CALL]);
+        code.extend([rel(4 * (code.len() as i64 - 1), 0), RETN]);
+    }
+    let main = 4 * code.len() as i64;
+    code.extend([PROC, SWITCH, 0]);
+    let mut entries: Vec<i64> = Vec::new();
+    for &start in &starts {
+        entries.push(4 * code.len() as i64);
+        code.extend([push(0), CALL]);
+        code.push(rel(4 * (code.len() as i64 - 1), start));
+    }
+    code.push(RETN);
+    let table = 4 * code.len() as i64;
+    code[(main / 4 + 2) as usize] = rel(main + 4, table);
+    code.extend([CASETBL, cases.len() as i64, rel(table + 4, table - 4)]);
+    for (index, ((value, _numbers), &entry)) in cases.iter().zip(&entries).enumerate() {
+        code.extend([*value, rel(table + 4 * (3 + 2 * index as i64), entry)]);
+    }
+    let cod = 0x40;
+    let body: Vec<u8> = code.iter().flat_map(|&cell| compact(cell)).collect();
+    // struct.pack("<IHBBHHIIIIIIIIII", ...)
+    let mut head: Vec<u8> = Vec::new();
+    head.extend((cod + body.len() as u32).to_le_bytes());
+    head.extend((script::MAGIC as u16).to_le_bytes());
+    head.extend([10u8, 10u8]);
+    head.extend(0x1Cu16.to_le_bytes());
+    head.extend(8u16.to_le_bytes());
+    head.extend(le32(&[
+        cod as i64,
+        cod as i64 + 4 * code.len() as i64,
+        0,
+        0,
+        main,
+        0x38,
+        0x38,
+        0x40,
+        0x40,
+        0x40,
+    ]));
+    head.resize(0x38, 0);
+    head.extend(le32(&[0, script::MESSAGE]));
+    head.extend(body);
+    head
+}
+
+/// The Trainers' School's fence's two cases, the angle and the place each puts the player, west
+/// and east; and a case handing three numbers, no place.
+fn school() -> Vec<(i64, Vec<f64>)> {
+    vec![
+        (12, vec![270.0, 896.1, 0.0, 725.36]),
+        (13, vec![90.0, 1215.57, 0.0, 725.36]),
+        (14, vec![1.0, 2.0, 3.0]),
+    ]
+}
+
+#[test]
+fn test_a_case_handing_an_angle_and_a_place_first_says_where_it_puts_the_player() {
+    let read = script::ZoneScript::new(&crossing_script(&school())).unwrap();
+    let (x, y, z) = read.moves_to(12).unwrap().unwrap();
+    // pytest.approx: within a millionth of each.
+    for (value, expected) in [(x, 896.1), (y, 0.0), (z, 725.36)] {
+        assert!(
+            (value - expected).abs() <= f64::max(1e-6 * f64::abs(expected), 1e-12),
+            "{value} {expected}"
+        );
+    }
+    assert_eq!(read.moves_to(14).unwrap(), None);
+    assert_eq!(read.moves_to(15).unwrap(), None);
+}
+
+/// The field lists two things at one place as one, so each of the pair holds where the
+/// other puts the player too; a thing of a crossing's kind putting the player further than ten
+/// cells is no crossing, nor one of another kind.
+#[test]
+fn test_both_things_of_a_crossings_pair_carry_both_places() {
+    let thing = |x: f64, code: i64, kind: i64| Record {
+        x,
+        z: 724.6,
+        shape: None,
+        zone: Some(0x35),
+        kind,
+        code,
+        ..Default::default()
+    };
+    let area = Area {
+        warps: Vec::new(),
+        things: vec![vec![
+            thing(1056.0, 12, 0x2A),
+            thing(1056.0, 13, 0x2A),
+            thing(1056.0, 13, 0x15),
+            thing(2000.0, 12, 0x2A),
+        ]],
+        ..Default::default()
+    };
+    let scripts = [Some(
+        script::ZoneScript::new(&crossing_script(&school())).unwrap(),
+    )];
+    let read = zones::crossed(&area, &scripts).unwrap();
+    let [first, second, sign, far] = &read.things[0][..] else {
+        panic!("four records");
+    };
+    assert_eq!(first.crosses, second.crosses);
+    let rounded: Vec<(f64, f64, f64)> = first
+        .crosses
+        .iter()
+        .map(|&(x, y, z)| (py::round_to(x, 2), py::round_to(y, 2), py::round_to(z, 2)))
+        .collect();
+    assert_eq!(rounded, [(896.1, 0.0, 725.36), (1215.57, 0.0, 725.36)]);
+    assert!(sign.crosses.is_empty() && far.crosses.is_empty());
 }
 
 const TOWN: i64 = 0x0;

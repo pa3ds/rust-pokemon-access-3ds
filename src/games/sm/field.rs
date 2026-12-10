@@ -562,7 +562,19 @@ impl SunFieldReader {
         // the top of the hill outside the house or the path below it (spike 120).
         let height = self.height(found.2)?;
         let at = (found.3.0 / CELL, found.3.1 / CELL);
-        let chunks = walls.chunks(None, 0, Some(standing), turn, height, Some(at))?;
+        // The floor past a crossing is the player's too, though no walk reaches it (`cross`).
+        let joined: Vec<Vec<(i64, i64)>> = r#where
+            .interactables
+            .iter()
+            .filter(|item| !item.crosses.is_empty())
+            .map(|item| {
+                item.crosses
+                    .iter()
+                    .map(|&(lands, _height)| unturned(lands, turn))
+                    .collect()
+            })
+            .collect();
+        let chunks = walls.chunks(None, 0, Some(standing), turn, height, Some(at), &joined)?;
         let ground = Ground::of(
             r#where,
             Of {
@@ -846,6 +858,11 @@ impl SunFieldReader {
             out.push(Interactable {
                 cell: first,
                 size,
+                crosses: item
+                    .crosses
+                    .iter()
+                    .map(|&(lands, height)| (turned(lands, self.turn.get()), height))
+                    .collect(),
                 ..item.clone()
             });
         }
@@ -1386,7 +1403,12 @@ fn made(
     furniture: &IndexMap<i64, String>,
 ) -> Result<Option<Interactable>> {
     let at = cell(x, z)?;
-    let (first, size) = reach(at, record)?;
+    // A crossing is where it stands, not its range: each of a pair has a box six cells wide
+    // leaning to its own side, and the way to one is to the cells before it (`cross`).
+    let (first, size) = match record {
+        Some(record) if !record.crosses.is_empty() => (at, (1, 1)),
+        _ => reach(at, record)?,
+    };
     // A thing's zone is its record's, not the player's: Route 1's two zones are one area, and
     // walking from one to the other made the thing P led to "gone", and would have lost the name
     // given it (sun_6.ctm, 2026-09-26).
@@ -1448,6 +1470,14 @@ fn made(
         source: place_of(FURNITURE_SOURCE, x, z)?,
         home: Some(home),
         height,
+        crosses: match record {
+            None => Vec::new(),
+            Some(record) => record
+                .crosses
+                .iter()
+                .map(|&(to_x, to_y, to_z)| Ok((cell(to_x, to_z)?, to_y)))
+                .collect::<Result<_>>()?,
+        },
         ..Interactable::new("signs", &thing(record, furniture), first)
     }))
 }
