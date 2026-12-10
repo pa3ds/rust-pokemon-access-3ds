@@ -148,6 +148,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 
 ## Sun and Moon
 
+- **The story stops in Hau'oli City** at the Poké Finder, the Rotom Dex's camera: the game
+  makes you finish its tutorial, which only the touch screen answers, and touch mode finds
+  nothing to touch. This is in Ultra Sun and Ultra Moon too.
 - **Townspeople are named by how they look**, "Old woman", "Clerk", "Little boy": the game has
   no word for them, so pa3ds chose one from their clothes and what they say, and one can be
   wrong. A few people, about 15 in the whole game, are still "person".
@@ -191,9 +194,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   a battle's Bag, its party list and switching, catching a Pokémon, the PC Box, the nurse and
   the Poké Mart's counter and buy list. The other menus are read as in Sun and Moon but not yet
   checked.
-- **What only the touch screen answers cannot be answered**: Rotom's questions on the field,
-  which battle style, day or night, how you feel, and the Poké Finder, the Rotom Dex's camera,
-  whose tutorial the story makes you finish. Their choices are said as screen text, but touch
+- **Rotom's questions on the field cannot be answered**: which battle style, day or night, how
+  you feel. Only the touch screen answers them: their choices are said as screen text, but touch
   mode finds nothing to touch.
 - **Ultra Moon** has not been tried at all: it is read as Ultra Sun.
 - **Only the opening cutscene is described** with `descriptions` on, in English.
