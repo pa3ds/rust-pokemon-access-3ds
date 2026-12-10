@@ -17,7 +17,8 @@ use crate::core::memory::{self, Cache, ExactCache, Memory, RpcMemory};
 use crate::core::rpc::{MAX_READ, Process, Rpc, UdpRpc};
 use crate::core::rtti::ClassNames;
 use crate::core::speech::Speech;
-use crate::games::common::field::things::{FURNITURE_SOURCE, Field, WARP_SOURCE};
+use crate::games::common::field::ground::{Ground, Of};
+use crate::games::common::field::things::{FURNITURE_SOURCE, Field, Interactable, WARP_SOURCE};
 use crate::games::common::scenes::{Beat, Scene};
 use crate::games::common::session::Profile;
 use crate::games::sm::field::{self, SunFieldReader, Walls};
@@ -304,6 +305,7 @@ impl Bedroom {
             field::THING,
             field::WARP,
             field::ITEM,
+            field::SPOT,
             field::PROP,
             field::BOX,
             field::CYLINDER,
@@ -1011,6 +1013,50 @@ fn test_a_thing_of_the_pc_s_kind_is_the_pc() {
         .map(|item| item.kind.clone())
         .collect();
     assert_eq!(kinds, [field::PC]);
+}
+
+/// Hau'oli City's photo spot, where R opens the Poké Finder: the game builds an actor for it
+/// and plays a sound as the player walks onto it (sun_pokefinder_tutorial).
+#[test]
+fn test_a_photo_spot_s_actor_is_a_photo_spot_walked_onto() {
+    let bedroom = Bedroom::new();
+    let base = rom();
+    let area = base.areas[&AREA].clone();
+    let ground = SunZones {
+        areas: IndexMap::from([(
+            AREA,
+            Area {
+                spots: vec![vec![Record {
+                    zone: Some(BEDROOM),
+                    ..record(49.5 * C, 62.5 * C, None)
+                }]],
+                ..area
+            },
+        )]),
+        ..base
+    };
+    let actor = 0x3037B068;
+    bedroom.memory.u32(actor, &[bedroom.vtables[field::SPOT]]);
+    floats(
+        &bedroom.memory,
+        actor + field::ACTOR_X,
+        &[49.5 * C, 1.0, 62.5 * C],
+    );
+    let found = with_heap(&bedroom, &[(actor, field::SPOT)]);
+    let r#where = bedroom.listed(Some(ground), Some(&found)).unwrap();
+    let spots: Vec<Interactable> = r#where
+        .of("signs")
+        .into_iter()
+        .filter(|item| item.kind == field::PHOTO_SPOT)
+        .collect();
+    let [spot] = &spots[..] else {
+        panic!("{spots:?}")
+    };
+    assert_eq!(spot.cell, (49, 62));
+    assert_eq!(
+        Ground::of(&r#where, Of::default()).unwrap().goals(spot).unwrap(),
+        IndexMap::from([((49, 62), None)])
+    );
 }
 
 /// Facing a thing of case 0 runs nothing, as Iki Town's fifteen that P led to with nothing

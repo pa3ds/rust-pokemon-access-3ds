@@ -148,8 +148,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 
 ## Sun and Moon
 
-- **The Poké Finder's photo spots** are not in the map's list, and the six photos you choose
-  among after a shoot are each said "photobutton". Press R on a spot to open the Poké Finder.
+- **The Poké Finder's six photos**, which you choose among after a shoot, are each said
+  "photobutton".
 - **Townspeople are named by how they look**, "Old woman", "Clerk", "Little boy": the game has
   no word for them, so pa3ds chose one from their clothes and what they say, and one can be
   wrong. A few people, about 15 in the whole game, are still "person".
@@ -161,8 +161,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   buildings its map does not place, such as the Trainers' School and the Thrifty Megamart.
 - **Most things are "object"**: the game names only its signs and boards, so beds, books,
   diaries and the like are "object" until you face them and read what the game says, or name
-  them yourself. A Pokémon Center's PC is "PC", every house's TV "TV", and the rock shadows you
-  can fish at on routes' water "fishing spot".
+  them yourself. A Pokémon Center's PC is "PC", every house's TV "TV", the rock shadows you
+  can fish at on routes' water "fishing spot", and the places where R opens the Poké Finder
+  "photo spot".
 - **The compass turns with the camera**: where the camera swings as you walk a bend, north turns
   a quarter at a time, and a way said a few steps before can point the other way. Press `P`
   again after a turn.

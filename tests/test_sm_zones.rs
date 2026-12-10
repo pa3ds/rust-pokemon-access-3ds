@@ -367,6 +367,37 @@ fn test_people_are_read_with_their_models_in_their_part_s_zone() {
     );
 }
 
+/// Hau'oli City's photo spot, section 13 ('FS'), where the tutorial opens the Poké Finder
+/// (sun_pokefinder_tutorial).
+#[test]
+fn test_a_photo_spot_is_read_in_its_part_s_zone() {
+    let door = warp(29442.5, 21798.7, ROUTE, 0x25, zones::WARP_DOOR);
+    let spot = record(zones::SPOT_RECORD, zones::SPOTS, 15845.8, 18274.4, 1, &[]);
+    let area = zones::area(&event_data(&IndexMap::from([
+        (
+            zones::WARPS,
+            vec![part(vec![(
+                door,
+                Some(r#box(29442.5, 21798.7, 70.0, 200.0)),
+                Some(zones::WARP_SHAPE),
+            )])],
+        ),
+        (zones::SPOTS, vec![part(vec![(spot, None, None)])]),
+    ])))
+    .unwrap();
+    let found = SunZones {
+        rows: vec![],
+        places: SunText {
+            files: IndexMap::new(),
+        },
+        areas: IndexMap::from([(AREA, area)]),
+        plaza: Default::default(),
+    }
+    .record(AREA, zones::SPOTS, 15845.8, 18274.4)
+    .unwrap();
+    assert!(found.is_some_and(|found| found.zone == Some(ROUTE)));
+}
+
 #[test]
 fn test_a_thing_keeps_the_kind_that_says_it_is_a_sign() {
     let sign = route_1()

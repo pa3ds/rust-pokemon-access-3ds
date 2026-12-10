@@ -87,6 +87,13 @@ pub const STATE: &str = "N5Field8Fieldmap5StateE";
 pub const THING: &str = "N5Field17FieldBgEventActorE";
 pub const WARP: &str = "N5Field17FieldMapJumpActorE";
 pub const ITEM: &str = "N5Field14FieldItemActorE";
+/// A photo spot's actor, built from its record (`zones.SPOTS`) with the record's place at +0x14
+/// as the others' (the decompile's constructor). The game draws nothing there: a man in Hau'oli City
+/// points out the cracked wall that is one, and the game plays a sound as the player walks onto it.
+pub const SPOT: &str = "N5Field20FieldPokeFinderActorE";
+/// A photo spot, said `kind-photo-spot`, as X and Y say theirs, whose signboards show them. Listed
+/// though nothing marks Sun's: what stands round it does, as the cracked wall.
+pub const PHOTO_SPOT: &str = "photo spot";
 /// A Pokémon Center's PC, said `kind-PC`: the game never names it where it stands.
 pub const PC: &str = "PC";
 /// An item's actor where nothing lies, listed as gen 6 lists what the Dowsing Machine finds.
@@ -100,7 +107,7 @@ pub const ARMED: i64 = 0x10;
 pub const ITEM_LIVE: i64 = 0x08;
 /// The actors listed. An item actor is built for each ball in the zone's records: seven on Route
 /// 1's second zone in sun_4.ctm, each at its record's place to the bit, those picked up unarmed.
-pub const ACTORS: [&str; 3] = [THING, WARP, ITEM];
+pub const ACTORS: [&str; 4] = [THING, WARP, ITEM, SPOT];
 pub const PROP: &str = "11StaticActor";
 pub const BOX: &str = "8BoxShape";
 /// The collision's objects for what stands still on the field: a prop's body, a box or a
@@ -1289,6 +1296,7 @@ impl SunFieldReader {
                     let section = match name.as_str() {
                         WARP => sm_zones::WARPS,
                         ITEM => sm_zones::ITEMS,
+                        SPOT => sm_zones::SPOTS,
                         _ => sm_zones::THINGS,
                     };
                     zones.record(area, section, x, z)?
@@ -1484,6 +1492,16 @@ fn made(
             home: Some(home),
             height,
             ..Interactable::new("items", "item ball", first)
+        }));
+    }
+    // A photo spot is walked onto: R opens the Poké Finder standing on it.
+    if name == SPOT {
+        return Ok(Some(Interactable {
+            size,
+            source: place_of(FURNITURE_SOURCE, x, z)?,
+            home: Some(home),
+            height,
+            ..Interactable::new("signs", PHOTO_SPOT, first)
         }));
     }
     // A thing facing which runs nothing, or a Zygarde Cell the game does not show yet, is not

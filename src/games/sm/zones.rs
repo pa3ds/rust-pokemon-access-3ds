@@ -46,7 +46,11 @@
 //! 10 items    0x40: +0x24 u32 one number apart for each item of an area, +0x30 u32 the item
 //!             (system text file 36), +0x34 u16 how many, +0x38 u32 how it lies (`ITEM_BALL`,
 //!             `HIDDEN_ITEM`), +0x3c u32 a box of 60 by 150
-//! shape       u32 1, u32 kind: 0 a box, its centre and f32 width (x) and depth (z); 1 a
+//! 13 spots    0x78, the section tagged 'FS': the photo spots, where R opens the Poké Finder
+//!             (`Field::FieldPokeFinderActor`), its camera's place and turn after; 25 in Sun and
+//!             26 in Ultra Sun, Hau'oli City's twice over at one place, where the tutorial's
+//!             opens it (a census of both, 2026-12-04)
+//! shape      u32 1, u32 kind: 0 a box, its centre and f32 width (x) and depth (z); 1 a
 //!             circle, its centre, a quaternion and f32 radius; 2 a line, two ends and f32 a
 //!             height
 //! ```
@@ -105,7 +109,9 @@ pub const WARPS: i64 = 2;
 pub const THINGS: i64 = 3;
 pub const TRAINERS: i64 = 7;
 pub const ITEMS: i64 = 10;
+pub const SPOTS: i64 = 13;
 pub const PERSON_RECORD: i64 = 0x78;
+pub const SPOT_RECORD: i64 = 0x78;
 pub const WARP_RECORD: i64 = 0x58;
 pub const THING_RECORD: i64 = 0x3C;
 pub const TRAINER_RECORD: i64 = 0x54;
@@ -245,6 +251,7 @@ pub struct Area {
     pub people: Vec<Vec<Record>>,
     pub items: Vec<Vec<Record>>,
     pub trainers: Vec<Vec<Record>>,
+    pub spots: Vec<Vec<Record>>,
 }
 
 /// Sun's zones as its ROM has them: their place names, and every area's records.
@@ -358,8 +365,8 @@ impl SunZones {
         Ok(self.zone_kind(zone)? == Some(OUTDOORS))
     }
 
-    /// The record of `section` (`WARPS`, `THINGS`, `PEOPLE`, `ITEMS` or `TRAINERS`) this area
-    /// places at (x, z), or None: a person who has walked is not.
+    /// The record of `section` (`WARPS`, `THINGS`, `PEOPLE`, `ITEMS`, `TRAINERS` or `SPOTS`)
+    /// this area places at (x, z), or None: a person who has walked is not.
     pub fn record(&self, area: i64, section: i64, x: f64, z: f64) -> Result<Option<Record>> {
         let lists: &[Vec<Record>] = match self.areas.get(&area) {
             None => &[],
@@ -369,6 +376,7 @@ impl SunZones {
                 PEOPLE => &found.people,
                 ITEMS => &found.items,
                 TRAINERS => &found.trainers,
+                SPOTS => &found.spots,
                 _ => return Err(Error::key(section.to_string())),
             },
         };
@@ -423,6 +431,7 @@ pub(crate) fn area(data: &[u8]) -> Result<Area> {
         people: section(PEOPLE, PERSON_RECORD, person)?,
         items: section(ITEMS, ITEM_RECORD, item)?,
         trainers: section(TRAINERS, TRAINER_RECORD, trainer)?,
+        spots: section(SPOTS, SPOT_RECORD, spot)?,
     })
 }
 
@@ -656,6 +665,17 @@ fn trainer(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
         kind: u32(part, at + TRAINER_FLAG)? - TRAINER_FLAGS,
         code: u32(part, at + TRAINER_MODEL)?,
         number: u32(part, at + NUMBER)?,
+        ..Default::default()
+    })
+}
+
+fn spot(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
+    let (x, z) = place(part, at)?;
+    Ok(Record {
+        x,
+        z,
+        shape: None,
+        zone,
         ..Default::default()
     })
 }
