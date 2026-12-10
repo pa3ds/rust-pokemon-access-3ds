@@ -175,7 +175,9 @@ pub fn read(blob: &[u8]) -> Option<Program> {
     let table = py::slice(blob, natives, libraries);
     let whole = table.len() - table.len() % NATIVE as usize;
     let names: Vec<i64> = table[..whole]
-        .chunks_exact(NATIVE as usize)
+        .as_chunks::<{ NATIVE as usize }>()
+        .0
+        .iter()
         .map(|record| binary::u32(record, 4).expect("a record of NATIVE.size bytes"))
         .collect();
     let body = py::slice(blob, code, size);

@@ -188,7 +188,6 @@ impl ZoneScript {
     /// Each call and each call of a native in the function the case calls, with what was
     /// pushed for it: what `line`, `moves_to` and `opens` read. Python's generator: an
     /// instruction's pushes are read as the walk reaches it, and no further than its reader goes.
-    #[allow(clippy::type_complexity)]
     fn calls(
         &self,
         case: i64,

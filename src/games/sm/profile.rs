@@ -1390,9 +1390,7 @@ impl Profile for SunProfile {
     fn poll_guidance(&self) -> Result<()> {
         self.navigator
             .borrow_mut()
-            .poll_guidance(&|| self.field.poll(), &|name, body| {
-                self.phase(name, || body())
-            })
+            .poll_guidance(&|| self.field.poll(), &|name, body| self.phase(name, body))
     }
 
     /// Sample where each named cursor stands, every tick while there is one, as in ORAS. Sun's
@@ -1416,7 +1414,7 @@ impl Profile for SunProfile {
     fn poll_renames(&self) -> Result<()> {
         self.navigator
             .borrow_mut()
-            .poll(&|name, body| self.phase(name, || body()))
+            .poll(&|name, body| self.phase(name, body))
     }
 
     /// Whether a reader needs something only a sweep finds: the gauge behind an HP box on

@@ -1999,7 +1999,7 @@ impl Gen6Profile {
         self.navigator
             .borrow_mut()
             .poll_guidance(&|| self.field().poll(), &|name, body| {
-                phase(&*self.memory, name, || body())
+                phase(&*self.memory, name, body)
             })
     }
 
@@ -2023,7 +2023,7 @@ impl Gen6Profile {
     pub fn poll_renames(&self) -> Result<()> {
         self.navigator
             .borrow_mut()
-            .poll(&|name, body| phase(&*self.memory, name, || body()))
+            .poll(&|name, body| phase(&*self.memory, name, body))
     }
 
     /// Poll where the player is, and log what is around them when it changes.
