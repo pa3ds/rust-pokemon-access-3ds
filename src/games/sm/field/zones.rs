@@ -57,6 +57,12 @@
 //! 10 items    0x40: +0x24 u32 one number apart for each item of an area, +0x30 u32 the item
 //!             (system text file 36), +0x34 u16 how many, +0x38 u32 how it lies (`ITEM_BALL`,
 //!             `HIDDEN_ITEM`), +0x3c u32 a box of 60 by 150
+//! 12 fishing  0x58, tagged 'FS' as well: the fishing spots, a pile of rocks in the water that
+//!             bubbles at times, the only places a rod is cast (`Field::FieldFishingSpotActor`,
+//!             which takes its place from the record's and +0x4c, f32 90 on every one, as how
+//!             near the player is to it); +0x34 u32 its number in the save's rare spots, +0x50
+//!             and +0x54 two boxes, 350 and 300 by 100 round it. 66 in Sun in 22 areas, the
+//!             first on Route 1, 9 at Brooklet Hill (a census, 2026-12-10)
 //! 13 spots    0x78, the section tagged 'FS': the photo spots, where R opens the Poké Finder
 //!             (`Field::FieldPokeFinderActor`), its camera's place and turn after; 25 in Sun and
 //!             26 in Ultra Sun, Hau'oli City's twice over at one place, where the tutorial's
@@ -129,6 +135,7 @@ pub const WARPS: i64 = 2;
 pub const THINGS: i64 = 3;
 pub const TRAINERS: i64 = 7;
 pub const ITEMS: i64 = 10;
+pub const FISHING: i64 = 12;
 pub const SPOTS: i64 = 13;
 pub const MODELS: i64 = 4;
 pub const ACTIONS: i64 = 5;
@@ -168,6 +175,7 @@ pub const BOULDERS: [i64; 1] = [0xCB];
 pub const ROCKS: [i64; 2] = [0x0B, 0x0C];
 pub const PERSON_RECORD: i64 = 0x78;
 pub const SPOT_RECORD: i64 = 0x78;
+pub const FISHING_RECORD: i64 = 0x58;
 pub const WARP_RECORD: i64 = 0x58;
 pub const THING_RECORD: i64 = 0x3C;
 pub const TRAINER_RECORD: i64 = 0x54;
@@ -379,6 +387,8 @@ pub struct Area {
     /// The gaps of the area's pushing puzzles of `BOULDERS`, each the middle of its square
     /// (`_gaps`).
     pub gaps: Vec<Record>,
+    /// The fishing spots (`FISHING`).
+    pub fishing: Vec<Vec<Record>>,
 }
 
 /// Sun's zones as its ROM has them: their place names, and every area's records.
@@ -535,8 +545,8 @@ impl SunZones {
         Ok(kind == Some(OUTDOORS) || kind == Some(ENCLOSED))
     }
 
-    /// The record of `section` (`WARPS`, `THINGS`, `PEOPLE`, `ITEMS`, `TRAINERS` or `SPOTS`)
-    /// this area places at (x, z), or None: a person who has walked is not.
+    /// The record of `section` (`WARPS`, `THINGS`, `PEOPLE`, `ITEMS`, `TRAINERS`, `FISHING`
+    /// or `SPOTS`) this area places at (x, z), or None: a person who has walked is not.
     pub fn record(&self, area: i64, section: i64, x: f64, z: f64) -> Result<Option<Record>> {
         let lists: &[Vec<Record>] = match self.areas.get(&area) {
             None => &[],
@@ -546,6 +556,7 @@ impl SunZones {
                 PEOPLE => &found.people,
                 ITEMS => &found.items,
                 TRAINERS => &found.trainers,
+                FISHING => &found.fishing,
                 SPOTS => &found.spots,
                 _ => return Err(Error::key(section.to_string())),
             },
@@ -637,6 +648,7 @@ pub(crate) fn area(data: &[u8]) -> Result<Area> {
         spots: section(SPOTS, SPOT_RECORD, spot)?,
         rocks,
         gaps: gaps(data)?,
+        fishing: section(FISHING, FISHING_RECORD, spot)?,
     })
 }
 

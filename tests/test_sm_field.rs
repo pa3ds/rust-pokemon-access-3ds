@@ -317,6 +317,7 @@ impl Bedroom {
             field::WARP,
             field::ITEM,
             field::SPOT,
+            field::FISHING,
             props::PROP,
             props::BOX,
             props::CYLINDER,
@@ -1079,6 +1080,50 @@ fn test_a_photo_spot_s_actor_is_a_photo_spot_walked_onto() {
             .unwrap(),
         IndexMap::from([((49, 62), None)])
     );
+}
+
+/// Brooklet Hill's fishing spots, piles of rocks in the water where a rod is cast, were
+/// listed nowhere, and a player fished from Lapras not knowing where one was (sun_fishing). Its
+/// actor stands at its record's place; one of the last area's, with no record here, is not.
+#[test]
+fn test_a_fishing_spot_s_actor_is_listed_as_one() {
+    let bedroom = Bedroom::new();
+    let base = rom();
+    let area = base.areas[&AREA].clone();
+    let ground = SunZones {
+        areas: IndexMap::from([(
+            AREA,
+            Area {
+                fishing: vec![vec![Record {
+                    zone: Some(BEDROOM),
+                    ..record(49.5 * C, 62.5 * C, None)
+                }]],
+                ..area
+            },
+        )]),
+        ..base
+    };
+    let (actor, stale) = (0x3037B068, 0x3037B200);
+    for (at, x) in [(actor, 49.5), (stale, 45.5)] {
+        bedroom.memory.u32(at, &[bedroom.vtables[field::FISHING]]);
+        floats(
+            &bedroom.memory,
+            at + field::ACTOR_X,
+            &[x * C, 1.0, 62.5 * C],
+        );
+    }
+    let found = with_heap(
+        &bedroom,
+        &[(actor, field::FISHING), (stale, field::FISHING)],
+    );
+    let r#where = bedroom.listed(Some(ground), Some(&found)).unwrap();
+    let cells: Vec<(i64, i64)> = r#where
+        .of("signs")
+        .iter()
+        .filter(|item| item.kind == field::FISHING_SPOT)
+        .map(|item| item.cell)
+        .collect();
+    assert_eq!(cells, [(49, 62)]);
 }
 
 /// Facing a thing of case 0 runs nothing, as Iki Town's fifteen that P led to with nothing

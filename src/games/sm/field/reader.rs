@@ -106,6 +106,14 @@ pub const SPOT: &str = "N5Field20FieldPokeFinderActorE";
 /// A photo spot, said `kind-photo-spot`, as X and Y say theirs, whose signboards show them. Listed
 /// though nothing marks Sun's: what stands round it does, as the cracked wall.
 pub const PHOTO_SPOT: &str = "photo spot";
+/// A fishing spot's actor, built from its record (`zones.FISHING`) with the record's place at +0x14
+/// as the others' (the decompile's constructor).
+pub const FISHING: &str = "N5Field21FieldFishingSpotActorE";
+/// A fishing spot, said `kind-fishing-spot`: a pile of rocks in the water, bubbling at times, the
+/// only place a rod is cast. The game never names one; its people call them "piles of rocks that
+/// have bubbles erupting from them" (story text 608 line 1). Nothing listed them, and a player fished
+/// from Lapras at Brooklet Hill not knowing where one was (sun_fishing).
+pub const FISHING_SPOT: &str = "fishing spot";
 /// A Pokémon Center's PC, said `kind-PC`: the game never names it where it stands.
 pub const PC: &str = "PC";
 /// A bed (`zones.BEDS`), said `kind-bed`: the game describes one and never names it.
@@ -121,7 +129,7 @@ pub const ARMED: i64 = 0x10;
 pub const ITEM_LIVE: i64 = 0x08;
 /// The actors listed. An item actor is built for each ball in the zone's records: seven on Route
 /// 1's second zone in sun_4.ctm, each at its record's place to the bit, those picked up unarmed.
-pub const ACTORS: [&str; 4] = [THING, WARP, ITEM, SPOT];
+pub const ACTORS: [&str; 5] = [THING, WARP, ITEM, SPOT, FISHING];
 /// A map block loaded: +0x04 its x and +0x08 its z in the area's block table, +0x24 u16 the
 /// variant it is in (`walls`), the two bytes after it never written (the decompile). Both of Mahalo
 /// Trail's blocks were in variant 2 with the Plank Bridge broken, and the blocks of a Pokémon Center
@@ -1965,6 +1973,7 @@ impl SunFieldReader {
                         WARP => sm_zones::WARPS,
                         ITEM => sm_zones::ITEMS,
                         SPOT => sm_zones::SPOTS,
+                        FISHING => sm_zones::FISHING,
                         _ => sm_zones::THINGS,
                     };
                     zones.record(area, section, x, z)?
@@ -2196,6 +2205,16 @@ pub(crate) fn made(
             home: Some(home),
             height,
             ..Interactable::new("signs", PHOTO_SPOT, first)
+        }));
+    }
+    // A fishing spot is faced, from the shore or from Lapras, and the rod cast at it.
+    if name == FISHING {
+        return Ok(Some(Interactable {
+            size,
+            source: place_of(FURNITURE_SOURCE, x, z)?,
+            home: Some(home),
+            height,
+            ..Interactable::new("signs", FISHING_SPOT, first)
         }));
     }
     // A thing facing which runs nothing, or a Zygarde Cell the game does not show yet, is not

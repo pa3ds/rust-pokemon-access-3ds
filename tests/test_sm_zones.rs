@@ -12,6 +12,7 @@ use crate::core::rom::Rom;
 use crate::games::sm::field::parts;
 use crate::games::sm::field::zones::{self, Area, Shape, SunZones};
 use crate::games::sm::rom::text::{SunText, TEXT_ARCHIVES};
+use crate::py;
 
 const ROUTE: i64 = 0x0;
 const NORTH: i64 = 0x1;
@@ -448,6 +449,45 @@ fn test_a_photo_spot_is_read_in_its_part_s_zone() {
         parts: IndexMap::new(),
     }
     .record(AREA, zones::SPOTS, 15845.8, 18274.4)
+    .unwrap();
+    assert!(found.is_some_and(|found| found.zone == Some(ROUTE)));
+}
+
+/// Brooklet Hill's fishing spot at (8926, 3334), section 12, tagged 'FS' as the photo spots'
+/// is, its records 0x58 bytes (sun_fishing).
+#[test]
+fn test_a_fishing_spot_is_read_in_its_part_s_zone() {
+    let door = warp(10350.0, 2555.0, ROUTE, 0x45, zones::WARP_EDGE);
+    let spot = record(zones::FISHING_RECORD, 12, 8926.3, 3333.5, 0x4B3, &[]);
+    let other = record(zones::FISHING_RECORD, 12, 7750.1, 3263.3, 0x4B2, &[]);
+    let area = zones::area(&event_data(&IndexMap::from([
+        (
+            zones::WARPS,
+            vec![part(vec![(
+                door,
+                Some(r#box(10350.0, 2555.0, 70.0, 200.0)),
+                Some(zones::WARP_SHAPE),
+            )])],
+        ),
+        (
+            zones::FISHING,
+            vec![part(vec![(other, None, None), (spot, None, None)])],
+        ),
+    ])))
+    .unwrap();
+    let read: Vec<(i64, Option<i64>)> = area.fishing[0]
+        .iter()
+        .map(|found| (py::round(found.x).unwrap(), found.zone))
+        .collect();
+    assert_eq!(read, [(7750, Some(ROUTE)), (8926, Some(ROUTE))]);
+    let found = SunZones {
+        rows: vec![],
+        text: SunText::new(IndexMap::new()),
+        areas: IndexMap::from([(AREA, area)]),
+        plaza: Default::default(),
+        parts: IndexMap::new(),
+    }
+    .record(AREA, zones::FISHING, 8926.3, 3333.5)
     .unwrap();
     assert!(found.is_some_and(|found| found.zone == Some(ROUTE)));
 }
