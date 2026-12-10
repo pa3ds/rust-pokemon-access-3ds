@@ -176,9 +176,14 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   to Hau'oli City's shuttered Shopping Mall. With `search_in_background` set to `false`,
   pa3ds says nothing and answers no key meanwhile. Either way `P` gives up after 10
   seconds: "no path found in time".
-- **Only the rocks Tauros Charge breaks are obstacles.** The water Lapras crosses, the rocks in
-  it, the boulders Machamp pushes and the rocky ground Mudsdale walks are not listed yet, and
-  `P` says only "then can't continue" where one stops it.
+- **Only the rocks Tauros Charge breaks and the boulders Machamp Shove pushes are obstacles.**
+  The water Lapras crosses, the rocks in it and the rocky ground Mudsdale walks are not listed
+  yet, and `P` says only "then can't continue" where one stops it.
+- **Which way a big boulder is pushed is not said.** `Shift+P` goes through a boulder as
+  through a rock, and pa3ds does not know yet where a push leaves it. Some boulders of another
+  look are still listed as "person".
+- **On Tauros, `P` gives a way for someone on foot.** Tauros is wider than you are, and the
+  way may go through a gap it does not fit. If you are stopped there, get off.
 - **For the first few seconds after a save loads**, `P` can lead through things that stand in
   the way, a rock among them: pa3ds learns of them a moment after the ground. Press `P` again.
 - **Standing on the path from one part of a place into the next**, a way that cannot arrive

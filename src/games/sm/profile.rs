@@ -42,7 +42,7 @@ use crate::games::common::announce::Announcements;
 use crate::games::common::battle::{MAX_ASKS, REASK};
 use crate::games::common::cursors::reader::CursorReader;
 use crate::games::common::dialogue::DialogueReader;
-use crate::games::common::field::ground::{Ground, ROCK_SMASH};
+use crate::games::common::field::ground::{Ground, ROCK_SMASH, STRENGTH};
 use crate::games::common::field::guide::FieldSource;
 use crate::games::common::field::keys::Bindings;
 use crate::games::common::field::navigate::{self, Navigator};
@@ -62,7 +62,7 @@ use crate::games::sm::battle::{self, SunBattleReader, SunOpponentsParty};
 use crate::games::sm::r#box;
 use crate::games::sm::camera_regions::CameraSource;
 use crate::games::sm::field::{self, Fieldmap, SunFieldReader, Walls};
-use crate::games::sm::gametext::{SunGameText, TAUROS_CHARGE};
+use crate::games::sm::gametext::{MACHAMP_SHOVE, SunGameText, TAUROS_CHARGE};
 use crate::games::sm::heaps::InMemory;
 use crate::games::sm::langselect::{self, LangSelectReader};
 use crate::games::sm::moved::CHASE;
@@ -768,11 +768,16 @@ impl SunProfile {
                 }),
             );
         }
-        // What breaks a rock is said where ORAS says Rock Smash, by the game's own name for the
-        // ride; without it, pa3ds's own word for the way through, "rock".
-        let tauros = game_text
-            .as_ref()
-            .and_then(|game_text| game_text.ride(TAUROS_CHARGE));
+        // What breaks a rock is said where ORAS says Rock Smash, and what pushes a boulder
+        // where it says Strength, by the game's own name for the ride; without it, pa3ds's own
+        // word for the way through, "rock" or "boulder".
+        let rides: IndexMap<i64, String> = match &game_text {
+            None => IndexMap::new(),
+            Some(game_text) => [(ROCK_SMASH, TAUROS_CHARGE), (STRENGTH, MACHAMP_SHOVE)]
+                .into_iter()
+                .filter_map(|(r#move, line)| game_text.ride(line).map(|name| (r#move, name)))
+                .collect(),
+        };
         let navigator = Navigator::new(
             reader.clone(),
             speech.clone(),
@@ -791,7 +796,7 @@ impl SunProfile {
                 }),
                 routes,
                 slack: field::SLACK,
-                moves: tauros.map(|tauros| IndexMap::from([(ROCK_SMASH, tauros)])),
+                moves: (!rides.is_empty()).then_some(rides),
                 sides: Some({
                     let announcements = announcements.clone();
                     Rc::new(move |player| Ok(announcements.borrow().sides(player)))

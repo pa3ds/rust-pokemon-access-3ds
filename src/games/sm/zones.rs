@@ -61,6 +61,12 @@
 //!             (`Field::FieldPokeFinderActor`), its camera's place and turn after; 25 in Sun and
 //!             26 in Ultra Sun, Hau'oli City's twice over at one place, where the tutorial's
 //!             opens it (a census of both, 2026-12-04)
+//! PR pushes   0x34, the pushing puzzles, by their tag: the section is Sun's fourteenth and not
+//!             Ultra Sun's. +0x00 u32 the model its boulders are drawn as (`BOULDERS`), then
+//!             f32 x, y, z, the middle of its first square; +0x14 and +0x18 u32 its squares
+//!             across and down, +0x1c u32 a square's side, 300; +0x20 u32 its boulders and
+//!             +0x28 the offset of their list, +0x24 u32 its gaps and +0x2c the offset of
+//!             theirs, an entry three u32s, the square's column and row first (spike A)
 //! shape      u32 1, u32 kind: 0 a box, its centre and f32 width (x) and depth (z); 1 a
 //!             circle, its centre, a quaternion and f32 radius; 2 a line, two ends and f32 a
 //!             height
@@ -140,6 +146,20 @@ pub const ACTION_TURNED: i64 = 0x10;
 pub const ACTION_SHAPE: i64 = 0x38;
 /// A ledge's line: its two ends, and the way down it seen from above (`ledge_lines`).
 pub type LedgeLine = ((f64, f64, f64), (f64, f64, f64), (f64, f64));
+pub const PUSHES: &[u8] = b"PR";
+pub const PUSH_RECORD: i64 = 0x34;
+pub const PUSH_SQUARE: i64 = 0x1C;
+pub const PUSH_GAPS: i64 = 0x24;
+pub const PUSH_GAP_LIST: i64 = 0x2C;
+pub const PUSH_ENTRY: i64 = 12;
+/// The model a pushing puzzle's boulder is drawn as, which Machamp Shove moves: facing one
+/// without the ride, "It's a big heavy-looking boulder. Maybe a powerful Pokémon could move it..."
+/// (spike A). Six of Sun's nine puzzles and seven of Ultra Sun's twelve are of these; the rest are
+/// drawn as 0xcc and, in Ultra Sun, 0x16c and 0x16d, which are not listed: no save has reached
+/// one, so what they are is not known.
+///
+/// A `frozenset`, only tested.
+pub const BOULDERS: [i64; 1] = [0xCB];
 /// The models a rock on land is drawn as, a big one and a smaller, which Tauros Charge breaks.
 /// Every `BREAK` is drawn as one of these or as 0xd or 0xe, which are not listed: no save has
 /// reached one, so what they are and what breaks them is not known.
@@ -320,6 +340,9 @@ pub struct Area {
     pub spots: Vec<Vec<Record>>,
     /// The rocks on land a ride breaks: each `BREAK` action whose model is one of `ROCKS`.
     pub rocks: Vec<Vec<Record>>,
+    /// The gaps of the area's pushing puzzles of `BOULDERS`, each the middle of its square
+    /// (`_gaps`).
+    pub gaps: Vec<Record>,
 }
 
 /// Sun's zones as its ROM has them: their place names, and every area's records.
@@ -542,7 +565,53 @@ pub(crate) fn area(data: &[u8]) -> Result<Area> {
         trainers: section(TRAINERS, TRAINER_RECORD, trainer)?,
         spots: section(SPOTS, SPOT_RECORD, spot)?,
         rocks,
+        gaps: gaps(data)?,
     })
+}
+
+/// Where each pushing puzzle of `BOULDERS` has a gap, the second list of its record: the
+/// game stands a solid box there, across the way its boulder is pushed along. Ten Carat Hill's
+/// puzzle is two squares, its boulder in the east one and its gap in the west, the box across
+/// the corridor to the cave's west (sun/big_boulder, spike A). What opens a gap is not
+/// measured: no save has Machamp Shove.
+fn gaps(data: &[u8]) -> Result<Vec<Record>> {
+    let sections = pack(data, ED)?;
+    let body: &[u8] = sections
+        .iter()
+        .find(|section| py::slice(section, 0, 2) == PUSHES)
+        .map_or(b"", Vec::as_slice);
+    let mut found: Vec<Record> = Vec::new();
+    let parts = if body.is_empty() {
+        Vec::new()
+    } else {
+        pack(body, PUSHES)?
+    };
+    for part in parts {
+        let count = if part.len() >= 4 { u32(&part, 0)? } else { 0 };
+        let mut at = 4;
+        while at < 4 + count * PUSH_RECORD {
+            if !BOULDERS.contains(&u32(&part, at)?) {
+                at += PUSH_RECORD;
+                continue;
+            }
+            let ((x, z), side) = (place(&part, at)?, u32(&part, at + PUSH_SQUARE)?);
+            let entries = u32(&part, at + PUSH_GAP_LIST)?;
+            let end = entries + u32(&part, at + PUSH_GAPS)? * PUSH_ENTRY;
+            let mut entry = entries;
+            while entry < end {
+                found.push(Record {
+                    x: x + (u32(&part, entry)? * side) as f64,
+                    z: z + (u32(&part, entry + 4)? * side) as f64,
+                    shape: None,
+                    code: u32(&part, at)?,
+                    ..Default::default()
+                });
+                entry += PUSH_ENTRY;
+            }
+            at += PUSH_RECORD;
+        }
+    }
+    Ok(found)
 }
 
 /// Each ledge an area's events draw a line along, a `LEDGE` action: the line's two ends in

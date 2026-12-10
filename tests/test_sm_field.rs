@@ -20,7 +20,7 @@ use crate::core::rpc::{MAX_READ, Process, Rpc, UdpRpc};
 use crate::core::rtti::ClassNames;
 use crate::core::speech::Speech;
 use crate::core::words::{self, ENGLISH, Words};
-use crate::games::common::field::ground::{Ground, Of, ROCK_SMASH};
+use crate::games::common::field::ground::{Ground, Of, ROCK_SMASH, STRENGTH};
 use crate::games::common::field::pad;
 use crate::games::common::field::things::{
     FURNITURE_SOURCE, Field, Interactable, OBSTACLES, WARP_SOURCE,
@@ -2027,6 +2027,122 @@ fn test_p_past_a_rock_says_the_ride_it_needs_and_shift_and_p_the_steps_through_i
             "1 west, then can't continue, requires Tauros Charge",
             "1 west, Tauros Charge 2 west"
         ]
+    );
+}
+
+/// Ten Carat Hill's boulder was listed as "person", and P to the paths west of it led off
+/// north and said "then can't continue" (sun/big_boulder, spike A). The boulder is a model as a
+/// person is, drawn as the puzzle's own, with a solid box round it: an obstacle over the
+/// box's cells. Its gap is the puzzle's record with a solid box at its place, across the
+/// corridor: both are cleared by the ride that pushes the boulder.
+#[test]
+fn test_a_pushing_puzzle_s_boulder_is_an_obstacle_and_p_past_its_gap_says_the_ride() {
+    let bedroom = Bedroom::new();
+    let held = rom();
+    let gap = Record {
+        code: 0xCB,
+        ..record(48.5 * C, 60.5 * C, None)
+    };
+    let mut areas = held.areas.clone();
+    areas[&AREA] = Area {
+        gaps: vec![gap],
+        ..held.areas[&AREA].clone()
+    };
+    let puzzle = Arc::new(SunZones { areas, ..held });
+    prop(
+        &bedroom,
+        BODY,
+        BODY_SHAPE,
+        BODIES,
+        (48.5, 60.5),
+        &[60.0, 150.0],
+    );
+    let found = with_heap(&bedroom, &[(BODY, field::PROP)]);
+    let side = 84;
+    let mut cells = vec![0u8; side * side];
+    for z in [59, 60, 61] {
+        cells[z * side + 44..z * side + 53].copy_from_slice(&[1u8; 9]);
+    }
+    let walls: Rc<dyn Walls> = Rc::new(TestWalls::new(AreaWalls::new(
+        side as i64,
+        IndexMap::from([((0, 0), cells)]),
+        None,
+        Vec::new(),
+    )));
+    let rides = SunGameText {
+        rides: ["Tauros Charge", "", "", "Machamp Shove"]
+            .map(String::from)
+            .to_vec(),
+        ..SunGameText::default()
+    };
+    let spoken = bedroom.keys(
+        &["l", "l", "p", "shift+p"],
+        Some(walls),
+        Some(&found),
+        Some((*puzzle).clone()),
+        Some(rides),
+    );
+    assert_eq!(
+        spoken[spoken.len() - 3..],
+        [
+            "person, 3 of 3, 4 west",
+            "1 west, then can't continue, requires Machamp Shove",
+            "1 west, Machamp Shove 2 west"
+        ]
+    );
+
+    // Meowth drawn as the boulder, the box round him his body.
+    bedroom.memory.u32(MEOWTH + field::MODEL_CODE, &[0xCB]);
+    prop(
+        &bedroom,
+        BODY,
+        BODY_SHAPE,
+        BODIES,
+        (46.5, 60.5),
+        &[40.0, 150.0],
+    );
+    let emu = FakeEmulator::new(served(&bedroom.memory));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
+    let reader = SunFieldReader::with_furniture(
+        memory.clone(),
+        names(&memory),
+        Some(puzzle),
+        Some(TestWalls::walls()),
+        None,
+        SUN_LAYOUT,
+        "off",
+        IndexMap::new(),
+        IndexMap::from([(0xCB, "big heavy-looking boulder".to_string())]),
+        None,
+        None,
+        None,
+        None,
+        None,
+        Rc::new(py::time::monotonic),
+    );
+    reader.track(&found);
+    let r#where = reader.poll().unwrap().expect("the player placed");
+    let listed = reader.interactables(&r#where).unwrap();
+    let body = vec![(45, 60), (46, 59), (46, 60), (46, 61), (47, 60)];
+    let kept: Vec<(String, String, Vec<(i64, i64)>)> = listed
+        .interactables
+        .iter()
+        .filter(|item| item.category == OBSTACLES || item.category == "people")
+        .map(|item| (item.category.clone(), item.kind.clone(), item.cells()))
+        .collect();
+    assert_eq!(
+        kept,
+        [(
+            OBSTACLES.to_string(),
+            "big heavy-looking boulder".to_string(),
+            body.clone()
+        )]
+    );
+    assert_eq!(
+        reader.ground(&listed).unwrap().cleared,
+        body.iter()
+            .map(|&cell| (cell, STRENGTH))
+            .collect::<IndexMap<_, _>>()
     );
 }
 

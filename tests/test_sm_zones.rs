@@ -29,8 +29,18 @@ pub(crate) fn f32s(values: &[f64]) -> Vec<u8> {
         .collect()
 }
 
-/// An 'ED' of 16 sections, each with the parts given, a zone each, or empty ones.
+/// An 'ED' of 16 sections, each with the parts given, a zone each, or empty ones. Python's
+/// `tags` defaults to none (`event_data_tagged`).
 pub(crate) fn event_data(parts: &IndexMap<i64, Vec<Vec<u8>>>) -> Vec<u8> {
+    event_data_tagged(parts, &IndexMap::new())
+}
+
+/// An 'ED' of 16 sections, each with the parts given, a zone each, or empty ones, and the
+/// tag given where a section is found by its own.
+fn event_data_tagged(
+    parts: &IndexMap<i64, Vec<Vec<u8>>>,
+    tags: &IndexMap<i64, &[u8]>,
+) -> Vec<u8> {
     let zone_count = parts.values().map(Vec::len).max().unwrap();
     let mut sections: Vec<Vec<u8>> = Vec::new();
     for number in 0..16 {
@@ -43,7 +53,7 @@ pub(crate) fn event_data(parts: &IndexMap<i64, Vec<Vec<u8>>>) -> Vec<u8> {
         for part in &given {
             offsets.push(offsets[offsets.len() - 1] + part.len() as i64);
         }
-        let mut section = b"EM".to_vec();
+        let mut section = tags.get(&number).copied().unwrap_or(b"EM").to_vec();
         section.extend((zone_count as u16).to_le_bytes());
         for offset in offsets {
             section.extend(u32le(offset));
@@ -524,6 +534,70 @@ fn test_a_rock_on_land_is_its_action_with_the_model_under_its_number() {
             && (second.2, second.3) == (0xC, Some(0x19)),
         "{second:?}"
     );
+}
+
+/// Ten Carat Hill's puzzle as its events have it, with a second gap (spike A): squares 300
+/// a side from the record's place, its boulder in the second across and its gaps in the first
+/// and two down from the boulder's. The section is found by its tag, Sun's fourteenth and not
+/// Ultra Sun's; a puzzle of a model no save has reached is not read.
+#[test]
+fn test_a_pushing_puzzle_s_gaps_are_the_squares_of_its_second_list_found_by_its_tag() {
+    let door = warp(1656.9, 3460.2, 0x19, 0x18, zones::WARP_OUT);
+
+    let puzzle = |model: i64, boulders: &[[i64; 3]], gaps: &[[i64; 3]]| -> Vec<u8> {
+        let lists = 4 + zones::PUSH_RECORD;
+        let (count, holes) = (boulders.len() as i64, gaps.len() as i64);
+        let mut out = u32le(1);
+        out.extend(u32le(model));
+        out.extend(f32s(&[2420.0, 0.0, 3900.0]));
+        for value in [
+            0,
+            2,
+            3,
+            300,
+            count,
+            holes,
+            lists,
+            lists + 12 * count,
+            lists + 12 * (count + holes),
+        ] {
+            out.extend(u32le(value));
+        }
+        for entry in boulders.iter().chain(gaps) {
+            for &value in entry {
+                out.extend(u32le(value));
+            }
+        }
+        out
+    };
+
+    let gaps_of = |model: i64| -> Vec<(f64, f64, i64)> {
+        let area = zones::area(&event_data_tagged(
+            &IndexMap::from([
+                (
+                    zones::WARPS,
+                    vec![part(vec![(
+                        door.clone(),
+                        Some(r#box(1656.9, 3460.2, 70.0, 200.0)),
+                        Some(zones::WARP_SHAPE),
+                    )])],
+                ),
+                (9, vec![puzzle(model, &[[1, 0, 1]], &[[0, 0, 1], [1, 2, 5]])]),
+            ]),
+            &IndexMap::from([(9, zones::PUSHES)]),
+        ))
+        .unwrap();
+        area.gaps
+            .iter()
+            .map(|gap| (gap.x, gap.z, gap.code))
+            .collect()
+    };
+
+    assert_eq!(
+        gaps_of(0xCB),
+        [(2420.0, 3900.0, 0xCB), (2720.0, 4500.0, 0xCB)]
+    );
+    assert_eq!(gaps_of(0xCC), []);
 }
 
 /// Ten Carat Hill's cave as its events have it, cut down (spike A): the line along its

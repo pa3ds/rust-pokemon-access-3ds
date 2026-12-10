@@ -72,7 +72,7 @@ use crate::core::heaps::ReadEach;
 use crate::core::memory::Memory;
 use crate::core::pathfind;
 use crate::core::rtti::ClassNames;
-use crate::games::common::field::ground::{Ground, Of, ROCK_SMASH};
+use crate::games::common::field::ground::{Ground, Of, ROCK_SMASH, STRENGTH};
 use crate::games::common::field::pad::{self, quarter};
 use crate::games::common::field::things::{
     CameraSettling, EDGE_SOURCE, FURNITURE_SOURCE, Field, Interactable, LeanAt, LeanHere, LeanRead,
@@ -83,7 +83,7 @@ use crate::games::sm::camera_regions::{CameraSource, remainder};
 use crate::games::sm::navmesh::Navmesh;
 use crate::games::sm::walls::STEP as WALK_UP;
 use crate::games::sm::walls::{AreaWalls, Block, SunWalls};
-use crate::games::sm::zones::{self as sm_zones, Record, SunZones};
+use crate::games::sm::zones::{self as sm_zones, BOULDERS, Record, SunZones};
 use crate::games::sm::{SUN_LAYOUT, VersionLayout};
 use crate::games::sm::{heaps, lattice};
 use crate::py::{self, Result};
@@ -872,11 +872,7 @@ impl SunFieldReader {
                 ..Of::default()
             },
         )?;
-        let drawn: Vec<(f64, f64)> = self
-            .drawn(found.2, found.1, found.0)?
-            .into_iter()
-            .map(|(_model, _head, place)| place)
-            .collect();
+        let drawn = self.drawn(found.2, found.1, found.0)?;
         let area = self
             .zones
             .as_ref()
@@ -885,13 +881,24 @@ impl SunFieldReader {
             None => Vec::new(),
             Some(area) => area.rocks.iter().flatten().collect(),
         };
-        let (closed, bodies, broken) = self.prop_cells(standing, found.2, &rocks)?;
+        // A pushing puzzle's boulder where it stands now, and its gaps (`zones.BOULDERS`).
+        let mut pushed: Vec<(f64, f64)> = match area {
+            None => Vec::new(),
+            Some(area) => area.gaps.iter().map(|gap| (gap.x, gap.z)).collect(),
+        };
+        for (_model, head, place) in &drawn {
+            if BOULDERS.contains(&u32(head, MODEL_CODE)?) {
+                pushed.push(*place);
+            }
+        }
+        let (closed, bodies, broken, shoved) =
+            self.prop_cells(standing, found.2, &rocks, &pushed)?;
         let props: IndexSet<(i64, i64)> =
             closed.into_iter().map(|cell| turned(cell, turn)).collect();
         // A story's barrier holds while someone stands in it or beside it, and is open ground
         // once the story has moved them (`walls.BARRIERS`).
         let mut people: HashSet<(i64, i64)> = HashSet::new();
-        for &(x, z) in &drawn {
+        for &(_model, _, (x, z)) in &drawn {
             let (x, z) = cell(x, z)?;
             for dx in [-1, 0, 1] {
                 for dz in [-1, 0, 1] {
@@ -917,14 +924,19 @@ impl SunFieldReader {
         closed.extend(held);
         // A rock's cells are cleared by its ride, which a way with HMs goes through and P's own
         // says is needed (`guide._needs`): the game's name for it stands where ORAS has Rock
-        // Smash's (`profile`).
+        // Smash's (`profile`), and a boulder's and its gap's by Machamp Shove, where ORAS has
+        // Strength's.
+        let mut cleared: IndexMap<(i64, i64), i64> = IndexMap::new();
+        for cell in shoved {
+            cleared.insert(turned(cell, turn), STRENGTH);
+        }
+        for cell in broken {
+            cleared.insert(turned(cell, turn), ROCK_SMASH);
+        }
         let mut ground = Ground {
             standing: closed,
             reach: REACH,
-            cleared: broken
-                .into_iter()
-                .map(|cell| (turned(cell, turn), ROCK_SMASH))
-                .collect(),
+            cleared,
             ..ground
         };
         if let Some(zones) = &self.zones
@@ -1220,7 +1232,8 @@ impl SunFieldReader {
     /// from its box or its cylinder, as the walls' cells are closed (`walls`), but for a prop
     /// round the player's own cell, `standing`, which cannot be solid to them; each solid
     /// prop's shape, with the cell its centre is in, as the lattice walks round it (`search`);
-    /// and those of the cells closed that a prop round one of `rocks` closes (`rock_cells`).
+    /// those of the cells closed that a prop round one of `rocks` closes (`rock_cells`); and
+    /// those a prop round one of the places `pushed` closes, a pushing puzzle's.
     ///
     /// A prop is solid when it is in a scene the player's model is pushed back by, as the game
     /// walks it (`PUSHED_BACK`): the people's bodies and the flower pots. The other groups hold
@@ -1236,9 +1249,11 @@ impl SunFieldReader {
         standing: (i64, i64),
         player: i64,
         rocks: &[&Record],
+        pushed: &[(f64, f64)],
     ) -> Result<(
         IndexSet<(i64, i64)>,
         Vec<(lattice::Body, (i64, i64))>,
+        IndexSet<(i64, i64)>,
         IndexSet<(i64, i64)>,
     )> {
         let shapes = self.shapes(player)?;
@@ -1270,11 +1285,19 @@ impl SunFieldReader {
         for record in rocks {
             broken.extend(self.rock_cells(record.x, record.z, &shapes)?);
         }
+        let mut shoved: IndexSet<(i64, i64)> = IndexSet::new();
+        for &(x, z) in pushed {
+            shoved.extend(self.rock_cells(x, z, &shapes)?);
+        }
         let broken = broken
             .into_iter()
             .filter(|cell| closed.contains(cell))
             .collect();
-        Ok((closed, bodies, broken))
+        let shoved = shoved
+            .into_iter()
+            .filter(|cell| closed.contains(cell))
+            .collect();
+        Ok((closed, bodies, broken, shoved))
     }
 
     /// Every prop's shape in a group, as (group, x, z, its class, its data), and the groups
@@ -1845,6 +1868,13 @@ impl SunFieldReader {
                 continue;
             }
             let (code, number) = (u32(&head, MODEL_CODE)?, u32(&head, MODEL_NUMBER)?);
+            if BOULDERS.contains(&code) {
+                // A pushing puzzle's boulder is a model as a person is, and was listed as one.
+                // ponytail: its source is its place, so a name the player gives it is lost once
+                // it is pushed; name it by its puzzle's record if a player pushes one.
+                out.extend(self.obstacle(code, &self.rock_cells(x, z, &shapes)?, (x, z), zone)?);
+                continue;
+            }
             let record = trainers.iter().find(|record| {
                 record.code == code && record.zone.is_some() && record.number == number
             });
@@ -1877,39 +1907,52 @@ impl SunFieldReader {
         let shaped = self.shaped.borrow().clone();
         for records in &found.rocks {
             for record in records {
-                let cells = self.rock_cells(record.x, record.z, &shaped)?;
-                if cells.is_empty() {
-                    continue;
-                }
-                let west = cells.iter().map(|&(x, _z)| x).min().expect("cells");
-                let north = cells.iter().map(|&(_x, z)| z).min().expect("cells");
-                let size = (
-                    cells.iter().map(|&(x, _z)| x).max().expect("cells") - west + 1,
-                    cells.iter().map(|&(_x, z)| z).max().expect("cells") - north + 1,
-                );
-                let (first, size) = turned_box((west, north), size, self.turn.get());
-                // Its own cells, not its box: a round rock leaves the box's corners open, and
-                // a way to it ended in one, on its far side where the near ones were walled.
-                let mut shape: Vec<(i64, i64)> = cells
-                    .iter()
-                    .map(|&cell| turned(cell, self.turn.get()))
-                    .collect();
-                shape.sort();
-                let kind = self
-                    .models
-                    .get(&record.code)
-                    .map_or("object", String::as_str);
-                out.push(Interactable {
-                    size,
-                    code: record.code,
-                    source: place_of(FURNITURE_SOURCE, record.x, record.z)?,
-                    home: Some(record.zone.unwrap_or(zone)),
-                    shape,
-                    ..Interactable::new(OBSTACLES, kind, first)
-                });
+                out.extend(self.obstacle(
+                    record.code,
+                    &self.rock_cells(record.x, record.z, &shaped)?,
+                    (record.x, record.z),
+                    record.zone.unwrap_or(zone),
+                )?);
             }
         }
         Ok(out)
+    }
+
+    /// What stands in the player's way at `place` over `cells`, named by its model (`models`),
+    /// or nothing where it closes no cell.
+    fn obstacle(
+        &self,
+        code: i64,
+        cells: &IndexSet<(i64, i64)>,
+        place: (f64, f64),
+        zone: i64,
+    ) -> Result<Vec<Interactable>> {
+        if cells.is_empty() {
+            return Ok(Vec::new());
+        }
+        let west = cells.iter().map(|&(x, _z)| x).min().expect("cells");
+        let north = cells.iter().map(|&(_x, z)| z).min().expect("cells");
+        let size = (
+            cells.iter().map(|&(x, _z)| x).max().expect("cells") - west + 1,
+            cells.iter().map(|&(_x, z)| z).max().expect("cells") - north + 1,
+        );
+        let (first, size) = turned_box((west, north), size, self.turn.get());
+        // Its own cells, not its box: a round rock leaves the box's corners open, and a way to
+        // it ended in one, on its far side where the near ones were walled.
+        let mut shape: Vec<(i64, i64)> = cells
+            .iter()
+            .map(|&cell| turned(cell, self.turn.get()))
+            .collect();
+        shape.sort();
+        let kind = self.models.get(&code).map_or("object", String::as_str);
+        Ok(vec![Interactable {
+            size,
+            code,
+            source: place_of(FURNITURE_SOURCE, place.0, place.1)?,
+            home: Some(zone),
+            shape,
+            ..Interactable::new(OBSTACLES, kind, first)
+        }])
     }
 
     /// The cells closed by the solid prop round a rock's place (x, z), none where none
