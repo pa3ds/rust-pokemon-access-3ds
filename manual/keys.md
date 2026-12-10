@@ -50,7 +50,7 @@ Obstacles are what a move clears or crosses: bushes Cut cuts, rocks Rock Smash s
 Strength pushes and the holes they drop into, each waterfall, and the water Surf goes onto, said
 "water" at the edge nearest you. `P` to water walks you up to the nearest of its shore you can get
 to, facing it, where A starts Surf, and `Shift+P` takes you no further: onto it only where Surf or
-Waterfall is the way there. In X and Y Waterfall takes you down a waterfall as well as up it, and
+Waterfall is the way there. Waterfall takes you down a waterfall as well as up it, and
 `Shift+P` says it both ways, "Waterfall 2 east". The water you are surfing on is not listed.
 
 While soaring, the mirage spots list the storm clouds where Tornadus, Thundurus and Landorus are

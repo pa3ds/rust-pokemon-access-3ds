@@ -21,7 +21,7 @@ use crate::games::gen6::apps::FIELD;
 use crate::games::gen6::field::footsteps::{RUN, Steps, WALK};
 use crate::games::gen6::field::landform::{
     ArrowTiles, Climbing, Conveyors, Grinding, Ice, Landform, Rides, Strands, TurningFloor, Vining,
-    Waterfalls, as_form, gen6,
+    as_form, gen6,
 };
 use crate::games::gen6::field::{camera, mapblock, mmodel};
 use crate::games::gen6::game::{CursorShapes, Data, FurnitureKind, Game};
@@ -447,10 +447,6 @@ pub const PROPS: [i64; 6] = [0x203F, 0x2040, 0x2041, 0x2043, 0x2044, 0x2045];
 /// ordinary walls, 177 in X and 307 in ORAS, and stay shut. ORAS uses the bit for other things, so
 /// it is X's alone (spike 223).
 pub const STRAND: i64 = 0x8;
-
-/// X and Y's waterfalls, gone down with Waterfall as well as up (`Ground.falls_both`), in place of
-/// gen 6's (`GEN6`).
-pub const WATERFALLS: Waterfalls = Waterfalls { both: true };
 
 /// Frost Cavern's ice, slid along diagonally too (`Ground.glides`), in place of gen 6's: X and Y
 /// have ice in its zones 0x13a to 0x13c alone.
@@ -1052,9 +1048,7 @@ pub fn game() -> &'static Game {
             gen6()
                 .into_iter()
                 .map(|form| {
-                    if as_form::<Waterfalls>(&form).is_some() {
-                        Arc::new(WATERFALLS) as Arc<dyn Landform>
-                    } else if as_form::<Ice>(&form).is_some() {
+                    if as_form::<Ice>(&form).is_some() {
                         Arc::new(ICE) as Arc<dyn Landform>
                     } else {
                         form

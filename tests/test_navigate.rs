@@ -149,8 +149,6 @@ struct FakeField {
     shore: RefCell<HashSet<Cell>>,
     /// Cells of a waterfall, each climbed north.
     falls: RefCell<HashSet<Cell>>,
-    /// Whether Waterfall goes down them too, as in X and Y.
-    falls_both: Slot<bool>,
     icy: RefCell<HashSet<Cell>>,
     /// Whether the ice is slid on diagonally too, as in X and Y.
     glides: Slot<bool>,
@@ -216,7 +214,6 @@ impl FakeField {
             rails: RefCell::new(IndexMap::new()),
             shore: RefCell::new(HashSet::new()),
             falls: RefCell::new(HashSet::new()),
-            falls_both: Slot::new(false),
             icy: RefCell::new(HashSet::new()),
             glides: Slot::new(false),
             currents: RefCell::new(HashSet::new()),
@@ -411,7 +408,6 @@ impl FieldSource for FakeField {
             .iter()
             .map(|&cell| (cell, pathfind::NORTH))
             .collect::<IndexMap<_, _>>();
-        ground.falls_both = self.falls_both.get();
         ground.glides = self.glides.get();
         ground.surfaces = self.surfaces.borrow().clone();
         ground.walls = self.walls.borrow().clone();
@@ -3924,9 +3920,9 @@ fn test_p_stopped_past_a_walls_ledge_by_somebody_says_who_is_in_the_way() {
 }
 
 /// Ever Grande City: the waterfall is a row of blocked water, and Waterfall carries the player up
-/// over it, from (51, 52) to (51, 50); they came back down over it with no question
-/// (omega_ruby_waterfall.ctm, spike 170). Shift and P climbs it, saying the move, and goes down it
-/// without; P from the water stops at it either way.
+/// over it, from (51, 52) to (51, 50); they came back down over it with no question, knowing the
+/// move (omega_ruby_waterfall.ctm, spike 170). Shift and P climbs it and goes down it, saying the
+/// move both ways; P from the water stops at it either way.
 #[test]
 fn test_shift_p_climbs_a_waterfall_and_goes_down_it_and_p_keeps_off_it() {
     let falls: HashSet<Cell> = (80..120).map(|x| (x, 178)).collect();
@@ -3963,7 +3959,7 @@ fn test_shift_p_climbs_a_waterfall_and_goes_down_it_and_p_keeps_off_it() {
     };
     *rig.field.r#where.borrow_mut() = Some(above);
     rig.press_key("shift+p");
-    assert_eq!(last(&rig.backend), "11 south");
+    assert_eq!(last(&rig.backend), "2 south, Waterfall 2 south, 7 south");
     rig.press(PATHFIND);
     let way = guidance(&rig);
     assert!(way.is_some() && !path_of(&way).iter().any(|cell| falls.contains(cell)));
@@ -3978,10 +3974,10 @@ fn test_shift_p_climbs_a_waterfall_and_goes_down_it_and_p_keeps_off_it() {
 }
 
 /// Y: the player surfing down a waterfall bumped into it until they had the badge that lets
-/// Waterfall be used (y_hm_mixup). Where a ground's waterfalls are gone down with the move too,
-/// Shift and P says it going down, and P names it among what the way requires.
+/// Waterfall be used (y_hm_mixup). Shift and P says the move going down, and P names it among
+/// what the way requires.
 #[test]
-fn test_shift_p_says_waterfall_going_down_one_where_the_move_goes_down_it_too() {
+fn test_p_names_waterfall_among_what_a_way_down_one_requires() {
     let falls: HashSet<Cell> = (81..119).map(|x| (x, 178)).collect();
     let sea: Vec<Cell> = (81..119)
         .flat_map(|x| (174..186).map(move |z| (x, z)))
@@ -4008,7 +4004,6 @@ fn test_shift_p_says_waterfall_going_down_one_where_the_move_goes_down_it_too() 
         ..on(above)
     });
     *rig.field.falls.borrow_mut() = falls;
-    rig.field.falls_both.set(true);
     rig.press(CATEGORY_PREVIOUS);
     rig.press_key("shift+p");
     assert_eq!(last(&rig.backend), "2 south, Waterfall 2 south, 7 south");

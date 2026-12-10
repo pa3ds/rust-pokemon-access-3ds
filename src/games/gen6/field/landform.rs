@@ -850,10 +850,7 @@ type FallsFound = (IndexMap<Cell, &'static str>, Vec<Vec<Cell>>);
 /// (`Ground.falls`, spike 170); each of the zone's listed under obstacles at its cell nearest
 /// the player.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct Waterfalls {
-    /// Whether Waterfall is needed going down one too (`Ground.falls_both`): in X and Y.
-    pub both: bool,
-}
+pub struct Waterfalls;
 
 impl Landform for Waterfalls {
     fn found(&self, matrix: &Matrix) -> Result<Found> {
@@ -881,7 +878,6 @@ impl Landform for Waterfalls {
     fn laid(&self, found: &Found, ground: Ground, _here: &Here) -> Result<Ground> {
         Ok(Ground {
             falls: found_as::<FallsFound>(found).0.clone(),
-            falls_both: self.both,
             ..ground
         })
     }
@@ -1524,7 +1520,7 @@ pub fn gen6() -> Vec<Arc<dyn Landform>> {
         Arc::new(DiveSpots),
         Arc::new(Currents),
         Arc::new(Water),
-        Arc::new(Waterfalls::default()),
+        Arc::new(Waterfalls),
         Arc::new(Ice::default()),
     ]
 }

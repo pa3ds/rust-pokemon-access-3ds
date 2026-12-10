@@ -373,13 +373,12 @@ pub struct Ground {
     /// hopped across from one onto the next beside it (`joined`, `across`; spike 267).
     pub rails: IndexMap<Cell, &'static str>,
     /// The waterfalls, each cell with the way it is climbed: jumped over either way as the shore
-    /// is, where the ground is one with HMs, and a wall to any other (`over`, spike 170).
+    /// is, where the ground is one with HMs, and a wall to any other (`over`, spike 170). Waterfall
+    /// is needed going down one as well as up it (`climbing`): in Y the player surfing east down
+    /// zone 0x139's, by Dendemille Town, bumped into it until they had the badge that lets Waterfall
+    /// be used, and then went down it (y_hm_mixup). Omega Ruby's player went down Ever Grande
+    /// City's with no question, but knowing the move, so whether it is needed there is not known.
     pub falls: IndexMap<Cell, &'static str>,
-    /// Whether Waterfall is needed going down a waterfall as well as up it (`climbing`). In Y the
-    /// player surfing east down zone 0x139's, by Dendemille Town, bumped into it until they had the
-    /// badge that lets Waterfall be used, and then went down it (y_hm_mixup); in Omega Ruby they go
-    /// down with nothing (spike 170).
-    pub falls_both: bool,
     /// Whether a player on ice slides diagonally too, both of the pad's ways held: in Y's Frost
     /// Cavern, zone 0x13b, they slid from (75, 66) north-west to (69, 60), the way the walkthroughs
     /// give to the ball at (69, 69), which no straight slide reaches (`slants`).
@@ -543,7 +542,6 @@ impl Default for Ground {
             hops: IndexMap::new(),
             rails: IndexMap::new(),
             falls: IndexMap::new(),
-            falls_both: false,
             glides: false,
             doors: Vec::new(),
             ice: Vec::new(),
@@ -1350,15 +1348,11 @@ impl Ground {
         }
     }
 
-    /// Whether the move from `cell` to `step` is onto, off or over a waterfall going up, or
-    /// going either way where Waterfall goes down one too (`falls_both`): a search's move over
-    /// one lands two cells on.
+    /// Whether the move from `cell` to `step` is onto, off or over a waterfall, up or down it
+    /// (`falls`): a search's move over one lands two cells on.
     pub fn climbing(&self, cell: Cell, step: Cell) -> bool {
         // Python's is a set of strings, only tested.
-        let mut ways = vec![pathfind::towards(cell, step)];
-        if self.falls_both {
-            ways.push(pathfind::towards(step, cell));
-        }
+        let ways = [pathfind::towards(cell, step), pathfind::towards(step, cell)];
         let over = (
             py::floordiv(cell.0 + step.0, 2),
             py::floordiv(cell.1 + step.1, 2),
