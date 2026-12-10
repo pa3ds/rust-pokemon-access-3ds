@@ -18,6 +18,7 @@ use crate::core::rpc::{MAX_READ, Process, Rpc, UdpRpc};
 use crate::core::rtti::ClassNames;
 use crate::core::speech::Speech;
 use crate::games::common::field::ground::{Ground, Of};
+use crate::games::common::field::pad;
 use crate::games::common::field::things::{FURNITURE_SOURCE, Field, Interactable, WARP_SOURCE};
 use crate::games::common::scenes::{Beat, Scene};
 use crate::games::common::session::Profile;
@@ -672,6 +673,7 @@ fn test_the_field_is_the_one_the_game_manager_holds_whatever_states_a_sweep_foun
             "off",
             IndexMap::new(),
             Some(Rc::new(move || Ok(fieldmap))),
+            None,
             None,
             None,
             Rc::new(py::time::monotonic),
@@ -1822,6 +1824,7 @@ fn test_the_field_says_where_the_camera_regions_turn_up_at_a_cell() {
         IndexMap::new(),
         None,
         None,
+        None,
         Some(cameras.clone() as Rc<dyn CameraSource>),
         Rc::new(py::time::monotonic),
     );
@@ -1896,6 +1899,7 @@ fn test_p_waits_for_a_camera_turning_against_its_regions_and_walking_says_where_
         SUN_LAYOUT,
         "off",
         IndexMap::new(),
+        None,
         None,
         None,
         Some(Rc::new(Here(TestCameras {
@@ -2030,6 +2034,81 @@ fn test_walking_into_another_zone_of_the_area_is_not_a_warp() {
     let at = reader.poll().unwrap();
     assert!(at.is_some() && at.unwrap().zone == LIVING_ROOM);
     assert_eq!(reader.visit(), before);
+}
+
+/// X's tone for a quarter, in Sun for an eighth: the camera swung 50 degrees east, up walks
+/// northeast, and back. None as the field first comes, where X's camera looked south a moment,
+/// and none while an event holds the player, but one as it lets go with the camera turned.
+#[test]
+fn test_a_tone_as_the_way_up_walks_turns_an_eighth_but_not_as_the_field_arrives() {
+    use std::f64::consts::PI;
+    let bedroom = Bedroom::new();
+    bedroom
+        .memory
+        .u32(TRANSLATOR, &[bedroom.vtables[camera::CLASS]]);
+    floats(&bedroom.memory, TRANSLATOR + camera::ANGLE, &[PI]);
+    bedroom.memory.u32(TRANSLATOR + camera::SET, &[1]);
+    let found = with_heap(&bedroom, &[(TRANSLATOR, camera::CLASS)]);
+    let logged: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
+    let emu = FakeEmulator::new(served(&bedroom.memory));
+    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let log = logged.clone();
+    let profile = SunProfile::with(
+        memory.clone(),
+        names(&memory),
+        Rc::new(Speech::plain(bedroom.recorder.clone())),
+        Rc::new(move |line: &str| log.borrow_mut().push(line.to_string())),
+        Options {
+            zones: Some(Rc::new(rom())),
+            ..Options::default()
+        },
+    );
+    profile.track(&found).unwrap();
+    let holding = Rc::new(Cell::new(false));
+    {
+        let holding = holding.clone();
+        *profile.field.holding.borrow_mut() = Some(Rc::new(move || holding.get()));
+    }
+    let turned = PI - 50f64.to_radians();
+    for (at, angle, held) in [
+        (0.0, PI, false),
+        (0.5, turned, false),
+        (2.0, turned, false),
+        (2.5, PI, false),
+        (3.0, turned, false),
+        (3.5, 0.0, true),
+        (4.0, PI, true),
+        (4.5, 0.0, false),
+    ] {
+        profile.now.set(at);
+        holding.set(held);
+        floats(&bedroom.memory, TRANSLATOR + camera::ANGLE, &[angle]);
+        update(&emu, &bedroom.memory);
+        profile.poll_field().unwrap();
+    }
+    let tones: Vec<String> = logged
+        .borrow()
+        .iter()
+        .filter(|line| line.contains("tone"))
+        .cloned()
+        .collect();
+    assert_eq!(
+        tones,
+        [
+            "field: tone for facing north",
+            "field: tone for facing north-east",
+            "field: tone for facing south"
+        ]
+    );
+}
+
+#[test]
+fn test_the_facing_tone_of_an_eighth_is_halfway_between_its_quarters() {
+    let tones: Vec<(f64, f64)> = [0, 1, 2, 7].into_iter().map(pad::facing_tone).collect();
+    assert_eq!(
+        tones,
+        [(0.5, 0.0), (0.75, 0.25), (1.0, 0.5), (0.25, 0.25)]
+    );
 }
 
 /// The chase after Kukui's call ends on the field, Route 1's zone 0x0, and the beats over its

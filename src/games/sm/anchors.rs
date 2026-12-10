@@ -242,6 +242,9 @@ pub struct SunAnchors {
     pub stats_works: RefCell<HashSet<i64>>,
     /// The class of the app running, as the last follow was told.
     running: Option<String>,
+    /// Whether an event of the game's held the player as the chains were last followed
+    /// (`held`), from the read that follows its events: no read of its own.
+    pub holding: Cell<bool>,
 }
 
 impl SunAnchors {
@@ -273,6 +276,7 @@ impl SunAnchors {
             over_action: Cell::new(false),
             stats_works: RefCell::new(HashSet::new()),
             running: None,
+            holding: Cell::new(false),
         }
     }
 
@@ -538,6 +542,7 @@ impl SunAnchors {
     fn events(&self, manager: i64) -> Result<Vec<Led>> {
         let mut out: Vec<Led> = Vec::new();
         let mut event = self.word(self.word(manager + EVENTS)?)?;
+        self.holding.set(event != 0);
         for _ in 0..EVENTS_DEEP {
             if event == 0 {
                 return Ok(out);

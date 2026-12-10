@@ -6367,6 +6367,39 @@ fn test_the_way_is_said_again_once_the_camera_stops_somewhere_new() {
     assert_eq!(said(&rig.backend).len(), 3);
 }
 
+/// Sun's field gives the eighth its ways are said by as its bearing: the player standing,
+/// the camera swung 45 degrees west and stopped, the way is said again in the keys that walk it
+/// now, the leg in hand and those after.
+#[test]
+fn test_in_sun_the_way_is_said_again_once_the_camera_settles_on_another_eighth() {
+    let now = Rc::new(Slot::new(0.0));
+    let street = Field {
+        bearing: Some(0.0),
+        ..street()
+    };
+    let clock = now.clone();
+    let mut rig = navigator(Want {
+        blocked: house_front(),
+        clock: Rc::new(move || clock.get()),
+        ..on(street.clone())
+    });
+    rig.press_key("p");
+    *rig.field.r#where.borrow_mut() = Some(Field {
+        bearing: Some(315.0),
+        ..street
+    });
+    pathfind::leaning(-1, Some(-45.0));
+    for _ in 0..10 {
+        now.set(now.get() + 0.05);
+        let r#where = rig.field.poll().unwrap().unwrap();
+        rig.nav.follow(&r#where).unwrap();
+    }
+    assert_eq!(
+        said(&rig.backend),
+        ["5 east, 2 north", "5 southeast, 2 northeast"]
+    );
+}
+
 /// For when the line was missed, and while the HP box is off the screen (ADR-0015; the
 /// user's keys, 2026-09-29). A key's answer interrupts.
 /// The touch screen, each held press kept (`core.touch.TouchScreen`), where Python's test gives the

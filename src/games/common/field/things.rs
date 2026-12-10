@@ -485,7 +485,9 @@ pub struct Field {
     pub heading: Option<&'static str>,
     /// On a rail or under a camera behind the player, the way up walks them, in degrees
     /// clockwise from north, the corridor's on a rail: the camera's heading, which on a rail a tap
-    /// of left or right leaves anywhere (spikes 105 and 239).
+    /// of left or right leaves anywhere (spikes 105 and 239). In Sun, the eighth up walks, which
+    /// the ways are said by (`pathfind.leaning`): a way being walked is said again as it settles
+    /// on another (`Guide._turned`).
     pub bearing: Option<f64>,
     /// Whether the camera behind the player turns with them, as in Glittering Cave, rather than
     /// being held round, as on Lumiose's rails: left and right turn the player a quarter and down

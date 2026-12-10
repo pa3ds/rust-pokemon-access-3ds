@@ -34,7 +34,8 @@ use crate::core::memory::{self, Cache, Memory};
 use crate::core::names::{FURNITURE, Names};
 use crate::core::rtti::{ClassNames, demangle};
 use crate::core::speech::{Category, Speech};
-use crate::core::tones::{Tones, beeps};
+use crate::core::pathfind::EIGHTHS;
+use crate::core::tones::{Tones, beeps, triangle};
 use crate::core::words::own;
 use crate::games::common::announce::Announcements;
 use crate::games::common::battle::{MAX_ASKS, REASK};
@@ -44,6 +45,7 @@ use crate::games::common::field::ground::Ground;
 use crate::games::common::field::guide::FieldSource;
 use crate::games::common::field::keys::Bindings;
 use crate::games::common::field::navigate::{self, Navigator};
+use crate::games::common::field::pad::{ARRIVAL_QUIET, facing_tone};
 use crate::games::common::field::things::{Field, Interactable, Naming, describe};
 use crate::games::common::layout::Layouts;
 use crate::games::common::lyt as common_lyt;
@@ -205,7 +207,7 @@ pub struct SunProfile {
     /// When the last poll of the running app began, as `anchor` read the clock: the field
     /// times the camera's turns by it, where a read of its own each poll would be one more than
     /// a tape holds. Shared with the field reader's clock.
-    now: Rc<Cell<f64>>,
+    pub now: Rc<Cell<f64>>,
     /// Every screen's cursor source, the Mart's, the PC Box's, the Bag's, the lists', a
     /// battle's menus' and the summary's pages, asked in their order (`sources`, ADR-0044).
     pub sources: RefCell<CursorSources>,
@@ -230,6 +232,12 @@ pub struct SunProfile {
     place: RefCell<Option<String>>,
     /// The zone the player was last polled in.
     zone: Rc<Cell<Option<i64>>>,
+    /// The eighth clockwise from north up walked when last known, kept while an event holds
+    /// the player; None off the field.
+    facing: Cell<Option<i64>>,
+    /// When the facing may next be toned, `ARRIVAL_QUIET` after the player arrives in a zone,
+    /// an app starts or the field comes back.
+    quiet: Cell<f64>,
     /// The zone last listed and what was in it (people by kind alone, since they walk).
     listed: RefCell<Option<Listed>>,
     /// Whether a sweep has been taken in since the last listing.
@@ -721,6 +729,10 @@ impl SunProfile {
                 let anchors = anchors.clone();
                 Rc::new(move || anchors.borrow().held()) as field::Held
             }),
+            anchors.as_ref().map(|anchors| {
+                let anchors = anchors.clone();
+                Rc::new(move || anchors.borrow().holding.get()) as field::Holding
+            }),
             cameras,
             {
                 let polled_at = polled_at.clone();
@@ -813,6 +825,8 @@ impl SunProfile {
             navigator: RefCell::new(navigator),
             place: RefCell::new(None),
             zone,
+            facing: Cell::new(None),
+            quiet: Cell::new(0.0),
             listed: RefCell::new(None),
             relist: Cell::new(false),
             people,
@@ -1221,6 +1235,35 @@ impl SunProfile {
             .into_iter()
             .filter(|text| !roots.contains(&text.root) || !plates.contains(&text.text))
             .collect())
+    }
+
+    /// A tone as the way up walks turns an eighth, as X's for a quarter: the player cannot see
+    /// the camera turn, and every way is said by it. None for `ARRIVAL_QUIET` after a zone loads,
+    /// an app starts or the field comes back, where X's camera looked south a moment, and none
+    /// while an event holds the player (no `bearing`): Hau's scene in Iki Town cut the camera
+    /// to each speaker, 9 tones in 40 s (sun_meeting_hau). One as it ends, where it leaves the
+    /// camera turned.
+    fn face(&self, zone: i64, bearing: Option<f64>) -> Result<()> {
+        if self.facing.get().is_none() || Some(zone) != self.zone.get() {
+            self.quiet.set(self.now.get() + ARRIVAL_QUIET);
+        }
+        let Some(bearing) = bearing else {
+            return Ok(());
+        };
+        let facing = py::modulo(py::round(bearing / 45.0)?, EIGHTHS.len() as i64);
+        if Some(facing) == self.facing.get() {
+            return Ok(());
+        }
+        if self.facing.get().is_some() && self.now.get() >= self.quiet.get() {
+            (self.log)(&format!("field: tone for facing {}", EIGHTHS[facing as usize]));
+            if let Some(tones) = &self.tones {
+                let (across, down) = facing_tone(facing);
+                // The sound thread not starting, raised to the field's poll in Python.
+                let _ = tones.play(across, down, triangle);
+            }
+        }
+        self.facing.set(Some(facing));
+        Ok(())
     }
 
     /// Say the place when the player arrives in another: the house and the route outside are
@@ -1942,6 +1985,9 @@ impl Profile for SunProfile {
     fn poll_app(&self) -> Result<bool> {
         let started = self._poll_app()?;
         self.anchor(started)?;
+        if started {
+            self.quiet.set(self.now.get() + ARRIVAL_QUIET);
+        }
         Ok(started)
     }
 
@@ -2042,9 +2088,11 @@ impl Profile for SunProfile {
         }
         let listing = self.phase("field", || {
             let Some(at) = self.field.poll()? else {
+                self.facing.set(None);
                 return Ok(None);
             };
             self._arrive(at.zone)?;
+            self.face(at.zone, at.bearing)?;
             // The chase after Kukui's call ends on the field, which its last beats wait for.
             if self.zone.get() != Some(at.zone) {
                 self.zone.set(Some(at.zone));

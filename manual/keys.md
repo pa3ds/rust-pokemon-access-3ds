@@ -27,7 +27,10 @@ camera swings, it waits up to a second for the camera to stop.
 Where the camera stays behind you and left, right and down turn you, as in X's Glittering Cave,
 things are said from the way you face, "9 ahead 8 left", and `P` says the turns, "turn left, 5
 forward". Each time the way up walks you turns a quarter, pa3ds plays a short tone: high for north,
-low for south, in your right ear for east and your left for west. A key pressed the moment you
+low for south, in your right ear for east and your left for west. In Sun and Moon it plays one for
+each eighth, northeast halfway between north's and east's, and while `P` guides you, once the
+camera has settled on another eighth with you standing still, the way is said again in the new
+keys. A key pressed the moment you
 arrive somewhere waits a fraction of a second for the game to set the place up, so it never
 counts anybody the game is about to hide.
 

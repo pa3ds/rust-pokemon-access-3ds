@@ -298,8 +298,8 @@ pub struct Guidance {
     /// The leg last said: the whole path is said first, so the first leg is said already.
     /// Python's default is 0.
     pub leg: i64,
-    /// On a rail, where the camera looked when the way was last said (`Field.bearing`). Python's
-    /// default is None.
+    /// On a rail, where the camera looked when the way was last said (`Field.bearing`); in Sun,
+    /// the eighth the ways were said by. Python's default is None.
     pub camera: Option<f64>,
     /// Where it looked when it last moved, and `since` when that was: it has stopped turning
     /// once it has stayed there `SETTLE` seconds. Python's default is None.
@@ -2392,7 +2392,8 @@ impl Guide {
     /// and leaves the camera where it was, or between two ways, and the way said before is
     /// wrong for it, and a hold makes a turn said done, which is worth hearing (spike 105). In
     /// Glittering Cave a turn swings the camera after the player, and the way on is said from
-    /// where it settles (spike 239).
+    /// where it settles (spike 239). In Sun, where the ways are said in the keys and the camera
+    /// settles on another eighth, the leg in hand is said again in the new keys.
     fn turned(
         &self,
         r#where: &Field,

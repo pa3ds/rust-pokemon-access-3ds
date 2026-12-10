@@ -304,6 +304,10 @@ pub type Fieldmap = Rc<dyn Fn() -> Result<i64>>;
 /// `held: Callable[[], bool]`: whether an event of the game's holds the player.
 pub type Held = Rc<dyn Fn() -> Result<bool>>;
 
+/// `holding: Callable[[], bool]`: whether an event of the game's held the player as the chains
+/// last read it, with no read of its own.
+pub type Holding = Rc<dyn Fn() -> bool>;
+
 /// What the sweeps found.
 #[derive(Default)]
 struct Tracked {
@@ -330,6 +334,8 @@ pub struct SunFieldReader {
     names: Rc<ClassNames>,
     fieldmap: Option<Fieldmap>,
     held: Option<Held>,
+    /// In a cell so a test can stand one in, as Python's monkeypatches it.
+    pub holding: RefCell<Option<Holding>>,
     camera_regions: Option<Rc<dyn CameraSource>>,
     clock: Rc<dyn Fn() -> f64>,
     zones: Option<Rc<SunZones>>,
@@ -388,9 +394,10 @@ impl SunFieldReader {
     /// without which exits lead nowhere named and things are a cell wide. `fieldmap` gives the
     /// field as the GameManager holds it, 0 while there is none (`anchors.SunAnchors.fieldmap`),
     /// tried before the states a sweep found; `held` whether an event of the game's holds the
-    /// player (`anchors.SunAnchors.held`); `cameras` the ROM's camera regions, without which
-    /// each leg of a way is said by the camera now; `clock` times the camera's turns and the
-    /// player's steps (`Field.camera_settling`).
+    /// player (`anchors.SunAnchors.held`), and `holding` the same as the chains last read it,
+    /// with no read of its own (`anchors.SunAnchors.holding`); `cameras` the ROM's camera
+    /// regions, without which each leg of a way is said by the camera now; `clock` times the
+    /// camera's turns and the player's steps (`Field.camera_settling`).
     ///
     /// `read_each` is `memory`'s own where it has one (see the field). Hidden items off
     /// (`with_hidden` says otherwise).
@@ -428,12 +435,13 @@ impl SunFieldReader {
             None,
             None,
             None,
+            None,
             Rc::new(py::time::monotonic),
         )
     }
 
     /// `with_hidden`, and `furniture` the shipped table's names for a thing by the shared script
-    /// it runs, `fieldmap`, `held`, `cameras` and `clock` (`py::time::monotonic` in Python's
+    /// it runs, `fieldmap`, `held`, `holding`, `cameras` and `clock` (`py::time::monotonic` in Python's
     /// default).
     #[allow(clippy::too_many_arguments)]
     pub fn with_furniture(
@@ -447,6 +455,7 @@ impl SunFieldReader {
         furniture: IndexMap<i64, String>,
         fieldmap: Option<Fieldmap>,
         held: Option<Held>,
+        holding: Option<Holding>,
         cameras: Option<Rc<dyn CameraSource>>,
         clock: Rc<dyn Fn() -> f64>,
     ) -> Self {
@@ -466,6 +475,7 @@ impl SunFieldReader {
             names,
             fieldmap,
             held,
+            holding: RefCell::new(holding),
             camera_regions: cameras,
             clock,
             zones,
@@ -618,12 +628,21 @@ impl SunFieldReader {
         }));
 
         // A key waits out the models the last listing could not yet tell drawn or hidden, as it
-        // waits for gen 6's to be set up (`Field.settling`).
+        // waits for gen 6's to be set up (`Field.settling`). The bearing is the eighth the ways
+        // are said by, which a way being walked is said again by as it changes; none while an
+        // event holds the player, its camera cutting from one speaker to the next in a scene.
+        let held = self
+            .holding
+            .borrow()
+            .as_ref()
+            .is_some_and(|holding| holding());
+        let eighth = py::modulo(turn * 2 + lean, pathfind::EIGHTHS.len() as i64);
         let at = turned(cell(x, z)?, self.turn.get());
         Ok(Some(Field {
             height,
             climb: Some(WALK_UP as f64),
             settling: self.unsure.get(),
+            bearing: if held { None } else { Some((eighth * 45) as f64) },
             lean_at,
             lean_here: Some(lean_here),
             camera_settling: Some(camera_settling),

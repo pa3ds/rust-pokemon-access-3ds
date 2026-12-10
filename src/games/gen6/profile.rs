@@ -49,6 +49,7 @@ use crate::games::common::field::ground::Ground;
 use crate::games::common::field::guide::FieldSource;
 use crate::games::common::field::keys::{Bindings, Contexts, DEFAULT_CONTEXTS};
 use crate::games::common::field::navigate::{Navigator, Options as NavigatorOptions, Sides};
+use crate::games::common::field::pad::{ARRIVAL_QUIET, FACING_TONES};
 use crate::games::common::field::things::{Field, Interactable, describe};
 use crate::games::common::layout::{Cached, Layouts};
 use crate::games::common::layout_file::{LayoutFile, LayoutFiles};
@@ -168,20 +169,10 @@ pub const HELD_MOST: f64 = 3.0;
 /// do and faster, and touch mode says there is nothing to touch. A
 /// `frozenset` in Python, only ever tested for membership.
 pub const TOUCHED: [&str; 3] = [FIELD, TUTORIAL, townmap::APP];
-/// Where the tone of each quarter up walks sounds, across and down as `Tones.play` has them,
-/// north first and clockwise: north high, south low, east in the right ear and west in the left, as
-/// the Hoenn map's cursor sounds its place (`core.tones`).
-pub const FACING_TONES: [(f64, f64); 4] = [(0.5, 0.0), (1.0, 0.5), (0.5, 1.0), (0.0, 0.5)];
 /// Seconds between follows of the running app's chains (`gen6.anchors`), and at once as an app
 /// starts: what it keeps is built over its first second or two, and rebuilt as the field loads a
 /// zone.
 pub const ANCHOR_EVERY: f64 = 0.2;
-/// Seconds after the player arrives in a zone, or the field runs again after another app, that a
-/// new facing is taken without a tone: as a zone loads or the Bag opens over the field, the camera
-/// looks south for a poll or two in ORAS and X alike, and over the tapes 44 of 133 tones came
-/// within 1.5 s of a zone load or an app starting, the compass turned south and back within 0.8 s
-/// (spike 251).
-pub const ARRIVAL_QUIET: f64 = 1.5;
 
 /// `Gen6Profile.__init__`'s arguments after `memory`, `names`, `speech`, `log` and the keyword
 /// `game`, each as the Python defaults it: set what differs with `..Options::default()`.
