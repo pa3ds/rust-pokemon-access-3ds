@@ -47,7 +47,8 @@ use crate::py::{self, Error, Result};
 
 /// World units between two nodes along a key's way: half the game's step.
 pub const PITCH: f64 = 25.0;
-/// World units the game's step, which a leg is counted in.
+/// World units a cell of the world: the game's step, which a leg is counted in, and about the
+/// width of the player (`reader`'s docstring says why this size).
 pub const CELL: f64 = 50.0;
 /// The player's body, in world units: all six of the player's collision actors are 37 round
 /// (spike 325, sun_boutique).
@@ -147,6 +148,17 @@ pub const RIDDEN: i64 = 20_000;
 pub const WALLED: f64 = 1e6;
 
 pub type Point = (f64, f64);
+
+/// The cell of the world a point is in.
+pub fn cell_of(point: Point) -> Result<Cell> {
+    Ok((py::floor(point.0 / CELL)?, py::floor(point.1 / CELL)?))
+}
+
+/// The middle of a cell of the world, in world units.
+pub fn centre(cell: Cell) -> Point {
+    ((cell.0 as f64 + 0.5) * CELL, (cell.1 as f64 + 0.5) * CELL)
+}
+
 /// A node of the lattice: steps along the way right walks, then down.
 type Node = (i64, i64);
 /// A search's state: a node, and over the nodes alone whether a move ending a way there was

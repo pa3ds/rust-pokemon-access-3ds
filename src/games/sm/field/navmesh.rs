@@ -32,7 +32,7 @@ use crate::core::SyncRefCell;
 use crate::core::clips::sum;
 use crate::core::pathfind::{Cell, check_stopped};
 use crate::games::sm::field::lattice::{
-    Body, CELL, CROSS, KEYS, Lattice, PITCH, Point, RADIUS, dist, less, more,
+    Body, CELL, CROSS, KEYS, Lattice, PITCH, Point, RADIUS, cell_of, centre, dist, less, more,
 };
 use crate::games::sm::field::walls::{AreaWalls, Level};
 use crate::py::{self, PySet, Result};
@@ -177,8 +177,8 @@ impl Ways for Navmesh {
         let mut near: Joins = mesh.near.clone();
         let mut crossed: HashMap<(usize, usize), (Point, Point)> = HashMap::new();
         for &(off, lands) in crossings {
-            for &i in owned(&mesh, cell(off)?) {
-                for &j in owned(&mesh, cell(lands)?) {
+            for &i in owned(&mesh, cell_of(off)?) {
+                for &j in owned(&mesh, cell_of(lands)?) {
                     if i != j {
                         near[i] = near[i].union(&PySet::of([j as i64]));
                         crossed.insert((i, j), (off, lands));
@@ -186,7 +186,7 @@ impl Ways for Navmesh {
                 }
             }
         }
-        let standing = cell(laid.start)?;
+        let standing = cell_of(laid.start)?;
         let pockets: HashSet<i64> = self
             .walls
             .pockets(standing)
@@ -239,7 +239,7 @@ impl Ways for Navmesh {
         }
         let mut around = PySet::new();
         for &goal_at in &goals {
-            let (gx, gz) = cell(goal_at)?;
+            let (gx, gz) = cell_of(goal_at)?;
             for dx in -ROOM..ROOM + 1 {
                 for dz in -ROOM..ROOM + 1 {
                     for &i in owned(&mesh, (gx + dx, gz + dz)) {
@@ -639,7 +639,7 @@ impl<'a> Way<'a> {
         for pair in path.windows(2) {
             let (a, b) = (pair[0], pair[1]);
             let (off, aim, toward) = if let Some(&(off, lands)) = crossed.get(&(a, b)) {
-                (off, HashSet::from([cell(lands)?]), lands)
+                (off, HashSet::from([cell_of(lands)?]), lands)
             } else if let Some(ledges) = mesh.ledges.get(&(a, b)) {
                 // Python's `min` with a key, the first of the least.
                 let from = |ledge: &(Cell, Cell)| dist(centre(ledge.0), at);
@@ -681,7 +681,7 @@ impl<'a> Way<'a> {
                 let jumped = self.fill(
                     at,
                     level,
-                    &|point, _key| Ok(aim.contains(&cell(point)?)),
+                    &|point, _key| Ok(aim.contains(&cell_of(point)?)),
                     &|point| dist(point, *toward),
                     hops,
                     landed,
@@ -968,7 +968,7 @@ fn joins_along(
     let n = py::ceil(dist(p, q) / (PITCH / 2.0))?.max(1);
     let mut seen: Vec<usize> = Vec::new();
     for k in 0..n + 1 {
-        let (x, z) = cell((
+        let (x, z) = cell_of((
             p.0 + (q.0 - p.0) * k as f64 / n as f64,
             p.1 + (q.1 - p.1) * k as f64 / n as f64,
         ))?;
@@ -1190,12 +1190,4 @@ fn expanded(start: Point, corners: &[Corner]) -> Result<Vec<(Point, i64)>> {
         at = point;
     }
     Ok(out)
-}
-
-fn cell(point: Point) -> Result<Cell> {
-    Ok((py::floor(point.0 / CELL)?, py::floor(point.1 / CELL)?))
-}
-
-fn centre(cell: Cell) -> Point {
-    ((cell.0 as f64 + 0.5) * CELL, (cell.1 as f64 + 0.5) * CELL)
 }

@@ -32,6 +32,7 @@ use crate::games::sm::field::camera;
 use crate::games::sm::field::camera_regions::{CameraSource, Circle, FOLLOW, Regions, View};
 use crate::games::sm::field::lattice;
 use crate::games::sm::field::parts::{self, AreaParts};
+use crate::games::sm::field::props;
 use crate::games::sm::field::reader::{self as field, SunFieldReader, Walls};
 use crate::games::sm::field::walls::{AreaWalls, Block, Floors};
 use crate::games::sm::field::zones::{self, Area, Record, Shape, SunZones};
@@ -318,9 +319,9 @@ impl Bedroom {
             field::WARP,
             field::ITEM,
             field::SPOT,
-            field::PROP,
-            field::BOX,
-            field::CYLINDER,
+            props::PROP,
+            props::BOX,
+            props::CYLINDER,
             camera::CLASS,
             field::TERRAIN,
         ]
@@ -338,8 +339,8 @@ impl Bedroom {
         }
         memory.u32(PLAYER + field::MODEL_NODE, &[0x3090D96C]);
         // The scene the player is pushed back by whose props are the bodies' (spike 325).
-        memory.u32(PLAYER + field::PUSHED_BACK[1], &[SCENE]);
-        memory.u32(SCENE + field::SCENE_ROOT, &[BODIES]);
+        memory.u32(PLAYER + props::PUSHED_BACK[1], &[SCENE]);
+        memory.u32(SCENE + props::SCENE_ROOT, &[BODIES]);
         floats(
             &memory,
             PLAYER + layout.model_place,
@@ -1824,26 +1825,26 @@ fn test_a_hidden_item_is_not_listed_though_the_field_builds_it_an_actor() {
 /// floats, a cylinder of the radius given otherwise.
 fn prop(bedroom: &Bedroom, actor: i64, shape: i64, group: i64, at: (f64, f64), values: &[f64]) {
     let kind = if values.len() == 12 {
-        field::BOX
+        props::BOX
     } else {
-        field::CYLINDER
+        props::CYLINDER
     };
-    bedroom.memory.u32(actor, &[bedroom.vtables[field::PROP]]);
-    bedroom.memory.u32(actor + field::PROP_SCENE, &[group]);
-    bedroom.memory.u32(actor + field::PROP_ACTIVE, &[1]);
-    bedroom.memory.u32(actor + field::PROP_SHAPE, &[shape]);
+    bedroom.memory.u32(actor, &[bedroom.vtables[props::PROP]]);
+    bedroom.memory.u32(actor + props::PROP_SCENE, &[group]);
+    bedroom.memory.u32(actor + props::PROP_ACTIVE, &[1]);
+    bedroom.memory.u32(actor + props::PROP_SHAPE, &[shape]);
     floats(
         &bedroom.memory,
-        actor + field::PROP_X,
+        actor + props::PROP_X,
         &[at.0 * C, 0.0, at.1 * C],
     );
     bedroom.memory.u32(shape, &[bedroom.vtables[kind]]);
-    let laid: Vec<f64> = if kind == field::CYLINDER {
+    let laid: Vec<f64> = if kind == props::CYLINDER {
         [&[0.0, 0.0, 0.0], values].concat()
     } else {
         values.to_vec()
     };
-    floats(&bedroom.memory, shape + field::SHAPE_X, &laid);
+    floats(&bedroom.memory, shape + props::SHAPE_X, &laid);
 }
 
 /// A flower pot on the porch is a box 104 units a side round a record of a unit: P led the
@@ -1883,9 +1884,9 @@ fn test_a_path_to_a_thing_ends_where_the_player_can_stand_outside_its_prop() {
     let found = with_heap(
         &bedroom,
         &[
-            (PROP, field::PROP),
-            (BODY, field::PROP),
-            (TALK, field::PROP),
+            (PROP, props::PROP),
+            (BODY, props::PROP),
+            (TALK, props::PROP),
         ],
     );
     let spoken = bedroom.keys(
@@ -1944,7 +1945,7 @@ fn test_a_rock_a_ride_breaks_is_an_obstacle_while_its_body_stands_and_its_cells_
         (44.5, 58.5),
         &[40.0, 150.0],
     );
-    let found = with_heap(&bedroom, &[(BODY, field::PROP)]);
+    let found = with_heap(&bedroom, &[(BODY, props::PROP)]);
 
     // The cells within half a cell of its body, 40 round: its box but for the corners, which a
     // way to it would otherwise end in.
@@ -1994,11 +1995,11 @@ fn test_a_rock_a_ride_breaks_is_an_obstacle_while_its_body_stands_and_its_cells_
             true
         )
     );
-    bedroom.memory.u32(BODY + field::PROP_ACTIVE, &[0]);
+    bedroom.memory.u32(BODY + props::PROP_ACTIVE, &[0]);
     assert_eq!(read(&rocky), (Vec::new(), IndexMap::new(), false));
     assert_eq!(read(&held), (Vec::new(), IndexMap::new(), true));
-    bedroom.memory.u32(BODY + field::PROP_ACTIVE, &[1]);
-    bedroom.memory.u32(BODY + field::PROP_SCENE, &[0]);
+    bedroom.memory.u32(BODY + props::PROP_ACTIVE, &[1]);
+    bedroom.memory.u32(BODY + props::PROP_SCENE, &[0]);
     assert_eq!(read(&rocky), (Vec::new(), IndexMap::new(), false));
 }
 
@@ -2025,7 +2026,7 @@ fn test_p_past_a_rock_says_the_ride_it_needs_and_shift_and_p_the_steps_through_i
         (48.5, 60.5),
         &[60.0, 150.0],
     );
-    let found = with_heap(&bedroom, &[(BODY, field::PROP)]);
+    let found = with_heap(&bedroom, &[(BODY, props::PROP)]);
     let side = 84;
     let mut cells = vec![0u8; side * side];
     for z in [59, 60, 61] {
@@ -2086,7 +2087,7 @@ fn test_a_pushing_puzzle_s_boulder_is_an_obstacle_and_p_past_its_gap_says_the_ri
         (48.5, 60.5),
         &[60.0, 150.0],
     );
-    let found = with_heap(&bedroom, &[(BODY, field::PROP)]);
+    let found = with_heap(&bedroom, &[(BODY, props::PROP)]);
     let side = 84;
     let mut cells = vec![0u8; side * side];
     for z in [59, 60, 61] {
@@ -2194,7 +2195,7 @@ fn test_someone_whose_shapes_are_in_no_group_has_left_and_is_not_listed() {
     assert_eq!(people(&bedroom.found), ["person"]);
     prop(&bedroom, BODY, BODY_SHAPE, 0, (46.5, 60.5), &[40.0, 150.0]);
     prop(&bedroom, TALK, TALK_SHAPE, 0, (46.5, 60.5), &[160.0, 150.0]);
-    let found = with_heap(&bedroom, &[(BODY, field::PROP), (TALK, field::PROP)]);
+    let found = with_heap(&bedroom, &[(BODY, props::PROP), (TALK, props::PROP)]);
     assert!(people(&found).is_empty());
     prop(
         &bedroom,
@@ -2243,7 +2244,7 @@ fn test_someone_placed_whose_model_is_not_loaded_is_listed_where_they_can_be_tal
         (44.5, 57.5),
         &[160.0, 150.0],
     );
-    let found = with_heap(&bedroom, &[(BODY, field::PROP), (TALK, field::PROP)]);
+    let found = with_heap(&bedroom, &[(BODY, props::PROP), (TALK, props::PROP)]);
 
     let people = |script: i64| -> Vec<i64> {
         let nurse = Record {
@@ -2304,8 +2305,8 @@ fn test_someone_is_talked_to_from_inside_their_range_and_from_a_box_where_they_h
     );
 
     let ranged = |shapes: &[i64]| -> IndexMap<(i64, i64), Option<&'static str>> {
-        let mut added: Vec<(i64, &str)> = vec![(BODY, field::PROP)];
-        added.extend(shapes.iter().map(|&shape| (shape, field::PROP)));
+        let mut added: Vec<(i64, &str)> = vec![(BODY, props::PROP)];
+        added.extend(shapes.iter().map(|&shape| (shape, props::PROP)));
         let found = with_heap(&bedroom, &added);
         let r#where = bedroom
             .listed(Some(rom()), Some(&found))
@@ -2356,7 +2357,7 @@ fn test_a_prop_is_solid_only_in_a_scene_the_player_is_pushed_back_by() {
                 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 52.0, 52.0, 150.0,
             ],
         );
-        let found = with_heap(&bedroom, &[(PROP, field::PROP)]);
+        let found = with_heap(&bedroom, &[(PROP, props::PROP)]);
         let spoken = bedroom.keys(
             &["l", "p"],
             Some(TestWalls::walls()),
@@ -2389,7 +2390,7 @@ fn test_a_prop_round_the_player_s_own_cell_does_not_wall_them_in() {
         (50.5, 60.5),
         &[120.0, 150.0],
     );
-    let found = with_heap(&bedroom, &[(BODY, field::PROP), (HERE, field::PROP)]);
+    let found = with_heap(&bedroom, &[(BODY, props::PROP), (HERE, props::PROP)]);
     let spoken = bedroom.keys(
         &["l", "p"],
         Some(TestWalls::walls()),

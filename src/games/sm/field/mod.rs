@@ -8,6 +8,7 @@ pub mod camera_regions;
 pub mod lattice;
 pub mod navmesh;
 pub mod parts;
+pub mod props;
 pub mod reader;
 pub mod walls;
 pub mod zones;
