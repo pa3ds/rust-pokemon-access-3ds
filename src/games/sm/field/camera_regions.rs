@@ -51,7 +51,7 @@ use crate::core::binary::{f32, s32, u32};
 use crate::core::rom::Rom;
 use crate::games::common::garc::{garc_files, garc_spans};
 use crate::games::sm::layout_of;
-use crate::games::sm::zones::{AREA_FILES, EVENTS, ZONE_ROW, pack_with, unpacked};
+use crate::games::sm::field::zones::{AREA_FILES, EVENTS, ZONE_ROW, pack_with, unpacked};
 use crate::py::{self, Error, Kind, Result};
 
 /// An area's file of camera regions in `EVENTS`, counted from its events.

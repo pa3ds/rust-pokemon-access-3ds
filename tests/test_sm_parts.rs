@@ -6,7 +6,7 @@ use indexmap::IndexMap;
 
 use super::fake_rom::{TmpDir, garc_with, lz11_literals, rom_image, zone_shapes};
 use crate::core::rom::Rom;
-use crate::games::sm::parts::{self, AreaParts};
+use crate::games::sm::field::parts::{self, AreaParts};
 
 /// A cell, in the world's units, as Sun's field has it.
 const C: f64 = 50.0;

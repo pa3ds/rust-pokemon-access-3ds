@@ -41,8 +41,8 @@ use crate::core::SyncRefCell;
 use crate::core::pathfind::{self, Box, Cell, EIGHTHS, Leg, Step, check_stopped};
 use crate::games::common::field::cross::Hops;
 use crate::games::common::field::ground;
-use crate::games::sm::navmesh::Ways;
-use crate::games::sm::walls::{HEADROOM, Level, STEP, Side};
+use crate::games::sm::field::navmesh::Ways;
+use crate::games::sm::field::walls::{HEADROOM, Level, STEP, Side};
 use crate::py::{self, Error, Result};
 
 /// World units between two nodes along a key's way: half the game's step.

@@ -28,17 +28,18 @@ use crate::games::common::field::things::{
 };
 use crate::games::common::scenes::{Beat, Scene};
 use crate::games::common::session::Profile;
-use crate::games::sm::camera_regions::{CameraSource, Circle, FOLLOW, Regions, View};
-use crate::games::sm::field::{self, SunFieldReader, Walls};
-use crate::games::sm::gametext::SunGameText;
+use crate::games::sm::field::camera_regions::{CameraSource, Circle, FOLLOW, Regions, View};
+use crate::games::sm::field::reader::{self as field, SunFieldReader, Walls};
+use crate::games::sm::rom::gametext::SunGameText;
 use crate::games::sm::heaps::{self, Heaps};
-use crate::games::sm::lattice;
-use crate::games::sm::parts::{self, AreaParts};
+use crate::games::sm::field::lattice;
+use crate::games::sm::field::parts::{self, AreaParts};
 use crate::games::sm::profile::{Options, SunProfile};
-use crate::games::sm::text::SunText;
-use crate::games::sm::walls::{AreaWalls, Block, Floors};
-use crate::games::sm::zones::{self, Area, Record, Shape, SunZones};
-use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, camera};
+use crate::games::sm::rom::text::SunText;
+use crate::games::sm::field::walls::{AreaWalls, Block, Floors};
+use crate::games::sm::field::zones::{self, Area, Record, Shape, SunZones};
+use crate::games::sm::field::camera;
+use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout};
 use crate::py::{self, PySet, Result};
 
 const C: f64 = field::CELL;
@@ -1462,7 +1463,7 @@ impl Walls for TestWalls {
 
 /// Sun's walls are the ROM's meshes, made into cells (spike 114): P walks round the wall
 /// between the player and Meowth rather than saying there is no route, round its south end along
-/// the pad's diagonals (`sm.lattice`).
+/// the pad's diagonals (`sm.field.lattice`).
 #[test]
 fn test_p_finds_the_way_round_the_walls_out_of_the_rom() {
     let spoken = Bedroom::new().keys(&["l", "l", "p"], Some(TestWalls::walls()), None, None, None);

@@ -57,23 +57,24 @@ use crate::games::common::screen_order;
 use crate::games::common::session::{Profile, Ways};
 use crate::games::sm::anchors::{NAME_ENTRY, SunAnchors};
 use crate::games::sm::apps::{self, RunningApp};
-use crate::games::sm::bag;
-use crate::games::sm::battle::{self, SunBattleReader, SunOpponentsParty};
-use crate::games::sm::r#box;
-use crate::games::sm::camera_regions::CameraSource;
-use crate::games::sm::field::{self, Fieldmap, SunFieldReader, Walls};
-use crate::games::sm::gametext::{MACHAMP_SHOVE, SunGameText, TAUROS_CHARGE};
+use crate::games::sm::screens::bag;
+use crate::games::sm::screens::battle::{self, SunBattleReader, SunOpponentsParty};
+use crate::games::sm::screens::r#box;
+use crate::games::sm::field::camera_regions::CameraSource;
+use crate::games::sm::field::reader::{self as field, Fieldmap, SunFieldReader, Walls};
+use crate::games::sm::rom::gametext::{MACHAMP_SHOVE, SunGameText, TAUROS_CHARGE};
 use crate::games::sm::heaps::InMemory;
-use crate::games::sm::langselect::{self, LangSelectReader};
-use crate::games::sm::moved::CHASE;
-use crate::games::sm::shop;
-use crate::games::sm::sources::{
+use crate::games::sm::screens::langselect::{self, LangSelectReader};
+use crate::games::sm::screens::moved::CHASE;
+use crate::games::sm::screens::shop;
+use crate::games::sm::screens::sources::{
     BATTLE, BOX_APP, CursorSources, PARTY_APP, PLATE_LEVEL, POKEDEX, SUMMARY_APP, cursors_off,
 };
 use crate::games::sm::talk::{self, Speakers};
-use crate::games::sm::text::SunText;
-use crate::games::sm::zones::SunZones;
-use crate::games::sm::{SUN_LAYOUT, VersionLayout, lyt, msgwin, summary};
+use crate::games::sm::rom::text::SunText;
+use crate::games::sm::field::zones::SunZones;
+use crate::games::sm::screens::summary;
+use crate::games::sm::{SUN_LAYOUT, VersionLayout, lyt, msgwin};
 use crate::py::{self, Kind, Log, Result};
 
 /// Message windows, the talk windows and utils that name their speakers, the script event that

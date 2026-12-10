@@ -58,7 +58,8 @@ use crate::core::discovery::Found;
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::games::common::strbuf;
-use crate::games::sm::{field, heaps};
+use crate::games::sm::field::reader as field;
+use crate::games::sm::heaps;
 use crate::py::Result;
 
 pub const CLASS: &str = "N3App4Tool10TalkWindowE";

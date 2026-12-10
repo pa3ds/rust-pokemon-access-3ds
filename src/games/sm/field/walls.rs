@@ -91,8 +91,8 @@ use crate::core::pathfind::Box;
 use crate::core::rom::Rom;
 use crate::games::common::field::chunk::{BLOCKED, CHUNK, Chunk, KIND_SHIFT};
 use crate::games::common::garc::garc_spans;
-use crate::games::sm::camera::{turned, turned_box, unturned};
-use crate::games::sm::zones::{
+use crate::games::sm::field::camera::{turned, turned_box, unturned};
+use crate::games::sm::field::zones::{
     AREA_FILES, EVENTS, LedgeLine, ledge_lines, pack, pack_with, unpacked,
 };
 use crate::py::hypot;
@@ -447,7 +447,7 @@ pub struct AreaWalls {
     /// before it, and the one it lands on: a step past it, or two where the cell past it is
     /// closed as well (`_ledges`).
     pub ledges: IndexMap<Cell, (Cell, Cell)>,
-    /// What a body is kept its radius off (`sm.lattice`).
+    /// What a body is kept its radius off (`sm.field.lattice`).
     pub sides: Vec<Side>,
 }
 
@@ -573,7 +573,7 @@ impl AreaWalls {
             return Ok(Vec::new());
         }
         // The index of the walls' sides is the lattice's, which is built on this module.
-        use crate::games::sm::lattice::{RADIUS, Walls};
+        use crate::games::sm::field::lattice::{RADIUS, Walls};
 
         let mut found: HashSet<(i64, i64)> = HashSet::new();
         let mut sided: Option<Walls> = None;

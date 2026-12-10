@@ -49,13 +49,14 @@ use crate::games::common::screen::{ScreenPoll, ScreenText, ScreenTextReader};
 use crate::games::common::screen_order::by_rows;
 use crate::games::sm::anchors::{CONFIRM_BOXES, CONFIRM_TEXTS, NAME_ENTRY, SunAnchors};
 use crate::games::sm::apps::RunningApp;
-use crate::games::sm::bag::{self, BagSource};
-use crate::games::sm::r#box::{self, BoxReader};
+use crate::games::sm::screens::bag::{self, BagSource};
+use crate::games::sm::screens::r#box::{self, BoxReader};
 use crate::games::sm::heaps::InMemory;
-use crate::games::sm::moved::{self, Moved, Word, Words};
-use crate::games::sm::shop::{self, ShopReader};
-use crate::games::sm::text::SunText;
-use crate::games::sm::{SPECIES_MAX, VersionLayout, lists, summary};
+use crate::games::sm::screens::moved::{self, Moved, Word, Words};
+use crate::games::sm::screens::shop::{self, ShopReader};
+use crate::games::sm::rom::text::SunText;
+use crate::games::sm::screens::{lists, summary};
+use crate::games::sm::{SPECIES_MAX, VersionLayout};
 use crate::py::{self, Log, Result};
 
 /// The Pokédex's app, whose cursors' items are held till they settle (`CursorSources._settled`).

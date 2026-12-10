@@ -1,0 +1,14 @@
+//! Sun's readers of its screens other than the field and dialogue: the battle's HP, the Bag, the
+//! PC Box, the language choice, a Poké Mart's list, a summary's types, the lists' places, the
+//! cursor words read every tick (`moved`), and the cursor sources the screen poll asks in order
+//! (`sources`, ADR-0044).
+
+pub mod bag;
+pub mod battle;
+pub mod r#box;
+pub mod langselect;
+pub mod lists;
+pub mod moved;
+pub mod shop;
+pub mod sources;
+pub mod summary;

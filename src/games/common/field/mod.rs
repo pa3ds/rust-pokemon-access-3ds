@@ -1,8 +1,8 @@
 //! The map as every game lists it: what is on it worth walking to, and the ground under it.
 //!
 //! Gen 6 reads these out of its zone files, move models and chunks (`gen6.field`), Sun out of its
-//! actors and its walls (`sm.field`); what a player walks the list of, and where pathfinding may
-//! walk, is the same in both:
+//! actors and its walls (`sm.field.reader`); what a player walks the list of, and where pathfinding
+//! may walk, is the same in both:
 //!
 //! - `things`: **`Interactable`**, one thing worth walking to, and **`Field`**, where the player
 //!   is with everything around them; a place's **source**, which table it was read from, over its

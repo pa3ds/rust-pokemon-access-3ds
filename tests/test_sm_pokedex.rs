@@ -16,9 +16,9 @@ use crate::games::common::battle::REASK;
 use crate::games::common::cursors::shared::CursorItem;
 use crate::games::common::screen::ScreenText;
 use crate::games::common::session::Profile;
-use crate::games::sm::field;
+use crate::games::sm::field::reader as field;
 use crate::games::sm::profile::SunProfile;
-use crate::games::sm::sources::{self, Held, settled};
+use crate::games::sm::screens::sources::{self, Held, settled};
 
 const CURSOR: i64 = 0x30024024;
 

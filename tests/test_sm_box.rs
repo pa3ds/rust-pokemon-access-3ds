@@ -8,7 +8,7 @@ use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use super::test_battle::record_of;
 use crate::core::rtti::ClassNames;
 use crate::games::common::pokemon;
-use crate::games::sm::r#box::{self, BoxReader};
+use crate::games::sm::screens::r#box::{self, BoxReader};
 
 const FRAME: i64 = 0x30000BCC;
 const PROCESS: i64 = 0x30001000;

@@ -33,7 +33,7 @@ use indexmap::{IndexMap, IndexSet};
 use crate::core::binary::{f32, u32};
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
-use crate::games::sm::moved::{Word, Words};
+use crate::games::sm::screens::moved::{Word, Words};
 use crate::py::Result;
 
 pub const LIST_VIEW: &str = "N3app4tool12PaneListViewE";

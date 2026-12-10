@@ -43,11 +43,11 @@ use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::games::common::lyt;
 use crate::games::sm::heaps::readable;
-use crate::games::sm::moved::{Word, Words};
-use crate::games::sm::{
-    SUN_LAYOUT, VersionLayout, apps, bag, battle, r#box, camera, field, langselect, lists, msgwin,
-    shop, summary, talk,
-};
+use crate::games::sm::screens::moved::{Word, Words};
+use crate::games::sm::field::camera;
+use crate::games::sm::field::reader as field;
+use crate::games::sm::screens::{bag, battle, r#box, langselect, lists, shop, summary};
+use crate::games::sm::{SUN_LAYOUT, VersionLayout, apps, msgwin, talk};
 use crate::py::Result;
 
 // The GameManager's fields.
@@ -150,8 +150,8 @@ pub fn under_action() -> Vec<String> {
 
 /// The summary's stats page, the draw its `App::Status::UpperMainDraw` builds, on the view list
 /// beside the memo's `App::Status::UpperMemoDraw`: the memo is drawn over it, which stays drawn
-/// (`sm.summary`; us_pc, the view list followed over its tape). `STATS_PAGE`: a function, since
-/// its name is made.
+/// (`sm.screens.summary`; us_pc, the view list followed over its tape). `STATS_PAGE`: a function,
+/// since its name is made.
 pub fn stats_page() -> String {
     mangled("App::Tool::FieldStatusUpperDraw")
 }

@@ -92,9 +92,9 @@ use crate::core::binary::{self, u16, u32};
 use crate::core::rom::{Rom, lz11};
 use crate::games::common::garc::{garc_files, garc_spans};
 use crate::games::sm::layout_of;
-use crate::games::sm::parts::AreaParts;
-use crate::games::sm::script::{self, ZoneScript};
-use crate::games::sm::text::SunText;
+use crate::games::sm::field::parts::AreaParts;
+use crate::games::sm::rom::script::{self, ZoneScript};
+use crate::games::sm::rom::text::SunText;
 use crate::py::{self, Error, Kind, Result};
 
 pub const ZONE_TABLE: &str = "a/0/7/7";
@@ -354,7 +354,7 @@ pub struct SunZones {
     /// The zones named by `PLAZA` (`VersionLayout.plaza`).
     pub plaza: HashSet<i64>,
     /// The areas of more than one zone, by number, their zones laid on the ground
-    /// (`sm.parts`).
+    /// (`sm.field.parts`).
     pub parts: IndexMap<i64, AreaParts>,
 }
 
@@ -426,7 +426,7 @@ impl SunZones {
             places,
             areas,
             plaza: layout_of(rom.title_id).plaza.iter().copied().collect(),
-            parts: crate::games::sm::parts::load(rom)?,
+            parts: crate::games::sm::field::parts::load(rom)?,
         })
     }
 

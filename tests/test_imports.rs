@@ -55,7 +55,8 @@ const KNOWN: [(&str, &str, &str); 5] = [
         "pa3ds.core.pathfind",
         "pa3ds.games.common.field.ride",
         "the port's: Python's `Afoot` leg, walked once a ride is left, says itself with `ride`'s \
-         `DISMOUNT` in `sm.lattice`, where the port's `Leg` says it as a field says it is one",
+         `DISMOUNT` in `sm.field.lattice`, where the port's `Leg` says it as a field says it is \
+         one",
     ),
     (
         "pa3ds.core.pathfind",

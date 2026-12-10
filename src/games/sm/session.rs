@@ -21,15 +21,15 @@ use crate::core::window;
 use crate::core::words::{self, Words};
 use crate::games::common::scenes;
 use crate::games::common::session::{Profile, Session, Setup};
-use crate::games::sm::camera_regions::{CameraSource, Cameras};
-use crate::games::sm::gametext::SunGameText;
+use crate::games::sm::field::camera_regions::{CameraSource, Cameras};
+use crate::games::sm::rom::gametext::SunGameText;
 use crate::games::sm::profile::{Options, REQUIRED, STAT_NAMES, SunProfile, heap_classes};
-use crate::games::sm::text::SunText;
-use crate::games::sm::walls::SunWalls;
-use crate::games::sm::zones::SunZones;
-use crate::games::sm::{
-    SunMoon, apps, bag, field, heaps, langselect, lyt, savedata, shop, summary,
-};
+use crate::games::sm::rom::text::SunText;
+use crate::games::sm::field::walls::SunWalls;
+use crate::games::sm::field::zones::SunZones;
+use crate::games::sm::field::reader as field;
+use crate::games::sm::screens::{bag, langselect, shop, summary};
+use crate::games::sm::{SunMoon, apps, heaps, lyt, savedata};
 use crate::py::{PySet, Result};
 
 /// The RomFS file where the executable names what it exports (`pa3ds.core.cro`).

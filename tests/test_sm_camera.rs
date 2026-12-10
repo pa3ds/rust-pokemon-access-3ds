@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::f64::consts::PI;
 
 use crate::games::common::field::pad::{lean, past, quarter};
-use crate::games::sm::camera::{turned, turned_box, unturned};
+use crate::games::sm::field::camera::{turned, turned_box, unturned};
 use crate::py;
 
 /// The pad translator's angle over sun_5.ctm: pi in the living room, -1.934 on the porch,

@@ -1,4 +1,4 @@
-//! Sun's cursor sources (`sm.sources`), asked as the screen poll asks them.
+//! Sun's cursor sources (`sm.screens.sources`), asked as the screen poll asks them.
 
 use std::sync::Arc;
 
@@ -10,7 +10,7 @@ use crate::core::rtti::ClassNames;
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
 use crate::games::common::layout::Layouts;
 use crate::games::sm::lyt;
-use crate::games::sm::sources::{RowLists, rowed};
+use crate::games::sm::screens::sources::{RowLists, rowed};
 use crate::py::Result;
 
 /// A list on screen whose table has a row pane and none under the cursor.

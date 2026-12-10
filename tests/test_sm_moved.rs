@@ -1,9 +1,9 @@
-//! Whether a cursor on Sun's screens has moved since the last tick (`sm.moved`).
+//! Whether a cursor on Sun's screens has moved since the last tick (`sm.screens.moved`).
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use crate::games::sm::moved::{Moved, ReadWords, Word, Words};
+use crate::games::sm::screens::moved::{Moved, ReadWords, Word, Words};
 
 fn words(pairs: &[(i64, &str)]) -> Words {
     pairs

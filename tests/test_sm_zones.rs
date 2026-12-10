@@ -9,9 +9,9 @@ use super::fake_rom::{
     GarcFile, MessageLine, TmpDir, garc_with, lz11_literals, message_file, rom_image, zone_shapes,
 };
 use crate::core::rom::Rom;
-use crate::games::sm::parts;
-use crate::games::sm::text::{SunText, TEXT_ARCHIVES};
-use crate::games::sm::zones::{self, Area, Shape, SunZones};
+use crate::games::sm::field::parts;
+use crate::games::sm::rom::text::{SunText, TEXT_ARCHIVES};
+use crate::games::sm::field::zones::{self, Area, Shape, SunZones};
 
 const ROUTE: i64 = 0x0;
 const NORTH: i64 = 0x1;

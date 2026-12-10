@@ -270,7 +270,7 @@ Kept here so the next porter, and anyone reading a tape that differs, knows what
   `__main__::main_with` and `app::run_with`; `test_navigate`'s "P again finds no way" uses a
   `FakeField` hook; `test_sm_zones`' "areas read file by file" lost its guard that the event
   archive is never read whole, which needed `Rom.read` patched; and `test_sm_lattice` lowers
-  `sm::lattice::WEDGED` through the thread's `WEDGED_NOW`, which `Search.find` reads, where
+  `sm::field::lattice::WEDGED` through the thread's `WEDGED_NOW`, which `Search.find` reads, where
   Python's monkeypatches the constant.
 - **pa3ds's own threads.** The touch server (`core::touch`) logs from its thread, which cannot
   call the runtime's `Rc` log: its lines go through a channel the session loop drains each poll,

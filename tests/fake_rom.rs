@@ -405,7 +405,7 @@ pub fn lz11_literals(data: &[u8]) -> Vec<u8> {
     out
 }
 
-/// A file of Sun's zone shapes, 'WD' (`sm.parts`): each zone's (zone, area, rectangles), a
+/// A file of Sun's zone shapes, 'WD' (`sm.field.parts`): each zone's (zone, area, rectangles), a
 /// rectangle its west, north, east and south in world units, two triangles each.
 pub fn zone_shapes(zones: &[(i64, i64, &[(f64, f64, f64, f64)])]) -> Vec<u8> {
     let word = |value: usize| (value as u32).to_le_bytes();

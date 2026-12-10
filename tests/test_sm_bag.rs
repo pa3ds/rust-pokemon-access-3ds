@@ -1,5 +1,5 @@
 //! The Bag's cursor source in Sun and Ultra Sun: the item and pocket its frame has chosen
-//! (`sm.bag`).
+//! (`sm.screens.bag`).
 
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -11,9 +11,10 @@ use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
 use crate::games::common::screen::ScreenText;
-use crate::games::sm::sources::{BagKept, bag_items};
-use crate::games::sm::text::SunText;
-use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, bag, shop};
+use crate::games::sm::screens::sources::{BagKept, bag_items};
+use crate::games::sm::rom::text::SunText;
+use crate::games::sm::screens::{bag, shop};
+use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout};
 
 const PROCESS: i64 = 0x33F68198;
 const FRAME: i64 = 0x300004E4;

@@ -228,42 +228,16 @@ pub fn layout_of(title: i64) -> VersionLayout {
 }
 
 pub mod apps;
-pub mod bag;
-pub mod battle;
-pub mod camera;
 pub mod field;
-pub mod gametext;
 pub mod heaps;
-pub mod langselect;
-pub mod lists;
 pub mod lyt;
 pub mod msgwin;
 pub mod profile;
-pub mod script;
+pub mod rom;
+pub mod screens;
 pub mod session;
 pub mod talk;
-pub mod text;
-pub mod walls;
-pub mod zones;
-
-pub mod shop;
-
-pub mod r#box;
 
 pub mod savedata;
 
-pub mod summary;
-
 pub mod anchors;
-
-pub mod moved;
-
-pub mod sources;
-
-pub mod camera_regions;
-
-pub mod lattice;
-
-pub mod navmesh;
-
-pub mod parts;

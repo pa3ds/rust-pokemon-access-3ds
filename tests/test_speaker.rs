@@ -18,7 +18,7 @@ use crate::games::common::dialogue::{PageShown, Shown};
 use crate::games::common::field::things::{MODEL_SOURCE, own_name};
 use crate::games::gen6::field::speaker::SpeakerReader;
 use crate::games::gen6::game::Game;
-use crate::games::sm::field as sm_field;
+use crate::games::sm::field::reader as sm_field;
 use crate::games::{gen6::field::mmodel, gen6::field::talk};
 use crate::games::{oras, xy};
 

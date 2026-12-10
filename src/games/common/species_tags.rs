@@ -1,6 +1,6 @@
 //! Which Pokémon a model draws, by the species tag its files name: gen 6's and Sun's models alike
 //! (spikes 193, 218, 291). Gen 6's people out of the ROM (`gen6.rom.people`) and Sun's
-//! (`sm.gametext`) both read them.
+//! (`sm.rom.gametext`) both read them.
 
 use std::collections::HashSet;
 use std::ops::Range;

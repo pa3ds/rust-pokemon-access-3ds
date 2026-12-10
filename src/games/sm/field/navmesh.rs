@@ -1,19 +1,19 @@
 //! Sun's ways over a **navigation mesh**, P's search, the lattice walking what it does not
 //! (ADR-0024 as amended 2026-12-08; spike 328).
 //!
-//! The lattice (`sm.lattice`) walks every half step round the player until it reaches the goal: a way
-//! across Hau'oli City looked at tens of thousands of nodes, half a second and more, and most of any
-//! way is open ground walked straight. So an area's open cells are drawn, once, into rectangles, each
-//! of one pocket (`AreaWalls.pockets`): Hau'oli City's 27,283 cells in a tenth of a second. A way is
-//! looked for over the rectangles first, from each to the next through the side they share, off a
-//! ledge or through a crossing (the corridor); pulled tight through the sides, the body's radius off
-//! their ends (the funnel); and each straight piece cut into one leg of each of the two keys of the
-//! pad either side of it, at the camera's angle, and walked as the lattice walks a move
-//! (`Lattice.walked`). What is not walked so, a corner cut too near a wall or a person in the way,
-//! is walked by a small lattice from where the player has got to (a fill); so is every ledge and
-//! crossing, and the last six steps, to the goal as P's goals are, faced and in reach. Where no
-//! fill walks a piece, the rectangles are searched again without the joins it crosses, and at the
-//! last the way is left to the lattice whole (`Search.find`).
+//! The lattice (`sm.field.lattice`) walks every half step round the player until it reaches the
+//! goal: a way across Hau'oli City looked at tens of thousands of nodes, half a second and more,
+//! and most of any way is open ground walked straight. So an area's open cells are drawn, once,
+//! into rectangles, each of one pocket (`AreaWalls.pockets`): Hau'oli City's 27,283 cells in a
+//! tenth of a second. A way is looked for over the rectangles first, from each to the next through
+//! the side they share, off a ledge or through a crossing (the corridor); pulled tight through the
+//! sides, the body's radius off their ends (the funnel); and each straight piece cut into one leg
+//! of each of the two keys of the pad either side of it, at the camera's angle, and walked as the
+//! lattice walks a move (`Lattice.walked`). What is not walked so, a corner cut too near a wall or
+//! a person in the way, is walked by a small lattice from where the player has got to (a fill); so
+//! is every ledge and crossing, and the last six steps, to the goal as P's goals are, faced and in
+//! reach. Where no fill walks a piece, the rectangles are searched again without the joins it
+//! crosses, and at the last the way is left to the lattice whole (`Search.find`).
 //!
 //! The rectangles are the walls' cells, which pa3ds reads from the ROM: nothing of them is kept
 //! between areas, and nothing that comes and goes, the people and the props, is in them.
@@ -31,10 +31,10 @@ use indexmap::{IndexMap, IndexSet};
 use crate::core::SyncRefCell;
 use crate::core::clips::sum;
 use crate::core::pathfind::{Cell, check_stopped};
-use crate::games::sm::lattice::{
+use crate::games::sm::field::lattice::{
     Body, CELL, CROSS, KEYS, Lattice, PITCH, Point, RADIUS, dist, less, more,
 };
-use crate::games::sm::walls::{AreaWalls, Level};
+use crate::games::sm::field::walls::{AreaWalls, Level};
 use crate::py::{self, PySet, Result};
 
 /// Nodes a fill looks at before it gives up: `lattice.SEAL`'s, a house's floor.

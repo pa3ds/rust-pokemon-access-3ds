@@ -78,14 +78,14 @@ use crate::games::common::field::things::{
     CameraSettling, EDGE_SOURCE, FURNITURE_SOURCE, Field, Interactable, LeanAt, LeanHere, LeanRead,
     OBSTACLES, WARP_SOURCE, place_source,
 };
-use crate::games::sm::camera::{self, turned, turned_box, unturned};
-use crate::games::sm::camera_regions::{CameraSource, remainder};
-use crate::games::sm::navmesh::Navmesh;
-use crate::games::sm::walls::STEP as WALK_UP;
-use crate::games::sm::walls::{AreaWalls, Block, SunWalls};
-use crate::games::sm::zones::{self as sm_zones, BOULDERS, Record, SunZones};
-use crate::games::sm::{SUN_LAYOUT, VersionLayout};
-use crate::games::sm::{heaps, lattice};
+use crate::games::sm::field::camera::{self, turned, turned_box, unturned};
+use crate::games::sm::field::camera_regions::{CameraSource, remainder};
+use crate::games::sm::field::navmesh::Navmesh;
+use crate::games::sm::field::walls::STEP as WALK_UP;
+use crate::games::sm::field::walls::{AreaWalls, Block, SunWalls};
+use crate::games::sm::field::zones::{self as sm_zones, BOULDERS, Record, SunZones};
+use crate::games::sm::field::lattice;
+use crate::games::sm::{SUN_LAYOUT, VersionLayout, heaps};
 use crate::py::{self, Result};
 
 pub const MANAGER: &str = "N5Field9MoveModel21FieldMoveModelManagerE";
@@ -1029,10 +1029,10 @@ impl SunFieldReader {
         Ok(out)
     }
 
-    /// The way-finding of Sun's own over `walls`, from the player's `place` on the floor
-    /// nearest `height`, along the pad's ways as the camera turns them now (`sm.lattice`): round
-    /// `bodies`, each with its cell turned, and not round the cells closed for them, `shaped`;
-    /// to a door at the place before it, by its cell turned, facing the door (`spots`).
+    /// The way-finding of Sun's own over `walls`, from the player's `place` on the floor nearest
+    /// `height`, along the pad's ways as the camera turns them now (`sm.field.lattice`): round
+    /// `bodies`, each with its cell turned, and not round the cells closed for them, `shaped`; to a
+    /// door at the place before it, by its cell turned, facing the door (`spots`).
     /// None where no floor is known under the player. For a player on a ride, with the same
     /// lattice over walls that keep its body off them (`RIDES`, `lattice.Search`).
     ///

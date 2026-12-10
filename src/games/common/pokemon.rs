@@ -132,8 +132,8 @@ pub fn decrypt(raw: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
-/// The Pokémon a decrypted record describes, or None when it is not one. `species_max` is the
-/// last species the game has: ORAS's 721, Sun's 802 (`games.sm.battle`). Python's default for it
+/// The Pokémon a decrypted record describes, or None when it is not one. `species_max` is the last
+/// species the game has: ORAS's 721, Sun's 802 (`games.sm.screens.battle`). Python's default for it
 /// is [`SPECIES_MAX`].
 ///
 /// Raises where `plain` is too short for the fields read, as Python's unpacking and indexing do.

@@ -10,8 +10,8 @@ use super::test_sm_zones::{event_data, f32s, part, record, u32le};
 use crate::core::pathfind::{self, Options};
 use crate::games::common::field::chunk::{CHUNK, Chunk};
 use crate::games::common::field::ground::Ground;
-use crate::games::sm::walls::{self, AreaWalls, Side, SunWalls};
-use crate::games::sm::zones::{
+use crate::games::sm::field::walls::{self, AreaWalls, Side, SunWalls};
+use crate::games::sm::field::zones::{
     ACTION_RECORD, ACTION_SHAPE, ACTION_TYPE, ACTIONS, AREA_FILES, EVENTS, LEDGE, LINE, LedgeLine,
 };
 use crate::py::{Error, Kind, Result};

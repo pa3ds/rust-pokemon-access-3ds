@@ -1,9 +1,9 @@
-//! Where Sun's camera looks, out of an area's camera regions (`sm.camera_regions`).
+//! Where Sun's camera looks, out of an area's camera regions (`sm.field.camera_regions`).
 
 use std::collections::HashMap;
 
-use crate::games::sm::camera_regions::{self, BLEND, FOLLOW, Regions, SINE, View};
-use crate::games::sm::zones::ZONE_ROW;
+use crate::games::sm::field::camera_regions::{self, BLEND, FOLLOW, Regions, SINE, View};
+use crate::games::sm::field::zones::ZONE_ROW;
 use crate::py::{self, Kind, Result};
 
 fn f32s(values: &[f64]) -> Vec<u8> {

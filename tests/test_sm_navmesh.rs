@@ -1,5 +1,5 @@
 //! Sun's navigation mesh: an area's open cells drawn into rectangles, and P's way found over
-//! them, the lattice walking what they do not (`sm.navmesh`).
+//! them, the lattice walking what they do not (`sm.field.navmesh`).
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -9,9 +9,9 @@ use indexmap::{IndexMap, IndexSet};
 use crate::core::SyncRefCell;
 use crate::core::pathfind::{Box, Cell};
 use crate::games::common::field::cross::Hops;
-use crate::games::sm::lattice::{self, Body, Lattice, Point, Search, Walls};
-use crate::games::sm::navmesh::{self, Navmesh, Ways};
-use crate::games::sm::walls::{AreaWalls, Level, Side};
+use crate::games::sm::field::lattice::{self, Body, Lattice, Point, Search, Walls};
+use crate::games::sm::field::navmesh::{self, Navmesh, Ways};
+use crate::games::sm::field::walls::{AreaWalls, Level, Side};
 use crate::py::{self, Result};
 
 const SIDE: i64 = 20;

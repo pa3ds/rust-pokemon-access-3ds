@@ -38,7 +38,7 @@ use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::games::common::announce::Focus;
 use crate::games::common::screen::ScreenText;
-use crate::games::sm::text::SunText;
+use crate::games::sm::rom::text::SunText;
 use crate::py::Result;
 
 pub const CLASS: &str = "N3App4Shop8ShopDrawE";

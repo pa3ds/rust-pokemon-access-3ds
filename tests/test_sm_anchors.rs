@@ -9,7 +9,9 @@ use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
 use crate::games::common::lyt;
 use crate::games::sm::anchors::{self as sm_anchors, SunAnchors};
-use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, field, msgwin, shop, talk};
+use crate::games::sm::field::reader as field;
+use crate::games::sm::screens::shop;
+use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, msgwin, talk};
 
 const INSTANCE: i64 = 0x0067206C;
 const MANAGER: i64 = 0x34000000;

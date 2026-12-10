@@ -18,7 +18,7 @@ use crate::games::common::dialogue::{PageShown, Shown};
 use crate::games::common::scenes::{
     Described, FILE, GameClock, Recall, Scene, Scenes, last_page, load, shipped,
 };
-use crate::games::sm::field;
+use crate::games::sm::field::reader as field;
 use crate::py::{Log, Result};
 
 /// A part of a story line: text, or a control sequence given as (code, args...).

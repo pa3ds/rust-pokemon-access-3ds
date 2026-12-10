@@ -1,5 +1,5 @@
 //! Sun's lattice of the pad's ways: walls kept a body's radius off, bodies walked round by their
-//! shapes, legs counted in the game's steps, rounded up (`sm.lattice`).
+//! shapes, legs counted in the game's steps, rounded up (`sm.field.lattice`).
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -10,8 +10,8 @@ use crate::core::pathfind::{self, Box, Cell, EAST, Leg, NORTH};
 use crate::games::common::field::cross::Hops;
 use crate::games::common::field::ground::{Ground, ROCK_SMASH};
 use crate::games::common::field::things::{Interactable, OBSTACLES};
-use crate::games::sm::lattice::{self, Body, Lattice, Move, Point, Search, Walls};
-use crate::games::sm::walls::{Level, Side};
+use crate::games::sm::field::lattice::{self, Body, Lattice, Move, Point, Search, Walls};
+use crate::games::sm::field::walls::{Level, Side};
 use crate::py::{self, Result};
 
 const FLOOR: Level = (0, 0);
@@ -1011,7 +1011,7 @@ fn test_a_ground_with_a_search_of_its_own_finds_and_says_its_ways_by_it() {
     assert_ne!(EAST, NORTH);
 }
 
-/// A ride's body: Tauros's (`sm.field.RIDES`).
+/// A ride's body: Tauros's (`sm.field.reader.RIDES`).
 const TAUROS: f64 = 100.0;
 
 /// A search for a player on a ride standing at `start`. Python's `bodies` and `start` default

@@ -11,8 +11,8 @@ use crate::core::rtti::ClassNames;
 use crate::games::common::battle::{GAUGE_RECORD, MAX_ASKS, RECORD_PARAM};
 use crate::games::common::screen::ScreenText;
 use crate::games::common::{lyt, pokemon};
-use crate::games::sm::battle as hp;
-use crate::games::sm::battle::{SunBattleReader, SunOpponentsParty};
+use crate::games::sm::screens::battle as hp;
+use crate::games::sm::screens::battle::{SunBattleReader, SunOpponentsParty};
 use crate::games::sm::lyt::SHAPE;
 
 const BOX: i64 = 0x30330000;

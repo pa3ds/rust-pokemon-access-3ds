@@ -171,8 +171,8 @@ pub struct Leg {
     /// Whether it is the pasture's subclass `GotOff`, getting off the ridden Pokémon as a leg of
     /// its own, "dismount": B puts the player beside it, and they walk on from there.
     pub got_off: bool,
-    /// Whether it is Sun's lattice's subclass `Afoot` (`sm.lattice`), the first leg walked once
-    /// a ride is left, got off where the player stands: "dismount, 5 north". Python's
+    /// Whether it is Sun's lattice's subclass `Afoot` (`sm.field.lattice`), the first leg walked
+    /// once a ride is left, got off where the player stands: "dismount, 5 north". Python's
     /// `isinstance(leg, Afoot)`.
     pub afoot: bool,
     /// Whether it is the teleporters' subclass `Teleported`: Python's `isinstance(leg,
@@ -324,7 +324,7 @@ pub type Moved = (i64, i64, f64, bool);
 pub struct Step {
     pub cell: Cell,
     pub state: State,
-    /// Python's `state[0]` where it is a `Move` of Sun's lattice (`sm.lattice.Search`), which
+    /// Python's `state[0]` where it is a `Move` of Sun's lattice (`sm.field.lattice.Search`), which
     /// a state of ints cannot hold: there `state` is one entry, as Python's `(move,)` is, and
     /// the move is here. None for every way a search over cells finds.
     pub moved: Option<Moved>,

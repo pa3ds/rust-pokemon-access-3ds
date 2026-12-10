@@ -44,7 +44,7 @@ pub trait Corridor: Send + Sync {
 }
 
 /// A game's own search for a way, in place of one over the ground's cells (`Ground.search`):
-/// Sun's lattice of the pad's ways (`sm.lattice.Search`). `Any`, so which it is is asked as
+/// Sun's lattice of the pad's ways (`sm.field.lattice.Search`). `Any`, so which it is is asked as
 /// Python's `isinstance` asks.
 pub trait Search: Any + Send + Sync {
     /// `standing` and `stepped` are frozensets in Python, only tested. Python's `through`
@@ -300,7 +300,7 @@ pub struct Ground {
     /// no line of it holds is not somewhere on these streets.
     pub corridor: Option<Arc<dyn Corridor>>,
     /// The zone a cell is in where no `grid` of blocks says it, None off every zone: Sun's, out
-    /// of its zones' shapes (`sm.parts`).
+    /// of its zones' shapes (`sm.field.parts`).
     pub zone_of: Option<ZoneOf>,
     /// The cells of `stepped` that are a mat out, which takes the player out walked onto going
     /// south: a way to anything else steps onto one only going north, and off one any way but south
@@ -315,8 +315,8 @@ pub struct Ground {
     pub reach: i64,
     /// How many cells from all that is left of a way the player may be and have arrived: none on
     /// foot, where they stand in its last cell. In Sun a ride's body keeps it further from a thing
-    /// than a walker stands, Tauros's up to two cells, and its way ends there (`sm.lattice.Search`,
-    /// its `rider`).
+    /// than a walker stands, Tauros's up to two cells, and its way ends there
+    /// (`sm.field.lattice.Search`, its `rider`).
     pub stands_off: i64,
     /// Cells of a conveyor belt, each with the way it runs: open, and walked only that way, as a
     /// slope is. The cell table has plain floor there; the belt is a trigger (spike 132).
@@ -525,8 +525,9 @@ pub struct Ground {
     pub crossings: Vec<Interactable>,
     /// The game's own search for a way, which `find` makes over this ground's `standing`,
     /// `stepped` and box, and whose legs `legs` says: Sun's, where the player is a body walked by
-    /// the pad and the cells are pa3ds's own (`sm.lattice`). None where the cells are the game's.
-    /// Its ways are not chosen by the zones they cross (ADR-0042): Sun's ground has no `grid`.
+    /// the pad and the cells are pa3ds's own (`sm.field.lattice`). None where the cells are the
+    /// game's. Its ways are not chosen by the zones they cross (ADR-0042): Sun's ground has no
+    /// `grid`.
     pub search: Option<Arc<dyn Search>>,
     /// The cell kinds of the arrow tiles that push the player, each with the way it pushes: open,
     /// stepped onto any way, and the player pushed on that way a cell at a time over any floor

@@ -1,4 +1,4 @@
-//! A summary's types, by the ROM's personal data (`sm.summary`).
+//! A summary's types, by the ROM's personal data (`sm.screens.summary`).
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -8,7 +8,7 @@ use indexmap::IndexMap;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
 use crate::games::common::pokemon;
-use crate::games::sm::summary::{self, SummaryTypes, Types};
+use crate::games::sm::screens::summary::{self, SummaryTypes, Types};
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT};
 
 fn entry(first: u8, second: u8, forms: u8, index: u16) -> Vec<u8> {

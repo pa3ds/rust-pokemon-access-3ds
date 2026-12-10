@@ -67,8 +67,8 @@ use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
 use crate::games::sm::heaps::readable;
-use crate::games::sm::moved::{Word, Words};
-use crate::games::sm::text::SunText;
+use crate::games::sm::screens::moved::{Word, Words};
+use crate::games::sm::rom::text::SunText;
 use crate::py::Result;
 
 pub const PROCESS: &str = "N3app3bag7BagProcE";

@@ -24,7 +24,7 @@ use std::sync::Arc;
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::games::common::announce::Focus;
-use crate::games::sm::text::SunText;
+use crate::games::sm::rom::text::SunText;
 use crate::games::sm::VersionLayout;
 use crate::py::Result;
 

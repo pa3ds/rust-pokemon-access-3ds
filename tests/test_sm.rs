@@ -26,16 +26,17 @@ use crate::games::common::screen::{ScreenPoll, ScreenText};
 use crate::games::common::screen_order::{by_rows, in_rows, join};
 use crate::games::common::session::Profile;
 use crate::games::sm::heaps::{self, Heaps};
-use crate::games::sm::langselect::{self, LangSelectReader, Shown};
+use crate::games::sm::screens::langselect::{self, LangSelectReader, Shown};
 use crate::games::sm::profile::{
     SunProfile, chart_stats, counted_rows, labelled_rows, levels_after_names, stat_rows,
     types_after_moves, words_apart,
 };
-use crate::games::sm::shop::{self, ShopReader};
-use crate::games::sm::sources::{PLATE_LEVEL, cursors_off};
+use crate::games::sm::screens::shop::{self, ShopReader};
+use crate::games::sm::screens::sources::{PLATE_LEVEL, cursors_off};
 use crate::games::sm::talk::Speakers;
-use crate::games::sm::text::SunText;
-use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, field, msgwin, talk};
+use crate::games::sm::rom::text::SunText;
+use crate::games::sm::field::reader as field;
+use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, msgwin, talk};
 use crate::py::Result;
 
 const TABLE: i64 = 0x08000000;
