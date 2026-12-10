@@ -1,5 +1,5 @@
 //! Sun's ways over a **navigation mesh**, P's search, the lattice walking what it does not
-//! (docs/plans/sun-navigation.md, "Next"; spike C).
+//! (docs/plans/sun-navigation.md, "Next"; spike 328).
 //!
 //! The lattice (`sm.lattice`) walks every half step round the player until it reaches the goal: a way
 //! across Hau'oli City looked at tens of thousands of nodes, half a second and more, and most of any
@@ -36,12 +36,12 @@ use crate::py::{self, PySet, Result};
 /// Nodes a fill looks at before it gives up: `lattice.SEAL`'s, a house's floor.
 pub const FILL: i64 = 4_000;
 /// Nodes the fills of one way look at in all before it is left to the lattice whole: the ways
-/// no fill walked spent 0.6 s first, some 2.7 s (spike C), and at twice this a way to a goal no way
-/// reached spent 0.8 s on its fills before the lattice found so (spike D).
+/// no fill walked spent 0.6 s first, some 2.7 s (spike 328), and at twice this a way to a goal no way
+/// reached spent 0.8 s on its fills before the lattice found so (spike 329).
 pub const SPEND: i64 = 4_000;
 /// Corners on that a corner is left out for, where the line to one is walked: tried to the
 /// stretch's end, a way no way reached spent 0.37 s on it, a line a millisecond and more (spike
-/// D).
+/// 329).
 pub const AHEAD: usize = 3;
 /// World units from a corner a fill may end: a corner pulled tight round a wall lies nearer it
 /// than the body stands.
@@ -50,7 +50,7 @@ pub const NEAR_ENOUGH: f64 = RADIUS;
 pub const TRIES: usize = 2;
 /// Times the corridor is looked for again, without the joins a piece no fill walked crosses:
 /// each walks the whole way again. Over the census's tapes 156 ways were walked after one, 14 after
-/// two (spike C).
+/// two (spike 328).
 pub const REPLANS: i64 = 1;
 /// World units from P's goals, as the search's estimate measures them, where the mesh leaves the
 /// rest of the way to a fill and P's goal: six steps. The floor before a counter, where the player
@@ -58,12 +58,12 @@ pub const REPLANS: i64 = 1;
 /// the fill three steps short of the corridor's end, the way to the Poké Mart's clerk went by a
 /// row two cells south of the counter and back, 29 steps where the lattice's were 20
 /// (sun_pokemart). From the stretch's last corner, however far, ways took twice as long (spike
-/// C).
+/// 328).
 pub const FINAL: f64 = 6.0 * CELL;
 /// Cells round the player and round each goal whose rectangles a corridor may start and end in:
 /// a body 37 round stands nearer a wall than the centre of any open cell beside it. Six led 270
 /// more ways to the lattice in the end, the corridor ending in rectangles on the far side of a
-/// wall from the goal (spike D).
+/// wall from the goal (spike 329).
 pub const ROOM: i64 = 2;
 /// World units a straight piece walked, but not as two legs, is halved over: a long one walled
 /// either way was walked as two.
