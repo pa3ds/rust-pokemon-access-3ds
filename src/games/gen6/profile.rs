@@ -613,6 +613,8 @@ impl Gen6Profile {
             log.clone(),
             Some(name_for(&speaker)),
             false,
+            None,
+            None,
         )));
         let field = Rc::new(RefCell::new(field));
         // What the game calls where the player arrives, where an exit leads and a slot on a map.

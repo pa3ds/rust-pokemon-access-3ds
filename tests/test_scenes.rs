@@ -1078,6 +1078,8 @@ fn test_a_description_is_the_narrators_named_as_a_speaker_is() -> Result<()> {
         Rc::new(|_: &str| {}),
         Some(speaker),
         false,
+        None,
+        None,
     );
     let shown = |window: i64, text: &str| vec![Shown::Page(PageShown::new(window, 0, text))];
     announcements.pages(&shown(1, "Behold!"))?;
@@ -1116,6 +1118,8 @@ fn test_a_screens_words_between_two_lines_name_their_speaker_again() -> Result<(
             Ok((window == 1).then(|| "Wally".to_string()))
         })),
         false,
+        None,
+        None,
     );
     let shown = |index: i64, text: &str| vec![Shown::Page(PageShown::new(1, index, text))];
     announcements.narrate("The title screen.");

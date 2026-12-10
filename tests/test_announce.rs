@@ -1,6 +1,6 @@
 //! Screen announcing tests: what is said of screen text and cursors, and in what order.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -4486,6 +4486,8 @@ fn test_a_first_page_waits_a_moment_for_the_name_on_its_plate() {
             Ok(known.borrow().get(&window).cloned())
         })),
         true,
+        None,
+        None,
     );
     let page = |window, index, text: &str| Shown::Page(PageShown::new(window, index, text));
     assert!(!told.pages(&[page(1, 0, "Hello")]).unwrap());
@@ -4507,6 +4509,60 @@ fn test_a_first_page_waits_a_moment_for_the_name_on_its_plate() {
     assert_eq!(spoken[spoken.len() - 2..], ["One", "Two"]);
 }
 
+/// A battle's polls come a third as often as the field's, and twelve of them held its
+/// question 0.6 s, said after the menu under it (us_battling_hau): where no name can come, a
+/// first page is said as it comes.
+#[test]
+fn test_a_first_page_waits_for_no_name_in_a_battle() {
+    let backend = Recorder::new();
+    let battling = Rc::new(Cell::new(true));
+    let mut told = Announcements::with(
+        Rc::new(Speech::plain(backend.clone())),
+        silent(),
+        Some(Rc::new(|_window| Ok(None))),
+        true,
+        Some({
+            let battling = battling.clone();
+            Rc::new(move || battling.get())
+        }),
+        None,
+    );
+    let page = |window, index, text: &str| Shown::Page(PageShown::new(window, index, text));
+    assert!(told.pages(&[page(1, 0, "What will Dart do?")]).unwrap());
+    assert_eq!(backend.spoken(), ["What will Dart do?"]);
+    battling.set(false);
+    assert!(!told.pages(&[page(2, 0, "Hello")]).unwrap());
+}
+
+/// The game puts its next message up as a gauge's count ends, and it was said before the HP
+/// it follows, "The wild Yungoos used Leer!" before "Yungoos♀ L3 44%" (us_meeting_hau).
+#[test]
+fn test_a_battle_s_page_waits_for_the_hp_a_gauge_is_counting_to() {
+    let backend = Recorder::new();
+    let settling = Rc::new(Cell::new(true));
+    let mut told = Announcements::with(
+        Rc::new(Speech::plain(backend.clone())),
+        silent(),
+        Some(Rc::new(|_window| Ok(None))),
+        true,
+        Some(Rc::new(|| true)),
+        Some({
+            let settling = settling.clone();
+            Rc::new(move || settling.get())
+        }),
+    );
+    let page = |window, index, text: &str| Shown::Page(PageShown::new(window, index, text));
+    assert!(
+        !told
+            .pages(&[page(1, 0, "The wild Yungoos used Leer!")])
+            .unwrap()
+    );
+    assert!(!told.pages(&[]).unwrap());
+    settling.set(false);
+    assert!(told.pages(&[]).unwrap());
+    assert_eq!(backend.spoken(), ["The wild Yungoos used Leer!"]);
+}
+
 /// Sun keeps a plate naming them out of the screen's words by it (sun_kukui_catching_tutorial).
 #[test]
 fn test_the_speaker_is_who_the_last_page_was_said_as() {
@@ -4516,6 +4572,8 @@ fn test_the_speaker_is_who_the_last_page_was_said_as() {
         silent(),
         Some(Rc::new(move |window| Ok(names.get(&window).cloned()))),
         false,
+        None,
+        None,
     );
     let page = |window, index, text: &str| Shown::Page(PageShown::new(window, index, text));
     told.pages(&[page(1, 0, "Yeah, over here!")]).unwrap();

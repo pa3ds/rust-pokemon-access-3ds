@@ -188,6 +188,8 @@ fn announcing(
             Ok(speaking.borrow().get(&window).cloned().flatten())
         })),
         false,
+        None,
+        None,
     );
     (announcements, heard)
 }

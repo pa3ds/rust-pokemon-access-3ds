@@ -607,6 +607,9 @@ impl SunProfile {
                 .as_ref()
                 .and_then(|game_text| game_text.species_name(talk::ROTOM)),
         ));
+        let battle = SunBattleReader::new(panes.clone(), names.clone(), layouts.clone());
+        // A battle shows no plate: its pages are said as they come, its question before the menu
+        // under it (us_battling_hau), but after the HP a gauge is still counting to.
         let announcements = Rc::new(RefCell::new(Announcements::with(
             speech.clone(),
             log.clone(),
@@ -615,6 +618,14 @@ impl SunProfile {
                 Rc::new(move |window| speakers.name_for(window))
             }),
             true,
+            Some({
+                let app = app.clone();
+                Rc::new(move || app.borrow().as_deref() == Some(BATTLE))
+            }),
+            Some({
+                let settling = battle.settling.clone();
+                Rc::new(move || settling.get())
+            }),
         )));
         // The scenes the game shows without words, described where the player asks and Sun has
         // descriptions in their language, each over the demo it plays as (ADR-0038).
@@ -631,7 +642,6 @@ impl SunProfile {
             layout.unwrap_or(SUN_LAYOUT),
         );
         // The HP box is the battle reader's to say, from the gauges behind its panels (spike 124).
-        let battle = SunBattleReader::new(panes.clone(), names.clone(), layouts.clone());
         // How many Pokémon a trainer has, from the balls of its tray, said or beeped as the
         // player chose, as in gen 6.
         let opponents = (ui.trainer_party != PARTY_OFF).then(|| {

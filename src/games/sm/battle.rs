@@ -41,6 +41,7 @@
 //! - ADR-0016: the HP box is the battle reader's alone: screen text leaves its pieces out while a
 //!   battle is up.
 
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -102,6 +103,12 @@ pub struct SunBattleReader {
     shown: IndexMap<i64, Option<pokemon::Pokemon>>,
     pending: IndexMap<i64, String>,
     said: IndexMap<i64, String>,
+    /// Whether a gauge was counting at the last poll, or its reading held to be said at the
+    /// next: the game puts its next message up as the count ends, and it was said before the HP
+    /// it follows, "The wild Yungoos used Leer!" before "Yungoos♀ L3 44%" (us_meeting_hau).
+    ///
+    /// Shared, as Python's announcements read it off the reader (`Announcements`' `settling`).
+    pub settling: Rc<Cell<bool>>,
     /// Whether a panel with the player's numbers on it had no gauge at the last poll.
     unread: bool,
     /// Screen polls since a sweep was asked for such a panel.
@@ -122,6 +129,7 @@ impl SunBattleReader {
             shown: IndexMap::new(),
             pending: IndexMap::new(),
             said: IndexMap::new(),
+            settling: Rc::default(),
             unread: false,
             asks: 0,
         }
@@ -204,6 +212,7 @@ impl SunBattleReader {
             .collect();
         self.panels = IndexMap::new();
         let mut out: Vec<Battler> = Vec::new();
+        self.settling.set(false);
         for gauge in self.gauges.clone() {
             let head = self.memory.read(gauge, GAUGE_HEAD)?;
             if self.names.of_vtable(u32(&head, 0)?)?.as_deref() != Some(GAUGE_CLASS) {
@@ -241,6 +250,7 @@ impl SunBattleReader {
             };
             if u32(&head, GAUGE_SHOWN_HP)? != u32(&head, GAUGE_TARGET_HP)? {
                 self.pending.shift_remove(&panel);
+                self.settling.set(true);
                 continue;
             }
             let sign = if shown.gender == pokemon::MALE || shown.gender == pokemon::FEMALE {
@@ -259,7 +269,9 @@ impl SunBattleReader {
             if self.pending.get(&panel) != Some(&text) {
                 // Held for one poll before it counts: the box's words and its fill are rewritten
                 // as the count runs, and a single poll catches a frame rather than a value.
+                let held = self.said.get(&panel) != Some(&text);
                 self.pending.insert(panel, text);
+                self.settling.set(self.settling.get() | held);
                 continue;
             }
             if self.said.get(&panel) == Some(&text) {
