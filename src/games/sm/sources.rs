@@ -538,7 +538,15 @@ impl CursorSources {
             self.pages.clear();
         }
         if app.as_deref() == Some(BOX_SEARCH) {
-            cursors = self._rowed(cursors, &places, &on_screen)?;
+            cursors = rowed(
+                &mut self.row_cursors,
+                &mut self.row_said,
+                &mut *self.lists.borrow_mut(),
+                &self.layouts,
+                cursors,
+                &places,
+                &on_screen,
+            )?;
         } else {
             self.row_cursors.clear();
             self.row_said.clear();
@@ -860,128 +868,6 @@ impl CursorSources {
         Ok(false)
     }
 
-    /// The cursors, each over a list said by the row the list itself shows under it
-    /// (`lists.ListPlaces.row_pane`), once: a row passing under a cursor that does not move is
-    /// said as the cursor's move, and a row the cursor seems over that is not the list's, put
-    /// right. Box Search's types scrolled under a cursor that stood over "Poison" and then over
-    /// "Psychic" while the list went from Ground to Fire, its top screen naming each (us_pc).
-    fn _rowed(
-        &mut self,
-        cursors: CursorPoll,
-        places: &IndexMap<i64, lists::Place>,
-        on_screen: &[ScreenText],
-    ) -> Result<CursorPoll> {
-        let layouts = &self.layouts;
-        let mut items = cursors.items.clone();
-        for (&view, &(row, _scroll)) in places {
-            let pane = self
-                .lists
-                .borrow_mut()
-                .row_pane(view, row, |pane| _pane_y(layouts, pane))?;
-            let table = self.lists.borrow().panes(view);
-            let mut over: Vec<CursorItem> = Vec::new();
-            for item in &items {
-                for &each in &table {
-                    if hangs_from(layouts, item.pieces[0].r#box, each)? {
-                        over.push(item.clone());
-                        break;
-                    }
-                }
-            }
-            for item in &over {
-                self.row_cursors.insert(view, item.cursor);
-            }
-            let cursor = self.row_cursors.get(&view).copied();
-            let mut hanging: Vec<ScreenText> = Vec::new();
-            if let Some(pane) = pane {
-                for piece in on_screen {
-                    if hangs_from(layouts, piece.r#box, pane)? {
-                        hanging.push(piece.clone());
-                    }
-                }
-            }
-            let pieces = by_rows(hanging);
-            let Some(cursor) = cursor else {
-                continue;
-            };
-            let words: Vec<String> = pieces.iter().map(|piece| piece.text.clone()).collect();
-            if over.iter().any(|item| item.opened) {
-                // Opening over it, the cursor says what it is over. A choice list closing is
-                // drawn a moment more, its rows beside the condition the cursor comes back to:
-                // left with B, nothing chosen, that said "Move— V", "Ability— B", "Type 1—
-                // Normal" (us_pc), "Pokémon— B" (sun_pc), where the dash is the condition's
-                // value. Another list's rows are none of it. A choice list opening on no
-                // condition hides its row's dash from the cursor a poll, which said "empty";
-                // the row has it, "—", as moving onto it says (us_pc).
-                let closing: Vec<i64> = self
-                    .row_cursors
-                    .keys()
-                    .copied()
-                    .filter(|&other| other != view)
-                    .flat_map(|other| self.lists.borrow().panes(other))
-                    .collect();
-                let mut kept: Vec<CursorItem> = Vec::new();
-                for item in items {
-                    if !over.contains(&item) {
-                        kept.push(item);
-                        continue;
-                    }
-                    let mut pieces: Vec<ScreenText> = Vec::new();
-                    for piece in &item.pieces {
-                        let mut hangs = false;
-                        for &pane in &closing {
-                            if hangs_from(layouts, piece.r#box, pane)? {
-                                hangs = true;
-                                break;
-                            }
-                        }
-                        if !hangs {
-                            pieces.push(piece.clone());
-                        }
-                    }
-                    kept.push(CursorItem { pieces, ..item });
-                }
-                items = kept;
-                let cursors_over: HashSet<i64> = over.iter().map(|each| each.cursor).collect();
-                over = items
-                    .iter()
-                    .filter(|item| cursors_over.contains(&item.cursor))
-                    .cloned()
-                    .collect();
-                let empty = vec![own(EMPTY, &[])];
-                items = items
-                    .into_iter()
-                    .map(|item| {
-                        if !pieces.is_empty()
-                            && over.contains(&item)
-                            && item.opened
-                            && item
-                                .pieces
-                                .iter()
-                                .map(|piece| piece.text.clone())
-                                .collect::<Vec<_>>()
-                                == empty
-                        {
-                            CursorItem::new(item.cursor, pieces.clone(), true)
-                        } else {
-                            item
-                        }
-                    })
-                    .collect();
-                self.row_said.insert(view, words);
-                continue;
-            }
-            // Its moves are its rows': mid-slide, no row stands under it, and the cursor's own
-            // item is no row's.
-            items.retain(|item| item.cursor != cursor || item.opened);
-            if !pieces.is_empty() && self.row_said.get(&view) != Some(&words) {
-                items.push(CursorItem::new(cursor, pieces, false));
-                self.row_said.insert(view, words);
-            }
-        }
-        Ok(CursorPoll { items, ..cursors })
-    }
-
     /// The pane the summary's move rows (`summary.MOVE_ROW`) and its Ability hang from, which
     /// the memo page covers with a card, its panes as shown as ever (us_pc), or None.
     fn _move_card(&self, pieces: &[ScreenText]) -> Result<Option<i64>> {
@@ -1049,6 +935,165 @@ fn hangs_from(layouts: &Layouts, r#box: i64, pane: i64) -> Result<bool> {
         }
     }
     Ok(false)
+}
+
+/// What `rowed` asks of the lists (`lists.ListPlaces`): a trait, so a test gives lists of its
+/// own, as Python's casts one in.
+pub trait RowLists {
+    /// `ListPlaces.row_pane`.
+    fn row_pane(
+        &mut self,
+        view: i64,
+        row: i64,
+        y_of: &dyn Fn(i64) -> Result<Option<f64>>,
+    ) -> Result<Option<i64>>;
+
+    /// `ListPlaces.panes`.
+    fn panes(&self, view: i64) -> Vec<i64>;
+}
+
+impl RowLists for lists::ListPlaces {
+    fn row_pane(
+        &mut self,
+        view: i64,
+        row: i64,
+        y_of: &dyn Fn(i64) -> Result<Option<f64>>,
+    ) -> Result<Option<i64>> {
+        lists::ListPlaces::row_pane(self, view, row, y_of)
+    }
+
+    fn panes(&self, view: i64) -> Vec<i64> {
+        lists::ListPlaces::panes(self, view)
+    }
+}
+
+/// `CursorSources._rowed`, a function of what it keeps, its lists and its layouts, which its test
+/// reaches without the sources: `row_cursors` and `row_said` are its `_row_cursors` and
+/// `_row_said`.
+///
+/// The cursors, each over a list said by the row the list itself shows under it
+/// (`lists.ListPlaces.row_pane`), once: a row passing under a cursor that does not move is
+/// said as the cursor's move, and a row the cursor seems over that is not the list's, put
+/// right. Box Search's types scrolled under a cursor that stood over "Poison" and then over
+/// "Psychic" while the list went from Ground to Fire, its top screen naming each (us_pc).
+pub fn rowed(
+    row_cursors: &mut IndexMap<i64, i64>,
+    row_said: &mut IndexMap<i64, Vec<String>>,
+    lists: &mut dyn RowLists,
+    layouts: &Layouts,
+    cursors: CursorPoll,
+    places: &IndexMap<i64, lists::Place>,
+    on_screen: &[ScreenText],
+) -> Result<CursorPoll> {
+    let mut items = cursors.items.clone();
+    for (&view, &(row, _scroll)) in places {
+        let pane = lists.row_pane(view, row, &|pane| _pane_y(layouts, pane))?;
+        let table = lists.panes(view);
+        // An item another list's rows were taken from may have no pieces left: Box Search
+        // showed two lists as a condition's choices opened, and the second failed on it (us_pc).
+        let mut over: Vec<CursorItem> = Vec::new();
+        for item in &items {
+            if item.pieces.is_empty() {
+                continue;
+            }
+            for &each in &table {
+                if hangs_from(layouts, item.pieces[0].r#box, each)? {
+                    over.push(item.clone());
+                    break;
+                }
+            }
+        }
+        for item in &over {
+            row_cursors.insert(view, item.cursor);
+        }
+        let cursor = row_cursors.get(&view).copied();
+        let mut hanging: Vec<ScreenText> = Vec::new();
+        if let Some(pane) = pane {
+            for piece in on_screen {
+                if hangs_from(layouts, piece.r#box, pane)? {
+                    hanging.push(piece.clone());
+                }
+            }
+        }
+        let pieces = by_rows(hanging);
+        let Some(cursor) = cursor else {
+            continue;
+        };
+        let words: Vec<String> = pieces.iter().map(|piece| piece.text.clone()).collect();
+        if over.iter().any(|item| item.opened) {
+            // Opening over it, the cursor says what it is over. A choice list closing is
+            // drawn a moment more, its rows beside the condition the cursor comes back to:
+            // left with B, nothing chosen, that said "Move— V", "Ability— B", "Type 1—
+            // Normal" (us_pc), "Pokémon— B" (sun_pc), where the dash is the condition's
+            // value. Another list's rows are none of it. A choice list opening on no
+            // condition hides its row's dash from the cursor a poll, which said "empty";
+            // the row has it, "—", as moving onto it says (us_pc).
+            let closing: Vec<i64> = row_cursors
+                .keys()
+                .copied()
+                .filter(|&other| other != view)
+                .flat_map(|other| lists.panes(other))
+                .collect();
+            let mut kept: Vec<CursorItem> = Vec::new();
+            for item in items {
+                if !over.contains(&item) {
+                    kept.push(item);
+                    continue;
+                }
+                let mut pieces: Vec<ScreenText> = Vec::new();
+                for piece in &item.pieces {
+                    let mut hangs = false;
+                    for &pane in &closing {
+                        if hangs_from(layouts, piece.r#box, pane)? {
+                            hangs = true;
+                            break;
+                        }
+                    }
+                    if !hangs {
+                        pieces.push(piece.clone());
+                    }
+                }
+                kept.push(CursorItem { pieces, ..item });
+            }
+            items = kept;
+            let cursors_over: HashSet<i64> = over.iter().map(|each| each.cursor).collect();
+            over = items
+                .iter()
+                .filter(|item| cursors_over.contains(&item.cursor))
+                .cloned()
+                .collect();
+            let empty = vec![own(EMPTY, &[])];
+            items = items
+                .into_iter()
+                .map(|item| {
+                    if !pieces.is_empty()
+                        && over.contains(&item)
+                        && item.opened
+                        && item
+                            .pieces
+                            .iter()
+                            .map(|piece| piece.text.clone())
+                            .collect::<Vec<_>>()
+                            == empty
+                    {
+                        CursorItem::new(item.cursor, pieces.clone(), true)
+                    } else {
+                        item
+                    }
+                })
+                .collect();
+            row_said.insert(view, words);
+            continue;
+        }
+        // Its moves are its rows': mid-slide, no row stands under it, and the cursor's own
+        // item is no row's.
+        items.retain(|item| item.cursor != cursor || item.opened);
+        if !pieces.is_empty() && row_said.get(&view) != Some(&words) {
+            items.push(CursorItem::new(cursor, pieces, false));
+            row_said.insert(view, words);
+        }
+    }
+    Ok(CursorPoll { items, ..cursors })
 }
 
 /// A cursor -> its latest item and the polls it has stood.

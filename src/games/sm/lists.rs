@@ -106,7 +106,10 @@ impl ListPlaces {
     }
 
     /// Each list's place by its view, the newest view's first, of the views still lists
-    /// with a list: Box Search's choices have none while the conditions are up.
+    /// with a list: Box Search's choices have none while the conditions are up. A list two
+    /// views hold is the first's: closing a choice list with B, the conditions' view takes back
+    /// the list the choices' held, which still holds it a poll, and the choices' cursor said
+    /// the conditions' row, "Team 6", where Team 1 was left (us_pc).
     pub fn places(&mut self) -> Result<IndexMap<i64, Place>> {
         let mut out: IndexMap<i64, Place> = IndexMap::new();
         self.placed.clear();
@@ -115,7 +118,7 @@ impl ListPlaces {
                 continue;
             }
             let listed = u32(&self.memory.read(view + VIEW_LIST, 4)?, 0)?;
-            if listed != 0 {
+            if listed != 0 && !self.placed.values().any(|&placed| placed == listed) {
                 self.lists.insert(view, listed);
                 self.placed.insert(view, listed);
                 out.insert(
