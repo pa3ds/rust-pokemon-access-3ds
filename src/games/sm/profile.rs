@@ -1122,8 +1122,10 @@ impl SunProfile {
 }
 
 /// What the game calls the place an exit from `here` into `there` arrives in, or None when
-/// it is the place the player is in already. Into a part of a place outdoors, the part,
-/// from anywhere but that part, "path to Hau'oli City Marina" (ADR-0042).
+/// it is the place the player is in already. Into a part of a place outdoors or in a cave
+/// or trail, the part, from anywhere but that part, "path to Hau'oli City Marina", "path
+/// to Brooklet Hill Totem's Den" (ADR-0042); the den's was "path" alone
+/// (sun_brooklet_hill_finale).
 fn leads_to(zones: Option<&SunZones>, here: i64, there: i64) -> Result<Option<String>> {
     let Some(zones) = zones else {
         return Ok(None);
@@ -1134,7 +1136,7 @@ fn leads_to(zones: Option<&SunZones>, here: i64, there: i64) -> Result<Option<St
     if ours.is_none() || theirs.is_none() {
         return Ok(None);
     }
-    if zones.outdoors(there)? {
+    if zones.named_apart(there)? {
         let named_there = named(Some(zones), there)?;
         if named_there != named(Some(zones), here)? {
             return Ok(named_there);

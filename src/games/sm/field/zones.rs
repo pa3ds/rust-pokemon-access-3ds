@@ -512,6 +512,29 @@ impl SunZones {
         Ok(self.zone_kind(zone)? == Some(OUTDOORS))
     }
 
+    /// Whether the zone's area is one ground walked across its zones, each a part (ADR-0042):
+    /// every zone outdoors, and a cave's or trail's whose area is in parts. Brooklet Hill's two
+    /// zones meet along a line the player walks over, and Lana, gone up the trail into the
+    /// second, was listed nowhere, with no way into it (sun_brooklet_hill_1). Indoors a zone is
+    /// the map alone: the player's house is one area, its rooms laid out far apart.
+    pub fn one_ground(&self, zone: i64) -> Result<bool> {
+        let kind = self.zone_kind(zone)?;
+        Ok(kind == Some(OUTDOORS)
+            || (kind == Some(ENCLOSED)
+                && self
+                    .parts
+                    .values()
+                    .any(|parted| parted.zones.contains_key(&zone))))
+    }
+
+    /// Whether an exit into the zone says its part where it has one: outdoors and in a cave
+    /// or trail, "path to Brooklet Hill Totem's Den"; never indoors, whose rooms take their
+    /// place's name alone.
+    pub fn named_apart(&self, zone: i64) -> Result<bool> {
+        let kind = self.zone_kind(zone)?;
+        Ok(kind == Some(OUTDOORS) || kind == Some(ENCLOSED))
+    }
+
     /// The record of `section` (`WARPS`, `THINGS`, `PEOPLE`, `ITEMS`, `TRAINERS` or `SPOTS`)
     /// this area places at (x, z), or None: a person who has walked is not.
     pub fn record(&self, area: i64, section: i64, x: f64, z: f64) -> Result<Option<Record>> {

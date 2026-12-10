@@ -52,8 +52,9 @@
 //! Bound by:
 //! - ADR-0035: every read is to the byte; a pointer out of Sun's memory is not followed; a prop is
 //!   solid only in a scene the player's model is walked against (`props.PUSHED_BACK`).
-//! - ADR-0042: outdoors, an area of more than one zone is listed a zone at a time, each zone it
-//!   meets one exit, "path", and a leg into another zone says it (`SunFieldReader.interactables`).
+//! - ADR-0042: outdoors, and in a cave or trail whose zones meet, an area of more than one zone is
+//!   listed a zone at a time, each zone it meets one exit, "path", and a leg into another zone
+//!   says it (`SunFieldReader.interactables`).
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -1234,7 +1235,7 @@ impl SunFieldReader {
         items.extend(self.things(area, r#where.zone)?);
         items.extend(self.rocks(area, r#where.zone)?);
         let parted = match &self.zones {
-            Some(zones) if zones.outdoors(r#where.zone)? => zones.parts.get(&area),
+            Some(zones) if zones.one_ground(r#where.zone)? => zones.parts.get(&area),
             _ => None,
         };
         let Some(parted) = parted else {
@@ -1420,14 +1421,15 @@ impl SunFieldReader {
         for item in &live {
             kept.items.insert(item.key(), item.clone());
         }
-        // Only an outdoor area is one ground. The player's house is an area too, its rooms four
-        // zones laid out far apart, and from the porch the other rooms' mats were listed 150 to
-        // 330 cells away: indoors, the player's own zone is the map.
-        let outdoors = match &self.zones {
-            Some(zones) => zones.outdoors(zone)?,
+        // Only an outdoor area, or a cave's in parts, is one ground (`SunZones.one_ground`). The
+        // player's house is an area too, its rooms four zones laid out far apart, and from the
+        // porch the other rooms' mats were listed 150 to 330 cells away: indoors, the player's
+        // own zone is the map.
+        let whole = match &self.zones {
+            Some(zones) => zones.one_ground(zone)?,
             None => false,
         };
-        let shown: IndexMap<Key, Interactable> = if outdoors {
+        let shown: IndexMap<Key, Interactable> = if whole {
             let mut shown = kept.items.clone();
             let mut seen: HashSet<(String, Option<i64>)> = shown
                 .values()
@@ -1847,9 +1849,10 @@ impl SunFieldReader {
     }
 
     /// Each person with something to say and each trainer the area's records place in `zone`,
-    /// or outdoors in any of its outdoor zones: the model drawn as, and where. The three
-    /// starters the living room's records stand beyond its walls for a scene run nothing when
-    /// talked to (script 0); a Pokémon Center's nurse runs case 5030.
+    /// or, where the area is one ground, in any of its zones that is (`SunZones.one_ground`):
+    /// the model drawn as, and where. The three starters the living room's records stand
+    /// beyond its walls for a scene run nothing when talked to (script 0); a Pokémon Center's
+    /// nurse runs case 5030.
     fn persons_placed(&self, area: i64, zone: i64) -> Result<Vec<(i64, f64, f64)>> {
         let Some(zones) = &self.zones else {
             return Ok(Vec::new());
@@ -1857,7 +1860,7 @@ impl SunFieldReader {
         let Some(found) = zones.areas.get(&area) else {
             return Ok(Vec::new());
         };
-        let outdoors = zones.outdoors(zone)?;
+        let whole = zones.one_ground(zone)?;
         let people = found
             .people
             .iter()
@@ -1867,9 +1870,9 @@ impl SunFieldReader {
         let mut out: Vec<(i64, f64, f64)> = Vec::new();
         for record in people.chain(trainers) {
             let placed = record.zone == Some(zone)
-                || (outdoors
+                || (whole
                     && match record.zone {
-                        Some(at) => zones.outdoors(at)?,
+                        Some(at) => zones.one_ground(at)?,
                         None => false,
                     });
             if placed {

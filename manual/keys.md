@@ -254,7 +254,9 @@ Marina, and Malie City's Outer Cape. Outdoors, each part of a map has a list of 
 what stands in the next part is left out, and the way over the line into it is one exit, "path to
 Hau'oli City Marina", where `P` takes you to the nearest point you can reach. A step of a way that
 crosses into another part says so, "5 north into Route 1 Hau'oli Outskirts", and `P` keeps leading
-you to a thing in your part even where the way steps over the line and back.
+you to a thing in your part even where the way steps over the line and back. So do the trails
+whose parts you walk between: Brooklet Hill's two halves, with "path" between them and "path to
+Brooklet Hill Totem's Den" into the den, and Memorial Hill and Akala Outskirts.
 
 **Lining up.** The circle pad can leave you between two squares, and the game then refuses some
 steps past the corner of a wall. Where that would stop you, `P` first says which way to step,

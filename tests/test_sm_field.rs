@@ -3337,6 +3337,85 @@ fn test_indoors_only_the_player_s_own_zone_is_listed() {
     assert!(at.of("exits").is_empty());
 }
 
+/// `zones_rom` with the bedroom's and the living room's zones of `kind`.
+fn kinded(zones_rom: SunZones, kind: i64) -> SunZones {
+    let mut rows = zones_rom.rows.clone();
+    for zone in [BEDROOM, LIVING_ROOM] {
+        put(
+            &mut rows,
+            zone * zones::ZONE_ROW + zones::ROW_KIND,
+            &le16(kind),
+        );
+    }
+    SunZones { rows, ..zones_rom }
+}
+
+/// Brooklet Hill is two zones of a trail, kind 2, whose line the player walks over: Lana,
+/// gone up the trail into the second, was listed nowhere and nothing led there
+/// (sun_brooklet_hill_1). A cave's area in parts is one ground as an outdoor one is; indoors,
+/// the player's own zone is still the map.
+#[test]
+fn test_a_cave_whose_zones_meet_is_listed_a_part_at_a_time_as_outdoors() {
+    let r#where = Bedroom::new()
+        .listed(Some(kinded(parted(rom()), zones::ENCLOSED)), None)
+        .expect("listed");
+    assert!(r#where.of("people").is_empty());
+    let mut beyond: Vec<(String, Option<i64>)> = r#where
+        .beyond
+        .iter()
+        .map(|item| (item.kind.clone(), item.home))
+        .collect();
+    beyond.sort();
+    assert_eq!(
+        beyond,
+        [
+            ("path".to_string(), Some(LIVING_ROOM)),
+            ("person".to_string(), None)
+        ]
+    );
+    let paths: Vec<_> = r#where
+        .of("exits")
+        .iter()
+        .filter(|item| item.kind == "path")
+        .map(|item| (item.zone, item.home))
+        .collect();
+    assert_eq!(paths, [(Some(LIVING_ROOM), Some(BEDROOM))]);
+    let indoors = Bedroom::new()
+        .listed(Some(kinded(parted(rom()), zones::INDOORS)), None)
+        .expect("listed");
+    assert!(indoors.of("exits").iter().all(|item| item.kind != "path"));
+    assert!(indoors.beyond.is_empty());
+}
+
+/// "path" alone was said of the way into Brooklet Hill's Totem's Den, a part of the place's
+/// own, where outdoors a part is said (sun_brooklet_hill_finale).
+#[test]
+fn test_a_path_into_a_cave_s_part_says_it_and_one_into_a_room_does_not() {
+    let base = kinded(parted(rom()), zones::ENCLOSED);
+    assert!(base.named_apart(LIVING_ROOM).unwrap());
+    assert!(
+        !kinded(base.clone(), zones::INDOORS)
+            .named_apart(LIVING_ROOM)
+            .unwrap()
+    );
+    words::r#use(Some(Rc::new(
+        Words::new(
+            ENGLISH,
+            Some(&data_path().unwrap().join("sm")),
+            IndexMap::new(),
+            Rc::new(|_line: &str| {}),
+        )
+        .unwrap(),
+    )));
+    let spoken = Bedroom::new().keys(&["l", "l", "l"], None, None, Some(base), None);
+    assert!(
+        spoken
+            .iter()
+            .any(|text| text.starts_with("path to Route 1 Hau'oli Outskirts, ")),
+        "{spoken:?}"
+    );
+}
+
 /// Route 1's zones have place lines of their own, both "Route 1", and it was said at every
 /// step over the line between them (sun_7.ctm, 2026-09-26).
 #[test]
