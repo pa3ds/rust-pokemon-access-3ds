@@ -196,7 +196,8 @@ pub struct Game {
     /// five behind Viola, and AZ's room five (spike 223).
     pub gates: bool,
     /// Where the player's move model says what they move as, on foot, on the bike or on a
-    /// Pokémon (`mmodel.FORM`), or None where it was not read: X's.
+    /// Pokémon (`mmodel.FORM`), or None in X and Y, whose byte there reads the same surfing and on
+    /// a Skiddo, and which tell the water by `mmodel.RIDE` instead (`mmodel.WATER_XY`).
     pub form: Option<i64>,
     /// Where its move model keeps a step's moment and which ground it plays no footstep on
     /// (`footsteps.Steps`): ORAS's, or X's (spike 231).

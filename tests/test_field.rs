@@ -826,8 +826,8 @@ fn test_the_player_is_the_model_with_index_ff() -> Result<()> {
 }
 
 /// Jagged Pass: +0x06 read 0x01 on foot and 0x21 on the Mach Bike (omega_ruby_bike.ctm,
-/// spike 158). Surfing sets it too, with +0x07 0x13 where the bike has 0x03, and is not the bike
-/// (omega_ruby_surf3.ctm, spike 162).
+/// spike 158). Surfing sets it too, and in a game whose `form` is not known, X and Y's, +0x59
+/// reads 3 surfing where the bike has 2, and is not the bike (y_surfing_vs_biking).
 #[test]
 fn test_the_player_is_on_the_bike_while_the_models_riding_bit_is_set() -> Result<()> {
     let town = Town::new();
@@ -835,9 +835,19 @@ fn test_the_player_is_on_the_bike_while_the_models_riding_bit_is_set() -> Result
     town.memory.write(POOL + 6, &[0x01, 0x00]);
     assert!(town.reader.poll()?.is_some_and(|r#where| !r#where.on_bike));
     town.memory.write(POOL + 6, &[0x21, 0x03]);
-    assert!(town.reader.poll()?.is_some_and(|r#where| r#where.on_bike));
-    town.memory.write(POOL + 6, &[0x21, 0x13]);
-    assert!(town.reader.poll()?.is_some_and(|r#where| !r#where.on_bike));
+    town.memory.write(POOL + mmodel::RIDE, &[2]);
+    assert!(
+        town.reader
+            .poll()?
+            .is_some_and(|r#where| r#where.on_bike && !r#where.surfing)
+    );
+    town.memory
+        .write(POOL + mmodel::RIDE, &[mmodel::WATER_XY as u8]);
+    assert!(
+        town.reader
+            .poll()?
+            .is_some_and(|r#where| !r#where.on_bike && r#where.surfing)
+    );
     Ok(())
 }
 
@@ -856,7 +866,7 @@ fn test_the_bike_is_told_from_a_pokemon_by_what_the_player_moves_as() -> Result<
     assert!(mmodel::on_bike(&head, Some(2))? && !mmodel::surfing(&head, Some(2))?);
     assert!(!mmodel::on_bike(&head, Some(0))? && mmodel::surfing(&head, Some(0))?);
     assert!(mmodel::surfing(&head, Some(1))?);
-    // X's, by +0x07 alone
+    // X's, +0x59 not 3
     assert!(mmodel::on_bike(&head, None)?);
     let head = riding(0x01, 0x00);
     assert!(!mmodel::on_bike(&head, Some(1))? && !mmodel::surfing(&head, Some(1))?);

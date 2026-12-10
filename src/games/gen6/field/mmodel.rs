@@ -69,9 +69,6 @@ pub const SETUP: i64 = 0x08;
 pub const NOT_SET_UP: i64 = 0x20;
 pub const RIDING: i64 = 0x06;
 pub const BIKE: i64 = 0x20;
-pub const MOUNT: i64 = 0x07;
-/// +0x07's bit on the usual ride on the water, which X's riders are told apart by (`on_bike`).
-pub const SURFING: i64 = 0x10;
 /// What the player moves as, a u8: 1 on foot, `FORM_BIKE` on the bike, 0 on a Pokémon on the
 /// sea or under it, Gyarados, Kyogre or Sharpedo alike (spike 227).
 pub const FORM: i64 = 0xA2C;
@@ -84,6 +81,12 @@ pub const FORM_BIKE: i64 = 2;
 pub const RIDE: i64 = 0x59;
 pub const MACH: i64 = 2;
 pub const ACRO: Range<i64> = 3..7;
+/// `RIDE` in X and Y on a Pokémon on the water, where it numbers every way the player moves: 0
+/// on foot, 1 on the roller skates, 2 on the bike, 3 surfing, 6 on a Skiddo and 7 on a Mamoswine
+/// (y_surfing_vs_biking, y_route12_skiddo, x_route_17_mamoswine). X's +0xa24, which is ORAS's
+/// `FORM` eight bytes sooner as its slots are, reads 1 on foot, 3 on the bike, 2 on the skates and
+/// 4 on the Mamoswine, but 0 both surfing and on the Skiddo.
+pub const WATER_XY: i64 = 3;
 pub const ZONE: i64 = 0x0C;
 pub const CHARACTER: i64 = 0x10;
 pub const CELL_X: i64 = 0x94;
@@ -213,23 +216,26 @@ pub fn footprint(head: &[u8], cell: (i64, i64)) -> Result<((i64, i64), (i64, i64
     ))
 }
 
-/// Whether the player is riding the bike, `form` the model's byte at `FORM`, or None in a
-/// game it is not known in. In Jagged Pass +0x06 read 0x01 on foot and 0x21 from the moment the
-/// player got on to the moment they got off, twice, the pictures showing them riding between,
-/// and +0xa2c 1 to 2 with it (omega_ruby_bike.ctm, spike 158). Riding a Pokémon on the sea or
-/// under it sets the same bit, and +0x07 tells only the usual ride on the water from the bike,
-/// 0x13 where the bike has 0x03, and not Sharpedo, Kyogre or anyone under the water, who have
-/// 0x03 too (spike 227); X's are told apart by it still, their +0xa2c not having been read.
+/// Whether the player is riding the bike, `form` the model's byte at `FORM`, or None in X and
+/// Y, where `RIDE` tells the water from the rest. In Jagged Pass +0x06 read 0x01 on foot and
+/// 0x21 from the moment the player got on to the moment they got off, twice, the pictures
+/// showing them riding between, and +0xa2c 1 to 2 with it (omega_ruby_bike.ctm, spike 158).
+/// Riding a Pokémon on the sea or under it sets the same bit, and in ORAS +0x07 tells only the
+/// usual ride on the water from the bike, 0x13 where the bike has 0x03, and not Sharpedo, Kyogre
+/// or anyone under the water, who have 0x03 too (spike 227). In Y +0x07 is 0x03 surfing too, and
+/// X and Y were read as on the bike all through a surf (y_surfing_vs_biking). Their Pokémon
+/// ridden on land, a Rhyhorn, a Mamoswine or a Skiddo, set the bike's bits as well, and are on
+/// the bike here: `ride.riding` tells them by the ground.
 pub fn on_bike(head: &[u8], form: Option<i64>) -> Result<bool> {
     let riding = byte(head, RIDING)? & BIKE != 0;
     match form {
-        None => Ok(riding && byte(head, MOUNT)? & SURFING == 0),
+        None => Ok(riding && byte(head, RIDE)? != WATER_XY),
         Some(form) => Ok(riding && form == FORM_BIKE),
     }
 }
 
 /// On the bike, whether it is the Acro Bike, not the Mach Bike (`RIDE`); None off the bike
-/// and in a game where `form` is not known, X having one bike, its rides not read.
+/// and in X and Y, where `form` is not known, which have one bike.
 pub fn acro(head: &[u8], form: Option<i64>) -> Result<Option<bool>> {
     if form.is_none() || !on_bike(head, form)? {
         return Ok(None);
