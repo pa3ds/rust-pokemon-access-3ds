@@ -13,7 +13,7 @@ use crate::games::common::lyt;
 use crate::games::sm::anchors::{self as sm_anchors, SunAnchors};
 use crate::games::sm::field::reader as field;
 use crate::games::sm::lyt as sm_lyt;
-use crate::games::sm::screens::{battle, shop};
+use crate::games::sm::screens::{battle, r#box, langselect, shop};
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, msgwin, savedata, talk};
 
 const INSTANCE: i64 = 0x0067206C;
@@ -239,11 +239,39 @@ fn test_the_name_entry_is_reached_through_its_caller_s_frame_manager() {
         &[FakeClasses::new(memory.clone()).add(sm_anchors::NAME_ENTRY)],
     );
     let found = SunAnchors::with(memory.clone(), names(&memory), INSTANCE, SUN_LAYOUT)
-        .poll()
+        .poll_running(Some(&sm_anchors::hero_select()))
         .unwrap();
     assert!(found.as_ref().is_some_and(
         |found| found.heap.get(&system).map(String::as_str) == Some(sm_anchors::NAME_ENTRY)
     ));
+}
+
+/// A process's fields hold what its block held until it sets them: a language choice's draw
+/// left where the PC Box's process keeps its own is not the language choice up.
+#[test]
+fn test_a_screen_s_chain_is_followed_only_while_its_own_process_runs() {
+    let (process, frame, draw) = (0x34019000, 0x3401A000, 0x3401B000);
+    let (memory, _vtables) = game(SUN_LAYOUT);
+    memory.u32(RECORD + apps::RECORD_PROCESS, &[process]);
+    memory.u32(process + 0x34, &[frame]);
+    memory.u32(frame + 0x54, &[draw]);
+    memory.u32(
+        draw,
+        &[FakeClasses::new(memory.clone()).add(langselect::CLASS)],
+    );
+    let mut anchors = SunAnchors::with(memory.clone(), names(&memory), INSTANCE, SUN_LAYOUT);
+    let found = anchors.poll_running(Some(r#box::PROCESS)).unwrap();
+    assert!(
+        found
+            .as_ref()
+            .is_none_or(|found| !found.heap.contains_key(&draw))
+    );
+    let found = anchors.poll_running(Some(langselect::PROCESS)).unwrap();
+    assert!(
+        found.as_ref().is_some_and(
+            |found| found.heap.get(&draw).map(String::as_str) == Some(langselect::CLASS)
+        )
+    );
 }
 
 /// The Mart is an event whose +0x80 is its `ShopFrame`, the frame's +0x5c its `ShopDraw`: the

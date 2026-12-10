@@ -28,6 +28,9 @@ use crate::games::sm::VersionLayout;
 use crate::games::sm::rom::text::SunText;
 use crate::py::Result;
 
+/// The language choice's own process, `App::LangSelect::Proc`, its chain followed only while it
+/// runs (`anchors.SCREENS`).
+pub const PROCESS: &str = "N3App10LangSelect4ProcE";
 pub const CLASS: &str = "N3App10LangSelect19LangSelectUpperDrawE";
 pub const SCREEN: i64 = 0xB4;
 /// The choice's byte, after the language's.

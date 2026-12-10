@@ -168,22 +168,48 @@ pub const POSITIONS: i64 = 4;
 /// as a count would. Each digit of the player's name was said late, a key at a time (sun_opening);
 /// in Rowlet's name entry it is in heap 0x2b (`heaps.NAME_ENTRY_HEAPS`, spike 322).
 pub const NAME_ENTRY: &str = "N3App8StrInput10MainSystemE";
-/// The process running's own screen objects: the PC Box's frame, the summary's, the language
-/// choice's upper draw, and the name entry's `MainSystem`. Followed from any process, each end
-/// checked by its class. The name entry is a frame its caller pushes on its own frame manager, not a
-/// process: the hero select's at the process's +0x28, the Pokédex's at +0x30 then +0x64, the top
-/// record at the manager's +0x10, its cell at the record's +0x10, the `MainSystem` at the frame's
-/// +0x1c; run as a process, as the PC Box's names are, the frame is at its +0x38 (the decompile).
-/// Live, the hero select's led to it all through the player's name (sun_opening, 128.8 s to 178.8 s)
-/// and the Pokédex's through Rowlet's nickname (sun_getting_starter, from 252.8 s), spike 325.
-pub const SCREENS: [(&[i64], &str); 6] = [
-    (&[0x5C], r#box::FRAME),
-    (&[0x3C], summary::FRAME),
-    (&[0x34, 0x54], langselect::CLASS),
-    (&[0x28, 0x10, 0x10, 0x1C], NAME_ENTRY),
-    (&[0x30, 0x64, 0x10, 0x10, 0x1C], NAME_ENTRY),
-    (&[0x38, 0x1C], NAME_ENTRY),
-];
+/// `HERO_SELECT`: a function, since its name is made.
+pub fn hero_select() -> String {
+    mangled("App::HeroSelect::Proc")
+}
+
+/// `NAME_ENTRY_PROCESS`: a function, since its name is made.
+pub fn name_entry_process() -> String {
+    mangled("App::StrInput::Proc")
+}
+
+/// The process running's own screen objects, each by the process it is followed from: the PC
+/// Box's frame, the summary's, the language choice's upper draw, and the name entry's `MainSystem`.
+/// A chain is followed only while its process is the one running, and its end checked by its class:
+/// a process's fields hold what its block held until it sets them, the summary's chain read over the
+/// title menu naming a `System::nijiAllocator` (`docs/findings/sun-objects.md`). The record's state,
+/// 2 once the process runs, the finding's other condition, is not read: no tape has that read. The
+/// name entry is a frame its caller pushes on its own frame manager, not a process: the hero
+/// select's at the process's +0x28, the Pokédex's at +0x30 then +0x64, the top record at the
+/// manager's +0x10, its cell at the record's +0x10, the `MainSystem` at the frame's +0x1c; run as a
+/// process, as the PC Box's names are, the frame is at its +0x38 (the decompile). Live, the hero
+/// select's led to it all through the player's name (sun_opening, 128.8 s to 178.8 s) and the
+/// Pokédex's through Rowlet's nickname (sun_getting_starter, from 252.8 s), spike 325.
+///
+/// `SCREENS`: a function, since two of its processes' names are made.
+pub fn screens() -> [(String, &'static [i64], &'static str); 6] {
+    [
+        (r#box::PROCESS.to_string(), &[0x5C], r#box::FRAME),
+        (summary::PROCESS.to_string(), &[0x3C], summary::FRAME),
+        (
+            langselect::PROCESS.to_string(),
+            &[0x34, 0x54],
+            langselect::CLASS,
+        ),
+        (hero_select(), &[0x28, 0x10, 0x10, 0x1C], NAME_ENTRY),
+        (
+            lists::DEX.to_string(),
+            &[0x30, 0x64, 0x10, 0x10, 0x1C],
+            NAME_ENTRY,
+        ),
+        (name_entry_process(), &[0x38, 0x1C], NAME_ENTRY),
+    ]
+}
 
 /// An object a chain leads to, and its class.
 type Led = (i64, String);
@@ -499,7 +525,11 @@ impl SunAnchors {
             &[self.layout.dex_list.0, self.layout.dex_list.1],
         ]
         .concat();
-        let mut chains: Vec<(&[i64], &str)> = SCREENS.to_vec();
+        let mut chains: Vec<(&[i64], &str)> = screens()
+            .into_iter()
+            .filter(|(whose, _hops, _name)| self.running.as_deref() == Some(whose.as_str()))
+            .map(|(_whose, hops, name)| (hops, name))
+            .collect();
         if self.running.as_deref() == Some(lists::DEX) {
             chains.push((&dex_list, lists::LIST_VIEW));
         } else if self.running.as_deref() == Some(lists::BOX_SEARCH) {
@@ -513,7 +543,11 @@ impl SunAnchors {
                 out.push((at, name.to_string()));
             }
         }
-        let ui = self.follow(process, &BATTLE_CHAIN)?;
+        let ui = if self.running.as_deref() == Some(apps::BATTLE) {
+            self.follow(process, &BATTLE_CHAIN)?
+        } else {
+            0
+        };
         if ui == 0 {
             return Ok(out);
         }
