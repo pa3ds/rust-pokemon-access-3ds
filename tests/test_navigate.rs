@@ -208,6 +208,8 @@ struct FakeField {
     grid: RefCell<Option<Grid>>,
     /// The zone a cell is in where there is no grid, as Sun's ground says it.
     zone_of: RefCell<Option<ZoneOf>>,
+    /// How many cells short of a way's end the player's body stops them, as a ride's.
+    stands_off: Slot<i64>,
 }
 
 impl FakeField {
@@ -261,6 +263,7 @@ impl FakeField {
             edit: RefCell::new(None),
             grid: RefCell::new(None),
             zone_of: RefCell::new(None),
+            stands_off: Slot::new(0),
         }
     }
 }
@@ -467,6 +470,7 @@ impl FieldSource for FakeField {
         };
         ground.words = landform_words();
         ground.zone_of = self.zone_of.borrow().clone();
+        ground.stands_off = self.stands_off.get();
         if !meadow.is_empty() {
             let skiddo = xy::skiddo();
             let cells: HashSet<Cell> = meadow.union(&strips).copied().collect();
@@ -1915,6 +1919,37 @@ fn test_before_an_exit_pressed_at_p_says_then_interact_arriving_and_asked_there(
         heard.borrow().last().unwrap(),
         "door, 2 north, then interact"
     );
+}
+
+/// A ride's body keeps it further from a thing than a walker stands, Tauros's up to two
+/// cells, and it never came into the cell the way ends in: arriving went unsaid.
+#[test]
+fn test_a_way_has_arrived_as_near_its_end_as_a_ride_stops() {
+    let person = Interactable {
+        source: 0x08D1E9A8,
+        ..Interactable::new("people", "person", (96, 175))
+    };
+    let r#where = Field {
+        interactables: vec![person.clone()],
+        ..Field::new(0x6, (90, 175))
+    };
+    let mut rig = navigator(Want {
+        blocked: vec![person.cell],
+        ..on(r#where.clone())
+    });
+    rig.press_key("p");
+    step(&mut rig, &[(91, 175), (92, 175), (93, 175), (94, 175)]);
+    assert_eq!(said(&rig.backend), ["5 east"]);
+    let mut rig = navigator(Want {
+        blocked: vec![person.cell],
+        ..on(r#where)
+    });
+    rig.field.stands_off.set(2);
+    rig.press_key("p");
+    step(&mut rig, &[(91, 175), (92, 175)]);
+    assert_eq!(said(&rig.backend), ["5 east"]);
+    step(&mut rig, &[(93, 175)]);
+    assert_eq!(said(&rig.backend)[1..], ["person, 3 east"]);
 }
 
 #[test]

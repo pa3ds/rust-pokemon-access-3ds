@@ -2471,7 +2471,14 @@ impl Guide {
             return self.again(r#where, &guidance, heading);
         };
         let last = guidance.borrow().path.len() as i64 - 1;
-        if at == last {
+        // A ride stops as near a thing as its body gets, short of the cell a walker stands in.
+        // ponytail: so a rider that near the end of a way whose last cells are walked has
+        // arrived too; ask the search which cells are ridden if a walk that short is missed.
+        let near_end = ground.stands_off != 0
+            && guidance.borrow().path[at as usize..].iter().all(|&(x, z)| {
+                (x - r#where.cell.0).abs().max((z - r#where.cell.1).abs()) <= ground.stands_off
+            });
+        if at == last || near_end {
             self.guidance = None;
             let listed = self.field.interactables(r#where)?;
             let item = self.find(&listed, &guidance.borrow());

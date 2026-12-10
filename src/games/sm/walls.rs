@@ -591,7 +591,7 @@ impl AreaWalls {
                 continue;
             }
             if sided.is_none() {
-                sided = Some(Walls::new(&self.sides)?);
+                sided = Some(Walls::new(&self.sides, RADIUS)?);
             }
             let sided = sided.as_ref().expect("made above");
             if sided.clear(

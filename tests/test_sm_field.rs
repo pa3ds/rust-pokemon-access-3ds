@@ -1,6 +1,7 @@
 //! Sun's field: where the player is, what is around them, and the keys that walk it, in a fake laid
 //! out as spike 113 read the player's bedroom.
 
+use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -31,6 +32,7 @@ use crate::games::sm::camera_regions::{CameraSource, Circle, FOLLOW, Regions, Vi
 use crate::games::sm::field::{self, SunFieldReader, Walls};
 use crate::games::sm::gametext::SunGameText;
 use crate::games::sm::heaps::{self, Heaps};
+use crate::games::sm::lattice;
 use crate::games::sm::parts::{self, AreaParts};
 use crate::games::sm::profile::{Options, SunProfile};
 use crate::games::sm::text::SunText;
@@ -3361,4 +3363,48 @@ fn test_walking_between_two_zones_of_one_name_says_it_once() {
         profile.poll_field().unwrap();
     }
     assert_eq!(bedroom.recorder.spoken(), ["Route 1"]);
+}
+
+/// The player's model holds 5 at +0x2c on Tauros and 1 on foot, and the ride's body is 100
+/// round where the walker's is 37 (sun_tauros_charge, spikes A and B): riding, the way is
+/// found with a lattice of that body beside the walker's, and on foot with none. The ride
+/// stops 63 further from a thing than a walker stands, two cells at the most, and has arrived
+/// there (`Ground.stands_off`).
+#[test]
+fn test_a_player_on_tauros_is_searched_for_with_the_ride_s_body() {
+    let bedroom = Bedroom::new();
+    let emu = FakeEmulator::new(served(&bedroom.memory));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
+    let reader = SunFieldReader::with(
+        memory.clone(),
+        names(&memory),
+        Some(Arc::new(rom())),
+        Some(TestWalls::walls()),
+        None,
+        bedroom.layout,
+    );
+    reader.track(&bedroom.found);
+
+    let rider = || -> (Option<f64>, i64) {
+        let r#where = reader.poll().unwrap().expect("the player placed");
+        let ground = reader
+            .ground(&reader.interactables(&r#where).unwrap())
+            .unwrap();
+        let search = ground.search.clone().expect("Sun's own search");
+        let search = (&*search as &dyn Any)
+            .downcast_ref::<lattice::Search>()
+            .expect("Sun's lattice");
+        (
+            search.rider().map(|ridden| ridden.walls.radius),
+            ground.stands_off,
+        )
+    };
+
+    assert_eq!(rider(), (None, 0));
+    bedroom.memory.u32(PLAYER + field::MODEL_RIDE, &[5]);
+    update(&emu, &bedroom.memory);
+    assert_eq!(rider(), (Some(100.0), 2));
+    bedroom.memory.u32(PLAYER + field::MODEL_RIDE, &[1]);
+    update(&emu, &bedroom.memory);
+    assert_eq!(rider(), (None, 0));
 }

@@ -63,6 +63,12 @@ longer, `Shift+P` goes round it. A rock you break leaves the list. The boulders 
 pushes are obstacles too, each a "big heavy-looking boulder": `P` past one says "requires
 Machamp Shove".
 
+On Tauros, `P` gives a way Tauros fits, which needs more room than you do on foot. Where the
+way goes on through somewhere too narrow for it, `P` says where to get off: "10 northeast, 3
+north, dismount, 5 north". Ride the steps before "dismount", get off where you stand, and walk
+the rest. Tauros stops a step or two further from a thing than you do on foot, and `P` says
+you have arrived from there.
+
 While soaring, the mirage spots list the storm clouds where Tornadus, Thundurus and Landorus are
 met, and the dimensional rift where Dialga, Palkia and Giratina are, wherever the game puts them
 up: each said from you to where the game asks whether to fly in, and `P` says the turn and how

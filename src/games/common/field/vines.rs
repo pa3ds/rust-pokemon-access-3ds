@@ -338,6 +338,7 @@ impl Traversal for Vines {
                         held: None,
                         vined: true,
                         got_off: false,
+                        afoot: false,
                         teleported: false,
                         crossed: None,
                     };

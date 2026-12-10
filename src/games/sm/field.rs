@@ -170,6 +170,16 @@ pub const MODEL_NODE: i64 = 0x20;
 /// Route 1 a Youngster's model held 13, a person's record, and another's 102, a trainer's, each
 /// standing on that record's place (sun_route_1_zone_line).
 pub const MODEL_NUMBER: i64 = 0x28;
+/// What the player's model walks as: 1 on foot and 5 on Tauros, from the ride being called to
+/// the player getting off (sun_tauros_charge, spike A).
+pub const MODEL_RIDE: i64 = 0x2C;
+/// A ride's body, in world units round, by what the player's model walks as on it
+/// (`MODEL_RIDE`): on Tauros all six of the player's collision shapes are 100 round, and the walls
+/// kept the player 100.1 units off them or more at 82 places of 82 (spikes A and B). A ride not
+/// here is walked as on foot.
+/// ponytail: one ride measured; what the model holds on Mudsdale, Stoutland and Machamp, and how
+/// wide each is, is to be read off a save that has them.
+pub const RIDES: [(i64, f64); 1] = [(5, 100.0)];
 pub const MODEL_CODE: i64 = 0x6C;
 /// Sun's +0x308, the Ultra games' +0x310 (`sm.VersionLayout`): 1 while the model is drawn, 0
 /// while its model is not loaded (+0x30c 0xffff): unseen, as the living room's five were, one in the
@@ -401,6 +411,12 @@ pub struct SunFieldReader {
     /// navigation mesh, drawn when the first way is looked for: made once an area
     /// (`search`).
     sided: RefCell<Option<(Arc<AreaWalls>, Arc<lattice::Walls>, Arc<Navmesh>)>>,
+    /// How wide the ride's body is, the player riding as `where` last read them; None on
+    /// foot (`RIDES`).
+    ride: Cell<Option<f64>>,
+    /// The area's walls the last way ridden was found over, their sides in buckets as a
+    /// ride's body keeps off them: made once an area ridden in (`search`).
+    rode: RefCell<Option<(Arc<AreaWalls>, Arc<lattice::Walls>)>>,
     /// The walls and the cell the player last stood in a nook of, with the cells their walk
     /// out of it reached (`out`).
     #[allow(clippy::type_complexity)]
@@ -548,6 +564,8 @@ impl SunFieldReader {
             angle: Cell::new(None),
             lean: Cell::new(0),
             sided: RefCell::new(None),
+            ride: Cell::new(None),
+            rode: RefCell::new(None),
             nook: RefCell::new(None),
             turned_at: Cell::new(f64::NEG_INFINITY),
             stood_at: Cell::new(None),
@@ -937,6 +955,10 @@ impl SunFieldReader {
         let mut ground = Ground {
             standing: closed,
             reach: REACH,
+            stands_off: match self.ride.get() {
+                None => 0,
+                Some(ride) => py::ceil((ride - lattice::RADIUS) / CELL)?,
+            },
             cleared,
             ..ground
         };
@@ -1019,7 +1041,8 @@ impl SunFieldReader {
     /// nearest `height`, along the pad's ways as the camera turns them now (`sm.lattice`): round
     /// `bodies`, each with its cell turned, and not round the cells closed for them, `shaped`;
     /// to a door at the place before it, by its cell turned, facing the door (`spots`).
-    /// None where no floor is known under the player.
+    /// None where no floor is known under the player. For a player on a ride, with the same
+    /// lattice over walls that keep its body off them (`RIDES`, `lattice.Search`).
     ///
     /// Where no block of the area holds the player's cell, the floor is their own height, as
     /// the lattice runs the ground on there (`Lattice.under`): beside Hau'oli City's way out to
@@ -1052,6 +1075,32 @@ impl SunFieldReader {
                 .or_default()
                 .push(turned(after, turn));
         }
+        let mut rider = None;
+        if let Some(ride) = self.ride.get() {
+            let made = match &*self.rode.borrow() {
+                Some((rode, sides)) => !Arc::ptr_eq(rode, walls) || sides.radius != ride,
+                None => true,
+            };
+            if made {
+                *self.rode.borrow_mut() = Some((
+                    walls.clone(),
+                    Arc::new(lattice::Walls::new(&walls.sides, ride)?),
+                ));
+            }
+            let sides = self
+                .rode
+                .borrow()
+                .as_ref()
+                .map(|(_walls, sides)| sides.clone())
+                .expect("made above");
+            rider = Some(lattice::Lattice::new(
+                laid.start,
+                laid.level,
+                laid.up,
+                sides,
+                laid.under.clone(),
+            ));
+        }
         Ok(Some(lattice::Search::new(
             laid,
             bodies,
@@ -1063,6 +1112,7 @@ impl SunFieldReader {
             ledges,
             Some(navmesh),
             spots,
+            rider,
         )))
     }
 
@@ -1119,7 +1169,7 @@ impl SunFieldReader {
             None => true,
         };
         if made {
-            let sides = Arc::new(lattice::Walls::new(&walls.sides)?);
+            let sides = Arc::new(lattice::Walls::new(&walls.sides, lattice::RADIUS)?);
             let navmesh = Arc::new(Navmesh::new(walls.clone()));
             *self.sided.borrow_mut() = Some((walls.clone(), sides, navmesh));
         }
@@ -1739,6 +1789,13 @@ impl SunFieldReader {
         } else {
             None
         });
+        let ride = u32(&standing.0, MODEL_RIDE)?;
+        self.ride.set(
+            RIDES
+                .iter()
+                .find(|&&(model, _)| model == ride)
+                .map(|&(_, round)| round),
+        );
         Ok(Some((zone_area.0, area, player, place)))
     }
 

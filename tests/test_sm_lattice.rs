@@ -40,7 +40,7 @@ fn laid(sides: &[Side], start: Point, up: f64) -> Lattice {
         start,
         FLOOR,
         up,
-        Arc::new(Walls::new(sides).unwrap()),
+        Arc::new(Walls::new(sides, lattice::RADIUS).unwrap()),
         Arc::new(|_point| Ok(Some(vec![FLOOR]))),
     )
 }
@@ -71,6 +71,7 @@ fn search(over: Lattice, bodies: Vec<(Body, Cell)>, lean: i64, turn: i64) -> Sea
         IndexMap::new(),
         None,
         IndexMap::new(),
+        None,
     )
 }
 
@@ -86,12 +87,8 @@ fn goals(goals: &[(Cell, Option<&'static str>)]) -> IndexMap<Cell, Option<&'stat
     goals.iter().copied().collect()
 }
 
-fn move_of(r#move: (i64, i64, f64)) -> Move {
-    Move {
-        key: r#move.0,
-        leg: r#move.1,
-        along: r#move.2,
-    }
+fn move_of(r#move: pathfind::Moved) -> Move {
+    Move::of(r#move)
 }
 
 #[test]
@@ -480,6 +477,7 @@ fn test_a_way_to_a_door_ends_at_the_place_before_it_walked_towards_the_door() {
             IndexMap::new(),
             None,
             IndexMap::from([((4, 5), (stand, door))]),
+            None,
         )
     };
     let wanted = goals(&[((4, 5), None)]);
@@ -548,7 +546,7 @@ fn test_a_ledge_is_jumped_down_from_the_cell_before_it_by_the_key_walking_off_it
             (25.0, -75.0),
             (240, 240),
             0.0,
-            Arc::new(Walls::new(&[]).unwrap()),
+            Arc::new(Walls::new(&[], lattice::RADIUS).unwrap()),
             Arc::new(under),
         )
     };
@@ -564,6 +562,7 @@ fn test_a_ledge_is_jumped_down_from_the_cell_before_it_by_the_key_walking_off_it
         ledges,
         None,
         IndexMap::new(),
+        None,
     );
     let unjumped = plain(over())
         .find(
@@ -617,7 +616,7 @@ fn test_a_ledge_is_jumped_from_a_node_within_reach_of_the_cell_before_it() {
         (25.0, -105.0),
         (240, 240),
         0.0,
-        Arc::new(Walls::new(&[wall(-400.0, -50.0, 400.0, -50.0)]).unwrap()),
+        Arc::new(Walls::new(&[wall(-400.0, -50.0, 400.0, -50.0)], lattice::RADIUS).unwrap()),
         Arc::new(under),
     );
     let walls = over.walls.clone();
@@ -633,6 +632,7 @@ fn test_a_ledge_is_jumped_from_a_node_within_reach_of_the_cell_before_it() {
         ledges(),
         None,
         IndexMap::new(),
+        None,
     );
     let way = cells_of
         .find(
@@ -663,6 +663,7 @@ fn test_a_ledge_is_jumped_from_a_node_within_reach_of_the_cell_before_it() {
         ledges(),
         None,
         IndexMap::new(),
+        None,
     );
     let mut shut: Vec<Cell> = (-5..0).map(|z| (0, z)).collect();
     shut.extend((-5..0).map(|z| (1, z)));
@@ -688,7 +689,7 @@ fn test_ground_no_block_holds_runs_on_at_the_floor_walked_from() {
         (25.0, 25.0),
         FLOOR,
         0.0,
-        Arc::new(Walls::new(&[]).unwrap()),
+        Arc::new(Walls::new(&[], lattice::RADIUS).unwrap()),
         Arc::new(|point: Point| Ok((point.1 > -50.0).then(|| vec![FLOOR]))),
     );
     let way = plain(over)
@@ -961,4 +962,308 @@ fn test_a_ground_with_a_search_of_its_own_finds_and_says_its_ways_by_it() {
         [Leg::new(NORTH, 2, way.len() as i64 - 1)]
     );
     assert_ne!(EAST, NORTH);
+}
+
+/// A ride's body: Tauros's (`sm.field.RIDES`).
+const TAUROS: f64 = 100.0;
+
+/// A search for a player on a ride standing at `start`. Python's `bodies` and `start` default
+/// to none and (25.0, 25.0).
+fn riding(sides: &[Side], bodies: Vec<(Body, Cell)>, start: Point) -> Search {
+    let under: lattice::Under = Arc::new(|_point| Ok(Some(vec![FLOOR])));
+    Search::new(
+        Lattice::new(
+            start,
+            FLOOR,
+            0.0,
+            Arc::new(Walls::new(sides, lattice::RADIUS).unwrap()),
+            under.clone(),
+        ),
+        bodies,
+        HashSet::new(),
+        Arc::new(cell_of),
+        Arc::new(|cell: Cell| ((cell.0 as f64 + 0.5) * 50.0, (cell.1 as f64 + 0.5) * 50.0)),
+        0,
+        0,
+        IndexMap::new(),
+        None,
+        IndexMap::new(),
+        Some(Lattice::new(
+            start,
+            FLOOR,
+            0.0,
+            Arc::new(Walls::new(sides, TAUROS).unwrap()),
+            under,
+        )),
+    )
+}
+
+/// Whether each node of a way is ridden to.
+fn ridden(way: &[pathfind::Step]) -> Vec<bool> {
+    way.iter()
+        .map(|step| !move_of(step.moved.expect("a move")).afoot)
+        .collect()
+}
+
+/// An alley 150 across running north from z -100, which a walker's 74 fits and a ride's 200
+/// does not, a wall running west from its mouth.
+fn alley() -> Vec<Side> {
+    vec![
+        wall(-50.0, -400.0, -50.0, -100.0),
+        wall(100.0, -400.0, 100.0, -100.0),
+        wall(-400.0, -100.0, -50.0, -100.0),
+    ]
+}
+
+#[test]
+fn test_a_ride_is_left_where_its_body_no_longer_fits_and_the_way_walked_on() {
+    // The ride keeps 100 off the two corners of the alley's mouth, 75 either side of it: it is
+    // ridden a step north, to z -25, and the alley walked.
+    let mut sides = alley();
+    sides.push(wall(100.0, -100.0, 400.0, -100.0));
+    let found = riding(&sides, Vec::new(), (25.0, 25.0));
+    let way = found
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            r#box(-8, -12, 8, 3),
+            (0, 0),
+            &goals(&[((0, -9), None)]),
+            false,
+            &Hops::new(),
+            None,
+        )
+        .unwrap()
+        .expect("a way");
+    let rode = ridden(&way);
+    let off = rode.iter().position(|&rode| !rode).expect("a node walked");
+    assert!(
+        way[way.len() - 1].cell == (0, -9)
+            && rode[..off].iter().all(|&rode| rode)
+            && !rode[off..].iter().any(|&rode| rode)
+    );
+    assert_eq!(way[off - 1].cell, (0, -1));
+    let legs = found.legs(&way, &[]).unwrap();
+    assert_eq!(
+        legs,
+        Some(vec![
+            Leg::new(NORTH, 1, off as i64 - 1),
+            Leg {
+                afoot: true,
+                ..Leg::new(NORTH, 8, way.len() as i64 - 1)
+            },
+        ])
+    );
+    assert_eq!(
+        pathfind::spoken(&legs.unwrap_or_default()),
+        "1 north, dismount, 8 north"
+    );
+    // On foot the same way says nothing of it.
+    let walked = plain(laid_at(&sides))
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            r#box(-8, -12, 8, 3),
+            (0, 0),
+            &goals(&[((0, -9), None)]),
+            false,
+            &Hops::new(),
+            None,
+        )
+        .unwrap()
+        .expect("a way");
+    assert!(ridden(&walked).iter().all(|&rode| rode));
+    assert_eq!(
+        plain(laid_at(&sides)).legs(&walked, &[]).unwrap(),
+        Some(vec![Leg::new(NORTH, 9, walked.len() as i64 - 1)])
+    );
+}
+
+#[test]
+fn test_a_ride_reaches_a_thing_from_as_much_further_off_as_its_body_is_wider() {
+    // Someone 40 round stands four steps north, talked to from the cell south of them, facing
+    // north. A walker stops 77 from their middle, in reach of that cell; a ride 140 from it, and
+    // is as near as it gets: no word of getting off.
+    let person = Body::new(25.0, -225.0, 40.0);
+    let standing = cells(&[(0, -5)]);
+    let wanted = goals(&[((0, -4), Some(NORTH))]);
+    let found = riding(&[], vec![(person.clone(), (0, -5))], (25.0, 25.0));
+    let way = found
+        .find(
+            &standing,
+            &cells(&[]),
+            OPEN,
+            (0, 0),
+            &wanted,
+            false,
+            &Hops::new(),
+            None,
+        )
+        .unwrap()
+        .expect("a way");
+    assert!(ridden(&way).iter().all(|&rode| rode) && way[way.len() - 1].cell == (0, -4));
+    assert_eq!(
+        found.legs(&way, &[]).unwrap(),
+        Some(vec![Leg::new(NORTH, 2, way.len() as i64 - 1)])
+    );
+    let on_foot = search(laid_at(&[]), vec![(person, (0, -5))], 0, 0);
+    let walked = on_foot
+        .find(
+            &standing,
+            &cells(&[]),
+            OPEN,
+            (0, 0),
+            &wanted,
+            false,
+            &Hops::new(),
+            None,
+        )
+        .unwrap()
+        .expect("a way");
+    let steps: i64 = on_foot
+        .legs(&walked, &[])
+        .unwrap()
+        .unwrap_or_default()
+        .iter()
+        .map(|leg| leg.steps)
+        .sum();
+    assert_eq!(steps, 4);
+}
+
+#[test]
+fn test_a_ride_rides_onto_what_is_walked_onto() {
+    // A way out three and a half steps north, walked across: the ride goes as far onto it as
+    // a walker does, where to something talked to it would stop 63 sooner, a step short.
+    let wanted = goals(&[((0, -4), None)]);
+    let stepped = cells(&[(0, -4)]);
+    let found = riding(&[], Vec::new(), (25.0, 25.0));
+    let way = found
+        .find(
+            &cells(&[]),
+            &stepped,
+            OPEN,
+            (0, 0),
+            &wanted,
+            false,
+            &Hops::new(),
+            None,
+        )
+        .unwrap()
+        .expect("a way");
+    assert!(ridden(&way).iter().all(|&rode| rode) && way[way.len() - 1].cell == (0, -4));
+    assert_eq!(
+        found.legs(&way, &[]).unwrap(),
+        Some(vec![Leg::new(NORTH, 3, way.len() as i64 - 1)])
+    );
+    let walked = plain(laid_at(&[]))
+        .find(
+            &cells(&[]),
+            &stepped,
+            OPEN,
+            (0, 0),
+            &wanted,
+            false,
+            &Hops::new(),
+            None,
+        )
+        .unwrap()
+        .expect("a way");
+    assert_eq!(walked.len(), way.len());
+    let talked = found
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            OPEN,
+            (0, 0),
+            &wanted,
+            false,
+            &Hops::new(),
+            None,
+        )
+        .unwrap()
+        .expect("a way");
+    assert_eq!(
+        found.legs(&talked, &[]).unwrap(),
+        Some(vec![Leg::new(NORTH, 2, talked.len() as i64 - 1)])
+    );
+}
+
+#[test]
+fn test_a_ride_goes_round_a_gap_it_does_not_fit_where_one_beside_it_is_wider() {
+    // A wall across the way with two gaps: one 150 across straight north, which the walker
+    // takes, and one 250 across five steps east of it. The ride goes round by the wider.
+    let sides = vec![
+        wall(-400.0, -100.0, -50.0, -100.0),
+        wall(100.0, -100.0, 150.0, -100.0),
+        wall(400.0, -100.0, 800.0, -100.0),
+    ];
+    let bounds = r#box(-8, -8, 16, 3);
+    let found = riding(&sides, Vec::new(), (25.0, 25.0));
+    let way = found
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            bounds,
+            (0, 0),
+            &goals(&[((0, -6), None)]),
+            false,
+            &Hops::new(),
+            None,
+        )
+        .unwrap()
+        .expect("a way");
+    assert!(ridden(&way).iter().all(|&rode| rode) && way[way.len() - 1].cell == (0, -6));
+    let points: Vec<Point> = pathfind::cells(&way)
+        .iter()
+        .map(|cell| ((cell.0 as f64 + 0.5) * 50.0, (cell.1 as f64 + 0.5) * 50.0))
+        .collect();
+    assert!(points.iter().any(|&(x, _z)| x > 150.0));
+    let walked = plain(laid_at(&sides))
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            bounds,
+            (0, 0),
+            &goals(&[((0, -6), None)]),
+            false,
+            &Hops::new(),
+            None,
+        )
+        .unwrap()
+        .expect("a way");
+    assert!(pathfind::cells(&walked).iter().all(|&(x, _z)| x == 0));
+}
+
+#[test]
+fn test_a_ride_is_not_left_behind_a_wall_from_the_way_it_is_walked_on_by() {
+    // The alley again, 500 long, with open ground east of it that ends at a wall level with the
+    // alley's far end. The ride gets up that ground to within four steps of the goal as the crow
+    // flies, a wall from the alley: it is left at the alley's mouth all the same.
+    let sides = vec![
+        wall(-50.0, -600.0, -50.0, -100.0),
+        wall(100.0, -600.0, 100.0, -100.0),
+        wall(-400.0, -100.0, -50.0, -100.0),
+        wall(100.0, -600.0, 800.0, -600.0),
+    ];
+    let found = riding(&sides, Vec::new(), (25.0, 25.0));
+    let way = found
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            r#box(-8, -16, 15, 3),
+            (0, 0),
+            &goals(&[((0, -14), None)]),
+            false,
+            &Hops::new(),
+            None,
+        )
+        .unwrap()
+        .expect("a way");
+    assert_eq!(way[way.len() - 1].cell, (0, -14));
+    let off = ridden(&way)
+        .iter()
+        .position(|&rode| !rode)
+        .expect("a node walked");
+    assert_eq!(way[off - 1].cell, (0, -1));
+    assert!(py::slice_from(&way, off as i64).iter().all(|step| step.cell.0 == 0));
 }

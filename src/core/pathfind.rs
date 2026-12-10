@@ -33,6 +33,7 @@ use indexmap::IndexMap;
 
 use crate::core::words::{own, said};
 use crate::games::common::field::climb::Held;
+use crate::games::common::field::ride::DISMOUNT;
 use crate::games::common::field::things::{TELEPORTER, kind_said};
 use crate::py::{self, Error, Kind, Result};
 
@@ -170,6 +171,10 @@ pub struct Leg {
     /// Whether it is the pasture's subclass `GotOff`, getting off the ridden Pokémon as a leg of
     /// its own, "dismount": B puts the player beside it, and they walk on from there.
     pub got_off: bool,
+    /// Whether it is Sun's lattice's subclass `Afoot` (`sm.lattice`), the first leg walked once
+    /// a ride is left, got off where the player stands: "dismount, 5 north". Python's
+    /// `isinstance(leg, Afoot)`.
+    pub afoot: bool,
     /// Whether it is the teleporters' subclass `Teleported`: Python's `isinstance(leg,
     /// Teleported)`. A teleport, the step from a teleporter to where it puts the player, as a leg
     /// of its own: "6 north, teleporter, 2 east". Nothing is said as the player stands on the
@@ -194,6 +199,7 @@ impl Leg {
             held: None,
             vined: false,
             got_off: false,
+            afoot: false,
             teleported: false,
             crossed: None,
         }
@@ -236,6 +242,15 @@ impl fmt::Display for Leg {
         if self.got_off {
             // `GotOff.__str__`.
             return write!(f, "{}", said("how", &self.how));
+        }
+        if self.afoot {
+            // `Afoot.__str__`: the plain leg's words after "dismount". The game names no such
+            // thing.
+            let plain = Leg {
+                afoot: false,
+                ..self.clone()
+            };
+            return write!(f, "{}, {plain}", said("how", DISMOUNT));
         }
         if self.teleported {
             // `Teleported.__str__`.
@@ -300,9 +315,9 @@ fn slant(step: Cell) -> Option<&'static str> {
 /// has turned, the floor they walk on.
 pub type State = Vec<i64>;
 
-/// A `Move` of Sun's lattice as a step holds it, `(key, leg, along)`: the lattice is a game's,
-/// which this module does not import (ADR-0006's order).
-pub type Moved = (i64, i64, f64);
+/// A `Move` of Sun's lattice as a step holds it, `(key, leg, along, afoot)`: the lattice is a
+/// game's, which this module does not import (ADR-0006's order).
+pub type Moved = (i64, i64, f64, bool);
 
 /// One cell of a way, with the state the player is in there (`State`).
 #[derive(Debug, Clone, PartialEq)]
@@ -1610,6 +1625,7 @@ pub fn legs_with(
                     held: None,
                     vined: false,
                     got_off: false,
+                    afoot: false,
                     teleported: false,
                     crossed: None,
                 };
@@ -1623,6 +1639,7 @@ pub fn legs_with(
                 held: None,
                 vined: false,
                 got_off: false,
+                afoot: false,
                 teleported: false,
                 crossed: None,
             }),

@@ -9,6 +9,7 @@
 //!   reached at the place it is pressed from, not walked into (`goals`).
 //! - ADR-0042: of ways as cheap, the one crossing fewest zones of the grid (`find`).
 
+use std::any::Any;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -43,8 +44,9 @@ pub trait Corridor: Send + Sync {
 }
 
 /// A game's own search for a way, in place of one over the ground's cells (`Ground.search`):
-/// Sun's lattice of the pad's ways (`sm.lattice.Search`).
-pub trait Search: Send + Sync {
+/// Sun's lattice of the pad's ways (`sm.lattice.Search`). `Any`, so which it is is asked as
+/// Python's `isinstance` asks.
+pub trait Search: Any + Send + Sync {
     /// `standing` and `stepped` are frozensets in Python, only tested. Python's `through`
     /// defaults to None.
     #[allow(clippy::too_many_arguments)]
@@ -311,6 +313,11 @@ pub struct Ground {
     /// their things are read by: the cells beside a flower pot's record were inside the pot, and P
     /// never said the player had arrived (sun_5.ctm, 2026-09-26).
     pub reach: i64,
+    /// How many cells from all that is left of a way the player may be and have arrived: none on
+    /// foot, where they stand in its last cell. In Sun a ride's body keeps it further from a thing
+    /// than a walker stands, Tauros's up to two cells, and its way ends there (`sm.lattice.Search`,
+    /// its `rider`).
+    pub stands_off: i64,
     /// Cells of a conveyor belt, each with the way it runs: open, and walked only that way, as a
     /// slope is. The cell table has plain floor there; the belt is a trigger (spike 132).
     pub belts: IndexMap<Cell, &'static str>,
@@ -545,6 +552,7 @@ impl Default for Ground {
             zone_of: None,
             mats: HashSet::new(),
             reach: 1,
+            stands_off: 0,
             belts: IndexMap::new(),
             conveyors: IndexMap::new(),
             switched: IndexMap::new(),

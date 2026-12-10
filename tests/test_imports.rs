@@ -44,12 +44,18 @@ const LAYERS: [(&str, i64); 17] = [
 
 /// Imports against the order the port's alone keeps, each with its reason; the Python's keeps
 /// none.
-const KNOWN: [(&str, &str, &str); 4] = [
+const KNOWN: [(&str, &str, &str); 5] = [
     (
         "pa3ds.core.pathfind",
         "pa3ds.games.common.field.climb",
         "the port's: Python's `Held`, a leg climbed in place, subclasses `Leg` in \
          `common.field.climb`, where the port's `Leg` holds it as a field",
+    ),
+    (
+        "pa3ds.core.pathfind",
+        "pa3ds.games.common.field.ride",
+        "the port's: Python's `Afoot` leg, walked once a ride is left, says itself with `ride`'s \
+         `DISMOUNT` in `sm.lattice`, where the port's `Leg` says it as a field says it is one",
     ),
     (
         "pa3ds.core.pathfind",

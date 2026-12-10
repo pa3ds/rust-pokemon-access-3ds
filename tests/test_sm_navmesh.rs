@@ -125,7 +125,7 @@ fn searched(start: Cell) -> (Lattice, Arc<Spy>, Search, Vec<Side>) {
             ((start.0 as f64 + 0.5) * 50.0, (start.1 as f64 + 0.5) * 50.0),
             FLOOR,
             0.0,
-            Arc::new(Walls::new(&sides).unwrap()),
+            Arc::new(Walls::new(&sides, lattice::RADIUS).unwrap()),
             under.clone(),
         )
     };
@@ -144,6 +144,7 @@ fn searched(start: Cell) -> (Lattice, Arc<Spy>, Search, Vec<Side>) {
         IndexMap::new(),
         Some(spy.clone()),
         IndexMap::new(),
+        None,
     );
     (laid(), spy, search, sides)
 }
