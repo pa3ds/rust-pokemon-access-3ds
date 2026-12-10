@@ -402,8 +402,10 @@ struct After {
 /// Seconds between looks, while a way waits at the switch, at whether it has been pressed.
 pub const AFTER_EVERY: f64 = 0.5;
 
-/// Seconds a search on P's thread runs before it is given up, saying no path was found in time
-/// (`Guide.searched`).
+/// Seconds a search in a player's run goes on before it is given up, saying no path was found in
+/// time: on P's thread (`Guide.searched`), and on the main loop too (`Guide.seek`), where pa3ds
+/// answers no key until it ends, so nothing else could stop it. P to Hau'oli City's Shopping Mall,
+/// shuttered, from the way out to Route 2 held pa3ds 29 s (sun/route2_exit).
 pub const SEARCH_LIMIT: f64 = 10.0;
 
 /// `NotReadyError`: an answer still being worked out on P's thread (`Guide.later`): the key that
@@ -450,7 +452,7 @@ impl<T: Send + 'static> Job<T> {
             .name("P".to_string())
             .spawn(move || {
                 let _done = SetOnDrop(done);
-                pathfind::stopping(stop);
+                pathfind::stopping(Some(stop));
                 match work() {
                     Err(error) if error.is(Kind::StoppedError) => {}
                     answered => *lock(&answer) = Some(answered),
@@ -495,6 +497,7 @@ pub(crate) struct Searched {
 /// `_reachable` ask of it. What it tells and logs goes nowhere, as they do neither, and the way
 /// walked and what waits at the switch start empty, as `to` drops both first.
 struct Worker {
+    played: bool,
     visit: Option<(i64, i64)>,
     place: Place,
     label: Label,
@@ -548,6 +551,7 @@ impl Worker {
         self.in_place.put()?;
         self.compass.put();
         Ok(Guide {
+            played: self.played,
             threaded: false,
             search: None,
             jobs: RefCell::new(IndexMap::new()),
@@ -1241,9 +1245,11 @@ pub type Place = Arc<dyn Fn(i64) -> Result<Option<String>> + Send + Sync>;
 /// P and guiding: the way on foot to a thing, said as its legs, and the player followed along
 /// it, the next leg said at each turn and the thing on arriving.
 pub struct Guide {
-    /// Whether P searches on a thread of its own (`seek`): in a player's run. A replay presses
-    /// no keys, and finds what ways it finds where they are asked for, so that it says the same
-    /// whatever the machine (ADR-0041).
+    /// Whether a player is at the keys, a search given up after `SEARCH_LIMIT` (`seek`). A
+    /// replay presses no keys, and finds what ways it finds where they are asked for, however
+    /// long each takes, so that it says the same whatever the machine (ADR-0041).
+    played: bool,
+    /// Whether P searches on a thread of its own (`seek`).
     threaded: bool,
     /// The search running on P's thread, or None.
     pub(crate) search: Option<Search>,
@@ -1310,7 +1316,7 @@ impl Guide {
     /// `label` and `name_of` say a thing as the navigator does; `tell` says what is said
     /// unasked, as the player walks; `place` what the game calls the place a zone is in.
     /// Python's `clock` defaults to `time.monotonic`, `routes` to True, `slack` to 0 and
-    /// `threaded` to False.
+    /// `played` to False.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         field: Rc<dyn FieldSource>,
@@ -1326,7 +1332,7 @@ impl Guide {
         bike: Option<String>,
         acro: Option<String>,
         place: Option<Place>,
-        threaded: bool,
+        played: bool,
     ) -> Self {
         let mut own: IndexMap<i64, String> = OWN_MOVE_WORDS
             .iter()
@@ -1334,7 +1340,8 @@ impl Guide {
             .collect();
         own.extend(moves.unwrap_or_default());
         Guide {
-            threaded,
+            played,
+            threaded: played && wording.search_in_background,
             search: None,
             jobs: RefCell::new(IndexMap::new()),
             #[cfg(test)]
@@ -1374,13 +1381,17 @@ impl Guide {
         }
     }
 
-    /// Find the way as `to` does; where P searches on a thread of its own (`threaded`), on
-    /// that thread, giving up any search still running there. Keys, dialogue and menus are
-    /// answered however long it takes, and what it says is said, and its way followed, by the
-    /// first poll after it finishes (`searched`). `waited` where a key waits on it, with the
-    /// working sound: a way found again as the player walked off it sounded each time in
-    /// Hau'oli City, so it, the DexNav's find and the way on past the belts' switch are looked
-    /// for unheard.
+    /// Find the way as `to` does; where P searches on a thread of its own (a player's run
+    /// under `[pa3ds.navigation] search_in_background`), on that thread, giving up any search
+    /// still running there. Keys, dialogue and menus are answered however long it takes, and
+    /// what it says is said, and its way followed, by the first poll after it finishes
+    /// (`searched`). `waited` where a key waits on it, with the working sound: a way found
+    /// again as the player walked off it sounded each time in Hau'oli City, so it, the DexNav's
+    /// find and the way on past the belts' switch are looked for unheard.
+    ///
+    /// On the main loop, in a player's run, no key is answered until the search ends, so it
+    /// gives itself up after `SEARCH_LIMIT` as the thread's is given up, saying the same, and
+    /// leaves no way to follow.
     ///
     /// Python's `heading`, `hm`, `held`, `named`, `asked`, `push` and `waited` default to "",
     /// False, None, False, True, None and False.
@@ -1399,7 +1410,27 @@ impl Guide {
         waited: bool,
     ) -> Result<()> {
         if !self.threaded {
-            return self.to(r#where, item, &*say, heading, hm, held, named, asked, push);
+            if self.played {
+                pathfind::stopping(Some(Arc::new(pathfind::Deadline {
+                    clock: self.clock.clone(),
+                    at: (self.clock)() + SEARCH_LIMIT,
+                })));
+            }
+            // Python's `finally`: the main loop's searches are given up by nothing after.
+            struct Unstop;
+            impl Drop for Unstop {
+                fn drop(&mut self) {
+                    pathfind::stopping(None);
+                }
+            }
+            let _unstop = Unstop;
+            return match self.to(r#where, item, &*say, heading, hm, held, named, asked, push) {
+                Err(error) if error.is(Kind::StoppedError) => {
+                    say(&own("p-too-long", &[]));
+                    Ok(())
+                }
+                found => found,
+            };
         }
         self.stop();
         let worker = self.worker(r#where)?;
@@ -1462,6 +1493,7 @@ impl Guide {
             (lean_read.0)()?;
         }
         Ok(Worker {
+            played: self.played,
             visit: self.field.visit(),
             place: self.place.clone(),
             label: self.label.clone(),

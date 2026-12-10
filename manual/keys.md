@@ -215,7 +215,8 @@ plays a pair of tones, the second higher, and again every 0.6 seconds until `P` 
 `tones`; it plays them too while `P` waits for the camera to stop, and while a key waits for what
 `Ctrl+P` leaves out or the ways a big boulder can be pushed. Finding the way again as you step off
 it makes no sound. Press `P` again and it starts afresh from where you stand. After 10 seconds it
-gives up: "no path found in time".
+gives up: "no path found in time". With `search_in_background` off pa3ds answers no key while `P`
+looks, and gives up after 10 seconds just the same.
 
 **What `Ctrl+P` leaves out** is worked out again once you have moved a step, and kept while you
 stand still: someone walking out of your way changes nothing until you move.

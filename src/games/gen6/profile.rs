@@ -199,8 +199,8 @@ pub struct Options {
     pub title: Option<i64>,
     pub census: bool,
     pub ways: Option<Ways>,
-    /// Whether P searches on a thread of its own (`Guide.seek`).
-    pub threaded: bool,
+    /// Whether a player is at the keys (`Guide.seek`).
+    pub played: bool,
     /// None is `DEFAULT_CONTEXTS`.
     pub contexts: Option<Contexts>,
     /// None is `Tables()`.
@@ -415,7 +415,7 @@ impl Gen6Profile {
             title,
             census,
             ways,
-            threaded,
+            played,
             contexts,
             tables,
             drawn,
@@ -1167,7 +1167,7 @@ impl Gen6Profile {
                     })
                 }),
                 toggle: touch_settings.drag == DRAG_TOGGLE,
-                threaded,
+                played,
                 working: working(tones.clone()),
                 ..NavigatorOptions::default()
             },

@@ -38,7 +38,7 @@ pa3ds now for them to take effect; otherwise they take effect the next time pa3d
 | `track_boulders` | `false` | Say how far a big boulder has moved from where it started, so you know which you have pushed. Off by default, since the game never shows where a boulder started. |
 | `hide_door_signs` | `true` | Leave a sign out of the list when all it says is the name of the door beside it. |
 | `sort_by_distance` | `true` | List mode's list nearest first. `false` keeps each thing in one place in the list as you walk, so you can tell by its place which house you have been in. Direction mode is nearest first either way. |
-| `search_in_background` | `true` | While `P` looks for a long way, go on reading the game's text, menus and keys, with a pair of tones until it answers. `false` has pa3ds wait in silence until `P` has found the way, which can find it sooner. |
+| `search_in_background` | `true` | While `P` looks for a long way, go on reading the game's text, menus and keys, with a pair of tones until it answers. `false` has pa3ds wait in silence, answering no key, until `P` has found the way, which can find it sooner. Either way `P` gives up after 10 seconds: "no path found in time". |
 | `show_y` | `false` | `C` and `Shift+C` say how high as well, after x and z, in the game's units: 18 to a square, 50 in Sun and Moon. |
 | **`[pa3ds.touch]`** | | Touch mode. These were `touch_wrap`, `touch_next_row` and `drag` under `[pa3ds.navigation]`, and pa3ds carries your values over. |
 | `wrap` | `true` | Go from the last button back to the first, and from the bottom row back to the top. `false` stops at the ends, so pressing `O` a few times always ends on the bottom row. |

@@ -232,7 +232,7 @@ pub struct Navigation {
     pub sort_by_distance: bool,
     /// P looks for a way on a thread of its own, everything else read meanwhile (`Guide.seek`);
     /// off, pa3ds stands still until it has found it, which a Python pa3ds, its threads taking
-    /// turns, finds sooner.
+    /// turns, finds sooner. Given up after `guide.SEARCH_LIMIT` either way.
     pub search_in_background: bool,
 }
 

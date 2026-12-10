@@ -156,8 +156,8 @@ pub struct Options {
     pub cameras: Option<Arc<dyn CameraSource>>,
     pub works: Option<field::Works>,
     pub ways: Option<Ways>,
-    /// Whether P searches on a thread of its own (`Guide.seek`).
-    pub threaded: bool,
+    /// Whether a player is at the keys (`Guide.seek`).
+    pub played: bool,
 }
 
 /// Sun's readers, and what each sweep and poll does with them.
@@ -355,7 +355,7 @@ impl SunProfile {
             cameras,
             works,
             ways,
-            threaded,
+            played,
         } = options;
         // The layout readers follow pointers down each layout's tree to its words, a pointer out
         // of Sun's memory read as zeros.
@@ -803,7 +803,7 @@ impl SunProfile {
                 door_sign: game_text.map(|game_text| -> navigate::DoorSign {
                     Rc::new(move |zone, slot| game_text.door_sign(zone, slot))
                 }),
-                threaded,
+                played,
                 working: working(tones.clone()),
                 ..navigate::Options::default()
             },

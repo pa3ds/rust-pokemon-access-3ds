@@ -201,8 +201,8 @@ pub struct Options {
     /// The part of the player's place in parts a thing stands in, from the player's zone, where
     /// it is another part's (ADR-0042).
     pub part: Option<Part>,
-    /// Whether P searches on a thread of its own (`Guide.seek`).
-    pub threaded: bool,
+    /// Whether a player is at the keys, P's searches timed and run aside (`Guide.seek`).
+    pub played: bool,
     /// Sounds while P waits (`poll_waits`).
     pub working: Option<Rc<dyn Fn()>>,
 }
@@ -231,7 +231,7 @@ impl Default for Options {
             drags: None,
             toggle: false,
             part: None,
-            threaded: false,
+            played: false,
             working: None,
         }
     }
@@ -374,8 +374,9 @@ impl Navigator {
     /// there, which the list leaves out with `[pa3ds.navigation] hide_door_signs`. `place` is
     /// what the game calls the place a zone is in, which a leg of P's way into another says.
     /// `part` is the part of the player's place in parts a thing stands in, from the player's
-    /// zone, where it is another part's (ADR-0042). `threaded` has P search on a thread of
-    /// its own (`Guide.seek`), and `working` sounds while it waits (`poll_waits`).
+    /// zone, where it is another part's (ADR-0042). `played` is whether a player is at the
+    /// keys, P's searches timed and run aside (`Guide.seek`), and `working` sounds while one
+    /// waits (`poll_waits`).
     pub fn new(field: Rc<dyn FieldSource>, speech: Rc<Speech>, log: Log, options: Options) -> Self {
         let Options {
             bindings,
@@ -399,7 +400,7 @@ impl Navigator {
             drags,
             toggle,
             part,
-            threaded,
+            played,
             working,
         } = options;
         let wording = navigation.unwrap_or_default();
@@ -437,7 +438,7 @@ impl Navigator {
             bike,
             acro,
             place,
-            threaded,
+            played,
         );
         Navigator {
             field,

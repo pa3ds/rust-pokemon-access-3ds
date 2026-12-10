@@ -355,13 +355,37 @@ impl Event {
 
 thread_local! {
     /// `_stops.flag`: this thread's searches are given up once it is set (`stopping`).
-    static STOPS: RefCell<Option<Arc<Event>>> = const { RefCell::new(None) };
+    static STOPS: RefCell<Option<Arc<dyn Stop>>> = const { RefCell::new(None) };
+}
+
+/// What gives up a thread's searches once it is set (`stopping`): a `threading.Event`.
+pub trait Stop: Send + Sync {
+    fn is_set(&self) -> bool;
+}
+
+impl Stop for Event {
+    fn is_set(&self) -> bool {
+        Event::is_set(self)
+    }
+}
+
+/// A `Stop` set once `clock` reaches `at`: for a search on the main loop, which nothing
+/// else is awake to stop.
+pub struct Deadline {
+    pub clock: Arc<dyn Fn() -> f64 + Send + Sync>,
+    pub at: f64,
+}
+
+impl Stop for Deadline {
+    fn is_set(&self) -> bool {
+        (self.clock)() >= self.at
+    }
 }
 
 /// Give up every search this thread makes, raising `StoppedError`, once `flag` is set: P's
-/// searches run on a thread of their own, which nothing else can stop.
-pub fn stopping(flag: Arc<Event>) {
-    STOPS.with(|stops| *stops.borrow_mut() = Some(flag));
+/// searches run on a thread of their own, which nothing else can stop. None gives up none.
+pub fn stopping(flag: Option<Arc<dyn Stop>>) {
+    STOPS.with(|stops| *stops.borrow_mut() = flag);
 }
 
 /// Raise `StoppedError` where this thread's searches have been given up (`stopping`): every

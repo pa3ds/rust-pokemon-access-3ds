@@ -547,7 +547,7 @@ struct Want {
     door_sign: Option<DoorSign>,
     place: Option<Place>,
     part: Option<Part>,
-    threaded: bool,
+    played: bool,
     working: Option<Rc<dyn Fn()>>,
 }
 
@@ -569,7 +569,7 @@ impl Default for Want {
             door_sign: None,
             place: None,
             part: None,
-            threaded: false,
+            played: false,
             working: None,
         }
     }
@@ -628,7 +628,7 @@ fn navigator(want: Want) -> Rig {
             door_sign: want.door_sign,
             place: want.place,
             part: want.part,
-            threaded: want.threaded,
+            played: want.played,
             working: want.working,
             moves: Some(IndexMap::from([
                 (SURF, "Surf".to_string()),
@@ -1925,7 +1925,7 @@ fn test_a_turn_is_said_without_interrupting_and_logged_as_the_path() {
 fn test_p_searching_on_a_thread_says_its_way_at_the_first_poll_after_it_finishes() {
     let mut rig = navigator(Want {
         blocked: house_front(),
-        threaded: true,
+        played: true,
         ..on(street())
     });
     rig.press(PATHFIND);
@@ -1948,7 +1948,7 @@ fn timed(now: &Arc<SyncCell<f64>>, sounds: &Rc<RefCell<Vec<f64>>>) -> Rig {
     let (clock, heard, at) = (now.clone(), sounds.clone(), now.clone());
     navigator(Want {
         blocked: house_front(),
-        threaded: true,
+        played: true,
         clock: Arc::new(move || clock.get()),
         working: Some(Rc::new(move || heard.borrow_mut().push(at.get()))),
         ..on(street())
@@ -1997,6 +1997,39 @@ fn test_p_waiting_on_its_search_sounds_and_gives_up_after_ten_seconds() {
     assert_eq!(last(&rig.backend), "no path");
 }
 
+/// With `search_in_background` off no key is answered while P searches, so the search looks
+/// at the clock itself: to Hau'oli City's shuttered mall it held pa3ds 29 s (sun/route2_exit).
+/// A replay, which no player waits on, searches on however long it takes.
+#[test]
+fn test_p_searching_on_the_main_loop_gives_itself_up_after_ten_seconds() {
+    let now = Arc::new(SyncCell::new(0.0));
+    let clock: Arc<dyn Fn() -> f64 + Send + Sync> = Arc::new(move || {
+        now.set(now.get() + 6.0);
+        now.get()
+    });
+    let inline = Navigation {
+        search_in_background: false,
+        ..Navigation::default()
+    };
+    let mut rig = navigator(Want {
+        blocked: house_front(),
+        played: true,
+        clock: clock.clone(),
+        navigation: Some(inline.clone()),
+        ..on(street())
+    });
+    rig.press(PATHFIND);
+    assert!(said(&rig.backend) == ["no path found in time"] && !rig.nav.guiding());
+    let mut replay = navigator(Want {
+        blocked: house_front(),
+        clock,
+        navigation: Some(inline),
+        ..on(street())
+    });
+    replay.press(PATHFIND);
+    assert!(said(&replay.backend) == ["5 east, 2 north"] && replay.nav.guiding());
+}
+
 /// Only a key waiting sounds: found again each time the player walked off it in Hau'oli
 /// City, the way sounded at every one.
 #[test]
@@ -2036,7 +2069,7 @@ fn answered(rig: &mut Rig) {
 #[test]
 fn test_a_key_waiting_on_a_big_boulder_s_pushes_moves_on_once_when_they_are_worked_out() {
     let mut rig = navigator(Want {
-        threaded: true,
+        played: true,
         ..on(boulders())
     });
     rig.press(CATEGORY_NEXT);
@@ -2063,7 +2096,7 @@ fn test_a_key_waiting_on_what_is_reachable_is_answered_once_p_s_thread_has_judge
     walls.extend([(95, 177), (96, 177)]);
     let mut rig = navigator(Want {
         blocked: walled(walls),
-        threaded: true,
+        played: true,
         ..on(pen_field())
     });
     rig.press_key("ctrl+p");

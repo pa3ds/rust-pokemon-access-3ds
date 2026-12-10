@@ -1072,7 +1072,7 @@ fn test_a_search_given_up_from_outside_stops_where_it_stands() {
     let search = {
         let (given_up, ended) = (given_up.clone(), ended.clone());
         move || {
-            stopping(given_up);
+            stopping(Some(given_up));
             let (walkable, box_) = drawn(&["....", "...."]);
             match find(
                 (0, 0),
