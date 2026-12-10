@@ -1,8 +1,7 @@
 //! The game's names for places: a place said on arriving, a part of a place in parts, where an
 //! exit leads, and a slot on a map the ROM names (`gen6.field.places`).
 
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -11,7 +10,6 @@ use super::fake_words::words_in;
 use super::test_field::{Given, HOUSE, ROUTE, TABLE, TOWN, Town, dexnav, field_reader, game};
 use crate::games::common::field::things::{Interactable, MODEL_SOURCE, WARP_SOURCE, place_source};
 use crate::games::gen6::field::places::PlaceNames;
-use crate::games::gen6::field::reader::FieldReader;
 use crate::games::gen6::field::zonetable::{INFO_NAME, INFO_SIZE};
 use crate::games::gen6::game::Game;
 use crate::games::gen6::rom::archives::{GameText, no_text};
@@ -42,23 +40,21 @@ fn text() -> GameText {
 }
 
 /// The town's place names, its zone table found by a sweep: `places(town, text)`. Python's
-/// `lambda: town.reader` reads whichever reader the town holds when asked; here the reader is
-/// shared with the test, which sets it where the Python's sets `town.reader`.
-fn places_of(town: &Town, text: GameText) -> (PlaceNames, Rc<RefCell<Rc<FieldReader>>>) {
+/// `lambda: town.reader` reads whichever reader the town holds when asked; here the names read
+/// the zone table of the reader made first, and `part` is handed the town's reader.
+fn places_of(town: &Town, text: GameText) -> PlaceNames {
     town.reader.track(&town.found()).unwrap();
-    let reader = Rc::new(RefCell::new(town.reader.clone()));
-    let asked = reader.clone();
-    let named = PlaceNames::new(
-        Rc::new(text),
+    let zones = town.reader.zones.clone();
+    PlaceNames::new(
+        Arc::new(text),
         oras::game().items_at.clone(),
-        Rc::new(move || asked.borrow().clone()),
-    );
-    (named, reader)
+        Arc::new(move || zones.clone()),
+    )
 }
 
 /// `places(town)`.
 fn places(town: &Town) -> PlaceNames {
-    places_of(town, text()).0
+    places_of(town, text())
 }
 
 /// The town's two zones given parts of their own, in `zones.ftl`.
@@ -143,23 +139,23 @@ fn test_a_thing_of_another_part_is_said_with_its_part() -> Result<()> {
         },
     );
     town.memory.u16(TABLE + ROUTE * INFO_SIZE + INFO_NAME, 170);
-    let (places, reader) = places_of(&town, text());
+    let places = places_of(&town, text());
     town.reader.poll()?;
     let ball = Interactable::new("items", "item ball", (95, 140));
     assert_eq!(
-        places.part(&ball, TOWN)?.as_deref(),
+        places.part(&town.reader, &ball, TOWN)?.as_deref(),
         Some("Southern Littleroot Town")
     );
     let here = Interactable {
         cell: (95, 170),
         ..ball.clone()
     };
-    assert_eq!(places.part(&here, TOWN)?, None);
+    assert_eq!(places.part(&town.reader, &here, TOWN)?, None);
     let edge = Interactable {
         zone: Some(ROUTE),
         ..Interactable::new("exits", "edge", (99, 159))
     };
-    assert_eq!(places.part(&edge, TOWN)?, None);
+    assert_eq!(places.part(&town.reader, &edge, TOWN)?, None);
     town.reader = field_reader(
         town.memory.clone(),
         Given::default(),
@@ -168,16 +164,15 @@ fn test_a_thing_of_another_part_is_said_with_its_part() -> Result<()> {
             ..game()
         },
     );
-    *reader.borrow_mut() = town.reader.clone();
     town.reader.track(&town.found())?;
-    assert_eq!(places.part(&ball, TOWN)?, None);
+    assert_eq!(places.part(&town.reader, &ball, TOWN)?, None);
     Ok(())
 }
 
 /// AreaNav's words still say where the player is, a moment later, as they always have.
 #[test]
 fn test_without_the_rom_no_place_is_said_and_an_exit_is_only_what_it_is() -> Result<()> {
-    let places = places_of(&Town::new(), no_text()).0;
+    let places = places_of(&Town::new(), no_text());
     assert_eq!(places.arrived(TOWN)?, None);
     let mut led = Vec::new();
     for there in [HOUSE, 0xE1, ROUTE] {
@@ -210,7 +205,7 @@ fn test_the_roms_door_name_is_a_doors_and_never_a_signs() {
         doors: IndexMap::from([((TOWN, 0), "Pokémon Center".to_string())]),
         ..text()
     };
-    let places = places_of(&Town::new(), text).0;
+    let places = places_of(&Town::new(), text);
     assert_eq!(
         places.slot(TOWN, WARP_SOURCE | 0).as_deref(),
         Some("Pokémon Center")
@@ -226,7 +221,7 @@ fn test_a_warp_into_a_gate_is_called_the_gate_and_the_place_beyond_it() {
         gates: IndexMap::from([((TOWN, 0), (170, 204))]),
         ..text()
     };
-    let places = places_of(&Town::new(), text).0;
+    let places = places_of(&Town::new(), text);
     assert_eq!(
         places.slot(TOWN, WARP_SOURCE | 0).as_deref(),
         Some("Littleroot Town to Route 101")
@@ -241,7 +236,7 @@ fn test_route_111s_fossils_are_called_the_items_they_are_from_the_rom() -> Resul
     let mut items = vec![String::new(); 101];
     items[99] = "Wurzelfossil".to_string();
     items[100] = "Klauenfossil".to_string();
-    let places = places_of(&Town::new(), GameText { items, ..text() }).0;
+    let places = places_of(&Town::new(), GameText { items, ..text() });
     let mut called = Vec::new();
     for record in [3, 4, 5] {
         called.push(places.slot(0x23, place_source(MODEL_SOURCE, record)?));

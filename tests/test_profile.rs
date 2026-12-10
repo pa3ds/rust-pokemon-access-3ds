@@ -66,12 +66,12 @@ fn trainers() -> Vec<String> {
 
 /// The fake town's memory, read in phases as the profile reads the page cache.
 struct Phased {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
 }
 
 impl Phased {
-    fn new(memory: Rc<FakeMemory>) -> Rc<Phased> {
-        Rc::new(Phased { memory })
+    fn new(memory: Arc<FakeMemory>) -> Arc<Phased> {
+        Arc::new(Phased { memory })
     }
 }
 
@@ -101,7 +101,7 @@ pub(crate) fn no_log() -> Log {
 fn profile(
     town: &Town,
     text: GameText,
-    named: Option<Rc<Names>>,
+    named: Option<Arc<Names>>,
     log: Log,
 ) -> (Gen6Profile, Rc<Recorder>) {
     profile_of(town, text, named, log, oras::game())
@@ -111,20 +111,20 @@ fn profile(
 pub(crate) fn profile_of(
     town: &Town,
     text: GameText,
-    named: Option<Rc<Names>>,
+    named: Option<Arc<Names>>,
     log: Log,
     game: &Game,
 ) -> (Gen6Profile, Rc<Recorder>) {
     let backend = Recorder::new();
     let made = Gen6Profile::new(
         Phased::new(town.memory.clone()),
-        Rc::new(ClassNames::new(town.memory.clone(), CODE)),
+        Arc::new(ClassNames::new(town.memory.clone(), CODE)),
         Rc::new(Speech::plain(backend.clone())),
         log,
         game,
         Options {
             named,
-            text: Rc::new(text),
+            text: Arc::new(text),
             ..Options::default()
         },
     );
@@ -133,12 +133,12 @@ pub(crate) fn profile_of(
     (made, backend)
 }
 
-fn names(shipped: &[(&str, &str)]) -> Rc<Names> {
+fn names(shipped: &[(&str, &str)]) -> Arc<Names> {
     let shipped: IndexMap<String, String> = shipped
         .iter()
         .map(|(key, name)| (key.to_string(), name.to_string()))
         .collect();
-    Rc::new(Names::new(Some(&shipped), None, None, None, None).unwrap())
+    Arc::new(Names::new(Some(&shipped), None, None, None, None).unwrap())
 }
 
 /// A landform's watch that speaks, a numbered line each time it is asked: a game's own field
@@ -181,7 +181,7 @@ struct Talking;
 impl Landform for Talking {
     fn watch(
         &self,
-        _memory: Rc<dyn Memory>,
+        _memory: Arc<dyn Memory>,
         _image: &[u8],
         _text: &GameText,
     ) -> Option<Rc<dyn Tracked>> {
@@ -262,12 +262,12 @@ fn test_a_tape_replay_logs_ps_ways_at_each_listing_and_any_other_run_never() {
         };
         let profile = Gen6Profile::new(
             Phased::new(town.memory.clone()),
-            Rc::new(ClassNames::new(town.memory.clone(), CODE)),
+            Arc::new(ClassNames::new(town.memory.clone(), CODE)),
             Rc::new(Speech::plain(Recorder::new())),
             log,
             oras::game(),
             Options {
-                text: Rc::new(GameText::new(places(), trainers())),
+                text: Arc::new(GameText::new(places(), trainers())),
                 ways,
                 ..Options::default()
             },
@@ -497,12 +497,12 @@ fn test_the_pc_is_listed_by_the_roms_word_for_it() {
     );
     let made = Gen6Profile::new(
         Phased::new(town.memory.clone()),
-        Rc::new(ClassNames::new(town.memory.clone(), CODE)),
+        Arc::new(ClassNames::new(town.memory.clone(), CODE)),
         Rc::new(Speech::plain(Recorder::new())),
         no_log(),
         oras::game(),
         Options {
-            text: Rc::new(GameText {
+            text: Arc::new(GameText {
                 pc: Some("パソコン".to_string()),
                 ..GameText::new(places(), trainers())
             }),
@@ -534,7 +534,7 @@ fn test_a_replay_logs_touch_modes_targets_as_they_change_and_a_players_run_never
         };
         let profile = Gen6Profile::new(
             Phased::new(town.memory.clone()),
-            Rc::new(ClassNames::new(town.memory.clone(), CODE)),
+            Arc::new(ClassNames::new(town.memory.clone(), CODE)),
             Rc::new(Speech::plain(Recorder::new())),
             log,
             oras::game(),
@@ -595,7 +595,7 @@ fn test_every_gen_6_game_sweeps_for_its_heaps_and_only_oras_for_the_dexnav() {
     let classes_of = |game| {
         Gen6Profile::new(
             Phased::new(town.memory.clone()),
-            Rc::new(ClassNames::new(town.memory.clone(), CODE)),
+            Arc::new(ClassNames::new(town.memory.clone(), CODE)),
             Rc::new(Speech::plain(Recorder::new())),
             no_log(),
             game,
@@ -699,7 +699,7 @@ fn test_head_its_cue_is_the_games_exclamation_once_the_setting_is_on() {
         let memory = FakeMemory::new();
         let made = Gen6Profile::new(
             Phased::new(memory.clone()),
-            Rc::new(ClassNames::new(memory.clone(), CODE)),
+            Arc::new(ClassNames::new(memory.clone(), CODE)),
             Rc::new(Speech::plain(Recorder::new())),
             no_log(),
             oras::game(),

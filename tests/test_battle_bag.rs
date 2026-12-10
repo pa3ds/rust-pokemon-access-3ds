@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -67,11 +68,11 @@ impl FileMatching for FakeFiles {
 }
 
 /// `_bag()`: the Bag where Omega Ruby keeps it.
-fn bag() -> (Rc<FakeMemory>, battle_bag::BattleBag) {
+fn bag() -> (Arc<FakeMemory>, battle_bag::BattleBag) {
     bag_at(battle_bag::BAGS[0])
 }
 
-fn bag_at(at: i64) -> (Rc<FakeMemory>, battle_bag::BattleBag) {
+fn bag_at(at: i64) -> (Arc<FakeMemory>, battle_bag::BattleBag) {
     let memory = FakeMemory::new();
     let classes = FakeClasses::starting(memory.clone(), CODE.0 + 0x8000);
     // A word a sweep took for a gauge points nowhere; the real gauge points at the view.

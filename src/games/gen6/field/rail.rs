@@ -48,7 +48,7 @@
 
 use std::cell::{Cell as Slot, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -120,7 +120,7 @@ pub struct Line {
     /// Cells along it: its wall table has one row more, both ends included.
     pub along: i64,
     pub across: i64,
-    pub walls: Rc<[i64]>,
+    pub walls: Arc<[i64]>,
     /// The way of the compass the game measures places on it by.
     pub way: i64,
     /// Whether it is a track, which the game measures from the joint it ends at, back along its
@@ -138,7 +138,7 @@ impl Line {
         end: i64,
         along: i64,
         across: i64,
-        walls: impl Into<Rc<[i64]>>,
+        walls: impl Into<Arc<[i64]>>,
     ) -> Self {
         Line {
             id,
@@ -1045,7 +1045,7 @@ fn laid(line: &Line, network: &Network) -> Result<IndexMap<Cell, f64>> {
 
 /// A street from its start (0) to its end (1): where the world has it and the way it runs there,
 /// (x, z, dx, dz), in world units.
-pub type Curve = Rc<dyn Fn(f64) -> (f64, f64, f64, f64)>;
+pub type Curve = Arc<dyn Fn(f64) -> (f64, f64, f64, f64) + Send + Sync>;
 
 /// `line` as the world lays it: the cubic from its start point to its end point that leaves
 /// each square to its side there, as fast as the line between them is long (`_laid`). A street
@@ -1104,7 +1104,7 @@ fn hermite(
         )
     };
 
-    Some(Rc::new(at))
+    Some(Arc::new(at))
 }
 
 /// A street laid on the grid along its curve (`_hermite`): each grid cell it passes over with
@@ -1347,7 +1347,7 @@ pub fn spread(cells: impl IntoIterator<Item = Cell>) -> Result<(Cell, (i64, i64)
 
 /// Every line and track in a map's chunks and where its joints are, out of the ROM
 /// (`archives.Streets`).
-pub type Streets = Rc<dyn Fn(&[i64]) -> Result<Network>>;
+pub type Streets = Arc<dyn Fn(&[i64]) -> Result<Network> + Send + Sync>;
 
 /// A zone's furniture and warps out of the ROM, by zone (`Rails.records`).
 pub type Records = IndexMap<i64, (Vec<Vec<u8>>, Vec<Vec<u8>>)>;
@@ -1364,7 +1364,7 @@ pub fn keep(found: Option<i64>, held: Option<i64>) -> Option<i64> {
 /// Lumiose's streets as the field walks them: the lines the game has loaded, every line of the
 /// map's streets out of the ROM, and the corridor the player is in.
 pub struct Rails {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     /// Where the game's camera block keeps where it looks (`Game.camera`).
     shape: camera::Shape,
     /// Where there is no ROM to read, None, and only the lines the game has loaded are known,
@@ -1383,7 +1383,7 @@ pub struct Rails {
     /// Each point's side (`Network.sides`), which says the way its streets leave it.
     sides: RefCell<IndexMap<i64, (f64, f64)>>,
     /// Each line laid on the grid along its curve, once a map (`_curved`).
-    curves: RefCell<IndexMap<i64, Option<Rc<_Curve>>>>,
+    curves: RefCell<IndexMap<i64, Option<Arc<_Curve>>>>,
     /// The table of the rails loaded, found through the line the player was on.
     table: Slot<Option<i64>>,
     /// Every line read from it, by id, kept once read: a line's walls and the points it joins
@@ -1392,7 +1392,7 @@ pub struct Rails {
     /// walked and lost the thing it led to (spike 105).
     lines: RefCell<IndexMap<i64, Line>>,
     /// The corridor the last poll found the player in, or None off the rails.
-    pub corridor: RefCell<Option<Rc<Corridor>>>,
+    pub corridor: RefCell<Option<Arc<Corridor>>>,
     /// The block holding the camera's heading, once a sweep has found it (`camera`).
     camera: Slot<Option<i64>>,
     /// The line the corridor is laid out from. Kept while it is loaded and joined to the
@@ -1403,7 +1403,7 @@ pub struct Rails {
     /// The chunk files the streets' open cells were laid on the grid for, whether by the
     /// compass and whether under a camera turned an odd number of quarters, and the cells with
     /// their steps and keys (`lanes`).
-    lanes: RefCell<((Vec<i64>, bool, i64), Rc<Lanes>)>,
+    lanes: RefCell<((Vec<i64>, bool, i64), Arc<Lanes>)>,
     /// How many cameras the map's streets place (`Network.cameras`).
     cameras: Slot<i64>,
     /// Those of the game's Gym modules, out of the ROM (`maps.rail_teleports`): a map's are
@@ -1413,7 +1413,7 @@ pub struct Rails {
     /// the keys (`lay_keyed`).
     pub folded: Slot<bool>,
     /// A folded map's corridor, laid once for its streets as last read (`lay_keyed`).
-    keyed: RefCell<Option<Rc<Corridor>>>,
+    keyed: RefCell<Option<Arc<Corridor>>>,
 }
 
 impl Rails {
@@ -1423,7 +1423,7 @@ impl Rails {
     /// block keeps where it looks (`Game.camera`). `teleports` are those of the game's Gym
     /// modules, out of the ROM (`maps.rail_teleports`): a map's are those on its streets.
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         streets: Option<Streets>,
         records: Records,
         shape: camera::Shape,
@@ -1444,7 +1444,7 @@ impl Rails {
             corridor: RefCell::new(None),
             camera: Slot::new(None),
             anchor: Slot::new(None),
-            lanes: RefCell::new(((Vec::new(), false, 0), Rc::new(IndexMap::new()))),
+            lanes: RefCell::new(((Vec::new(), false, 0), Arc::new(IndexMap::new()))),
             cameras: Slot::new(0),
             teleports,
             folded: Slot::new(false),
@@ -1569,7 +1569,7 @@ impl Rails {
     /// The streets joined to `line`, laid out flat, or None while the line is not known: every
     /// line and track in the map's chunks where the ROM can be read, and the lines the game has
     /// loaded.
-    fn read_corridor(&self, line: i64, files: &[i64]) -> Result<Option<Rc<Corridor>>> {
+    fn read_corridor(&self, line: i64, files: &[i64]) -> Result<Option<Arc<Corridor>>> {
         self.read_streets(files)?;
         if let Some(table) = self.table.get() {
             let read = read_table(&*self.memory, table, &self.lines.borrow())?;
@@ -1591,7 +1591,7 @@ impl Rails {
             if let Some(kept) = kept
                 && kept.holds(line)
             {
-                return Ok(Some(Rc::new(kept)));
+                return Ok(Some(Arc::new(kept)));
             }
         }
         Ok(lay_out(
@@ -1600,7 +1600,7 @@ impl Rails {
             Some(&self.places.borrow()),
             false,
         )?
-        .map(Rc::new))
+        .map(Arc::new))
     }
 
     /// Each dead end of the corridor's streets, a point or joint no other line or track
@@ -1842,7 +1842,7 @@ impl Rails {
     /// the quarters up walks from north, a line measured east runs up and down the screen, and
     /// left walked the player north along one and down west across it (spike 251). Each way is
     /// named the world's, which `pathfind.way` says as the key.
-    pub fn lanes(&self, files: &[i64], compass: bool, turn: i64) -> Result<Rc<Lanes>> {
+    pub fn lanes(&self, files: &[i64], compass: bool, turn: i64) -> Result<Arc<Lanes>> {
         self.read_streets(files)?;
         let odd = py::modulo(turn, 2);
         let cached = {
@@ -1886,15 +1886,15 @@ impl Rails {
                     lanes.entry(cell).or_default().extend(rows[&row].clone());
                 }
             }
-            *self.lanes.borrow_mut() = ((files.to_vec(), compass, odd), Rc::new(lanes));
+            *self.lanes.borrow_mut() = ((files.to_vec(), compass, odd), Arc::new(lanes));
         }
         Ok(self.lanes.borrow().1.clone())
     }
 
     /// `line` laid on the grid along its curve, once a map (`_curved`).
-    fn curve(&self, line: &Line) -> Result<Option<Rc<_Curve>>> {
+    fn curve(&self, line: &Line) -> Result<Option<Arc<_Curve>>> {
         if !self.curves.borrow().contains_key(&line.id) {
-            let curved = curved(line, &self.places.borrow(), &self.sides.borrow())?.map(Rc::new);
+            let curved = curved(line, &self.places.borrow(), &self.sides.borrow())?.map(Arc::new);
             self.curves.borrow_mut().insert(line.id, curved);
         }
         Ok(self.curves.borrow()[&line.id].clone())
@@ -1939,7 +1939,7 @@ impl Rails {
             let network = streets(&wanted)?;
             let folded = network.folded();
             let keyed = if folded {
-                Some(Rc::new(lay_keyed(&network)?))
+                Some(Arc::new(lay_keyed(&network)?))
             } else {
                 None
             };

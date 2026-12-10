@@ -1,7 +1,7 @@
 //! Sun's objects followed from its GameManager (`sm.anchors`, spike 325).
 
 use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -38,14 +38,14 @@ const CURSOR: i64 = 0x34014000;
 const CURSOR_LYTWK: i64 = 0x34015000;
 const CURSOR_WORK: i64 = 0x34016000;
 
-fn names(memory: &Rc<FakeMemory>) -> Rc<ClassNames> {
-    Rc::new(ClassNames::new(memory.clone(), CODE))
+fn names(memory: &Arc<FakeMemory>) -> Arc<ClassNames> {
+    Arc::new(ClassNames::new(memory.clone(), CODE))
 }
 
 /// A GameManager on the field with the X menu's view up: its util, the util's window and one
 /// layout, the same layout drawn, a talk running, the process manager, the models and a ball's
 /// actor.
-fn game(layout: VersionLayout) -> (Rc<FakeMemory>, HashMap<&'static str, i64>) {
+fn game(layout: VersionLayout) -> (Arc<FakeMemory>, HashMap<&'static str, i64>) {
     let memory = FakeMemory::new();
     let classes = FakeClasses::new(memory.clone());
     let vtables: HashMap<&'static str, i64> = [

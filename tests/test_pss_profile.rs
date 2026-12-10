@@ -1,6 +1,7 @@
 //! A PSS profile's values, drawn into a picture a row (spike 319).
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -95,7 +96,7 @@ fn test_a_profiles_rows_are_said_in_their_pictures_by_their_order() {
     });
     let mut values = pss_profile::ProfileValues::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         fake.layouts.clone(),
         Rc::new(move |_root| Some(file.clone())),
     );
@@ -228,7 +229,7 @@ fn test_history_says_its_icons_in_their_order_after_its_label() {
     .collect();
     let mut values = pss_profile::ProfileValues::with_words(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         fake.layouts.clone(),
         Rc::new(move |_root| Some(file.clone())),
         words,

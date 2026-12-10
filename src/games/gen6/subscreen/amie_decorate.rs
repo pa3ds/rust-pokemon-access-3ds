@@ -2,7 +2,7 @@
 //! of Poké Puffs: a picture of a Poké Puff named by its kind (`Puffs`), and one of an interior item
 //! in the screen's grid by the item (`Goods`), in the game's words (spike 228).
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -37,8 +37,8 @@ pub const PREVIOUS: i64 = 0x08;
 /// Tracks the `LytTexReplaceSystem`s a sweep finds, and says which of them a picture draws a
 /// texture of.
 pub struct Replaced {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     /// Replace system -> the vtable it was found with.
     systems: IndexMap<i64, i64>,
     /// Replace system -> its table and count as last read, when, and its textures' images.
@@ -46,7 +46,7 @@ pub struct Replaced {
 }
 
 impl Replaced {
-    fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>) -> Self {
+    fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>) -> Self {
         Replaced {
             memory,
             names,
@@ -147,7 +147,7 @@ impl Puffs {
     /// What the heap is swept for: the texture systems the puffs are drawn from.
     pub const CLASSES: [&'static str; 1] = [pokeicon::REPLACE_CLASS];
 
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>, puffs: Vec<String>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>, puffs: Vec<String>) -> Self {
         Puffs {
             replaced: Replaced::new(memory, names),
             puffs,
@@ -206,7 +206,7 @@ impl Goods {
     /// layout helpers the pages' block points at.
     pub const CLASSES: [&'static str; 2] = [pokeicon::REPLACE_CLASS, UTIL_CLASS];
 
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>, goods: Vec<String>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>, goods: Vec<String>) -> Self {
         Goods {
             replaced: Replaced::new(memory, names),
             goods,

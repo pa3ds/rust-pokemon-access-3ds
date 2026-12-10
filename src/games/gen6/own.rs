@@ -25,6 +25,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -46,16 +47,16 @@ use crate::py::{Log, Result};
 /// What the gen 6 profile builds that a game's own readers are built from.
 #[derive(Clone)]
 pub struct Kit {
-    pub memory: Rc<dyn Memory>,
+    pub memory: Arc<dyn Memory>,
     /// The executable's classes (`core.rtti`).
-    pub names: Rc<ClassNames>,
+    pub names: Arc<ClassNames>,
     pub layouts: Rc<Layouts>,
     /// The layouts' files, which name what their pictures draw.
     pub files: Rc<LayoutFiles>,
     /// Which app runs, and its process.
     pub apps: Rc<RefCell<RunningApp>>,
     /// The game's own words out of the player's ROM, or `NO_TEXT`.
-    pub text: Rc<GameText>,
+    pub text: Arc<GameText>,
     pub speech: Rc<Speech>,
     pub log: Log,
     /// The settings file's tables (`config.Tables`).
@@ -63,7 +64,7 @@ pub struct Kit {
     /// A phase of the page cache's to read in (`PageCache.phase`), entered only where a reader
     /// reads: a phase begins by fetching the pages it read last time. Python's is the cache's
     /// bound `phase`; here the cache itself, entered with `memory::phase`.
-    pub phase: Rc<dyn Cache>,
+    pub phase: Arc<dyn Cache>,
 }
 
 /// An app only one game has, read by that game's own package: ORAS's soaring

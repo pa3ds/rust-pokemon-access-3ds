@@ -27,6 +27,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -274,8 +275,8 @@ pub struct ScreenTextReader {
     labels: IndexMap<String, String>,
     /// Words a screen draws as no label (`GameText.plain`).
     plain: HashSet<String>,
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     layouts: Rc<Layouts>,
     windows: Vec<String>,
     boxes: Vec<i64>,
@@ -324,7 +325,7 @@ pub struct ScreenTextReader {
 impl ScreenTextReader {
     /// `ScreenTextReader(memory, names, layouts)`: the message window classes of `msgwin`, no
     /// level mark and no pictures.
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>, layouts: Rc<Layouts>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>, layouts: Rc<Layouts>) -> Self {
         ScreenTextReader::with(
             memory,
             names,
@@ -347,8 +348,8 @@ impl ScreenTextReader {
     /// Pokémon-Amie Switch screen's rows of hearts, puffs and notes (`set_reworded`).
     #[allow(clippy::too_many_arguments)]
     pub fn with(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         layouts: Rc<Layouts>,
         windows: Vec<String>,
         level_mark: Option<String>,

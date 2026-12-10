@@ -2,7 +2,7 @@
 //! Rowlet, the HP box one layout with a panel a side, names and numbers as TextBoxes, and a
 //! `btl::BtlvGaugeBase` a panel.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::fake_layouts::FakeLayouts;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
@@ -31,7 +31,7 @@ const MAXIMUM: i64 = 5;
 const FULLWIDTH_22: &str = "\u{ff12}\u{ff12}";
 
 struct Battle {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     gauge_class: i64,
     param_class: i64,
     fake: FakeLayouts,
@@ -54,7 +54,7 @@ impl Battle {
             fake.pane(panel, root);
         }
         fake.track().unwrap();
-        let names = Rc::new(ClassNames::new(memory.clone(), CODE));
+        let names = Arc::new(ClassNames::new(memory.clone(), CODE));
         let reader = SunBattleReader::new(memory.clone(), names, fake.layouts.clone());
         let mut battle = Battle {
             memory,
@@ -134,7 +134,7 @@ fn test_a_trainer_s_party_is_the_balls_its_tray_queues_once_they_hold() {
     fake.project(work, 400.0);
     let mut reader = SunOpponentsParty::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         fake.layouts.clone(),
     );
     let queues: [[i64; 6]; 2] = [[4, 1, 0, -1, -1, -1], [3, 0, -1, -1, -1, -1]];

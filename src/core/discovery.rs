@@ -24,6 +24,7 @@
 //!   absence.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -101,7 +102,7 @@ pub type Walk = Rc<dyn Fn(&dyn Fn()) -> Result<IndexMap<i64, Vec<u8>>>>;
 
 /// Sweeps the heap for objects of the classes asked for.
 pub struct Discovery {
-    rpc: Rc<dyn Rpc>,
+    rpc: Arc<dyn Rpc>,
     between: Rc<dyn Fn()>,
     chunk: i64,
     walk: Option<Walk>,
@@ -128,7 +129,7 @@ pub struct Discovery {
 impl Discovery {
     /// A discovery with Python's defaults: a `chunk` of 512 and no `walk`.
     pub fn new(
-        rpc: Rc<dyn Rpc>,
+        rpc: Arc<dyn Rpc>,
         image: &[u8],
         base: i64,
         classes: &[&str],
@@ -145,7 +146,7 @@ impl Discovery {
     /// class built on them, under their name: an app's touch bar is of a class of its module's
     /// own, which pa3ds has no name for (spike 189).
     pub fn with(
-        rpc: Rc<dyn Rpc>,
+        rpc: Arc<dyn Rpc>,
         image: &[u8],
         base: i64,
         classes: &[&str],

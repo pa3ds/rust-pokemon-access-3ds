@@ -1,7 +1,7 @@
 //! Sun's save language and event works, followed from the GameManager the executable names
 //! (`sm.savedata`), and the names it exports (`core.cro`).
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -53,7 +53,7 @@ fn crs(named: &IndexMap<String, i64>) -> Vec<u8> {
     data
 }
 
-fn game(language: u8, my_status: i64, class_name: &str) -> (Rc<dyn Memory>, Rc<ClassNames>) {
+fn game(language: u8, my_status: i64, class_name: &str) -> (Arc<dyn Memory>, Arc<ClassNames>) {
     let memory = FakeMemory::new();
     let vtable = FakeClasses::new(memory.clone()).add(class_name);
     memory.u32(GETTER_AT, &[0xE5D0003D]); // ldrb r0, [r0, #0x3d]
@@ -62,13 +62,13 @@ fn game(language: u8, my_status: i64, class_name: &str) -> (Rc<dyn Memory>, Rc<C
     memory.u32(GAME_DATA + 0x04, &[SAVE]);
     memory.u32(SAVE + my_status, &[vtable]);
     memory.write(SAVE + my_status + 0x3D, &[language]);
-    let memory: Rc<dyn Memory> = memory;
-    let names = Rc::new(ClassNames::new(memory.clone(), CODE));
+    let memory: Arc<dyn Memory> = memory;
+    let names = Arc::new(ClassNames::new(memory.clone(), CODE));
     (memory, names)
 }
 
 /// `_game(language)`: Sun's record, of its own class.
-fn sun(language: u8) -> (Rc<dyn Memory>, Rc<ClassNames>) {
+fn sun(language: u8) -> (Arc<dyn Memory>, Arc<ClassNames>) {
     game(language, SUN_LAYOUT.my_status, CLASS)
 }
 
@@ -139,7 +139,7 @@ fn test_a_rom_without_the_names_reads_nothing() {
 }
 
 /// `_works(at, class_name)`.
-fn works_at(at: i64, class_name: &str) -> (Rc<dyn Memory>, Rc<ClassNames>) {
+fn works_at(at: i64, class_name: &str) -> (Arc<dyn Memory>, Arc<ClassNames>) {
     let memory = FakeMemory::new();
     let vtable = FakeClasses::new(memory.clone()).add(class_name);
     memory.u32(INSTANCE_AT, &[MANAGER]);
@@ -147,8 +147,8 @@ fn works_at(at: i64, class_name: &str) -> (Rc<dyn Memory>, Rc<ClassNames>) {
     memory.u32(GAME_DATA + 0x04, &[SAVE]);
     memory.u32(SAVE + at, &[vtable]);
     memory.write(SAVE + at + 4 + (0x4131 - 0x4000) * 2, &4u16.to_le_bytes());
-    let memory: Rc<dyn Memory> = memory;
-    let names = Rc::new(ClassNames::new(memory.clone(), CODE));
+    let memory: Arc<dyn Memory> = memory;
+    let names = Arc::new(ClassNames::new(memory.clone(), CODE));
     (memory, names)
 }
 

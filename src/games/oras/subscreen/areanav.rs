@@ -25,7 +25,7 @@
 
 use std::cell::Cell;
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -67,8 +67,8 @@ pub const CURSOR_ROOT: i64 = 0x58;
 
 /// The AreaNav's views a sweep found, and the layouts of those it has put away.
 pub struct Views {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     /// View -> the vtable it was found with, where its byte saying it is drawn is, and its
     /// class.
     views: IndexMap<i64, (i64, i64, &'static str)>,
@@ -77,7 +77,7 @@ pub struct Views {
 }
 
 impl Views {
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>) -> Self {
         Views {
             memory,
             names,

@@ -19,6 +19,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -59,8 +60,8 @@ impl<T: Rpc + ?Sized> Reader for T {
     }
 }
 
-/// A holder keeps its emulator as an `Rc<dyn Rpc>`, which is not itself an `Rpc`.
-impl Reader for Rc<dyn Rpc> {
+/// A holder keeps its emulator as an `Arc<dyn Rpc>`, which is not itself an `Rpc`.
+impl Reader for Arc<dyn Rpc> {
     fn read_each(&self, reads: &[(i64, i64)]) -> Result<IndexMap<i64, Vec<u8>>> {
         Rpc::read_each(&**self, reads)
     }

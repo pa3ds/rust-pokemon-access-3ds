@@ -66,7 +66,7 @@ pub type Data = fn() -> PathBuf;
 
 /// `Callable[[Memory, bytes, GameText], Feature]`: a plain `fn`, since a `Game` is built once
 /// and kept in a `static`, where an `Rc<dyn Fn>` cannot be.
-pub type FeatureFactory = fn(Rc<dyn Memory>, &[u8], &GameText) -> Rc<dyn Feature>;
+pub type FeatureFactory = fn(Arc<dyn Memory>, &[u8], &GameText) -> Rc<dyn Feature>;
 /// `Callable[[Kit], Own]`.
 pub type OwnFactory = fn(&Kit) -> Rc<dyn Own>;
 

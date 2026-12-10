@@ -3,6 +3,7 @@
 //! Visikoth and Poochin.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -228,14 +229,14 @@ fn test_the_contests_words_are_read_from_its_text_and_story_text() {
     text.extend(["Pokémon:", "Trainer:", "Entry"]);
     let mut heading: Vec<&str> = vec![""; 83];
     heading.push("Conditions");
-    let text_lines = TextLines(Rc::new(move |number: i64| {
+    let text_lines = TextLines(Arc::new(move |number: i64| {
         Ok(if number == contest::CATEGORY_LINES.0 {
             file(&text)
         } else {
             Vec::new()
         })
     }));
-    let story_lines = TextLines(Rc::new(move |number: i64| {
+    let story_lines = TextLines(Arc::new(move |number: i64| {
         Ok(if number == contest::CONDITIONS_LINE.0 {
             file(&heading)
         } else if number == contest::RIVALS_FILE {

@@ -15,6 +15,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -43,7 +44,7 @@ pub struct MenuCursors {
     blank: Option<Blank>,
     layouts: Rc<Layouts>,
     said: Rc<Said>,
-    names: Rc<ClassNames>,
+    names: Arc<ClassNames>,
     /// The cursors found so far.
     pub windows: Vec<i64>,
     /// The cursors on screen, as of the last poll.
@@ -58,7 +59,7 @@ impl MenuCursors {
     pub fn new(
         panes: Rc<Panes>,
         said: Rc<Said>,
-        names: Rc<ClassNames>,
+        names: Arc<ClassNames>,
         blank: Option<Blank>,
     ) -> Self {
         MenuCursors {

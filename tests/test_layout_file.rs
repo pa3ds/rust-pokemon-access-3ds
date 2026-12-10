@@ -1,11 +1,13 @@
 //! Layout file tests, against CLYT files built the way spike 50 read the command menu's.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
 use super::fake_memory::FakeMemory;
 use super::test_textures::darc;
+use crate::core::SyncRefCell;
 use crate::core::folders::data_path;
 use crate::core::memory::Memory;
 use crate::core::words::{self, ENGLISH, Words};
@@ -326,8 +328,8 @@ fn test_the_layout_files_in_a_works_archive_are_read_without_a_sweep() {
 
 /// Memory that keeps the size of each read made of it.
 struct Sizes {
-    memory: std::rc::Rc<FakeMemory>,
-    sizes: std::cell::RefCell<Vec<i64>>,
+    memory: Arc<FakeMemory>,
+    sizes: SyncRefCell<Vec<i64>>,
 }
 
 impl Memory for Sizes {
@@ -346,9 +348,9 @@ fn test_an_archives_textures_are_named_without_being_read() {
     ]);
     let memory = FakeMemory::new();
     memory.write(0x14BACA80, &data);
-    let sizes = std::rc::Rc::new(Sizes {
+    let sizes = Arc::new(Sizes {
         memory,
-        sizes: std::cell::RefCell::new(Vec::new()),
+        sizes: SyncRefCell::new(Vec::new()),
     });
     let files = LayoutFiles::new(sizes.clone());
     files.add_archive(0x14BACA80).unwrap();

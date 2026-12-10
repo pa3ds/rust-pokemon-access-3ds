@@ -15,6 +15,7 @@
 //! the menu is open: in both games each press of Y brought it and took it away.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -35,7 +36,7 @@ pub const ICON: [&str; 1] = ["item_icon.bclim"];
 
 /// Says what each way of the Y button's menu uses, as the menu opens.
 pub struct Registered {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     items: Vec<String>,
     file_of: Rc<dyn Fn(i64) -> Option<Rc<LayoutFile>>>,
     bag: Option<i64>,
@@ -44,7 +45,7 @@ pub struct Registered {
 
 impl Registered {
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         items: Vec<String>,
         file_of: Rc<dyn Fn(i64) -> Option<Rc<LayoutFile>>>,
     ) -> Self {

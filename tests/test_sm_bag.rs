@@ -2,6 +2,7 @@
 //! (`sm.bag`).
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -83,7 +84,7 @@ fn names_as_it_turns(layout: &VersionLayout) {
     };
     let mut source = bag::BagSource::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         Some(Rc::new(text)),
         shop::ITEM_NAMES,
         Rc::new(|| Some(PROCESS)),
@@ -161,7 +162,7 @@ fn test_the_frame_s_choice_is_read_as_the_poll_comes_to_it() {
     };
     let mut source = bag::BagSource::new(
         fetched.clone(),
-        Rc::new(ClassNames::new(fetched.clone(), CODE)),
+        Arc::new(ClassNames::new(fetched.clone(), CODE)),
         Some(Rc::new(text)),
         shop::ITEM_NAMES,
         Rc::new(|| Some(PROCESS)),
@@ -328,7 +329,7 @@ fn test_the_plate_chosen_is_its_partys_while_the_keys_choose() {
     };
     let mut source = bag::BagSource::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         Some(Rc::new(text)),
         shop::ITEM_NAMES,
         Rc::new(|| Some(PROCESS)),

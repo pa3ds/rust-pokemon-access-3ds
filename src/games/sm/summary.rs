@@ -40,6 +40,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -201,8 +202,8 @@ pub fn by_description(
 /// Its frames sit in a cell: the profile tracks them, and the screen reader's naming of pictures
 /// asks it for words, through one `Rc`.
 pub struct SummaryTypes {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     types: Option<Types>,
     words: IndexMap<i64, String>,
     pokemon_at: i64,
@@ -212,8 +213,8 @@ pub struct SummaryTypes {
 impl SummaryTypes {
     /// `SummaryTypes(memory, names, types, words)`: Sun's frame.
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         types: Option<Types>,
         words: IndexMap<i64, String>,
     ) -> Self {
@@ -223,8 +224,8 @@ impl SummaryTypes {
     /// `words` are the types' names by number (`TYPE_NAMES`); `pokemon_at` is where the
     /// version's frame keeps the Pokémon (`VersionLayout.status_pokemon`).
     pub fn with(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         types: Option<Types>,
         words: IndexMap<i64, String>,
         pokemon_at: i64,
@@ -302,7 +303,7 @@ impl SummaryTypes {
 /// Whether the summary has just turned back to its stats, or shows its memo, by the page its
 /// frame keeps.
 pub struct Pages {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     frame: Rc<dyn Fn() -> Result<Option<i64>>>,
     page_at: i64,
     page: Option<i64>,
@@ -316,7 +317,7 @@ impl Pages {
     /// `frame` is the summary's frame while one is known; `page_at` where it keeps its page
     /// (`VersionLayout.status_page`).
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         frame: Rc<dyn Fn() -> Result<Option<i64>>>,
         page_at: i64,
     ) -> Self {

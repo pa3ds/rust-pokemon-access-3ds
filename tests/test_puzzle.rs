@@ -1,6 +1,7 @@
 //! Tile Puzzle's tiles are said by their place and where the piece each shows belongs.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -182,7 +183,7 @@ fn picture_in(
     records: &[Vec<u8>],
     placed: bool,
     background: i64,
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
 ) -> puzzle::TilePuzzle {
     picture_with(records, placed, background, memory, None, false)
 }
@@ -201,7 +202,7 @@ fn picture_with(
     records: &[Vec<u8>],
     placed: bool,
     background: i64,
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     name: Option<puzzle::Name>,
     describing: bool,
 ) -> puzzle::TilePuzzle {

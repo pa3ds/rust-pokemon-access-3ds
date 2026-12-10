@@ -7,7 +7,7 @@
 //! - ADR-0024: a ride along a rail is said as legs, each covering cells.
 
 use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -159,11 +159,11 @@ impl GrindRails {
         GrindRails::of(out)
     }
 
-    pub fn on(ground: &Ground) -> Option<Rc<dyn Traversal>> {
+    pub fn on(ground: &Ground) -> Option<Arc<dyn Traversal>> {
         if ground.grind_rails.cells.is_empty() {
             None
         } else {
-            Some(ground.grind_rails.clone() as Rc<dyn Traversal>)
+            Some(ground.grind_rails.clone() as Arc<dyn Traversal>)
         }
     }
 

@@ -4,6 +4,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -39,7 +40,7 @@ pub const CRS: &str = "static.crs";
 /// A poll's reads are fetched together at the next poll of its kind.
 pub fn start(
     game: &SunMoon,
-    rpc: Rc<dyn Rpc>,
+    rpc: Arc<dyn Rpc>,
     speech: Rc<Speech>,
     setup: Setup,
 ) -> Result<Session> {
@@ -62,22 +63,22 @@ pub fn start(
         "the save's language is not read",
     )?;
     let exports = exports.unwrap_or_default();
-    let raw: Rc<dyn Memory> = Rc::new(RpcMemory::new(rpc.clone()));
-    let read_names = Rc::new(ClassNames::new(raw.clone(), CODE_SPAN));
+    let raw: Arc<dyn Memory> = Arc::new(RpcMemory::new(rpc.clone()));
+    let read_names = Arc::new(ClassNames::new(raw.clone(), CODE_SPAN));
     let save = savedata::SaveLanguage::new(raw.clone(), read_names.clone(), &exports, game.layout);
     // Read when P lays out a way, and only then: a replay presses no keys. The camera's regions
     // count on some, and so do Hau'oli City's gates of wet paint.
-    let works = Rc::new(savedata::EventWorks::new(
+    let works = Arc::new(savedata::EventWorks::new(
         raw.clone(),
         read_names,
         &exports,
         game.layout,
     ));
     let live = Rc::new(heaps::SmallBlocks::new());
-    let exact = Rc::new(ExactCache::new(rpc.clone()));
+    let exact = Arc::new(ExactCache::new(rpc.clone()));
     // The whole span code can be in, not what the executable was at the start: an app's classes
     // are in a module it loads later, as the language choice's are (0x006b2700).
-    let names = Rc::new(ClassNames::new(exact.clone(), CODE_SPAN));
+    let names = Arc::new(ClassNames::new(exact.clone(), CODE_SPAN));
     let text = setup
         .words(
             |image, language| {
@@ -105,7 +106,7 @@ pub fn start(
             SunZones::load,
             "places go unsaid and exits lead nowhere named",
         )?
-        .map(Rc::new);
+        .map(Arc::new);
     let game_text = match &zones {
         None => None,
         Some(zones) => setup
@@ -113,7 +114,7 @@ pub fn start(
                 |image, language| SunGameText::load(image, language, zones),
                 "people, signs, things and doors go unnamed",
             )?
-            .map(Rc::new),
+            .map(Arc::new),
     };
     let walls = setup
         .words(
@@ -125,12 +126,12 @@ pub fn start(
         .words(
             |image, _language| {
                 let works = works.clone();
-                Cameras::from_rom(image, Rc::new(move |number| works.work(number)))
+                Cameras::from_rom(image, Arc::new(move |number| works.work(number)))
             },
             "P says every leg of a way by the camera now",
         )?
-        .map(|cameras| Rc::new(cameras) as Rc<dyn CameraSource>);
-    let named = Rc::new(Names::load(
+        .map(|cameras| Arc::new(cameras) as Arc<dyn CameraSource>);
+    let named = Arc::new(Names::load(
         &setup.process.name,
         setup.names_home.as_deref(),
         &window::game_title(window::EMULATOR),
@@ -160,9 +161,9 @@ pub fn start(
     // Watched as ORAS's are, the look after an allocation, keeping to the heaps under the walk's
     // and to their small blocks, read to the byte: its 170 heads, a read each, in one pipelined
     // burst (spike 123). Made ahead of `walk`, which forgets in it; nothing is read in making it.
-    let watched = Rc::new(ExactCache::new(rpc.clone()));
+    let watched = Arc::new(ExactCache::new(rpc.clone()));
     let watch = Rc::new(RefCell::new(Heaps::with(
-        watched.clone() as Rc<dyn Memory>,
+        watched.clone() as Arc<dyn Memory>,
         heaps::HEAD,
         heaps::SPAN,
         Some(heaps::COUNT),
@@ -234,7 +235,7 @@ pub fn start(
             named: Some(named),
             keys: Some(setup.keys.clone()),
             walls: walls.map(|walls| walls as Rc<dyn field::Walls>),
-            phases: Some(exact.clone() as Rc<dyn Cache>),
+            phases: Some(exact.clone() as Arc<dyn Cache>),
             read_each: Some({
                 let exact = exact.clone();
                 Rc::new(move |reads: &[(i64, i64)]| exact.read_each(reads))

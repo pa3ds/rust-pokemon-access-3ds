@@ -46,14 +46,13 @@
 //! - ADR-0023: a name of pa3ds's own never replaces the game's, lives in a data file, and the
 //!   player's always wins.
 
-use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock, Mutex};
 
 use indexmap::IndexMap;
 use regex::Regex;
 
+use crate::core::lock;
 use crate::core::toml;
 use crate::core::words::{Words, current};
 use crate::py::{self, Result};
@@ -85,9 +84,9 @@ fn shipped(section: &str) -> &'static str {
 }
 
 /// What the game itself calls a character, where RAM does not say but the ROM does.
-pub type GameSprite = Rc<dyn Fn(i64) -> Option<String>>;
+pub type GameSprite = Arc<dyn Fn(i64) -> Option<String> + Send + Sync>;
 /// What the game itself calls a slot on a map: the building behind a door.
-pub type GamePlace = Rc<dyn Fn(i64, i64) -> Option<String>>;
+pub type GamePlace = Arc<dyn Fn(i64, i64) -> Option<String> + Send + Sync>;
 
 /// `f"{number:#x}"`: Python writes a negative number's sign before the `0x`.
 fn hex(number: i64) -> String {
@@ -179,9 +178,9 @@ pub struct Names {
     /// What to write at the top of the player's file: the game and the language, which the
     /// file cannot work out for itself and a person reading it cannot either.
     header: IndexMap<String, String>,
-    game_sprite: RefCell<GameSprite>,
-    game_place: RefCell<GamePlace>,
-    mine: RefCell<IndexMap<String, IndexMap<String, String>>>,
+    game_sprite: Mutex<GameSprite>,
+    game_place: Mutex<GamePlace>,
+    mine: Mutex<IndexMap<String, IndexMap<String, String>>>,
 }
 
 impl Default for Names {
@@ -226,9 +225,9 @@ impl Names {
             shipped_places: places.cloned().unwrap_or_default(),
             path: mine_path.map(Path::to_path_buf),
             header: header.cloned().unwrap_or_default(),
-            game_sprite: RefCell::new(Rc::new(|_character| None)),
-            game_place: RefCell::new(Rc::new(|_map, _slot| None)),
-            mine: RefCell::new(mine),
+            game_sprite: Mutex::new(Arc::new(|_character| None)),
+            game_place: Mutex::new(Arc::new(|_map, _slot| None)),
+            mine: Mutex::new(mine),
         };
         if migrated {
             names.write()?;
@@ -316,10 +315,10 @@ impl Names {
     /// read.
     pub fn use_game(&self, sprite: Option<GameSprite>, place: Option<GamePlace>) {
         if let Some(sprite) = sprite {
-            *self.game_sprite.borrow_mut() = sprite;
+            *lock(&self.game_sprite) = sprite;
         }
         if let Some(place) = place {
-            *self.game_place.borrow_mut() = place;
+            *lock(&self.game_place) = place;
         }
     }
 
@@ -327,9 +326,9 @@ impl Names {
     /// game's own word, or the shipped table's, in that order.
     pub fn sprite(&self, character: i64) -> Option<String> {
         let key = sprite_key(character);
-        let mine = self.mine.borrow()[SPRITES].get(&key).cloned();
+        let mine = lock(&self.mine)[SPRITES].get(&key).cloned();
         either(mine, || {
-            let game_sprite = self.game_sprite.borrow().clone();
+            let game_sprite = lock(&self.game_sprite).clone();
             either(game_sprite(character), || self.shipped.get(&key).cloned())
         })
     }
@@ -338,10 +337,10 @@ impl Names {
     /// shipped table's.
     pub fn place(&self, map_id: i64, slot: i64) -> Option<String> {
         let key = place_key(map_id, slot);
-        let mine = self.mine.borrow()[PLACES].get(&key).cloned();
+        let mine = lock(&self.mine)[PLACES].get(&key).cloned();
         either(
             either(mine, || {
-                let game_place = self.game_place.borrow().clone();
+                let game_place = lock(&self.game_place).clone();
                 game_place(map_id, slot)
             }),
             || self.shipped_places.get(&key).cloned(),
@@ -362,13 +361,13 @@ impl Names {
 
     /// The player's own names, as they would be written.
     pub fn mine(&self) -> IndexMap<String, IndexMap<String, String>> {
-        self.mine.borrow().clone()
+        lock(&self.mine).clone()
     }
 
     fn keep(&self, section: &str, key: &str, said: &str) -> Result<()> {
         let said = crate::py::strip(said);
         {
-            let mut mine = self.mine.borrow_mut();
+            let mut mine = lock(&self.mine);
             if !said.is_empty() {
                 mine[section].insert(key.to_string(), said.to_string());
             } else {
@@ -421,7 +420,7 @@ impl Names {
         for section in SECTIONS {
             lines.push(String::new());
             lines.push(format!("[{section}]"));
-            lines.extend(toml::pairs(&self.mine.borrow()[section]));
+            lines.extend(toml::pairs(&lock(&self.mine)[section]));
         }
         lines.join("\n") + "\n"
     }

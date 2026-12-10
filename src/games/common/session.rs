@@ -12,6 +12,7 @@
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::clips::Clips;
 use crate::core::config::Tables;
@@ -82,7 +83,7 @@ pub struct Session {
     /// shared with `adopt` and `allocated`, as the Python's one object is.
     pub heaps: Rc<RefCell<Heaps>>,
     /// What the heaps' watch reads through, in a phase of its own.
-    pub watched: Rc<dyn Cache>,
+    pub watched: Arc<dyn Cache>,
     /// Has the heaps' watch take in the heaps a whole sweep found. What it returns in Python is
     /// not used.
     pub adopt: Rc<dyn Fn(&Found) -> Result<()>>,
@@ -97,7 +98,7 @@ pub struct Session {
     pub bases: Vec<String>,
     /// The page cache the readers read through, whose pages are saved when a reader fails
     /// (ADR-0019); None where they read to the byte.
-    pub pages: Option<Rc<PageCache>>,
+    pub pages: Option<Arc<PageCache>>,
     /// The language the save says the game is in, as the last whole sweep read it, or None where
     /// it is not known: before the sweep or the save. Sun reads it down the game's own pointers
     /// (`sm.savedata`). The runtime reads the game again in it where it is not the session's.

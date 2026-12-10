@@ -60,7 +60,7 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use indexmap::{IndexMap, IndexSet};
 use regex::Regex;
@@ -149,8 +149,8 @@ pub struct Shown {
 /// Shared: the profile tracks them while the battle reader reads them, so the gauges are in a
 /// `RefCell` and every method takes `&self`.
 pub struct Gauges {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     /// Gauge -> the vtable it had when a sweep found it, and whether it is the player's. Its
     /// class is the battle's DLL's, which the profile's class names, read from the executable
     /// alone, cannot name (spike 138), so the sweep that found it says which it is.
@@ -158,7 +158,7 @@ pub struct Gauges {
 }
 
 impl Gauges {
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>) -> Self {
         Gauges {
             memory,
             names,
@@ -245,15 +245,15 @@ impl Gauges {
 ///
 /// Shared like [`Gauges`]: tracked by the profile, read by the battle reader.
 pub struct Battlers {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     buffers: RefCell<Vec<i64>>,
     /// The buffers whose text ended in a gender sign when last read: the ones worth a poll.
     named: RefCell<Vec<i64>>,
 }
 
 impl Battlers {
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>) -> Self {
         Battlers {
             memory,
             names,

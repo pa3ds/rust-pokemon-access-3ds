@@ -2,13 +2,14 @@
 //! (spike 136), Lumiose's streets in them (spike 106), and the teleports a Gym's module places on
 //! its streets (spike 264).
 
-use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use indexmap::{IndexMap, IndexSet};
 
 use crate::core::binary::{f32, u16, u32};
+use crate::core::lock;
 use crate::core::pathfind::Cell;
 use crate::core::rom::{Rom, lz11};
 use crate::games::common::field::chunk::Floor;
@@ -34,7 +35,7 @@ fn item<T>(items: &[T], index: i64) -> Result<&T> {
 
 /// What the field reads the ROM's chunks through (`GameText.map_chunks`): `MapChunks`, or a
 /// test's own, as Python's tests hand over any object with these four methods.
-pub trait ChunkSource: std::fmt::Debug {
+pub trait ChunkSource: std::fmt::Debug + Send + Sync {
     fn cells(&self, file: i64) -> Result<Option<Vec<i64>>>;
     fn floors(&self, file: i64) -> Result<Vec<Floor>>;
     fn heights(&self, file: i64) -> Result<Option<Vec<Option<f64>>>>;
@@ -43,7 +44,7 @@ pub trait ChunkSource: std::fmt::Debug {
 
 /// What the field reads Lumiose's streets through (`GameText.streets`): `Streets`, or a test's
 /// own.
-pub trait StreetSource: std::fmt::Debug {
+pub trait StreetSource: std::fmt::Debug + Send + Sync {
     fn network(&self, chunks: &[i64]) -> Result<rail::Network>;
 }
 
@@ -78,7 +79,7 @@ impl StreetSource for Streets {
 pub struct Streets {
     path: PathBuf,
     archive: String,
-    read: RefCell<IndexMap<i64, rail::Network>>,
+    read: Mutex<IndexMap<i64, rail::Network>>,
 }
 
 impl Streets {
@@ -89,7 +90,7 @@ impl Streets {
         Streets {
             path: path.to_path_buf(),
             archive: archive.to_string(),
-            read: RefCell::new(IndexMap::new()),
+            read: Mutex::new(IndexMap::new()),
         }
     }
 
@@ -99,7 +100,7 @@ impl Streets {
     pub fn network(&self, chunks: &[i64]) -> Result<rail::Network> {
         let mut wanted: Vec<i64> = Vec::new();
         for &chunk in chunks {
-            if !self.read.borrow().contains_key(&chunk) && !wanted.contains(&chunk) {
+            if !lock(&self.read).contains_key(&chunk) && !wanted.contains(&chunk) {
                 wanted.push(chunk);
             }
         }
@@ -115,7 +116,7 @@ impl Streets {
                 } else {
                     no_streets()
                 };
-                self.read.borrow_mut().insert(chunk, network);
+                lock(&self.read).insert(chunk, network);
             }
         }
         let mut lines: IndexMap<i64, rail::Line> = IndexMap::new();
@@ -126,9 +127,7 @@ impl Streets {
         // `dict.fromkeys(chunks)`: each chunk once, in the order first named.
         let once: IndexSet<i64> = chunks.iter().copied().collect();
         for chunk in &once {
-            let network = self
-                .read
-                .borrow()
+            let network = lock(&self.read)
                 .get(chunk)
                 .cloned()
                 .unwrap_or_else(no_streets);
@@ -173,8 +172,8 @@ pub struct MapChunks {
     path: PathBuf,
     archive: String,
     matrices: Option<String>,
-    read: RefCell<HashMap<i64, Loaded>>,
-    matrix: RefCell<HashMap<i64, Option<(i64, Vec<i64>)>>>,
+    read: Mutex<HashMap<i64, Loaded>>,
+    matrix: Mutex<HashMap<i64, Option<(i64, Vec<i64>)>>>,
 }
 
 impl MapChunks {
@@ -188,8 +187,8 @@ impl MapChunks {
             path: path.to_path_buf(),
             archive: archive.to_string(),
             matrices: matrices.map(String::from),
-            read: RefCell::new(HashMap::new()),
-            matrix: RefCell::new(HashMap::new()),
+            read: Mutex::new(HashMap::new()),
+            matrix: Mutex::new(HashMap::new()),
         }
     }
 
@@ -199,11 +198,11 @@ impl MapChunks {
     /// u16 width and height in chunks, then the files. Under Route 126 it is 3 by 3, files
     /// 251 to 259, as the field map in RAM has them (spike 165).
     pub fn matrix(&self, number: i64) -> Result<Option<(i64, Vec<i64>)>> {
-        if !self.matrix.borrow().contains_key(&number) {
-            self.matrix.borrow_mut().insert(number, None);
+        if !lock(&self.matrix).contains_key(&number) {
+            lock(&self.matrix).insert(number, None);
             match self.read_matrix(number) {
                 Ok(Some(found)) => {
-                    self.matrix.borrow_mut().insert(number, Some(found));
+                    lock(&self.matrix).insert(number, Some(found));
                 }
                 Ok(None) => {}
                 Err(error)
@@ -215,7 +214,7 @@ impl MapChunks {
                 Err(error) => return Err(error),
             }
         }
-        Ok(self.matrix.borrow()[&number].clone())
+        Ok(lock(&self.matrix)[&number].clone())
     }
 
     fn read_matrix(&self, number: i64) -> Result<Option<(i64, Vec<i64>)>> {
@@ -257,7 +256,7 @@ impl MapChunks {
     }
 
     fn load(&self, file: i64) -> Result<Loaded> {
-        if !self.read.borrow().contains_key(&file) {
+        if !lock(&self.read).contains_key(&file) {
             let loaded = match self.read_file(file) {
                 Ok(loaded) => loaded,
                 Err(error)
@@ -271,9 +270,9 @@ impl MapChunks {
                 }
                 Err(error) => return Err(error),
             };
-            self.read.borrow_mut().insert(file, loaded);
+            lock(&self.read).insert(file, loaded);
         }
-        Ok(self.read.borrow()[&file].clone())
+        Ok(lock(&self.read)[&file].clone())
     }
 
     fn read_file(&self, file: i64) -> Result<Loaded> {

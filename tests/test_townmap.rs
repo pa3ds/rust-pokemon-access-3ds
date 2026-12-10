@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::fake_memory::{FakeClasses, FakeMemory};
 use crate::games::gen6::screens::townmap;
@@ -16,7 +17,7 @@ const NAMES: [(i64, &str); 2] = [(0x40, "Route 111"), (0x1F, "Mauville City")];
 type Running = Rc<RefCell<Option<String>>>;
 
 /// The AreaNav's process leading to its `MapView`, the place under its cursor at +0xEC.
-fn fly_map(place: i64) -> (Rc<FakeMemory>, Running, townmap::Places) {
+fn fly_map(place: i64) -> (Arc<FakeMemory>, Running, townmap::Places) {
     let memory = FakeMemory::new();
     memory.u32(PROCESS + townmap::ORAS.view[0], &[MAIN]);
     memory.u32(MAIN + townmap::ORAS.view[1], &[GRAPHIC]);

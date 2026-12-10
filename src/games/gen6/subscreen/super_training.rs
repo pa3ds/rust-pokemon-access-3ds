@@ -103,7 +103,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashSet};
 use std::rc::Rc;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use indexmap::IndexMap;
 use regex::Regex;
@@ -369,8 +369,8 @@ pub struct PageNow {
 
 /// Names the pictures of the Super Training page's party slots by their members' species.
 pub struct TrainingPage {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     species: Vec<String>,
     /// Where the page keeps its PokeIcon, its records `PARAMS` after it.
     icons: i64,
@@ -382,13 +382,13 @@ impl TrainingPage {
     /// What the heap is swept for: the page, which says whose each party slot's icon is.
     pub const CLASSES: [&'static str; 1] = [CLASS];
 
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>, species: Vec<String>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>, species: Vec<String>) -> Self {
         TrainingPage::with_icons(memory, names, species, ICONS)
     }
 
     pub fn with_icons(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         species: Vec<String>,
         icons: i64,
     ) -> Self {
@@ -1453,7 +1453,7 @@ pub fn banner(image: &str) -> Option<String> {
 pub struct Round {
     layouts: Rc<Layouts>,
     image_of: ImageOf,
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     now: Rc<dyn Fn() -> f64>,
     /// Ball -> the vtable it was found with.
     missiles: IndexMap<i64, i64>,
@@ -1526,7 +1526,7 @@ impl Round {
     pub fn new(
         layouts: Rc<Layouts>,
         image_of: ImageOf,
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         now: Option<Rc<dyn Fn() -> f64>>,
     ) -> Self {
         Round::with(
@@ -1543,7 +1543,7 @@ impl Round {
     pub fn with(
         layouts: Rc<Layouts>,
         image_of: ImageOf,
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         options: RoundOptions,
     ) -> Self {
         let RoundOptions {

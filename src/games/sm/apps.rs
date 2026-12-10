@@ -15,7 +15,7 @@
 //! process  +0x00 vtable    +0x1c -> the manager
 //! ```
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::binary::u32;
 use crate::core::memory::Memory;
@@ -55,8 +55,8 @@ pub fn numbers(running: &str) -> Option<i64> {
 
 /// Tracks the process manager and says when another process has started.
 pub struct RunningApp {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     manager: Option<i64>,
     /// Where the manager pointed when a process was last seen starting.
     pointer: Option<i64>,
@@ -67,7 +67,7 @@ pub struct RunningApp {
 }
 
 impl RunningApp {
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>) -> Self {
         RunningApp {
             memory,
             names,

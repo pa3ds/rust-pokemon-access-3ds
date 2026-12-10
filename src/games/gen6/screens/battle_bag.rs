@@ -36,6 +36,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -87,7 +88,7 @@ pub fn nothing() -> Heard {
 
 /// The battle Bag's page, and what of its list the screen's reading leaves unsaid.
 pub struct BattleBag {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     process: Rc<dyn Fn() -> Option<i64>>,
     layouts: Rc<dyn TrackedLayouts>,
     gauges: Rc<dyn Fn() -> Vec<i64>>,
@@ -101,7 +102,7 @@ pub struct BattleBag {
 impl BattleBag {
     /// `process` is the app's process, `gauges` the battle's HP gauges kept.
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         process: Rc<dyn Fn() -> Option<i64>>,
         layouts: Rc<dyn TrackedLayouts>,
         files: Rc<dyn FileMatching>,

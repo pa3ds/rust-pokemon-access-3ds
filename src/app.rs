@@ -279,12 +279,12 @@ pub const MISSING_DATA: &str = "pa3ds data folder not found";
 /// ones (sun_10.ctm, 2026-09-27). Afterwards the same reads take a hundredth of a millisecond.
 /// Dialogue is polled all the same.
 pub struct Busy {
-    rpc: Rc<dyn Rpc>,
+    rpc: Arc<dyn Rpc>,
     since: Cell<Option<f64>>,
 }
 
 impl Busy {
-    pub fn new(rpc: Rc<dyn Rpc>) -> Self {
+    pub fn new(rpc: Arc<dyn Rpc>) -> Self {
         Busy {
             rpc,
             since: Cell::new(None),
@@ -472,7 +472,7 @@ impl Faults {
 /// Announce what the game shows until `until()` is true, from one game to the next: a game the
 /// emulator loses — closed, or another emulator started in its place — is waited for again.
 pub fn run(
-    rpc: Rc<dyn Rpc>,
+    rpc: Arc<dyn Rpc>,
     speech: Rc<Speech>,
     settings: Settings,
     until: &dyn Fn() -> bool,
@@ -485,7 +485,7 @@ pub fn run(
 /// reader the catalog's profile builds.
 pub type Start<'a> = &'a dyn Fn(
     catalog::Running,
-    Rc<dyn Rpc>,
+    Arc<dyn Rpc>,
     Rc<Speech>,
     (i64, i64),
     Setup,
@@ -509,7 +509,7 @@ thread_local! {
 
 /// `run`, with the game started by `start`.
 pub fn run_with(
-    rpc: Rc<dyn Rpc>,
+    rpc: Arc<dyn Rpc>,
     speech: Rc<Speech>,
     settings: Settings,
     until: &dyn Fn() -> bool,
@@ -620,7 +620,7 @@ fn raise(result: Result<()>) {
 /// for a game read again in its own language.
 #[allow(clippy::too_many_arguments)]
 fn session(
-    rpc: Rc<dyn Rpc>,
+    rpc: Arc<dyn Rpc>,
     speech: Rc<Speech>,
     settings: &Settings,
     until: &dyn Fn() -> bool,

@@ -1,11 +1,12 @@
 //! Dialogue reader tests, against a fake message window laid out as spikes 8 to 14 read it.
 
-use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::fake_layouts::FakeLayouts;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
+use crate::core::SyncRefCell;
 use crate::core::heaps::IN_USE;
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
@@ -72,7 +73,7 @@ fn page(window: i64, index: i64, text: &str) -> Shown {
 /// With `layouts`, the reader is told the TextBoxes sit in a drawn layout, so it knows the box is
 /// on screen.
 struct Scene {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     textbox: i64,
     pane: i64,
     window_class: i64,
@@ -187,12 +188,12 @@ impl Scene {
 
 /// `DialogueReader(memory, ClassNames(memory, CODE), layouts)`.
 fn bare_reader(
-    memory: &Rc<FakeMemory>,
+    memory: &Arc<FakeMemory>,
     layouts: Option<Rc<crate::games::common::layout::Layouts>>,
 ) -> DialogueReader {
     DialogueReader::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         layouts,
     )
 }
@@ -465,7 +466,7 @@ fn test_a_message_typed_again_on_a_screen_that_shows_its_typing_is_not_heard_aga
     let mut scene = Scene::new(true);
     scene.reader = DialogueReader::with(
         scene.memory.clone(),
-        Rc::new(ClassNames::new(scene.memory.clone(), CODE)),
+        Arc::new(ClassNames::new(scene.memory.clone(), CODE)),
         Some(scene.fake.layouts.clone()),
         ORAS_SHAPES,
         Rc::new(|| false),
@@ -983,8 +984,8 @@ fn test_a_window_whose_memory_now_holds_something_else_is_not_read() {
 
 /// `scene.memory.read` patched to note each address read.
 struct Recording {
-    memory: Rc<FakeMemory>,
-    read: RefCell<Vec<i64>>,
+    memory: Arc<FakeMemory>,
+    read: SyncRefCell<Vec<i64>>,
 }
 
 impl Memory for Recording {
@@ -1002,13 +1003,13 @@ fn test_a_freed_window_is_not_read_and_its_lines_only_until_its_app_ends() {
     let mut scene = Scene::new(false);
     // Rust cannot patch a method in place: the reader reads through a recording memory from the
     // start instead, and the test looks only at what it read after the patch would have been made.
-    let memory = Rc::new(Recording {
+    let memory = Arc::new(Recording {
         memory: scene.memory.clone(),
-        read: RefCell::new(Vec::new()),
+        read: SyncRefCell::new(Vec::new()),
     });
     scene.reader = DialogueReader::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         None,
     );
     scene.reader.track(&[WINDOW], false);

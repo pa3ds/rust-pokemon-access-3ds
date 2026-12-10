@@ -1,7 +1,7 @@
 //! Choice box tests, against a fake field Yes/No laid out as spike 26 read it.
 
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
@@ -23,7 +23,7 @@ const UP: i64 = 3;
 const ANSWERED: i64 = 4;
 
 struct ChoiceBox {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     at: i64,
     other: i64,
     reader: ChoiceReader,
@@ -64,7 +64,7 @@ impl ChoiceBox {
             other,
             reader: ChoiceReader::new(
                 memory.clone(),
-                Rc::new(ClassNames::new(memory.clone(), CODE)),
+                Arc::new(ClassNames::new(memory.clone(), CODE)),
             ),
         };
         r#box.state(OPENING);
@@ -210,7 +210,7 @@ fn test_a_candidate_not_laid_out_as_a_box_when_found_is_never_read() {
     let mut r#box = ChoiceBox::new();
     r#box.reader = ChoiceReader::new(
         r#box.memory.clone(),
-        Rc::new(ClassNames::new(r#box.memory.clone(), CODE)),
+        Arc::new(ClassNames::new(r#box.memory.clone(), CODE)),
     );
     r#box.memory.u32(BOX + BOX_COUNT, &[0]);
     r#box.reader.track([BOX]).unwrap();

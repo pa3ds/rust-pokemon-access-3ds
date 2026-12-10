@@ -7,7 +7,7 @@
 //! - ADR-0006: nothing here names a game's kinds; `gen6.field.landform.Rides` carries them.
 
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -157,11 +157,11 @@ pub fn rode(ground: &Ground, path: &[Cell]) -> Result<Vec<Option<bool>>> {
 pub struct Riding;
 
 impl Riding {
-    pub fn on(ground: &Ground) -> Option<Rc<dyn Traversal>> {
+    pub fn on(ground: &Ground) -> Option<Arc<dyn Traversal>> {
         if ground.rides.is_empty() {
             None
         } else {
-            Some(Rc::new(Riding))
+            Some(Arc::new(Riding))
         }
     }
 }

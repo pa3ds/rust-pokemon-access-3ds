@@ -64,7 +64,7 @@
 use std::cell::{Cell as Slot, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -370,14 +370,14 @@ pub fn spots(image: &[u8]) -> Vec<(i64, Cell)> {
 pub struct SecretBases {
     pub classes: Vec<&'static str>,
     pub inside: i64,
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     names: Vec<(String, String)>,
     pub spots: Vec<(i64, Cell)>,
     save: Slot<Option<i64>>,
 }
 
 impl SecretBases {
-    pub fn new(memory: Rc<dyn Memory>, image: &[u8], text: &GameText) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, image: &[u8], text: &GameText) -> Self {
         SecretBases {
             classes: vec![SAVE_CLASS],
             inside: INSIDE,
@@ -481,7 +481,7 @@ pub struct Decorations {
 }
 
 impl Decorations {
-    pub fn new(memory: Rc<dyn Memory>, text: &GameText) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, text: &GameText) -> Self {
         Decorations::reading(
             Rc::new(ModuleObjects::new(memory)),
             zones().clone(),
@@ -658,7 +658,7 @@ pub trait Module {
 /// The base's module's objects a sweep finds: its mapper, which keeps what stands where, the
 /// decorating cursor, and the decorations' classes (see the module doc).
 pub struct ModuleObjects {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     mapper: Slot<Option<i64>>,
     cursor: Slot<Option<i64>>,
     /// The vtables of `WALKED_ON`'s classes, as the sweeps found them.
@@ -670,7 +670,7 @@ pub struct ModuleObjects {
 }
 
 impl ModuleObjects {
-    pub fn new(memory: Rc<dyn Memory>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>) -> Self {
         ModuleObjects {
             memory,
             mapper: Slot::new(None),
@@ -1036,7 +1036,7 @@ pub struct SecretBaseFloor;
 impl Landform for SecretBaseFloor {
     fn watch(
         &self,
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         image: &[u8],
         text: &GameText,
     ) -> Option<Rc<dyn Tracked>> {

@@ -26,6 +26,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -191,8 +192,8 @@ fn byte(head: &[u8], at: i64) -> Result<i64> {
 
 /// Tracks message windows and reports each new page, and any text written over them.
 pub struct DialogueReader {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     layouts: Option<Rc<Layouts>>,
     shapes: Shapes,
     /// Whether a message typed again from the start, its window never closed, is said again
@@ -215,8 +216,8 @@ pub struct DialogueReader {
 impl DialogueReader {
     /// `DialogueReader(memory, names, layouts)`, with Python's default `shapes`, [`ORAS_SHAPES`].
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         layouts: Option<Rc<Layouts>>,
     ) -> Self {
         DialogueReader::with_shapes(memory, names, layouts, ORAS_SHAPES)
@@ -225,8 +226,8 @@ impl DialogueReader {
     /// `DialogueReader(memory, names, layouts, shapes)`, with Python's default `says_retyped`,
     /// always True.
     pub fn with_shapes(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         layouts: Option<Rc<Layouts>>,
         shapes: Shapes,
     ) -> Self {
@@ -235,8 +236,8 @@ impl DialogueReader {
 
     /// `DialogueReader(memory, names, layouts, shapes, says_retyped)`.
     pub fn with(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         layouts: Option<Rc<Layouts>>,
         shapes: Shapes,
         says_retyped: Rc<dyn Fn() -> bool>,

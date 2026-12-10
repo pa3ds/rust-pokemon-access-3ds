@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -30,8 +31,8 @@ fn page(skip: usize, value: i64) -> Vec<u8> {
     word(skip, value, MAX_READ as usize, 0)
 }
 
-fn connect(emu: &FakeEmulator) -> Rc<dyn Rpc> {
-    Rc::new(UdpRpc::connect(emu.port()).unwrap())
+fn connect(emu: &FakeEmulator) -> Arc<dyn Rpc> {
+    Arc::new(UdpRpc::connect(emu.port()).unwrap())
 }
 
 fn nothing() -> Rc<dyn Fn()> {
@@ -46,7 +47,7 @@ fn executable() -> (Vec<u8>, HashMap<&'static str, i64>) {
     (memory.read(CODE.0, 0x2000).unwrap(), vtables)
 }
 
-fn discovery(rpc: &Rc<dyn Rpc>, image: &[u8]) -> Discovery {
+fn discovery(rpc: &Arc<dyn Rpc>, image: &[u8]) -> Discovery {
     let mut found = Discovery::with(
         rpc.clone(),
         image,
@@ -89,7 +90,7 @@ const MODULES: i64 = CODE.0 + 0x10000;
 /// A loaded module at `base`, as `modules` reads one: its header, its name, and these
 /// classes' vtables inside it, each keeping a first slot in the executable. Returns them.
 fn module(
-    memory: &Rc<FakeMemory>,
+    memory: &Arc<FakeMemory>,
     base: i64,
     name: &str,
     classes: &[&str],

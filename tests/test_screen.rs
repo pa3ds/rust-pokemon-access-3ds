@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -26,7 +27,7 @@ const TOP: i64 = 0x08300000;
 
 /// Layouts, panes and TextBoxes, and a reader over them.
 struct Game {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     textbox: i64,
     other: i64,
     window: i64,
@@ -55,7 +56,7 @@ fn words(heard: &[(&str, bool)]) -> Vec<(String, bool)> {
 fn reader_with(game: &Game, pictures: Pictures) -> ScreenTextReader {
     ScreenTextReader::with(
         game.memory.clone(),
-        Rc::new(ClassNames::new(game.memory.clone(), CODE)),
+        Arc::new(ClassNames::new(game.memory.clone(), CODE)),
         game.fake.layouts.clone(),
         msgwin::CLASSES.iter().map(|c| c.to_string()).collect(),
         None,
@@ -80,7 +81,7 @@ impl Game {
         let other = classes.add("N3gfl4heap11NwAllocatorE");
         let window = classes.add("N5print6MsgWinE");
         let fake = FakeLayouts::new(&memory, &classes);
-        let names = Rc::new(ClassNames::new(memory.clone(), CODE));
+        let names = Arc::new(ClassNames::new(memory.clone(), CODE));
         let reader = ScreenTextReader::new(memory.clone(), names, fake.layouts.clone());
         Game {
             memory,
@@ -2209,7 +2210,7 @@ fn test_the_dexnav_s_mark_is_read_after_the_move_it_marks() {
     game.memory.u32(group + lyt::CHILD_COUNT, &[3]);
     game.reader = ScreenTextReader::with(
         game.memory.clone(),
-        Rc::new(ClassNames::new(game.memory.clone(), CODE)),
+        Arc::new(ClassNames::new(game.memory.clone(), CODE)),
         game.fake.layouts.clone(),
         msgwin::CLASSES.iter().map(|c| c.to_string()).collect(),
         None,

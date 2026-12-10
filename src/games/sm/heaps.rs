@@ -45,6 +45,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -146,8 +147,8 @@ type Step = (i64, Option<(i64, i64)>);
 /// Shared, as the session hands it to the closure that walks: the one thing that changes is in a
 /// `Cell`, and every method takes `&self`.
 pub struct Heaps {
-    rpc: Rc<dyn Rpc>,
-    names: Rc<ClassNames>,
+    rpc: Arc<dyn Rpc>,
+    names: Arc<ClassNames>,
     log: Log,
     /// The ids in the order Python iterates the `frozenset` they are, which is the order the
     /// walk reads them in (`PySet`).
@@ -159,7 +160,7 @@ pub struct Heaps {
 impl Heaps {
     /// `Heaps(rpc, names)`: `log` left to its default, which says nothing, and `wanted` and
     /// `unread` to `DIALOGUE_HEAPS` and `UNREAD`.
-    pub fn new(rpc: Rc<dyn Rpc>, names: Rc<ClassNames>) -> Self {
+    pub fn new(rpc: Arc<dyn Rpc>, names: Arc<ClassNames>) -> Self {
         let dialogue: Vec<i64> = PySet::of(DIALOGUE_HEAPS).iter().collect();
         Heaps::with(rpc, names, Rc::new(|_line| {}), &dialogue, &UNREAD)
     }
@@ -170,8 +171,8 @@ impl Heaps {
     /// `wanted` and `unread` are `frozenset`s in Python, only ever read in their numbers' order
     /// (`listed`), so the order they are passed in does not matter.
     pub fn with(
-        rpc: Rc<dyn Rpc>,
-        names: Rc<ClassNames>,
+        rpc: Arc<dyn Rpc>,
+        names: Arc<ClassNames>,
         log: Log,
         wanted: &[i64],
         unread: &[i64],
@@ -466,7 +467,7 @@ fn holds(heads: &[i64], body: (i64, i64)) -> bool {
 ///
 /// A read that fails is a panic carrying the error: the callback answers a bool, where Python's
 /// raised through the watch that called it.
-pub fn unread(memory: Rc<dyn Memory>, ids: &[i64]) -> Rc<dyn Fn(i64) -> bool> {
+pub fn unread(memory: Arc<dyn Memory>, ids: &[i64]) -> Rc<dyn Fn(i64) -> bool> {
     let ids: Vec<i64> = ids.to_vec();
     Rc::new(move |heap| {
         let id = memory
@@ -608,11 +609,11 @@ pub fn readable(address: i64, size: i64) -> bool {
 /// length says nothing. Until 2026-11-29 it read only inside the small blocks the last walk
 /// found (ADR-0035), and the X menu's `G2DUtil`, in a block no walk had found, read as zeros.
 pub struct InMemory {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
 }
 
 impl InMemory {
-    pub fn new(memory: Rc<dyn Memory>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>) -> Self {
         InMemory { memory }
     }
 }

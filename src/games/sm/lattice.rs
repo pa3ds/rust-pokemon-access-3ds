@@ -23,10 +23,11 @@ use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::hash_map::Entry::Vacant;
 use std::collections::{BinaryHeap, HashMap, HashSet};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
+use crate::core::SyncRefCell;
 use crate::core::pathfind::{Box, Cell, EIGHTHS, Leg, Step, check_stopped};
 use crate::games::common::field::cross::Hops;
 use crate::games::common::field::ground;
@@ -248,7 +249,7 @@ impl Walls {
 }
 
 /// `Callable[[Point], tuple[Level, ...] | None]`: every floor under a point (`Lattice.under`).
-pub type Under = Rc<dyn Fn(Point) -> Result<Option<Vec<Level>>>>;
+pub type Under = Arc<dyn Fn(Point) -> Result<Option<Vec<Level>>> + Send + Sync>;
 
 /// What a way is searched over from where the player stands, in world units: `start` on the
 /// floor `level`, the pad's up walking `up` radians clockwise from north. What it finds of the
@@ -258,17 +259,17 @@ pub struct Lattice {
     pub start: Point,
     pub level: Level,
     pub up: f64,
-    pub walls: Rc<Walls>,
+    pub walls: Arc<Walls>,
     /// Every floor under a point, lowest first, open or not (`AreaWalls.under`); None where no
     /// block of the area holds it, where the ground runs on at the floor walked from, as the cells
     /// take it: Hau'oli City's way north to Route 2 crosses 13 cells of the next area's blocks.
     pub under: Under,
     /// Each node looked at, with the floor it is walked on, None where none is near enough the
     /// floor of the node it was first walked to from.
-    floors: RefCell<HashMap<Node, Option<Level>>>,
+    floors: SyncRefCell<HashMap<Node, Option<Level>>>,
     /// Each move looked at, from a node by a key, with whether the floor and the walls let the
     /// body walk it, but off the start or where a crossing puts the player.
-    walled: RefCell<HashMap<State, bool>>,
+    walled: SyncRefCell<HashMap<State, bool>>,
 }
 
 /// One entry of a search's frontier, `(f, cost, state)`, popped least first as `heapq` pops its
@@ -317,15 +318,15 @@ impl Ord for Entry {
 type Walked = (Vec<(Node, i64)>, bool);
 
 impl Lattice {
-    pub fn new(start: Point, level: Level, up: f64, walls: Rc<Walls>, under: Under) -> Lattice {
+    pub fn new(start: Point, level: Level, up: f64, walls: Arc<Walls>, under: Under) -> Lattice {
         Lattice {
             start,
             level,
             up,
             walls,
             under,
-            floors: RefCell::new(HashMap::new()),
-            walled: RefCell::new(HashMap::new()),
+            floors: SyncRefCell::new(HashMap::new()),
+            walled: SyncRefCell::new(HashMap::new()),
         }
     }
 
@@ -822,9 +823,9 @@ impl Lattice {
 }
 
 /// `Callable[[Point], Cell]`: the field's cell a point lies in, turned as the field turns them.
-pub type CellOf = Rc<dyn Fn(Point) -> Result<Cell>>;
+pub type CellOf = Arc<dyn Fn(Point) -> Result<Cell> + Send + Sync>;
 /// `Callable[[Cell], Point]`: the middle of a cell of the field's, in world units.
-pub type CentreOf = Rc<dyn Fn(Cell) -> Point>;
+pub type CentreOf = Arc<dyn Fn(Cell) -> Point + Send + Sync>;
 
 /// A way over a `Lattice` in the field's cells (`Ground.search`): the player's place and the
 /// goals turned as the field turns its cells (`cell_of`, `centre_of`), each node a `Step` of the

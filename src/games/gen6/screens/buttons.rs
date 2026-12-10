@@ -48,7 +48,7 @@
 //! panel none at +0x28 (or_pss_singleplayer_2, the round after it).
 
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -98,7 +98,7 @@ pub fn pane_name(number: i64) -> String {
 
 /// The button managers and touch bars a sweep found, and the layouts they lock.
 pub struct Buttons {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     /// Where a field menu keeps its manager and the byte set while an app has the input.
     menu: (i64, i64),
     /// Manager -> the vtable it was found with.
@@ -112,11 +112,11 @@ pub struct Buttons {
 }
 
 impl Buttons {
-    pub fn new(memory: Rc<dyn Memory>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>) -> Self {
         Buttons::with_menu(memory, MENU)
     }
 
-    pub fn with_menu(memory: Rc<dyn Memory>, menu: (i64, i64)) -> Self {
+    pub fn with_menu(memory: Arc<dyn Memory>, menu: (i64, i64)) -> Self {
         Buttons {
             memory,
             menu,

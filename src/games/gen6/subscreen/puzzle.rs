@@ -47,6 +47,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -207,7 +208,7 @@ impl Board {
 
 /// Names Tile Puzzle's tiles by where their pieces belong.
 pub struct TilePuzzle {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     layouts: Rc<Layouts>,
     /// The image a picture draws, by its file's name: a tile's is `FRAME`.
     image_of: ImageOf,
@@ -232,12 +233,12 @@ impl TilePuzzle {
     /// and the picture and its background, which say who and what the picture shows.
     pub const CLASSES: [&'static str; 3] = [CLASS, PICTURE, BACKGROUND];
 
-    pub fn new(memory: Rc<dyn Memory>, layouts: Rc<Layouts>, image_of: ImageOf) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, layouts: Rc<Layouts>, image_of: ImageOf) -> Self {
         TilePuzzle::with(memory, layouts, image_of, None, false)
     }
 
     pub fn with(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         layouts: Rc<Layouts>,
         image_of: ImageOf,
         name: Option<Name>,

@@ -48,7 +48,7 @@
 //! - ADR-0008: the game's words come out of the player's own ROM, in their language.
 //! - ADR-0023: the game's own word comes behind the player's names and ahead of the shipped.
 
-use std::cell::RefCell;
+use crate::core::SyncRefCell;
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 
@@ -311,7 +311,7 @@ pub(crate) struct Sign {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct StoryText {
     files: Vec<Vec<u8>>,
-    read: RefCell<HashMap<i64, Vec<Vec<u8>>>>,
+    read: SyncRefCell<HashMap<i64, Vec<Vec<u8>>>>,
 }
 
 impl StoryText {
@@ -350,7 +350,7 @@ impl<'a> Story<'a> {
         Story {
             text: StoryText {
                 files,
-                read: RefCell::new(HashMap::new()),
+                read: SyncRefCell::new(HashMap::new()),
             },
             zones,
         }

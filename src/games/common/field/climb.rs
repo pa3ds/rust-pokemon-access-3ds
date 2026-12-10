@@ -8,7 +8,7 @@
 //! - ADR-0024: a climb is said as legs, each covering cells.
 
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -244,11 +244,11 @@ impl Walls {
         Ok(pathfind::STEP * py::round(rise.abs() / HOLD)?)
     }
 
-    pub fn on(ground: &Ground) -> Option<Rc<dyn Traversal>> {
+    pub fn on(ground: &Ground) -> Option<Arc<dyn Traversal>> {
         if ground.walls.lines.is_empty() {
             None
         } else {
-            Some(ground.walls.clone() as Rc<dyn Traversal>)
+            Some(ground.walls.clone() as Arc<dyn Traversal>)
         }
     }
 

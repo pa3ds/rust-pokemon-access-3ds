@@ -3,6 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -297,13 +298,13 @@ fn test_an_end_block_whose_memory_is_as_it_was_is_not_handed_over_again() {
 
 /// Memory that fails the test if anything reads inside these spans.
 struct Guarded {
-    inner: Rc<FakeMemory>,
+    inner: Arc<FakeMemory>,
     spans: Vec<(i64, i64)>,
 }
 
 impl Guarded {
-    fn new(spans: &[(i64, i64)]) -> Rc<Self> {
-        Rc::new(Guarded {
+    fn new(spans: &[(i64, i64)]) -> Arc<Self> {
+        Arc::new(Guarded {
             inner: FakeMemory::new(),
             spans: spans.to_vec(),
         })

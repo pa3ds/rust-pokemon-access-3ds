@@ -49,7 +49,7 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use indexmap::{IndexMap, IndexSet};
 use regex::Regex;
@@ -229,7 +229,7 @@ pub struct Ball {
 /// Says which Pokémon each of Head It's balls of yarn falls at, and offers each Pokémon up to
 /// be tapped.
 pub struct HeadIt {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     /// The layout file a layout's root was built from, which knows the score's layouts by
     /// their pictures (`scored`).
     file_of: FileOf,
@@ -237,7 +237,7 @@ pub struct HeadIt {
     on_screen: OnScreen,
     /// The round's combo as the screen last showed it, until a "MISS!" ends it (`score`).
     combo: String,
-    names: Rc<ClassNames>,
+    names: Arc<ClassNames>,
     layouts: Rc<Layouts>,
     image_of: ImageOf,
     /// What a Pokémon of the player's is called.
@@ -311,8 +311,8 @@ impl HeadIt {
     /// none and its `on_screen` to nothing.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         layouts: Rc<Layouts>,
         image_of: ImageOf,
         name: Name,

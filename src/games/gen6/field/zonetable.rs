@@ -8,9 +8,9 @@
 //! +0x1c a u16 whose low ten bits are the zone's place-name index, for when names come from the
 //! ROM (spikes 85 and 86).
 
-use std::cell::{Cell as Slot, RefCell};
+use crate::core::{SyncCell as Slot, SyncRefCell};
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -84,23 +84,23 @@ pub fn spanning(pages: &IndexMap<i64, Vec<u8>>, needle: &[u8]) -> Vec<i64> {
 
 /// The game's zone table, once a sweep has found it: a zone's row, its place and its matrix.
 pub struct ZoneTable {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     /// The ROM's zone table, which the game's is a copy of; empty without the ROM.
     rom: Vec<u8>,
     /// Where the table starts, or None until a sweep has found it.
     pub base: Slot<Option<i64>>,
     /// A zone data file's info -> the zone it is, once looked up (`home`).
-    homes: RefCell<HashMap<Vec<u8>, i64>>,
+    homes: SyncRefCell<HashMap<Vec<u8>, i64>>,
 }
 
 impl ZoneTable {
     /// `rom` is the ROM's zone table, which the game's is a copy of; empty without the ROM.
-    pub fn new(memory: Rc<dyn Memory>, rom: Vec<u8>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, rom: Vec<u8>) -> Self {
         ZoneTable {
             memory,
             rom,
             base: Slot::new(None),
-            homes: RefCell::new(HashMap::new()),
+            homes: SyncRefCell::new(HashMap::new()),
         }
     }
 

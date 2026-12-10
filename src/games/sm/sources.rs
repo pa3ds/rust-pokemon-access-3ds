@@ -28,6 +28,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -134,8 +135,8 @@ impl Polled {
 /// Every screen's cursor source Sun and the Ultra games have, asked in their order.
 pub struct CursorSources {
     app: Rc<dyn Fn() -> Option<String>>,
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     layouts: Rc<Layouts>,
     screen: Rc<RefCell<ScreenTextReader>>,
     cursors: Rc<RefCell<CursorReader>>,
@@ -205,8 +206,8 @@ impl CursorSources {
     /// asked, never from a phase's fetch, as the Bag's frame is read (`bag`).
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         layouts: Rc<Layouts>,
         screen: Rc<RefCell<ScreenTextReader>>,
         cursors: Rc<RefCell<CursorReader>>,
@@ -217,9 +218,9 @@ impl CursorSources {
         summary_frame: Rc<dyn Fn() -> Result<Option<i64>>>,
         app: Rc<dyn Fn() -> Option<String>>,
         log: Log,
-        now: Option<Rc<dyn Memory>>,
+        now: Option<Arc<dyn Memory>>,
     ) -> Self {
-        let panes: Rc<dyn Memory> = Rc::new(InMemory::new(memory.clone()));
+        let panes: Arc<dyn Memory> = Arc::new(InMemory::new(memory.clone()));
         // A Poké Mart's list is one layout the cursor reader reads whole; the shop's object names
         // the item under the cursor (`shop`).
         let shop = ShopReader::new(panes.clone(), names.clone(), text.clone(), layout.shop_item);
@@ -250,7 +251,7 @@ impl CursorSources {
                         .map_or(0, |anchors| anchors.borrow().bag_view.get())
                 })
             },
-            now.map(|now| Rc::new(InMemory::new(now)) as Rc<dyn Memory>),
+            now.map(|now| Arc::new(InMemory::new(now)) as Arc<dyn Memory>),
         )));
         // An item picked up with Y is said as it is carried, as gen 6's is: the list's cursor
         // stays on it as the list shifts round it, and said nothing (sun_bag).

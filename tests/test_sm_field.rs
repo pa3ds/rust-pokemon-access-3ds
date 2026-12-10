@@ -11,6 +11,7 @@ use indexmap::IndexMap;
 use super::fake_emulator::FakeEmulator;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use super::fake_speech::Recorder;
+use crate::core::SyncRefCell;
 use crate::core::config::Ui;
 use crate::core::discovery::Found;
 use crate::core::memory::{self, Cache, ExactCache, Memory, RpcMemory};
@@ -121,8 +122,8 @@ fn update(emu: &FakeEmulator, memory: &FakeMemory) {
     }
 }
 
-fn connect(emu: &FakeEmulator) -> Rc<dyn Rpc> {
-    Rc::new(UdpRpc::connect(emu.port()).unwrap())
+fn connect(emu: &FakeEmulator) -> Arc<dyn Rpc> {
+    Arc::new(UdpRpc::connect(emu.port()).unwrap())
 }
 
 fn floats(memory: &FakeMemory, address: i64, values: &[f64]) {
@@ -150,8 +151,8 @@ fn silent() -> Rc<dyn Fn(&str)> {
     Rc::new(|_line: &str| {})
 }
 
-fn names(memory: &Rc<dyn Memory>) -> Rc<ClassNames> {
-    Rc::new(ClassNames::new(memory.clone(), CODE))
+fn names(memory: &Arc<dyn Memory>) -> Arc<ClassNames> {
+    Arc::new(ClassNames::new(memory.clone(), CODE))
 }
 
 fn place_names() -> SunText {
@@ -269,11 +270,11 @@ fn record(x: f64, z: f64, shape: Option<Shape>) -> Record {
 /// and Meowth four west.
 struct Bedroom {
     layout: VersionLayout,
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     vtables: HashMap<&'static str, i64>,
     found: Found,
     recorder: Rc<Recorder>,
-    reads: Rc<RefCell<Vec<Span>>>,
+    reads: Arc<SyncRefCell<Vec<Span>>>,
 }
 
 fn pages_of(blocks: &[(i64, i64)]) -> IndexMap<i64, Vec<u8>> {
@@ -378,7 +379,7 @@ impl Bedroom {
             vtables,
             found,
             recorder: Recorder::new(),
-            reads: Rc::new(RefCell::new(Vec::new())),
+            reads: Arc::new(SyncRefCell::new(Vec::new())),
         }
     }
 
@@ -395,14 +396,14 @@ impl Bedroom {
         hidden_items: &str,
     ) -> Option<Field> {
         let emu = FakeEmulator::new(served(&self.memory));
-        let memory: Rc<dyn Memory> = Rc::new(Watched {
+        let memory: Arc<dyn Memory> = Arc::new(Watched {
             memory: RpcMemory::new(connect(&emu)),
             reads: self.reads.clone(),
         });
         let reader = SunFieldReader::with_hidden(
             memory.clone(),
             names(&memory),
-            rom.map(Rc::new),
+            rom.map(Arc::new),
             None,
             None,
             self.layout,
@@ -422,16 +423,16 @@ impl Bedroom {
         game_text: Option<SunGameText>,
     ) -> Vec<String> {
         let emu = FakeEmulator::new(served(&self.memory));
-        let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+        let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
         let profile = SunProfile::with(
             memory.clone(),
             names(&memory),
             Rc::new(Speech::plain(self.recorder.clone())),
             silent(),
             Options {
-                zones: Some(Rc::new(zones_rom.unwrap_or_else(rom))),
+                zones: Some(Arc::new(zones_rom.unwrap_or_else(rom))),
                 walls,
-                game_text: game_text.map(Rc::new),
+                game_text: game_text.map(Arc::new),
                 ..Options::default()
             },
         );
@@ -447,7 +448,7 @@ impl Bedroom {
 /// Memory that notes every read outside the code.
 struct Watched {
     memory: RpcMemory,
-    reads: Rc<RefCell<Vec<Span>>>,
+    reads: Arc<SyncRefCell<Vec<Span>>>,
 }
 
 impl Memory for Watched {
@@ -560,8 +561,8 @@ fn test_nothing_is_read_outside_a_block_the_sweep_read() {
 
 /// An `Rpc` that notes each read sent alone, as against in a burst.
 struct Singles {
-    rpc: Rc<dyn Rpc>,
-    alone: RefCell<Vec<i64>>,
+    rpc: Arc<dyn Rpc>,
+    alone: SyncRefCell<Vec<i64>>,
 }
 
 impl Rpc for Singles {
@@ -601,16 +602,16 @@ impl Rpc for Singles {
 fn test_the_listing_reads_the_actors_and_the_models_in_one_burst() {
     let bedroom = Bedroom::new();
     let emu = FakeEmulator::new(served(&bedroom.memory));
-    let singles = Rc::new(Singles {
+    let singles = Arc::new(Singles {
         rpc: connect(&emu),
-        alone: RefCell::new(Vec::new()),
+        alone: SyncRefCell::new(Vec::new()),
     });
-    let cache = Rc::new(ExactCache::new(singles.clone()));
-    let memory: Rc<dyn Memory> = cache.clone();
+    let cache = Arc::new(ExactCache::new(singles.clone()));
+    let memory: Arc<dyn Memory> = cache.clone();
     let reader = SunFieldReader::with(
         memory.clone(),
         names(&memory),
-        Some(Rc::new(rom())),
+        Some(Arc::new(rom())),
         None,
         Some({
             let cache = cache.clone();
@@ -662,11 +663,11 @@ fn test_the_field_is_the_one_the_game_manager_holds_whatever_states_a_sweep_foun
             .collect(),
     );
     for (fieldmap, zone) in [(FIELDMAP, Some(BEDROOM)), (0, None)] {
-        let memory: Rc<dyn Memory> = bedroom.memory.clone();
+        let memory: Arc<dyn Memory> = bedroom.memory.clone();
         let reader = SunFieldReader::with_furniture(
             memory.clone(),
             names(&memory),
-            Some(Rc::new(rom())),
+            Some(Arc::new(rom())),
             None,
             None,
             SUN_LAYOUT,
@@ -852,7 +853,7 @@ fn test_a_wanted_heap_under_another_still_has_the_heaps_after_it_walked() {
     );
     heap(0x32869038 - heaps::HEAD, 3, 0, under, 0);
     let emu = FakeEmulator::new(served(&memory));
-    let classes: Rc<dyn Memory> = memory.clone();
+    let classes: Arc<dyn Memory> = memory.clone();
     let wanted: Vec<i64> = PySet::of([3, 0x0B]).iter().collect();
     let mut spans = Heaps::with(
         connect(&emu),
@@ -1252,11 +1253,11 @@ fn test_a_barrier_is_closed_while_a_person_stands_beside_it_and_open_once_they_a
         vec![beside.clone(), apart.clone()],
     )));
     let emu = FakeEmulator::new(served(&bedroom.memory));
-    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
     let reader = SunFieldReader::with(
         memory.clone(),
         names(&memory),
-        Some(Rc::new(rom())),
+        Some(Arc::new(rom())),
         Some(rooms),
         None,
         bedroom.layout,
@@ -1294,7 +1295,7 @@ fn test_a_gate_whose_paint_is_still_wet_is_crossed_only_once_the_story_opens_it(
     let area = base.areas[&AREA].clone();
     let mut things = area.things.clone();
     things.push(vec![gate]);
-    let gated = Rc::new(SunZones {
+    let gated = Arc::new(SunZones {
         areas: IndexMap::from([(AREA, Area { things, ..area })]),
         ..base
     });
@@ -1302,7 +1303,7 @@ fn test_a_gate_whose_paint_is_still_wet_is_crossed_only_once_the_story_opens_it(
     let crossings = |held: Option<i64>| -> usize {
         let bedroom = Bedroom::new();
         let emu = FakeEmulator::new(served(&bedroom.memory));
-        let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+        let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
         let reader = SunFieldReader::with_furniture(
             memory.clone(),
             names(&memory),
@@ -1347,11 +1348,11 @@ fn test_the_walls_are_asked_for_with_each_loaded_block_in_its_variant() {
     let found = with_heap(&bedroom, &[(TERRAIN, field::TERRAIN)]);
     let rooms = Rc::new(TestWalls::bedroom());
     let emu = FakeEmulator::new(served(&bedroom.memory));
-    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
     let reader = SunFieldReader::with(
         memory.clone(),
         names(&memory),
-        Some(Rc::new(rom())),
+        Some(Arc::new(rom())),
         Some(rooms.clone()),
         None,
         bedroom.layout,
@@ -1428,11 +1429,11 @@ fn test_a_model_loaded_but_not_drawn_is_not_listed() {
 fn test_a_model_whose_node_is_not_yet_set_waits_to_be_listed() {
     let bedroom = Bedroom::new();
     bedroom.memory.u32(MEOWTH + field::MODEL_DRAWN, &[0]);
-    let memory: Rc<dyn Memory> = bedroom.memory.clone();
+    let memory: Arc<dyn Memory> = bedroom.memory.clone();
     let reader = SunFieldReader::with(
         memory.clone(),
         names(&memory),
-        Some(Rc::new(rom())),
+        Some(Arc::new(rom())),
         None,
         None,
         SUN_LAYOUT,
@@ -1829,7 +1830,7 @@ fn test_facing_west_north_is_the_way_up_walks_and_the_way_is_said_so() {
 /// One region over cell (100, 100), looking 50 degrees east of the bedroom's north while its
 /// work holds 1: up walks 50 degrees west of north there.
 struct TestCameras {
-    asked: RefCell<Vec<i64>>,
+    asked: SyncRefCell<Vec<i64>>,
 }
 
 impl CameraSource for TestCameras {
@@ -1838,8 +1839,8 @@ impl CameraSource for TestCameras {
         Ok(Some(1))
     }
 
-    fn regions(&self, _area: i64) -> Result<Option<Rc<Regions>>> {
-        Ok(Some(Rc::new(Regions {
+    fn regions(&self, _area: i64) -> Result<Option<Arc<Regions>>> {
+        Ok(Some(Arc::new(Regions {
             views: vec![View::new(FOLLOW, 0, 0x40A8, 1, Some(50.0))],
             circles: vec![Circle {
                 x: 100.5 * field::CELL,
@@ -1874,15 +1875,15 @@ fn test_the_field_says_where_the_camera_regions_turn_up_at_a_cell() {
     );
     bedroom.memory.u32(TRANSLATOR + camera::SET, &[1]);
     let found = with_heap(&bedroom, &[(TRANSLATOR, camera::CLASS)]);
-    let cameras = Rc::new(TestCameras {
-        asked: RefCell::new(Vec::new()),
+    let cameras = Arc::new(TestCameras {
+        asked: SyncRefCell::new(Vec::new()),
     });
     let emu = FakeEmulator::new(served(&bedroom.memory));
-    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
     let reader = SunFieldReader::with_furniture(
         memory.clone(),
         names(&memory),
-        Some(Rc::new(rom())),
+        Some(Arc::new(rom())),
         None,
         None,
         SUN_LAYOUT,
@@ -1891,7 +1892,7 @@ fn test_the_field_says_where_the_camera_regions_turn_up_at_a_cell() {
         None,
         None,
         None,
-        Some(cameras.clone() as Rc<dyn CameraSource>),
+        Some(cameras.clone() as Arc<dyn CameraSource>),
         None,
         Rc::new(py::time::monotonic),
     );
@@ -1917,8 +1918,8 @@ impl CameraSource for Here {
         self.0.works(number)
     }
 
-    fn regions(&self, _area: i64) -> Result<Option<Rc<Regions>>> {
-        Ok(Some(Rc::new(Regions {
+    fn regions(&self, _area: i64) -> Result<Option<Arc<Regions>>> {
+        Ok(Some(Arc::new(Regions {
             views: vec![View::new(FOLLOW, 0, 0, 0, Some(50.0))],
             circles: vec![Circle {
                 x: 50.5 * field::CELL,
@@ -1955,12 +1956,12 @@ fn test_p_waits_for_a_camera_turning_against_its_regions_and_walking_says_where_
     bedroom.memory.u32(TRANSLATOR + camera::SET, &[1]);
     let found = with_heap(&bedroom, &[(TRANSLATOR, camera::CLASS)]);
     let emu = FakeEmulator::new(served(&bedroom.memory));
-    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
     let clock = now.clone();
     let reader = SunFieldReader::with_furniture(
         memory.clone(),
         names(&memory),
-        Some(Rc::new(rom())),
+        Some(Arc::new(rom())),
         None,
         None,
         SUN_LAYOUT,
@@ -1969,8 +1970,8 @@ fn test_p_waits_for_a_camera_turning_against_its_regions_and_walking_says_where_
         None,
         None,
         None,
-        Some(Rc::new(Here(TestCameras {
-            asked: RefCell::new(Vec::new()),
+        Some(Arc::new(Here(TestCameras {
+            asked: SyncRefCell::new(Vec::new()),
         }))),
         None,
         Rc::new(move || clock.get()),
@@ -2027,11 +2028,11 @@ fn test_a_camera_given_no_angle_yet_keeps_the_compass_as_it_was() {
     bedroom.memory.u32(TRANSLATOR + camera::SET, &[1]);
     let found = with_heap(&bedroom, &[(TRANSLATOR, camera::CLASS)]);
     let emu = FakeEmulator::new(served(&bedroom.memory));
-    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
     let reader = SunFieldReader::with(
         memory.clone(),
         names(&memory),
-        Some(Rc::new(rom())),
+        Some(Arc::new(rom())),
         None,
         None,
         SUN_LAYOUT,
@@ -2063,11 +2064,11 @@ fn test_the_first_angle_read_takes_the_nearest_quarter() {
     bedroom.memory.u32(TRANSLATOR + camera::SET, &[1]);
     let found = with_heap(&bedroom, &[(TRANSLATOR, camera::CLASS)]);
     let emu = FakeEmulator::new(served(&bedroom.memory));
-    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
     let reader = SunFieldReader::with(
         memory.clone(),
         names(&memory),
-        Some(Rc::new(rom())),
+        Some(Arc::new(rom())),
         None,
         None,
         SUN_LAYOUT,
@@ -2083,11 +2084,11 @@ fn test_the_first_angle_read_takes_the_nearest_quarter() {
 fn test_walking_into_another_zone_of_the_area_is_not_a_warp() {
     let bedroom = Bedroom::new();
     let emu = FakeEmulator::new(served(&bedroom.memory));
-    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
     let reader = SunFieldReader::with(
         memory.clone(),
         names(&memory),
-        Some(Rc::new(rom())),
+        Some(Arc::new(rom())),
         None,
         None,
         SUN_LAYOUT,
@@ -2119,7 +2120,7 @@ fn test_a_tone_as_the_way_up_walks_turns_an_eighth_but_not_as_the_field_arrives(
     let found = with_heap(&bedroom, &[(TRANSLATOR, camera::CLASS)]);
     let logged: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
     let emu = FakeEmulator::new(served(&bedroom.memory));
-    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
     let log = logged.clone();
     let profile = SunProfile::with(
         memory.clone(),
@@ -2127,7 +2128,7 @@ fn test_a_tone_as_the_way_up_walks_turns_an_eighth_but_not_as_the_field_arrives(
         Rc::new(Speech::plain(bedroom.recorder.clone())),
         Rc::new(move |line: &str| log.borrow_mut().push(line.to_string())),
         Options {
-            zones: Some(Rc::new(rom())),
+            zones: Some(Arc::new(rom())),
             ..Options::default()
         },
     );
@@ -2195,7 +2196,7 @@ fn test_a_beat_waiting_for_a_zone_comes_as_the_field_arrives_there() {
         app: None,
     };
     let emu = FakeEmulator::new(served(&bedroom.memory));
-    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
     let profile = SunProfile::with(
         memory.clone(),
         names(&memory),
@@ -2206,7 +2207,7 @@ fn test_a_beat_waiting_for_a_zone_comes_as_the_field_arrives_there() {
                 descriptions: true,
                 ..Ui::default()
             }),
-            zones: Some(Rc::new(rom())),
+            zones: Some(Arc::new(rom())),
             scenes: vec![scene],
             said: Some(Rc::new(|message: &str| {
                 (message == "field-1").then(|| "A field.".to_string())
@@ -2240,14 +2241,14 @@ fn test_a_beat_waiting_for_a_zone_comes_as_the_field_arrives_there() {
 fn test_a_key_held_for_the_zone_to_settle_is_pressed_again_at_the_next_poll() {
     let bedroom = Bedroom::new();
     bedroom.memory.u32(MEOWTH + field::MODEL_DRAWN, &[0]);
-    let memory: Rc<dyn Memory> = bedroom.memory.clone();
+    let memory: Arc<dyn Memory> = bedroom.memory.clone();
     let profile = SunProfile::with(
         memory.clone(),
         names(&memory),
         Rc::new(Speech::plain(bedroom.recorder.clone())),
         silent(),
         Options {
-            zones: Some(Rc::new(rom())),
+            zones: Some(Arc::new(rom())),
             ..Options::default()
         },
     );
@@ -2269,14 +2270,14 @@ fn test_a_key_held_for_the_zone_to_settle_is_pressed_again_at_the_next_poll() {
 fn test_drifting_a_cell_off_the_way_is_still_walking_it() {
     let bedroom = Bedroom::new();
     let emu = FakeEmulator::new(served(&bedroom.memory));
-    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
     let profile = SunProfile::with(
         memory.clone(),
         names(&memory),
         Rc::new(Speech::plain(bedroom.recorder.clone())),
         silent(),
         Options {
-            zones: Some(Rc::new(rom())),
+            zones: Some(Arc::new(rom())),
             walls: Some(TestWalls::walls()),
             ..Options::default()
         },
@@ -2312,11 +2313,11 @@ fn test_drifting_a_cell_off_the_way_is_still_walking_it() {
 fn test_the_field_is_not_up_until_the_player_is_placed_in_the_area_loaded() {
     let bedroom = Bedroom::new();
     let emu = FakeEmulator::new(served(&bedroom.memory));
-    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
     let reader = SunFieldReader::with(
         memory.clone(),
         names(&memory),
-        Some(Rc::new(rom())),
+        Some(Arc::new(rom())),
         None,
         None,
         SUN_LAYOUT,
@@ -2374,11 +2375,11 @@ fn test_things_of_the_area_s_other_zones_are_kept_until_their_own_zone_has_them_
     let mut blocks = bedroom.found.pages.clone();
     blocks.insert(second, vec![0; 0x24]);
     let emu = FakeEmulator::new(served(&bedroom.memory));
-    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
     let reader = SunFieldReader::with(
         memory.clone(),
         names(&memory),
-        Some(Rc::new(rom())),
+        Some(Arc::new(rom())),
         None,
         None,
         SUN_LAYOUT,
@@ -2519,14 +2520,14 @@ fn test_walking_between_two_zones_of_one_name_says_it_once() {
         plaza: Default::default(),
     };
     let emu = FakeEmulator::new(served(&bedroom.memory));
-    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
     let profile = SunProfile::with(
         memory.clone(),
         names(&memory),
         Rc::new(Speech::plain(bedroom.recorder.clone())),
         silent(),
         Options {
-            zones: Some(Rc::new(named)),
+            zones: Some(Arc::new(named)),
             ..Options::default()
         },
     );

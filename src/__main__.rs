@@ -6,6 +6,7 @@ use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -174,7 +175,7 @@ pub fn main(argv: &[String]) -> i32 {
 /// whether the game's window is in front. The Python's tests patched each of these in place.
 pub struct Hooks {
     pub run:
-        Box<dyn Fn(Rc<dyn Rpc>, Rc<Speech>, Settings, &dyn Fn() -> bool, Log) -> py::Result<()>>,
+        Box<dyn Fn(Arc<dyn Rpc>, Rc<Speech>, Settings, &dyn Fn() -> bool, Log) -> py::Result<()>>,
     pub silent: Rc<dyn Backend>,
     pub in_front: Rc<dyn Fn() -> bool>,
 }
@@ -310,7 +311,7 @@ fn run(args: Args, hooks: &Hooks) -> py::Result<()> {
     };
     let started = time::monotonic();
     let deadline = args.seconds.map(|seconds| started + seconds);
-    let rpc: Rc<dyn Rpc> = Rc::new(UdpRpc::connect(args.rpc_port)?);
+    let rpc: Arc<dyn Rpc> = Arc::new(UdpRpc::connect(args.rpc_port)?);
 
     let log: Log = {
         let log_file = log_file.clone();

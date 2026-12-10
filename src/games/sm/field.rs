@@ -61,6 +61,7 @@ use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
+use crate::core::SyncRefCell;
 use crate::core::binary::{self, f32, u16, u32};
 use crate::core::config::{HIDDEN_ALL, HIDDEN_OFF};
 use crate::core::discovery::Found;
@@ -257,7 +258,7 @@ pub const WALKING: f64 = 0.2;
 
 /// `Callable[[float, float], int | None]`: the lean the camera's regions give a place of the
 /// world's (`SunFieldReader.leaner`).
-type LeanOf = Rc<dyn Fn(f64, f64) -> Result<Option<i64>>>;
+type LeanOf = Arc<dyn Fn(f64, f64) -> Result<Option<i64>> + Send + Sync>;
 
 /// What the reader asks of Sun's walls: `SunWalls`, or a stand-in in a test (Python's tests hand
 /// it any object with these two methods).
@@ -333,16 +334,16 @@ struct Kept {
 
 /// The player's zone and cell, and the people, things and exits around them.
 pub struct SunFieldReader {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     fieldmap: Option<Fieldmap>,
     held: Option<Held>,
     /// In a cell so a test can stand one in, as Python's monkeypatches it.
     pub holding: RefCell<Option<Holding>>,
-    camera_regions: Option<Rc<dyn CameraSource>>,
+    camera_regions: Option<Arc<dyn CameraSource>>,
     works: Option<Works>,
     clock: Rc<dyn Fn() -> f64>,
-    zones: Option<Rc<SunZones>>,
+    zones: Option<Arc<SunZones>>,
     walls: Option<Rc<dyn Walls>>,
     /// Python looks for `read_each` on the memory it is given and uses it where it has one, as
     /// `ExactCache` does and `RpcMemory` does not; here it is given on its own.
@@ -369,7 +370,7 @@ pub struct SunFieldReader {
     lean: Cell<i64>,
     /// The area's walls the last way was found over, with their sides in buckets: made once
     /// an area (`search`).
-    sided: RefCell<Option<(Arc<AreaWalls>, Rc<lattice::Walls>)>>,
+    sided: RefCell<Option<(Arc<AreaWalls>, Arc<lattice::Walls>)>>,
     /// When the angle up is turned by last moved (`TURNED`).
     turned_at: Cell<f64>,
     stood_at: Cell<Option<(f64, f64)>>,
@@ -393,7 +394,7 @@ pub struct SunFieldReader {
 
 impl SunFieldReader {
     /// `SunFieldReader(memory, names)`: no `zones`, `walls` or `read_each`, and Sun's layout.
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>) -> Self {
         SunFieldReader::with(memory, names, None, None, None, SUN_LAYOUT)
     }
 
@@ -411,9 +412,9 @@ impl SunFieldReader {
     /// `read_each` is `memory`'s own where it has one (see the field). Hidden items off
     /// (`with_hidden` says otherwise).
     pub fn with(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
-        zones: Option<Rc<SunZones>>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
+        zones: Option<Arc<SunZones>>,
         walls: Option<Rc<dyn Walls>>,
         read_each: Option<ReadEach>,
         layout: VersionLayout,
@@ -424,9 +425,9 @@ impl SunFieldReader {
     /// `with`, and `hidden_items` the setting `[pa3ds.extras] hidden_items`.
     #[allow(clippy::too_many_arguments)]
     pub fn with_hidden(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
-        zones: Option<Rc<SunZones>>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
+        zones: Option<Arc<SunZones>>,
         walls: Option<Rc<dyn Walls>>,
         read_each: Option<ReadEach>,
         layout: VersionLayout,
@@ -455,9 +456,9 @@ impl SunFieldReader {
     /// (`py::time::monotonic` in Python's default).
     #[allow(clippy::too_many_arguments)]
     pub fn with_furniture(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
-        zones: Option<Rc<SunZones>>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
+        zones: Option<Arc<SunZones>>,
         walls: Option<Rc<dyn Walls>>,
         read_each: Option<ReadEach>,
         layout: VersionLayout,
@@ -466,7 +467,7 @@ impl SunFieldReader {
         fieldmap: Option<Fieldmap>,
         held: Option<Held>,
         holding: Option<Holding>,
-        cameras: Option<Rc<dyn CameraSource>>,
+        cameras: Option<Arc<dyn CameraSource>>,
         works: Option<Works>,
         clock: Rc<dyn Fn() -> f64>,
     ) -> Self {
@@ -613,7 +614,7 @@ impl SunFieldReader {
         let lean_of = self.leaner(zone, area, height);
 
         let lean_at = lean_of.clone().map(|lean_of| {
-            LeanAt(Rc::new(move |cell| {
+            LeanAt(Arc::new(move |cell| {
                 let (east, south) = unturned(cell, turn);
                 lean_of((east as f64 + 0.5) * CELL, (south as f64 + 0.5) * CELL)
             }))
@@ -623,13 +624,13 @@ impl SunFieldReader {
             let lean_of = lean_of.clone();
             // Held, the pad keeps the angle it set off with, whatever the camera does: the next
             // key walks by where the regions have eased it to.
-            LeanHere(Rc::new(move || match &lean_of {
+            LeanHere(Arc::new(move || match &lean_of {
                 Some(lean_of) if walking => lean_of(x, z),
                 _ => Ok(None),
             }))
         };
 
-        let camera_settling = CameraSettling(Rc::new(move || {
+        let camera_settling = CameraSettling(Arc::new(move || {
             // Standing still, the pad follows the camera: turning where the regions do not say it
             // is easing to, a scene or the regions not known, P waits for it.
             Ok(turning
@@ -679,9 +680,9 @@ impl SunFieldReader {
         let (cameras, zones) = (cameras.clone(), zones.clone());
         let (turn, lean) = (self.turn.get(), self.lean.get());
         // Python's `functools.cache(cameras.works)`.
-        let read: RefCell<HashMap<i64, Option<i64>>> = RefCell::new(HashMap::new());
+        let read: SyncRefCell<HashMap<i64, Option<i64>>> = SyncRefCell::new(HashMap::new());
 
-        Some(Rc::new(move |x, z| -> Result<Option<i64>> {
+        Some(Arc::new(move |x, z| -> Result<Option<i64>> {
             let Some(regions) = cameras.regions(area)? else {
                 return Ok(None);
             };
@@ -785,7 +786,7 @@ impl SunFieldReader {
         let ground = Ground::of(
             r#where,
             Of {
-                chunks: chunks.into_iter().map(Rc::new).collect(),
+                chunks: chunks.into_iter().map(Arc::new).collect(),
                 ..Of::default()
             },
         )?;
@@ -838,7 +839,7 @@ impl SunFieldReader {
         Ok(match search {
             None => ground,
             Some(search) => Ground {
-                search: Some(Rc::new(search)),
+                search: Some(Arc::new(search)),
                 ..ground
             },
         })
@@ -925,7 +926,7 @@ impl SunFieldReader {
             None => true,
         };
         if made {
-            let sides = Rc::new(lattice::Walls::new(&walls.sides)?);
+            let sides = Arc::new(lattice::Walls::new(&walls.sides)?);
             *self.sided.borrow_mut() = Some((walls.clone(), sides));
         }
         let sides = self
@@ -940,7 +941,7 @@ impl SunFieldReader {
         };
         let under: lattice::Under = {
             let walls = walls.clone();
-            Rc::new(move |point| {
+            Arc::new(move |point| {
                 let cell = cell(point.0, point.1)?;
                 Ok(walls.open(cell).map(|_open| walls.under(cell)))
             })
@@ -963,8 +964,8 @@ impl SunFieldReader {
             laid,
             bodies,
             shaped,
-            Rc::new(move |point| Ok(turned(cell(point.0, point.1)?, turn))),
-            Rc::new(move |at| centre(unturned(at, turn))),
+            Arc::new(move |point| Ok(turned(cell(point.0, point.1)?, turn))),
+            Arc::new(move |at| centre(unturned(at, turn))),
             turn,
             self.lean.get(),
             ledges,

@@ -41,9 +41,9 @@
 //! it is entered from a third (no area dumped has one). Scenes, the Poké Finder and Festival Plaza
 //! take the camera from the regions; what they do is not in the data.
 
-use std::cell::RefCell;
+use crate::core::SyncRefCell;
 use std::path::PathBuf;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -303,11 +303,11 @@ pub fn defaults(rom: &Rom) -> Result<Vec<View>> {
 }
 
 /// What a field reader asks of `Cameras`: a test hands its own, as Python's casts a stand-in.
-pub trait CameraSource {
+pub trait CameraSource: Send + Sync {
     /// The save's event works some regions count on (`Cameras.works`).
     fn works(&self, number: i64) -> Result<Option<i64>>;
     /// `area`'s regions, or None where the ROM has none for it.
-    fn regions(&self, area: i64) -> Result<Option<Rc<Regions>>>;
+    fn regions(&self, area: i64) -> Result<Option<Arc<Regions>>>;
     /// `zone`'s default camera, from the zone table's `rows`.
     fn default(&self, rows: &[u8], zone: i64) -> Option<View>;
 }
@@ -317,26 +317,29 @@ pub trait CameraSource {
 pub struct Cameras {
     path: PathBuf,
     table: Vec<View>,
-    pub works: Rc<dyn Fn(i64) -> Result<Option<i64>>>,
-    areas: RefCell<IndexMap<i64, Option<Rc<Regions>>>>,
+    pub works: Arc<dyn Fn(i64) -> Result<Option<i64>> + Send + Sync>,
+    areas: SyncRefCell<IndexMap<i64, Option<Arc<Regions>>>>,
 }
 
 impl Cameras {
     pub fn new(
         path: PathBuf,
         table: Vec<View>,
-        works: Rc<dyn Fn(i64) -> Result<Option<i64>>>,
+        works: Arc<dyn Fn(i64) -> Result<Option<i64>> + Send + Sync>,
     ) -> Cameras {
         Cameras {
             path,
             table,
             works,
-            areas: RefCell::new(IndexMap::new()),
+            areas: SyncRefCell::new(IndexMap::new()),
         }
     }
 
     /// The defaults are read now: a RomError where the ROM has none.
-    pub fn from_rom(image: &Rom, works: Rc<dyn Fn(i64) -> Result<Option<i64>>>) -> Result<Cameras> {
+    pub fn from_rom(
+        image: &Rom,
+        works: Arc<dyn Fn(i64) -> Result<Option<i64>> + Send + Sync>,
+    ) -> Result<Cameras> {
         Ok(Cameras::new(image.path.clone(), defaults(image)?, works))
     }
 }
@@ -346,10 +349,10 @@ impl CameraSource for Cameras {
         (self.works)(number)
     }
 
-    fn regions(&self, area: i64) -> Result<Option<Rc<Regions>>> {
+    fn regions(&self, area: i64) -> Result<Option<Arc<Regions>>> {
         if !self.areas.borrow().contains_key(&area) {
             let found = match Rom::new(&self.path).and_then(|image| load(&image, area)) {
-                Ok(regions) => Some(Rc::new(regions)),
+                Ok(regions) => Some(Arc::new(regions)),
                 Err(error) if error.is(Kind::RomError) || error.is(Kind::OsError) => None,
                 Err(error) => return Err(error),
             };

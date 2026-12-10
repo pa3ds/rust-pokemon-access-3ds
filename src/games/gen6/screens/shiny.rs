@@ -28,6 +28,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -55,7 +56,7 @@ pub const PARTY_FILE: &str = "poke_list.bclyt";
 
 /// A horde's target cursor said "Shiny" where the Pokémon under it is.
 pub struct Shiny {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     running: Rc<dyn Fn() -> Option<String>>,
     process: Rc<dyn Fn() -> Option<i64>>,
     gauges: Rc<dyn Fn() -> Vec<i64>>,
@@ -69,7 +70,7 @@ impl Shiny {
     /// `targets`, the battle's shiny Pokémon by position, is handed to `poll`, as the battle
     /// reader is the profile's; `gauges` is its HP gauges kept.
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         running: Rc<dyn Fn() -> Option<String>>,
         process: Rc<dyn Fn() -> Option<i64>>,
         gauges: Rc<dyn Fn() -> Vec<i64>>,

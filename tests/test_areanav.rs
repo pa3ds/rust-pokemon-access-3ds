@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -31,7 +32,7 @@ const CURSOR_WORK: i64 = 0x08248E08;
 
 /// The berry list's view, drawn while its byte at +0xAC is 1, its one layout's work at the
 /// handle its `G2DUtil` lists.
-fn berry_list(shown: u8) -> (Rc<FakeMemory>, areanav::Views) {
+fn berry_list(shown: u8) -> (Arc<FakeMemory>, areanav::Views) {
     let memory = FakeMemory::new();
     let classes = FakeClasses::new(memory.clone());
     memory.u32(VIEW, &[classes.add(NUTS)]);
@@ -44,7 +45,7 @@ fn berry_list(shown: u8) -> (Rc<FakeMemory>, areanav::Views) {
     memory.u32(HANDLE + g2d::WORK, &[WORK]);
     let mut views = areanav::Views::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
     );
     views
         .track(&IndexMap::from([(VIEW, NUTS.to_string())]), false)

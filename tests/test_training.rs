@@ -3,6 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -51,7 +52,7 @@ fn page(icons: i64) -> super_training::TrainingPage {
     paged(icons).0
 }
 
-fn paged(icons: i64) -> (super_training::TrainingPage, Rc<FakeMemory>, FakeClasses) {
+fn paged(icons: i64) -> (super_training::TrainingPage, Arc<FakeMemory>, FakeClasses) {
     let memory = FakeMemory::new();
     let classes = FakeClasses::new(memory.clone());
     memory.u32(PAGE, &[classes.add(super_training::CLASS)]);
@@ -89,7 +90,7 @@ fn paged(icons: i64) -> (super_training::TrainingPage, Rc<FakeMemory>, FakeClass
     }
     let mut found = super_training::TrainingPage::with_icons(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         species(),
         icons,
     );
@@ -356,7 +357,7 @@ type Played = Rc<RefCell<Vec<&'static str>>>;
 
 /// A page in a state, its layout drawn or not, whose Pokémon is called "Ralts", touch mode
 /// having last tapped never.
-fn core(state: i64, shown: bool) -> (super_training::CoreTraining, Rc<FakeMemory>) {
+fn core(state: i64, shown: bool) -> (super_training::CoreTraining, Arc<FakeMemory>) {
     let (reader, memory, _played) = played_core(state, shown, f64::NEG_INFINITY);
     (reader, memory)
 }
@@ -366,7 +367,7 @@ fn played_core(
     state: i64,
     shown: bool,
     tapped: f64,
-) -> (super_training::CoreTraining, Rc<FakeMemory>, Played) {
+) -> (super_training::CoreTraining, Arc<FakeMemory>, Played) {
     let (found, memory, classes) = paged(super_training::ICONS);
     memory.u32(
         PAGE + super_training::ICONS + super_training::STATE,
@@ -694,7 +695,7 @@ fn charging(
 ) -> (
     super_training::Round,
     Vec<i64>,
-    Rc<FakeMemory>,
+    Arc<FakeMemory>,
     i64,
     FakeLayouts,
 ) {
@@ -1139,7 +1140,7 @@ fn test_a_points_popup_level_with_the_score_is_not_read_as_part_of_it() {
     assert_eq!(super_training::read_score(&row).unwrap(), Some((0, 50)));
 }
 
-fn rounds(times: Rc<Cell<f64>>) -> (super_training::Round, Rc<FakeMemory>, FakeClasses) {
+fn rounds(times: Rc<Cell<f64>>) -> (super_training::Round, Arc<FakeMemory>, FakeClasses) {
     let memory = FakeMemory::new();
     let classes = FakeClasses::new(memory.clone());
     let fake = FakeLayouts::new(&memory, &classes);
@@ -1234,7 +1235,7 @@ const PLAYER_AT: i64 = 0x08C20000;
 type Heard = Rc<RefCell<Vec<String>>>;
 
 /// A round with a ball of the Bot's, its cues written down as they come.
-fn cueing(player_z: Option<f32>, lead: f64) -> (super_training::Round, Rc<FakeMemory>, Heard) {
+fn cueing(player_z: Option<f32>, lead: f64) -> (super_training::Round, Arc<FakeMemory>, Heard) {
     let memory = FakeMemory::new();
     let classes = FakeClasses::new(memory.clone());
     let fake = FakeLayouts::new(&memory, &classes);

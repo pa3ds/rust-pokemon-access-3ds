@@ -30,12 +30,15 @@
 use std::cell::{Cell as Slot, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
+use crate::core::SyncRefCell;
 use crate::core::binary::{s16, u16, u32};
 use crate::core::config::{HIDDEN_ALL, HIDDEN_UNDERWATER};
 use crate::core::discovery::{Found, HEAP_SPAN, within};
+use crate::core::lock;
 use crate::core::memory::Memory;
 use crate::core::pathfind::{self, Cell};
 use crate::games::common::field::chunk::{CHUNK, Chunk};
@@ -133,7 +136,7 @@ struct Holder {
 
 /// What the landforms were worked out on (`_found`): the zone, the matrix's chunk files, the
 /// chunks loaded where the ROM's are not read, and the field map's grid.
-type FoundKey = (i64, Rc<Vec<i64>>, Vec<(i64, i64)>, Option<Grid>);
+type FoundKey = (i64, Arc<Vec<i64>>, Vec<(i64, i64)>, Option<Grid>);
 
 /// `_twins`: each NPC record of a place in parts an earlier part keeps too -> that part's.
 type Twins = HashMap<(i64, i64), (i64, i64)>;
@@ -141,16 +144,15 @@ type Twins = HashMap<(i64, i64), (i64, i64)>;
 /// Tracks the player's model and the current zone's data, and lists what is on the map.
 ///
 /// Every holder shares the one reader, so it is made in an `Rc` (`FieldReader::new`) and its
-/// methods take `&self`; the ground it hands out keeps the reader's terrain alive through `me`.
+/// methods take `&self`; the ground it hands out holds the reader's terrain.
 pub struct FieldReader {
-    me: Weak<FieldReader>,
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     /// What one gen 6 game has of its own, read where it is asked.
     game: Rc<Game>,
     /// The game's words and tables out of the player's ROM, or `NO_TEXT` without one.
-    text: Rc<GameText>,
+    text: Arc<GameText>,
     /// The zone table, which names every place and tells a path from stairs.
-    pub zones: Rc<ZoneTable>,
+    pub zones: Arc<ZoneTable>,
     /// What the game has of its own to list: ORAS's berry spots, ash piles and Secret Base
     /// spots.
     features: Vec<Rc<dyn Feature>>,
@@ -178,7 +180,7 @@ pub struct FieldReader {
     /// (zone, the zone it leads to) of each trigger listed as an exit into another place.
     trigger_exits: HashSet<(i64, i64)>,
     /// The matrix out of the ROM, which never touches RAM.
-    pub terrain: Rc<Terrain>,
+    pub terrain: Arc<Terrain>,
     /// Zone -> its triggers' boxes, (x, z, width, height) in the table's order, once read
     /// (`trigger_at`).
     trigger_boxes: RefCell<HashMap<i64, Vec<(i64, i64, i64, i64)>>>,
@@ -217,7 +219,7 @@ pub struct FieldReader {
     blocks: RefCell<Vec<i64>>,
     /// Every chunk's cell table read so far, by where its file sat: a block's file is read once,
     /// and again only when the block has loaded another chunk into it.
-    chunks: RefCell<HashMap<mapblock::Loaded, Rc<Chunk>>>,
+    chunks: RefCell<HashMap<mapblock::Loaded, Arc<Chunk>>>,
     /// The zone whose edges were listed whole because no block held a chunk. The blocks' class is
     /// in the field's DLL, which no sweep can look for until the runtime has read it, and a sweep
     /// before the blocks are built finds none; either way the listing at the door of the house
@@ -259,7 +261,7 @@ impl FieldReader {
     /// `HIDDEN_OFF`.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         game: &Game,
         text: &GameText,
         image: &[u8],
@@ -268,23 +270,23 @@ impl FieldReader {
         furniture: Option<&IndexMap<i64, String>>,
         hidden_items: &str,
     ) -> Rc<FieldReader> {
-        let chunks: Option<Rc<dyn ChunkSource>> = text.map_chunks.clone();
+        let chunks: Option<Arc<dyn ChunkSource>> = text.map_chunks.clone();
         let streets: Option<rail::Streets> =
-            text.streets.clone().map(|streets: Rc<dyn StreetSource>| {
-                Rc::new(move |chunks: &[i64]| streets.network(chunks)) as rail::Streets
+            text.streets.clone().map(|streets: Arc<dyn StreetSource>| {
+                Arc::new(move |chunks: &[i64]| streets.network(chunks)) as rail::Streets
             });
-        let zones = Rc::new(ZoneTable::new(memory.clone(), text.zone_table.clone()));
-        let terrain = Rc::new(Terrain::new(
+        let zones = Arc::new(ZoneTable::new(memory.clone(), text.zone_table.clone()));
+        let terrain = Arc::new(Terrain::new(
             chunks
                 .clone()
-                .map(|chunks| Rc::new(move |file: i64| chunks.cells(file)) as FarCells),
+                .map(|chunks| Arc::new(move |file: i64| chunks.cells(file)) as FarCells),
             chunks
                 .clone()
-                .map(|chunks| Rc::new(move |file: i64| chunks.floors(file)) as FarFloors),
+                .map(|chunks| Arc::new(move |file: i64| chunks.floors(file)) as FarFloors),
             chunks
                 .clone()
-                .map(|chunks| Rc::new(move |file: i64| chunks.heights(file)) as FarHeights),
-            chunks.map(|chunks| Rc::new(move |number: i64| chunks.matrix(number)) as FarMatrices),
+                .map(|chunks| Arc::new(move |file: i64| chunks.heights(file)) as FarHeights),
+            chunks.map(|chunks| Arc::new(move |number: i64| chunks.matrix(number)) as FarMatrices),
             streets.clone(),
         ));
         let mut words: IndexMap<i64, String> = tiles.cloned().unwrap_or_default();
@@ -296,7 +298,7 @@ impl FieldReader {
         // One `Game` and one text for the reader, its records and its models, which Python's
         // share by reference.
         let shared = Rc::new(game.clone());
-        let words_of = Rc::new(text.clone());
+        let words_of = Arc::new(text.clone());
         let records = Records::new(
             shared.clone(),
             words_of.clone(),
@@ -353,7 +355,6 @@ impl FieldReader {
         };
         let rides = game.landforms.iter().find_map(as_form::<Rides>).cloned();
         Rc::new_cyclic(|me| FieldReader {
-            me: me.clone(),
             hidden_items: hidden_items(me),
             // `self._current`, through the reader being made.
             models: Models::new(
@@ -583,7 +584,7 @@ impl FieldReader {
         // One map's streets for the whole poll, the sweep's as the grid is (#18). Without the ROM
         // the sweep keeps no files, and only the field map's own let the last map's lines go.
         let files: Vec<i64> = if self.terrain.known() || !self.on_rail.get() {
-            self.terrain.files.borrow().1.to_vec()
+            lock(&self.terrain.files).1.to_vec()
         } else {
             self.read_files()?.1
         };
@@ -702,7 +703,7 @@ impl FieldReader {
                 .corridor
                 .borrow()
                 .clone()
-                .map(|corridor| corridor as Rc<dyn common::Corridor>);
+                .map(|corridor| corridor as Arc<dyn common::Corridor>);
             return Ground::of(
                 r#where,
                 Of {
@@ -711,7 +712,7 @@ impl FieldReader {
                 },
             );
         }
-        let files = self.terrain.files.borrow().1.clone();
+        let files = lock(&self.terrain.files).1.clone();
         let lanes = self
             .rails
             .lanes(&files, self.terrain.raised()?, self.turn.get())?;
@@ -726,31 +727,27 @@ impl FieldReader {
         let level = self.height.get();
         let stacked = level.is_some() && self.terrain.stacked(&loaded)?;
 
-        let mut chunks: Vec<Rc<Chunk>> = Vec::new();
+        let mut chunks: Vec<Arc<Chunk>> = Vec::new();
         for chunk in self.chunks_loaded()? {
             chunks.push(laid(&self.terrain, &chunk, stacked, level)?.opened(&covered));
         }
         let ladders = self.ladders_here()?;
         let cliffs = self.terrain.cliffs(&ladders)?;
         let trusted = self.zone_at(r#where.cell)?.is_some();
-        let me = self
-            .me
-            .upgrade()
-            .expect("a reader is made in an Rc, which its holders keep");
+        let terrain = self.terrain.clone();
         let far_covered = covered.clone();
         // A walk asks for the chunk at every cell it steps on, and opening one scans every cell
         // of X's streets: most of the half a second Ctrl and P's walk took on Route 7 (spike 233).
         // `functools.cache`: an answer kept once made, a raise not.
-        let made: RefCell<HashMap<(i64, i64), Option<Rc<Chunk>>>> = RefCell::new(HashMap::new());
-        let far: Far = Rc::new(move |column, row| {
+        let made: SyncRefCell<HashMap<(i64, i64), Option<Arc<Chunk>>>> =
+            SyncRefCell::new(HashMap::new());
+        let far: Far = Arc::new(move |column, row| {
             if let Some(kept) = made.borrow().get(&(column, row)) {
                 return Ok(kept.clone());
             }
-            let chunk = match me.terrain.far(column, row)? {
+            let chunk = match terrain.far(column, row)? {
                 None => None,
-                Some(chunk) => {
-                    Some(laid(&me.terrain, &chunk, stacked, level)?.opened(&far_covered))
-                }
+                Some(chunk) => Some(laid(&terrain, &chunk, stacked, level)?.opened(&far_covered)),
             };
             made.borrow_mut().insert((column, row), chunk.clone());
             Ok(chunk)
@@ -769,11 +766,8 @@ impl FieldReader {
         let ground_height: Option<GroundHeight> = if stacked {
             None
         } else {
-            let me = self
-                .me
-                .upgrade()
-                .expect("a reader is made in an Rc, which its holders keep");
-            Some(Rc::new(move |cell| me.terrain.height(cell)))
+            let terrain = self.terrain.clone();
+            Some(Arc::new(move |cell| terrain.height(cell)))
         };
         let mut ground = Ground {
             cliffs,
@@ -794,7 +788,7 @@ impl FieldReader {
                 .iter()
                 .map(|form| {
                     let form = form.clone();
-                    Rc::new(
+                    Arc::new(
                         move |ground: &Ground, cell, step, floor, words: &StepWords| {
                             form.word(ground, cell, step, floor, words)
                         },
@@ -910,7 +904,7 @@ impl FieldReader {
     /// Where a trigger placed on a street is on the grid, where the street has it, and as
     /// high as its line's start; None where the rails lay it nowhere.
     fn laid(&self, place: (i64, i64, i64, i64, i64)) -> Result<Option<Placed>> {
-        let files = self.terrain.files.borrow().1.clone();
+        let files = lock(&self.terrain.files).1.clone();
         let shape = self.rails.laid(place, &files)?;
         let Some(shape) = shape.filter(|shape| !shape.is_empty()) else {
             return Ok(None);
@@ -950,7 +944,7 @@ impl FieldReader {
         let data = self.current()?;
         let mut people = self.people(r#where.zone)?;
         let loaded = self.chunks_loaded()?;
-        let chunk_at = |cell: Cell| -> Result<Option<Rc<Chunk>>> {
+        let chunk_at = |cell: Cell| -> Result<Option<Arc<Chunk>>> {
             // The ROM's chunk where none is loaded, as the ground has it: a battle unloads them all.
             match loaded.iter().find(|chunk| chunk.holds(cell)) {
                 Some(chunk) => Ok(Some(chunk.clone())),
@@ -994,7 +988,7 @@ impl FieldReader {
                 furniture.push(item);
             }
             items.extend(joined(furniture, &|item| Some(self.records.key(item))));
-            let files = self.terrain.files.borrow().1.clone();
+            let files = lock(&self.terrain.files).1.clone();
             // A warp walled in is where only a script puts the player: the Radiant Chamber's
             // door, whose lift is listed in its place (`Game.triggers`). Not every walled-in warp:
             // arriving in Sootopolis City, the last place's chunks walled in every door for a
@@ -1130,7 +1124,7 @@ impl FieldReader {
             .flat_map(|item| item.cells())
             .filter(|cell| !filled.contains(cell))
             .collect();
-        let mut chunks: Vec<Rc<Chunk>> = Vec::new();
+        let mut chunks: Vec<Arc<Chunk>> = Vec::new();
         for chunk in self.chunks_loaded()? {
             chunks.push(self.terrain.flattened(&chunk, None, false)?);
         }
@@ -1589,7 +1583,7 @@ impl FieldReader {
     /// the streets that are floors of their own: Coumarine Gym's chunks wall every cell but its
     /// entrance's, and three of its four trainers stand on platforms over them.
     fn people(&self, zone: i64) -> Result<Vec<Interactable>> {
-        let mut chunks: Vec<Rc<Chunk>> = Vec::new();
+        let mut chunks: Vec<Arc<Chunk>> = Vec::new();
         for chunk in self.chunks_loaded()? {
             let chunk = self.terrain.with_streets(&chunk)?;
             chunks.push(self.terrain.flattened(&chunk, None, false)?);
@@ -1628,7 +1622,7 @@ impl FieldReader {
         } else {
             (0, Vec::new())
         };
-        *self.terrain.files.borrow_mut() = (wide, Rc::new(files));
+        *lock(&self.terrain.files) = (wide, Arc::new(files));
         Ok(())
     }
 
@@ -1688,7 +1682,7 @@ impl FieldReader {
                 }
             }
         }
-        let mut chunks: Vec<Rc<Chunk>> = Vec::new();
+        let mut chunks: Vec<Arc<Chunk>> = Vec::new();
         for chunk in self.chunks_loaded()? {
             chunks.push(self.terrain.flattened(&chunk, None, false)?);
         }
@@ -2016,12 +2010,12 @@ impl FieldReader {
     /// read, and off the chunks loaded without them. The game loads the quarter round the
     /// player, and Route 119's rails are 67 cells north of where it starts.
     fn found(&self, zone: i64) -> Result<Rc<Vec<Worked>>> {
-        let mut loaded: IndexMap<(i64, i64), Rc<Chunk>> = IndexMap::new();
+        let mut loaded: IndexMap<(i64, i64), Arc<Chunk>> = IndexMap::new();
         for chunk in self.chunks_loaded()? {
             loaded.insert(chunk.key(), chunk);
         }
         let (wide, files) = {
-            let held = self.terrain.files.borrow();
+            let held = lock(&self.terrain.files);
             (held.0, held.1.clone())
         };
         let key: FoundKey = (
@@ -2083,7 +2077,7 @@ impl FieldReader {
             home: Box::new(move |data| self.home(data, &[zone])),
             trigger_cells: Box::new(move |none, known| self.trigger_cells(zone, none, known)),
             rails: &self.rails,
-            files: self.terrain.files.borrow().1.clone(),
+            files: lock(&self.terrain.files).1.clone(),
             natives: &self.text.natives,
             turned: Box::new(|state, size| match &self.switches {
                 None => Ok(None),
@@ -2100,8 +2094,8 @@ impl FieldReader {
     }
 
     /// The cell tables of the chunks loaded now.
-    pub fn chunks_loaded(&self) -> Result<Vec<Rc<Chunk>>> {
-        let mut out: Vec<Rc<Chunk>> = Vec::new();
+    pub fn chunks_loaded(&self) -> Result<Vec<Arc<Chunk>>> {
+        let mut out: Vec<Arc<Chunk>> = Vec::new();
         let blocks = self.blocks.borrow().clone();
         for block in blocks {
             let Some(held) = mapblock::loaded(&*self.memory, block)? else {
@@ -2114,7 +2108,7 @@ impl FieldReader {
                     let Some(chunk) = mapblock::read(&*self.memory, &held)? else {
                         continue;
                     };
-                    let chunk = Rc::new(chunk);
+                    let chunk = Arc::new(chunk);
                     self.chunks.borrow_mut().insert(held, chunk.clone());
                     chunk
                 }
@@ -2176,14 +2170,14 @@ impl FieldReader {
 /// floors flattened to any floor open with its floors kept; otherwise flattened at `level`.
 fn laid(
     terrain: &Terrain,
-    chunk: &Rc<Chunk>,
+    chunk: &Arc<Chunk>,
     stacked: bool,
     level: Option<f64>,
-) -> Result<Rc<Chunk>> {
+) -> Result<Arc<Chunk>> {
     let chunk = &terrain.with_streets(chunk)?;
     if stacked && !chunk.floors.is_empty() {
         let flat = terrain.flattened(chunk, None, false)?;
-        return Ok(Rc::new(Chunk {
+        return Ok(Arc::new(Chunk {
             floors: chunk.floors.clone(),
             ..(*flat).clone()
         }));
@@ -2195,7 +2189,7 @@ fn laid(
 /// the map's north or west edge, where no chunk is: nothing stands beside them to face them
 /// from. Prism Tower's quiz rooms keep a record in the corner at (0, 0) (spike 252). A chunk with
 /// a deck is no wall: its cell table is the ground's alone.
-fn buried(chunk_at: &dyn Fn(Cell) -> Result<Option<Rc<Chunk>>>, cells: &[Cell]) -> Result<bool> {
+fn buried(chunk_at: &dyn Fn(Cell) -> Result<Option<Arc<Chunk>>>, cells: &[Cell]) -> Result<bool> {
     let wall = |near: Cell| -> Result<bool> {
         if near.0 < 0 || near.1 < 0 {
             return Ok(true);

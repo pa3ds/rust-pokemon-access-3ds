@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -76,7 +77,7 @@ impl FileMatching for FakeFiles {
 }
 
 /// `_shiny(memory, targets, running)`: the targets are handed to `poll`.
-fn shiny_of(memory: &Rc<FakeMemory>, running: &str) -> shiny::Shiny {
+fn shiny_of(memory: &Arc<FakeMemory>, running: &str) -> shiny::Shiny {
     let running = running.to_string();
     shiny::Shiny::new(
         memory.clone(),
@@ -89,7 +90,7 @@ fn shiny_of(memory: &Rc<FakeMemory>, running: &str) -> shiny::Shiny {
 }
 
 /// `_memory(mask, screen)`.
-fn memory_of(mask: u8, screen: &str) -> Rc<FakeMemory> {
+fn memory_of(mask: u8, screen: &str) -> Arc<FakeMemory> {
     let memory = FakeMemory::new();
     let classes = FakeClasses::starting(memory.clone(), CODE.0 + 0x8000);
     memory.u32(GAUGE + battle_bag::VIEW, &[VIEW]);

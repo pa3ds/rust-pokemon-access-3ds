@@ -3,6 +3,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::memory::{Cache, phase};
 use crate::games::common::announce::Focus;
@@ -16,7 +17,7 @@ use crate::py::Result;
 /// X's and Y's own reader, asked where the gen 6 profile asks a game's own.
 pub struct Xy {
     apps: Rc<RefCell<RunningApp>>,
-    phase: Rc<dyn Cache>,
+    phase: Arc<dyn Cache>,
     intro: RefCell<IntroReader>,
 }
 

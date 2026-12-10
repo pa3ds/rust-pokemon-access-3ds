@@ -2,6 +2,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -29,7 +30,7 @@ fn corner(digit: i64) -> (f64, f64) {
 /// label, two digits, the colon and two more, and Command Time's, its label and three digits, the
 /// hundreds hidden; and a picture under the root itself, off the screen.
 struct Battle {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     fake: FakeLayouts,
     root: i64,
     pictures: IndexMap<String, i64>,

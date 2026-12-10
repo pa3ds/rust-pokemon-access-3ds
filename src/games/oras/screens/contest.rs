@@ -42,6 +42,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -329,7 +330,7 @@ type Found = (Vec<Portrait>, Option<(f64, f64)>);
 
 /// The entrant a contest's cursor has picked, read every tick while a cursor is on screen.
 pub struct Picked {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     running: Rc<dyn Fn() -> Option<String>>,
     /// The appeals' `contest::AppealUi`, its `contest::Main` checked by its class once an
     /// app run.
@@ -340,7 +341,7 @@ pub struct Picked {
 
 impl Picked {
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         running: Rc<dyn Fn() -> Option<String>>,
         process: Rc<dyn Fn() -> Option<i64>>,
     ) -> Self {
@@ -374,7 +375,7 @@ impl Picked {
 
 /// Who stands where in a contest's appeals, from the game's own record of them.
 pub struct Standings {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     process: Rc<dyn Fn() -> Option<i64>>,
     kept: Kept,
     /// The appeals' `contest::Main`, once its class is checked.
@@ -410,7 +411,7 @@ pub struct Standings {
 impl Standings {
     /// Python's `rivals` defaults to none, and its `process` to one that is always None.
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         layouts: Rc<Layouts>,
         files: Rc<LayoutFiles>,
         labels: Vec<String>,

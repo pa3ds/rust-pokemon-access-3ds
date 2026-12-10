@@ -33,7 +33,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -220,8 +220,8 @@ type Group = fn(&SunAnchors, i64) -> Result<Vec<Led>>;
 
 /// Follows the GameManager's chains, and says what they lead to that is new.
 pub struct SunAnchors {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     instance: i64,
     layout: VersionLayout,
     cursors: IndexMap<String, i64>,
@@ -249,15 +249,15 @@ pub struct SunAnchors {
 
 impl SunAnchors {
     /// `SunAnchors(memory, names, instance)`: Sun's layout.
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>, instance: i64) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>, instance: i64) -> Self {
         SunAnchors::with(memory, names, instance, SUN_LAYOUT)
     }
 
     /// `instance` is where the executable keeps the GameManager's instance pointer, as
     /// `static.crs` names it; `layout` is the version's (`VersionLayout`).
     pub fn with(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         instance: i64,
         layout: VersionLayout,
     ) -> Self {

@@ -1,12 +1,12 @@
 //! Pictures named by the image they draw: the ROM's textures indexed, and a picture's image read.
 
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
 use super::fake_memory::FakeMemory;
 use super::fake_rom::{GarcFile, TmpDir, garc, lz11_literals, rom_image};
+use crate::core::SyncRefCell;
 use crate::core::memory::Memory;
 use crate::core::rom::Rom;
 use crate::games::common::garc::{garc_files, garc_variants};
@@ -276,15 +276,15 @@ fn test_a_picture_is_named_by_the_image_its_material_draws_from_fcram_or_video_m
 
 /// Memory that keeps where each read began.
 struct Reads {
-    memory: Rc<FakeMemory>,
-    at: RefCell<Vec<i64>>,
+    memory: Arc<FakeMemory>,
+    at: SyncRefCell<Vec<i64>>,
 }
 
 impl Reads {
     fn new() -> Reads {
         Reads {
             memory: FakeMemory::new(),
-            at: RefCell::new(Vec::new()),
+            at: SyncRefCell::new(Vec::new()),
         }
     }
 }

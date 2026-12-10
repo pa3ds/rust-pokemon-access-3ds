@@ -1,6 +1,6 @@
 //! RTTI tests, against a synthetic executable image laid out the way the Itanium ABI lays it out.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -165,7 +165,7 @@ fn test_find_objects_finds_word_aligned_vtable_pointers() {
 
 #[test]
 fn test_of_vtable_names_the_class() {
-    let names = ClassNames::new(Rc::new(memory(&menu_window(), &[])), CODE);
+    let names = ClassNames::new(Arc::new(memory(&menu_window(), &[])), CODE);
     assert_eq!(
         names.of_vtable(BASE + VTABLE).unwrap().as_deref(),
         Some("N3app4tool10MenuWindowE")
@@ -176,7 +176,7 @@ fn test_of_vtable_names_the_class() {
 fn test_of_object_reads_the_vtable_from_the_object() {
     let heap = 0x08000000;
     let word = ((BASE + VTABLE) as u32).to_le_bytes();
-    let names = ClassNames::new(Rc::new(memory(&menu_window(), &[(heap, &word)])), CODE);
+    let names = ClassNames::new(Arc::new(memory(&menu_window(), &[(heap, &word)])), CODE);
     assert_eq!(
         names.of_object(heap).unwrap().as_deref(),
         Some("N3app4tool10MenuWindowE")
@@ -185,13 +185,13 @@ fn test_of_object_reads_the_vtable_from_the_object() {
 
 #[test]
 fn test_a_heap_pointer_is_not_a_vtable() {
-    let names = ClassNames::new(Rc::new(memory(&menu_window(), &[])), CODE);
+    let names = ClassNames::new(Arc::new(memory(&menu_window(), &[])), CODE);
     assert_eq!(names.of_vtable(0x08001234).unwrap(), None);
 }
 
 #[test]
 fn test_a_misaligned_word_is_not_a_vtable() {
-    let names = ClassNames::new(Rc::new(memory(&menu_window(), &[])), CODE);
+    let names = ClassNames::new(Arc::new(memory(&menu_window(), &[])), CODE);
     assert_eq!(names.of_vtable(BASE + VTABLE + 1).unwrap(), None);
 }
 
@@ -200,7 +200,7 @@ fn test_a_typeinfo_pointing_at_non_name_bytes_is_not_a_class() {
     let mut raw = menu_window();
     raw[NAME as usize..NAME as usize + 4].copy_from_slice(b"\xff\xfe\x00\x00");
     assert_eq!(
-        ClassNames::new(Rc::new(memory(&raw, &[])), CODE)
+        ClassNames::new(Arc::new(memory(&raw, &[])), CODE)
             .of_vtable(BASE + VTABLE)
             .unwrap(),
         None
@@ -209,7 +209,7 @@ fn test_a_typeinfo_pointing_at_non_name_bytes_is_not_a_class() {
 
 #[test]
 fn test_names_are_cached_per_vtable() {
-    let counting = Counting::new(Rc::new(memory(&menu_window(), &[])));
+    let counting = Counting::new(Arc::new(memory(&menu_window(), &[])));
     let names = ClassNames::new(counting.clone(), CODE);
     names.of_vtable(BASE + VTABLE).unwrap();
     let first = counting.reads.get();

@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
@@ -32,7 +33,7 @@ fn species() -> Vec<String> {
 
 /// Route 101 as spike 178 read it: Wurmple, Zigzagoon and Poochyena in textures 0 to 2, and
 /// the grey shape a place's icons are drawn as while they load in texture 20.
-fn route_101() -> (Rc<FakeMemory>, d::Distribution) {
+fn route_101() -> (Arc<FakeMemory>, d::Distribution) {
     let memory = FakeMemory::new();
     let classes = FakeClasses::new(memory.clone());
     memory.u32(NAVI, &[classes.add(d::CLASS)]);
@@ -58,7 +59,7 @@ fn route_101() -> (Rc<FakeMemory>, d::Distribution) {
     memory.u32(NAVI + d::RECORD_COUNT, &[3]);
     let mut found = d::Distribution::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         species(),
     );
     found.track([NAVI], false);

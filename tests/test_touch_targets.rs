@@ -8,6 +8,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -356,7 +357,7 @@ fn test_a_screen_the_games_buttons_work_has_nothing_to_touch() {
     let memory = FakeMemory::new();
     let layouts = Rc::new(Layouts::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         lyt::ORAS,
     ));
     let found = Rc::new(RefCell::new(TouchTargets::new(

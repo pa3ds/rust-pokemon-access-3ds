@@ -7,6 +7,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::fake_layouts::FakeLayouts;
 use super::fake_memory::{Counting, FakeClasses, FakeMemory};
@@ -125,7 +126,7 @@ fn build_box(
 
 /// A battle with the HP box's two panels, its bars, and the roster's name buffers.
 struct Battle {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     strbuf_class: i64,
     param_class: i64,
     picture_class: i64,
@@ -174,14 +175,14 @@ impl Battle {
         }
         let battlers = Rc::new(Battlers::new(
             memory.clone(),
-            Rc::new(ClassNames::new(memory.clone(), CODE)),
+            Arc::new(ClassNames::new(memory.clone(), CODE)),
         ));
         battlers
             .track((0..roster.len() as i64).map(|i| BUFFERS + i * 0xE8), false)
             .unwrap();
         let gauges = Rc::new(Gauges::new(
             memory.clone(),
-            Rc::new(ClassNames::new(memory.clone(), CODE)),
+            Arc::new(ClassNames::new(memory.clone(), CODE)),
         ));
         let reader = BattleReader::new(fake.layouts.clone(), battlers.clone(), gauges.clone());
         let mut battle = Battle {
@@ -288,7 +289,7 @@ impl Battle {
     fn without_gauges(&mut self) {
         self.gauges = Rc::new(Gauges::new(
             self.memory.clone(),
-            Rc::new(ClassNames::new(self.memory.clone(), CODE)),
+            Arc::new(ClassNames::new(self.memory.clone(), CODE)),
         ));
         self.reader = BattleReader::new(
             self.fake.layouts.clone(),
@@ -885,7 +886,7 @@ fn test_a_buffer_holding_no_name_is_not_read_every_poll() {
     let counting = Counting::new(battle.memory.clone());
     let battlers = Battlers::new(
         counting.clone(),
-        Rc::new(ClassNames::new(battle.memory.clone(), CODE)),
+        Arc::new(ClassNames::new(battle.memory.clone(), CODE)),
     );
     battlers
         .track((0..2).map(|i| BUFFERS + i * 0xE8), false)

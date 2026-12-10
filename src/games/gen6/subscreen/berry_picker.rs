@@ -38,6 +38,7 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -153,8 +154,8 @@ pub struct BerryPicker {
     cry: Option<Crier>,
     /// Whether the cry, where it plays, is said in the name's place: the berry alone.
     instead: bool,
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     layouts: Rc<Layouts>,
     image_of: ImageOf,
     /// An image -> the game's word for it (`touch_words`): a berry's item name.
@@ -197,8 +198,8 @@ impl BerryPicker {
 
     /// `BerryPicker(...)` with Python's default clock, `time.monotonic`.
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         layouts: Rc<Layouts>,
         image_of: ImageOf,
         words: IndexMap<String, String>,
@@ -216,8 +217,8 @@ impl BerryPicker {
     }
 
     pub fn with_clock(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         layouts: Rc<Layouts>,
         image_of: ImageOf,
         words: IndexMap<String, String>,
@@ -244,8 +245,8 @@ impl BerryPicker {
     /// and `process` among them.
     #[allow(clippy::too_many_arguments)]
     pub fn with_settings(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         layouts: Rc<Layouts>,
         image_of: ImageOf,
         words: IndexMap<String, String>,

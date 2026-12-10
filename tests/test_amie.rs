@@ -2,6 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -47,7 +48,7 @@ pub(crate) fn species() -> Vec<String> {
 
 /// Memory as `PageCache` serves it, the GPU's picture of parts wrapped half a column round, as
 /// an emulator flushes it for reads that do not start at its first byte (x_amie_interactions).
-struct Paged(Rc<FakeMemory>);
+struct Paged(Arc<FakeMemory>);
 
 impl Memory for Paged {
     fn read(&self, address: i64, size: i64) -> Result<Vec<u8>> {
@@ -70,7 +71,7 @@ fn call() -> Name {
     })
 }
 
-pub(crate) fn page(number: i64) -> (amie::AmiePage, Rc<FakeMemory>) {
+pub(crate) fn page(number: i64) -> (amie::AmiePage, Arc<FakeMemory>) {
     page_aimed(number, false, amie::ORAS_PLAYER, false)
 }
 
@@ -80,7 +81,7 @@ fn page_aimed(
     aimed: bool,
     fields: amie::PlayerFields,
     paged: bool,
-) -> (amie::AmiePage, Rc<FakeMemory>) {
+) -> (amie::AmiePage, Arc<FakeMemory>) {
     let memory = FakeMemory::new();
     let classes = FakeClasses::new(memory.clone());
     memory.u32(PAGE, &[classes.add(amie::CLASS)]);
@@ -100,15 +101,15 @@ fn page_aimed(
     }
     let mut found = amie::AmiePage::with_aim(
         if paged {
-            Rc::new(Paged(memory.clone())) as Rc<dyn Memory>
+            Arc::new(Paged(memory.clone())) as Arc<dyn Memory>
         } else {
             memory.clone()
         },
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         species(),
         call(),
         number,
-        aimed.then(|| memory.clone() as Rc<dyn Memory>),
+        aimed.then(|| memory.clone() as Arc<dyn Memory>),
         fields,
     );
     found
@@ -295,7 +296,7 @@ fn still(parts: &[(u8, (i64, i64, i64, i64))]) -> amie_stylus::Stylus {
 }
 
 /// Amie running, its still picture taken of `drawn`'s: the page and the memory.
-fn running(parts: &[(u8, (i64, i64, i64, i64))], aimed: bool) -> (amie::AmiePage, Rc<FakeMemory>) {
+fn running(parts: &[(u8, (i64, i64, i64, i64))], aimed: bool) -> (amie::AmiePage, Arc<FakeMemory>) {
     running_paged(parts, aimed, amie::ORAS_PLAYER, false)
 }
 
@@ -304,7 +305,7 @@ fn running_fields(
     parts: &[(u8, (i64, i64, i64, i64))],
     aimed: bool,
     fields: amie::PlayerFields,
-) -> (amie::AmiePage, Rc<FakeMemory>) {
+) -> (amie::AmiePage, Arc<FakeMemory>) {
     running_paged(parts, aimed, fields, false)
 }
 
@@ -314,7 +315,7 @@ fn running_paged(
     aimed: bool,
     fields: amie::PlayerFields,
     paged: bool,
-) -> (amie::AmiePage, Rc<FakeMemory>) {
+) -> (amie::AmiePage, Arc<FakeMemory>) {
     let (mut found, memory) = page_aimed(amie::NUMBER, aimed, fields, paged);
     let classes = FakeClasses::starting(memory.clone(), CODE.0 + 0x8000);
     let player = classes.add(amie::PLAYER);
@@ -588,7 +589,7 @@ impl Touching for Chosen {
 /// the memory, the keys, touch mode as they use it, the clock, and the clock's guard.
 struct Keyed {
     found: Rc<RefCell<amie::AmiePage>>,
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     keys: amie::StylusKeys,
     chosen: Chosen,
     now: Rc<Cell<f64>>,
@@ -1575,7 +1576,7 @@ fn test_the_switch_screens_buttons_are_named_by_the_party_member_their_place_hol
     fake.track().unwrap();
     let screen = amie_switch::SwitchScreen::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         fake.layouts.clone(),
         Rc::new(move |pane| Ok(images.get(&pane).map(|image| image.to_string()))),
         ["Affection", "Fullness", "Enjoyment"]
@@ -1627,7 +1628,7 @@ fn test_the_switch_screen_says_each_row_by_its_label() {
         .clone();
     let mut screen = amie_switch::SwitchScreen::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         layouts,
         Rc::new(|_pane| Ok(None)),
         ["Affection", "Fullness", "Enjoyment"]
@@ -1728,7 +1729,7 @@ fn test_a_puff_is_named_by_the_texture_of_the_replace_system_holding_every_kind(
     }
     let mut puffs = amie_decorate::Puffs::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         kinds,
     );
     puffs.track(&systems, false).unwrap();
@@ -1780,7 +1781,7 @@ fn test_an_interior_item_is_named_by_its_slot_on_the_page_shown() {
     text[(amie_decorate::ITEMS_FROM + 146) as usize] = "Pink Star Cloud".to_string();
     let mut goods = amie_decorate::Goods::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         text,
     );
     goods

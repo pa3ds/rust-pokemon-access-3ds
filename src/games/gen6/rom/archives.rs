@@ -45,13 +45,13 @@
 //! - ADR-0042: a place in parts is the zones of one matrix's grid sharing a place name, each with its
 //!   zone data for the other parts to list (`places_in_parts`, `GameText.parts`).
 
-use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 use unicode_general_category::{GeneralCategory, get_general_category};
 
+use crate::core::SyncRefCell;
 use crate::core::binary::{self, u16, u32};
 use crate::core::rom::{Rom, lz11};
 use crate::games::common::field::ground::{CUT, ROCK_SMASH, STRENGTH, SURF, WATERFALL};
@@ -273,7 +273,7 @@ pub struct GameText {
     /// What the game calls the PC, out of the PC's own lines (`PC_LINES`), or None.
     pub pc: Option<String>,
     /// Where Lumiose's streets are read from, in a game that has any (`RomLayout.chunks`).
-    pub streets: Option<Rc<dyn StreetSource>>,
+    pub streets: Option<Arc<dyn StreetSource>>,
     /// (zone, warp slot) -> the street of Lumiose's a warp between two of its zones comes out on
     /// (`plates.street_names`).
     pub street_to: IndexMap<(i64, i64), String>,
@@ -287,7 +287,7 @@ pub struct GameText {
     pub moves: IndexMap<i64, String>,
     /// Where the cell tables of chunks the game has not loaded are read from
     /// (`RomLayout.map_chunks`).
-    pub map_chunks: Option<Rc<dyn ChunkSource>>,
+    pub map_chunks: Option<Arc<dyn ChunkSource>>,
     /// (zone, cell) of every berry spot, in the game's own order (`berry_spots`).
     pub berries: Vec<(i64, (i64, i64))>,
     /// What the game calls each language it carries, in the language choice's order
@@ -391,7 +391,7 @@ pub struct GameText {
 
 /// `Callable[[int], Sequence[bytes]]`: a text archive's file as its lines (`lines_of`).
 #[derive(Clone)]
-pub struct TextLines(pub Rc<dyn Fn(i64) -> Result<Vec<Vec<u8>>>>);
+pub struct TextLines(pub Arc<dyn Fn(i64) -> Result<Vec<Vec<u8>>> + Send + Sync>);
 
 impl std::fmt::Debug for TextLines {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -758,7 +758,7 @@ impl GameText {
             .chunks
             .as_ref()
             .filter(|chunks| !chunks.is_empty())
-            .map(|chunks| Rc::new(Streets::new(&rom.path, chunks)) as Rc<dyn StreetSource>);
+            .map(|chunks| Arc::new(Streets::new(&rom.path, chunks)) as Arc<dyn StreetSource>);
         let mut on_streets: IndexMap<i64, (Vec<Vec<u8>>, Vec<Vec<u8>>)> = IndexMap::new();
         for (&zone, (_data, furniture, warps)) in &read {
             let mut any = false;
@@ -834,11 +834,11 @@ impl GameText {
                 .as_ref()
                 .filter(|chunks| !chunks.is_empty())
                 .map(|chunks| {
-                    Rc::new(MapChunks::with_matrices(
+                    Arc::new(MapChunks::with_matrices(
                         &rom.path,
                         chunks,
                         layout.matrices.as_deref(),
-                    )) as Rc<dyn ChunkSource>
+                    )) as Arc<dyn ChunkSource>
                 }),
             berries,
             languages,
@@ -917,11 +917,11 @@ impl GameText {
             lines: IndexMap::from([
                 (
                     "story".to_string(),
-                    TextLines(Rc::new(lines_of(story.clone()))),
+                    TextLines(Arc::new(lines_of(story.clone()))),
                 ),
                 (
                     "text".to_string(),
-                    TextLines(Rc::new(lines_of(files.clone()))),
+                    TextLines(Arc::new(lines_of(files.clone()))),
                 ),
             ]),
             door_signs,
@@ -1435,8 +1435,8 @@ fn lines_of_file_read(
 }
 
 /// A text archive's file as its lines, each split once when first asked for.
-fn lines_of(files: Vec<Vec<u8>>) -> impl Fn(i64) -> Result<Vec<Vec<u8>>> {
-    let split: RefCell<HashMap<i64, Vec<Vec<u8>>>> = RefCell::new(HashMap::new());
+fn lines_of(files: Vec<Vec<u8>>) -> impl Fn(i64) -> Result<Vec<Vec<u8>>> + Send + Sync {
+    let split: SyncRefCell<HashMap<i64, Vec<Vec<u8>>>> = SyncRefCell::new(HashMap::new());
 
     move |file: i64| -> Result<Vec<Vec<u8>>> {
         if !split.borrow().contains_key(&file) {

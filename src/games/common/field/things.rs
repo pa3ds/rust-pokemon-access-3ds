@@ -5,7 +5,7 @@
 //! - ADR-0042: a move model built from a record is told by that record, not its slot (`key`).
 
 use std::fmt;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::pathfind::{self, Cell, EAST, NORTH, SOUTH, WEST, apart, way};
 use crate::core::words::{own, said};
@@ -571,7 +571,7 @@ impl Default for Field {
 /// reads the save's event works and rounds floats. Two fields are equal when they hold the same
 /// function, as Python compares callables.
 #[derive(Clone)]
-pub struct LeanAt(pub Rc<dyn Fn(Cell) -> Result<Option<i64>>>);
+pub struct LeanAt(pub Arc<dyn Fn(Cell) -> Result<Option<i64>> + Send + Sync>);
 
 impl fmt::Debug for LeanAt {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -581,13 +581,13 @@ impl fmt::Debug for LeanAt {
 
 impl PartialEq for LeanAt {
     fn eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.0, &other.0)
+        Arc::ptr_eq(&self.0, &other.0)
     }
 }
 
 /// `Callable[[], int | None]`, a `Field.lean_here`, compared as `LeanAt` is.
 #[derive(Clone)]
-pub struct LeanHere(pub Rc<dyn Fn() -> Result<Option<i64>>>);
+pub struct LeanHere(pub Arc<dyn Fn() -> Result<Option<i64>> + Send + Sync>);
 
 impl fmt::Debug for LeanHere {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -597,13 +597,13 @@ impl fmt::Debug for LeanHere {
 
 impl PartialEq for LeanHere {
     fn eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.0, &other.0)
+        Arc::ptr_eq(&self.0, &other.0)
     }
 }
 
 /// `Callable[[], bool]`, a `Field.camera_settling`, compared as `LeanAt` is.
 #[derive(Clone)]
-pub struct CameraSettling(pub Rc<dyn Fn() -> Result<bool>>);
+pub struct CameraSettling(pub Arc<dyn Fn() -> Result<bool> + Send + Sync>);
 
 impl fmt::Debug for CameraSettling {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -613,7 +613,7 @@ impl fmt::Debug for CameraSettling {
 
 impl PartialEq for CameraSettling {
     fn eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.0, &other.0)
+        Arc::ptr_eq(&self.0, &other.0)
     }
 }
 
@@ -621,7 +621,7 @@ impl PartialEq for CameraSettling {
 /// a number and rounds floats. Two fields are equal when they hold the same function, as
 /// Python compares callables.
 #[derive(Clone)]
-pub struct Steer(pub Rc<dyn Fn(&Interactable) -> Result<String>>);
+pub struct Steer(pub Arc<dyn Fn(&Interactable) -> Result<String> + Send + Sync>);
 
 impl fmt::Debug for Steer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -631,7 +631,7 @@ impl fmt::Debug for Steer {
 
 impl PartialEq for Steer {
     fn eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.0, &other.0)
+        Arc::ptr_eq(&self.0, &other.0)
     }
 }
 

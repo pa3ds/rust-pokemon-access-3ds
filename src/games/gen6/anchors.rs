@@ -41,6 +41,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -102,23 +103,23 @@ type FoundKey = (Vec<i64>, Option<String>, Vec<i64>);
 /// Its methods take `&self`, its state in `RefCell`s, as some of its holders ask it from
 /// methods of their own that take `&self`.
 pub struct Kept {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     process: Rc<dyn Fn() -> Option<i64>>,
     running: Rc<dyn Fn() -> Option<String>>,
     /// The process and the app the names and the objects found are of.
     run: RefCell<Option<(Option<i64>, Option<String>)>>,
-    names: RefCell<Rc<ClassNames>>,
+    names: RefCell<Arc<ClassNames>>,
     found: RefCell<HashMap<FoundKey, i64>>,
 }
 
 impl Kept {
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         process: Rc<dyn Fn() -> Option<i64>>,
         running: Rc<dyn Fn() -> Option<String>>,
     ) -> Self {
         Kept {
-            names: RefCell::new(Rc::new(ClassNames::new(memory.clone(), LOADED_CODE))),
+            names: RefCell::new(Arc::new(ClassNames::new(memory.clone(), LOADED_CODE))),
             memory,
             process,
             running,
@@ -128,12 +129,12 @@ impl Kept {
     }
 
     /// `Kept(memory, process)`: `running` left out.
-    pub fn of(memory: Rc<dyn Memory>, process: Rc<dyn Fn() -> Option<i64>>) -> Self {
+    pub fn of(memory: Arc<dyn Memory>, process: Rc<dyn Fn() -> Option<i64>>) -> Self {
         Kept::new(memory, process, Rc::new(|| None))
     }
 
     /// The classes of the app running, named since it started.
-    pub fn names(&self) -> Rc<ClassNames> {
+    pub fn names(&self) -> Arc<ClassNames> {
         self.now();
         self.names.borrow().clone()
     }
@@ -186,7 +187,7 @@ impl Kept {
         let process = run.0;
         if self.run.borrow().as_ref() != Some(&run) {
             *self.run.borrow_mut() = Some(run);
-            *self.names.borrow_mut() = Rc::new(ClassNames::new(self.memory.clone(), LOADED_CODE));
+            *self.names.borrow_mut() = Arc::new(ClassNames::new(self.memory.clone(), LOADED_CODE));
             self.found.borrow_mut().clear();
         }
         process
@@ -195,14 +196,14 @@ impl Kept {
 
 /// Follows the chains of the app running, and says what they lead to that is new.
 pub struct Anchors {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     chains: IndexMap<String, Vec<Chain>>,
     /// What each chain led to when it was last followed, as handed over.
     last: HashMap<Chain, Vec<i64>>,
 }
 
 impl Anchors {
-    pub fn new(memory: Rc<dyn Memory>, chains: IndexMap<String, Vec<Chain>>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, chains: IndexMap<String, Vec<Chain>>) -> Self {
         Anchors {
             memory,
             chains,

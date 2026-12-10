@@ -4,12 +4,14 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
 use super::fake_emulator::FakeEmulator;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use super::fake_speech::Recorder;
+use crate::core::SyncRefCell;
 use crate::core::discovery::Found;
 use crate::core::heaps::Block;
 use crate::core::memory::{Memory, RpcMemory};
@@ -63,8 +65,8 @@ fn served(memory: &FakeMemory) -> HashMap<i64, Vec<u8>> {
     pages
 }
 
-fn connect(emu: &FakeEmulator) -> Rc<dyn Rpc> {
-    Rc::new(UdpRpc::connect(emu.port()).unwrap())
+fn connect(emu: &FakeEmulator) -> Arc<dyn Rpc> {
+    Arc::new(UdpRpc::connect(emu.port()).unwrap())
 }
 
 /// A `CTRExpHeap` at `at` with this id and first used block, and its entry in the table.
@@ -96,8 +98,8 @@ fn block(memory: &FakeMemory, at: i64, size: i64, following: i64) -> Span {
     (at + heaps::BLOCK_HEADER, at + heaps::BLOCK_HEADER + size)
 }
 
-fn names(memory: &Rc<FakeMemory>) -> Rc<ClassNames> {
-    Rc::new(ClassNames::new(memory.clone(), CODE))
+fn names(memory: &Arc<FakeMemory>) -> Arc<ClassNames> {
+    Arc::new(ClassNames::new(memory.clone(), CODE))
 }
 
 #[test]
@@ -126,15 +128,15 @@ fn test_only_small_blocks_under_the_dialogue_heaps_are_swept() {
 
 /// An `Rpc` that keeps every read it is asked for.
 struct Reads {
-    rpc: Rc<dyn Rpc>,
-    asked: RefCell<Vec<Span>>,
+    rpc: Arc<dyn Rpc>,
+    asked: SyncRefCell<Vec<Span>>,
 }
 
 impl Reads {
-    fn new(rpc: Rc<dyn Rpc>) -> Rc<Reads> {
-        Rc::new(Reads {
+    fn new(rpc: Arc<dyn Rpc>) -> Arc<Reads> {
+        Arc::new(Reads {
             rpc,
-            asked: RefCell::new(Vec::new()),
+            asked: SyncRefCell::new(Vec::new()),
         })
     }
 }
@@ -305,7 +307,7 @@ fn buffer(memory: &FakeMemory, buffer: i64, text_at: i64, text: &str) -> i64 {
 
 /// Sun's field box: a two-line message window, and the talk window with the speaker's plate.
 struct Scene {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     recorder: Rc<Recorder>,
 }
 
@@ -373,8 +375,8 @@ impl Scene {
         };
         let emu = FakeEmulator::new(served(&self.memory));
         let rpc = connect(&emu);
-        let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(rpc));
-        let names = Rc::new(ClassNames::new(memory.clone(), CODE));
+        let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(rpc));
+        let names = Arc::new(ClassNames::new(memory.clone(), CODE));
         let profile = SunProfile::new(
             memory,
             names,
@@ -470,8 +472,8 @@ fn test_a_page_with_no_plate_names_whoever_was_spoken_to_with_a() {
     );
     scene.memory.u32(EVENT, &[event_class]);
     scene.memory.u32(EVENT + talk::EVENT_MODEL, &[SPOKEN_TO]);
-    let memory: Rc<dyn Memory> = scene.memory.clone();
-    let names = Rc::new(ClassNames::new(memory.clone(), CODE));
+    let memory: Arc<dyn Memory> = scene.memory.clone();
+    let names = Arc::new(ClassNames::new(memory.clone(), CODE));
     let speakers = Speakers::with(
         memory,
         names,
@@ -533,10 +535,10 @@ fn test_a_line_in_the_field_menus_window_is_rotoms() {
     };
     assert_eq!(talk::menu_window(&unread).unwrap(), None);
     let memory = FakeMemory::new();
-    let memory: Rc<dyn Memory> = memory;
+    let memory: Arc<dyn Memory> = memory;
     let speakers = Speakers::with(
         memory.clone(),
-        Rc::new(ClassNames::new(memory, CODE)),
+        Arc::new(ClassNames::new(memory, CODE)),
         Rc::new(|_model| Ok(None)),
         Some("Rotom".to_string()),
     );
@@ -575,7 +577,7 @@ const DRAW: i64 = 0x302EF5B0;
 
 /// The language choice's upper screen, and a reader of it with file 51's words.
 struct Choosing {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     language: i64,
     reader: LangSelectReader,
 }
@@ -598,7 +600,7 @@ impl Choosing {
         };
         let mut reader = LangSelectReader::new(
             memory.clone(),
-            Rc::new(ClassNames::new(memory.clone(), CODE)),
+            Arc::new(ClassNames::new(memory.clone(), CODE)),
             Some(Rc::new(text)),
             layout,
         );
@@ -713,7 +715,7 @@ fn test_a_mart_s_list_says_the_item_under_its_cursor_by_its_number() {
     items.extend(["Potion".to_string(), "Antidote".to_string()]);
     let mut reader = ShopReader::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         Some(Rc::new(SunText {
             files: IndexMap::from([(shop::ITEM_NAMES, items)]),
         })),
@@ -758,7 +760,7 @@ fn test_a_mart_s_quit_is_said_by_the_word_on_its_row() {
     items.push("Poké Ball".to_string());
     let mut reader = ShopReader::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         Some(Rc::new(SunText {
             files: IndexMap::from([(shop::ITEM_NAMES, items)]),
         })),

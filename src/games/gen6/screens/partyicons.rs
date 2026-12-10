@@ -54,6 +54,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -182,8 +183,8 @@ pub fn saved_party(memory: &dyn Memory, party: i64) -> Result<Vec<i64>> {
 
 /// Names a picture of the Bag's party by the species of the member whose icon it draws.
 pub struct PartyIcons {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     species: Vec<String>,
     running: Rc<dyn Fn() -> Option<String>>,
     process: Rc<dyn Fn() -> Vec<u8>>,
@@ -204,8 +205,8 @@ impl PartyIcons {
     /// `PartyIcons(memory, names, species, running)`: no process, layouts or files, so no
     /// party list's team.
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         species: Vec<String>,
         running: Rc<dyn Fn() -> Option<String>>,
     ) -> Self {
@@ -223,8 +224,8 @@ impl PartyIcons {
     /// `process` is the running process's bytes from its start (`RunningApp.head`), and
     /// `layouts` and `file_of` say which of the party list's top screen's slots a picture is.
     pub fn with_list(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         species: Vec<String>,
         running: Rc<dyn Fn() -> Option<String>>,
         process: Rc<dyn Fn() -> Vec<u8>>,

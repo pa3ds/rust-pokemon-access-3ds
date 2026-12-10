@@ -20,6 +20,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -160,8 +161,8 @@ impl TrackedLayouts for Layouts {
 ///
 /// Every reader holds the same one, so it is shared (`Rc<Layouts>`) and its methods take `&self`.
 pub struct Layouts {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     /// Where this game's panes keep their fields, for every reader that reads them here.
     pub shape: lyt::PaneShape,
     roots: RefCell<IndexMap<i64, Layout>>,
@@ -219,14 +220,14 @@ pub type Cached = Rc<dyn Fn(i64) -> Option<Vec<u8>>>;
 impl Layouts {
     /// `Layouts(memory, names, shape)`; Python's default `shape` is `lyt::ORAS`, and its default
     /// `cached` None.
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>, shape: lyt::PaneShape) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>, shape: lyt::PaneShape) -> Self {
         Layouts::with_cached(memory, names, shape, None)
     }
 
     /// `Layouts(memory, names, shape, cached)`.
     pub fn with_cached(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         shape: lyt::PaneShape,
         cached: Option<Cached>,
     ) -> Self {

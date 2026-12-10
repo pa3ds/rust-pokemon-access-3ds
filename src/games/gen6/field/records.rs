@@ -8,6 +8,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -75,9 +76,9 @@ pub fn never<T: ?Sized>(_what: &T) -> Result<bool> {
 /// What a zone's warps, furniture and triggers are to the list.
 pub struct Records {
     game: Rc<Game>,
-    text: Rc<GameText>,
-    zones: Rc<ZoneTable>,
-    terrain: Rc<Terrain>,
+    text: Arc<GameText>,
+    zones: Arc<ZoneTable>,
+    terrain: Arc<Terrain>,
     words: IndexMap<i64, String>,
     furniture: IndexMap<i64, String>,
 }
@@ -90,9 +91,9 @@ impl Records {
     /// each piece of furniture is by the shared script it runs (`Names.words`).
     pub fn new(
         game: Rc<Game>,
-        text: Rc<GameText>,
-        zones: Rc<ZoneTable>,
-        terrain: Rc<Terrain>,
+        text: Arc<GameText>,
+        zones: Arc<ZoneTable>,
+        terrain: Arc<Terrain>,
         words: IndexMap<i64, String>,
         furniture: IndexMap<i64, String>,
     ) -> Self {

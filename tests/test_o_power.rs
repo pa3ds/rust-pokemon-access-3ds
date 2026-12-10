@@ -2,6 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -37,7 +38,7 @@ fn named(name: &str) -> Rc<LayoutFile> {
     })
 }
 
-fn reader(memory: &Rc<FakeMemory>, shown: Vec<i64>) -> OPower {
+fn reader(memory: &Arc<FakeMemory>, shown: Vec<i64>) -> OPower {
     let files: IndexMap<i64, Rc<LayoutFile>> = IndexMap::from([
         (TOP, named(ACTIVE)),
         (BOTTOM, named(LIST)),

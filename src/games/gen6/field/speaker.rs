@@ -21,7 +21,7 @@
 //! - ADR-0023: a speaker is said when it changes, and a work object is whoever it was filled with.
 
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::binary::u32;
 use crate::core::memory::Memory;
@@ -38,8 +38,8 @@ pub type Speaker = (i64, Naming);
 /// Shared: the profile hands `last` and `name_for` to the readers that ask, so the mutable parts
 /// are in `Cell` and `RefCell` and every method takes `&self`.
 pub struct SpeakerReader {
-    memory: Rc<dyn Memory>,
-    names: Rc<Names>,
+    memory: Arc<dyn Memory>,
+    names: Arc<Names>,
     /// Where the game keeps the sprite a move model is drawn with (`mmodel.drawn_as`).
     drawn: i64,
     /// Where the game's things' and Pokémon's models start (`mmodel.drawn_as`).
@@ -55,8 +55,8 @@ pub struct SpeakerReader {
 impl SpeakerReader {
     /// `SpeakerReader(memory, names, drawn, models)`.
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<Names>,
+        memory: Arc<dyn Memory>,
+        names: Arc<Names>,
         drawn: i64,
         models: Option<(Option<i64>, i64)>,
     ) -> Self {
@@ -71,7 +71,7 @@ impl SpeakerReader {
     }
 
     /// `SpeakerReader(memory, names)`: `drawn` left to its default, `mmodel.DRAWN`.
-    pub fn with_default_drawn(memory: Rc<dyn Memory>, names: Rc<Names>) -> Self {
+    pub fn with_default_drawn(memory: Arc<dyn Memory>, names: Arc<Names>) -> Self {
         SpeakerReader::new(memory, names, mmodel::DRAWN, None)
     }
 

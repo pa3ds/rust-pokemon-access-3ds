@@ -26,6 +26,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::binary::{self, u32};
 use crate::core::memory::Memory;
@@ -91,7 +92,7 @@ fn r#move(row_and_scroll: &[u8]) -> Result<f64> {
 /// cursor shows (`rows.Rows`): the contest effects' list while their page is shown, as it moved
 /// while the battle effects' held still (or_move_reminder_bugs).
 pub struct Row {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     process: Rc<dyn Fn() -> Option<i64>>,
     kept: Kept,
     /// The process and its contest effects' lower view, or None for none.
@@ -100,7 +101,7 @@ pub struct Row {
 
 impl Row {
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         running: Rc<dyn Fn() -> Option<String>>,
         process: Rc<dyn Fn() -> Option<i64>>,
     ) -> Self {
@@ -156,7 +157,7 @@ impl Row {
 
 /// The layouts of the Move Reminder's page not shown.
 pub struct Pages {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     running: Rc<dyn Fn() -> Option<String>>,
     /// Its `ParentView` and its contest effects' view, once their classes are checked.
     kept: Kept,
@@ -164,7 +165,7 @@ pub struct Pages {
 
 impl Pages {
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         running: Rc<dyn Fn() -> Option<String>>,
         process: Rc<dyn Fn() -> Option<i64>>,
     ) -> Self {
@@ -254,7 +255,7 @@ impl Pages {
 
     /// The Move Reminder's `ParentView` and the names of its module's classes, or None
     /// elsewhere and in a game whose Move Reminder has one page (`LOWER_CONTEST_VIEW`).
-    fn parent_view(&self) -> Result<Option<(i64, Rc<ClassNames>)>> {
+    fn parent_view(&self) -> Result<Option<(i64, Arc<ClassNames>)>> {
         if (self.running)().as_deref() != Some(REMEMBER) {
             return Ok(None);
         }

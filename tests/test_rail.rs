@@ -2,6 +2,7 @@
 //! into the corridor the player walks (spikes 102 and 103).
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -462,7 +463,7 @@ fn test_a_street_its_points_turn_is_laid_on_the_grid_along_its_curve() -> Result
     };
     let rails = rail::Rails::new(
         FakeMemory::new(),
-        Some(std::rc::Rc::new(move |_files: &[i64]| Ok(network.clone()))),
+        Some(Arc::new(move |_files: &[i64]| Ok(network.clone()))),
         rail::Records::default(),
         crate::games::gen6::field::camera::ORAS,
         Vec::new(),
@@ -508,7 +509,7 @@ fn test_a_streets_dead_ends_are_where_the_corridor_and_the_world_have_them() -> 
     let places = network.places.clone();
     let rails = rail::Rails::new(
         FakeMemory::new(),
-        Some(std::rc::Rc::new(move |_files: &[i64]| Ok(network.clone()))),
+        Some(Arc::new(move |_files: &[i64]| Ok(network.clone()))),
         rail::Records::default(),
         crate::games::gen6::field::camera::ORAS,
         Vec::new(),
@@ -632,7 +633,7 @@ fn test_a_folded_map_is_walked_as_a_corridor_said_by_the_compass() -> Result<()>
         .copy_from_slice(&2.0f32.to_le_bytes());
     let rails = rail::Rails::new(
         FakeMemory::new(),
-        Some(std::rc::Rc::new(|_files: &[i64]| Ok(folded((9.0, 9.0))))),
+        Some(Arc::new(|_files: &[i64]| Ok(folded((9.0, 9.0))))),
         rail::Records::default(),
         camera::ORAS,
         Vec::new(),
@@ -644,7 +645,7 @@ fn test_a_folded_map_is_walked_as_a_corridor_said_by_the_compass() -> Result<()>
     assert_eq!(Some(on.unwrap().0), corridor.unwrap().cell(ON, 2.0, 0.0)?);
     let apart = rail::Rails::new(
         FakeMemory::new(),
-        Some(std::rc::Rc::new(|_files: &[i64]| Ok(folded((9.0, -81.0))))),
+        Some(Arc::new(|_files: &[i64]| Ok(folded((9.0, -81.0))))),
         rail::Records::default(),
         camera::ORAS,
         Vec::new(),

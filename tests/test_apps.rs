@@ -2,6 +2,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
@@ -17,7 +18,7 @@ const BAG: &str = "N3app3bag4ProcE";
 const FIELD: &str = "N5field12FieldmapProcE";
 
 struct Game {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     classes: FakeClasses,
     app: RunningApp,
 }
@@ -29,7 +30,7 @@ impl Game {
         memory.u32(MANAGER, &[classes.add(MANAGER_CLASS)]);
         let mut app = RunningApp::new(
             memory.clone(),
-            Rc::new(ClassNames::new(memory.clone(), CODE)),
+            Arc::new(ClassNames::new(memory.clone(), CODE)),
         );
         app.track([MANAGER]).unwrap();
         Game {
@@ -158,7 +159,7 @@ fn test_nothing_is_news_before_the_manager_is_found() {
     game.run(FIELD, 0x64);
     let mut app = RunningApp::new(
         game.memory.clone(),
-        Rc::new(ClassNames::new(game.memory.clone(), CODE)),
+        Arc::new(ClassNames::new(game.memory.clone(), CODE)),
     );
     assert_eq!(app.poll().unwrap(), None);
     app.track([0x08000000, MANAGER]).unwrap();
@@ -175,7 +176,7 @@ fn test_a_sweep_is_asked_for_every_few_seconds_until_the_manager_is_found() {
     let clock = now.clone();
     let mut app = RunningApp::with(
         game.memory.clone(),
-        Rc::new(ClassNames::new(game.memory.clone(), CODE)),
+        Arc::new(ClassNames::new(game.memory.clone(), CODE)),
         Rc::new(move || clock.get()),
     );
     assert!(app.sweep_wanted());
@@ -194,7 +195,7 @@ fn test_a_manager_no_sweep_finds_is_left_to_the_schedule() {
     let clock = now.clone();
     let mut app = RunningApp::with(
         game.memory.clone(),
-        Rc::new(ClassNames::new(game.memory.clone(), CODE)),
+        Arc::new(ClassNames::new(game.memory.clone(), CODE)),
         Rc::new(move || clock.get()),
     );
     for _ in 0..ASKS {

@@ -1,7 +1,9 @@
 //! Writable memory for reader tests, with C++ classes laid out the way the game's RTTI is.
 
-use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::cell::Cell;
+
+use crate::core::{SyncCell, SyncRefCell};
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -16,15 +18,18 @@ pub const PAGE: i64 = 0x1000;
 /// Written through `&self`, so a test can change the game's memory while a reader holds it.
 #[derive(Default)]
 pub struct FakeMemory {
-    pages: RefCell<IndexMap<i64, Vec<u8>>>,
+    pages: SyncRefCell<IndexMap<i64, Vec<u8>>>,
     /// Called after each read with its address and size, as a Python test replaces
     /// `memory.read`: the game writing between two reads.
-    pub after_read: RefCell<Option<Box<dyn Fn(&FakeMemory, i64, i64)>>>,
+    pub after_read: SyncRefCell<Option<AfterRead>>,
 }
 
+/// `FakeMemory.after_read`: what the game does after a read, with its address and size.
+pub type AfterRead = Box<dyn Fn(&FakeMemory, i64, i64) + Send + Sync>;
+
 impl FakeMemory {
-    pub fn new() -> Rc<Self> {
-        Rc::new(FakeMemory::default())
+    pub fn new() -> Arc<Self> {
+        Arc::new(FakeMemory::default())
     }
 
     /// Everything written, as a sweep would find it, in the order the pages were first written,
@@ -78,15 +83,15 @@ impl Memory for FakeMemory {
 
 /// Memory that counts the reads made of it.
 pub struct Counting {
-    pub memory: Rc<dyn Memory>,
-    pub reads: Cell<i64>,
+    pub memory: Arc<dyn Memory>,
+    pub reads: SyncCell<i64>,
 }
 
 impl Counting {
-    pub fn new(memory: Rc<dyn Memory>) -> Rc<Self> {
-        Rc::new(Counting {
+    pub fn new(memory: Arc<dyn Memory>) -> Arc<Self> {
+        Arc::new(Counting {
             memory,
-            reads: Cell::new(0),
+            reads: SyncCell::new(0),
         })
     }
 }
@@ -100,17 +105,17 @@ impl Memory for Counting {
 
 /// Writes a name, a typeinfo and a vtable into the fake executable for each class added.
 pub struct FakeClasses {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     next: Cell<i64>,
 }
 
 impl FakeClasses {
-    pub fn new(memory: Rc<FakeMemory>) -> Self {
+    pub fn new(memory: Arc<FakeMemory>) -> Self {
         FakeClasses::starting(memory, CODE.0 + 0x1000)
     }
 
     /// `start` is where the first class goes: past the executable, for a DLL's.
-    pub fn starting(memory: Rc<FakeMemory>, start: i64) -> Self {
+    pub fn starting(memory: Arc<FakeMemory>, start: i64) -> Self {
         FakeClasses {
             memory,
             next: Cell::new(start),

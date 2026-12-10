@@ -58,6 +58,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -133,9 +134,9 @@ fn pocket_line(lines: &[(i64, i64)], pocket: i64) -> Option<i64> {
 /// The name of the item the Bag's frame says its list's cursor is on, and of its pocket as it
 /// changes, while the Bag runs.
 pub struct BagSource {
-    memory: Rc<dyn Memory>,
-    now: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    now: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     text: Option<Rc<SunText>>,
     items: i64,
     process: Rc<dyn Fn() -> Option<i64>>,
@@ -175,15 +176,15 @@ impl BagSource {
     /// fetched as the poll began. Python's `view` defaults to `lambda: 0`, and `now` to None.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         text: Option<Rc<SunText>>,
         items: i64,
         process: Rc<dyn Fn() -> Option<i64>>,
         frame: Option<(i64, i64, i64)>,
         medicine: i64,
         view: Rc<dyn Fn() -> i64>,
-        now: Option<Rc<dyn Memory>>,
+        now: Option<Arc<dyn Memory>>,
     ) -> Self {
         BagSource {
             now: now.unwrap_or_else(|| memory.clone()),

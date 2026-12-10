@@ -8,6 +8,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -418,7 +419,7 @@ pub trait FieldSource {
 }
 
 /// `Callable[[], float]`: `time.monotonic` unless a test or a tape says otherwise.
-pub type Clock = Rc<dyn Fn() -> f64>;
+pub type Clock = Arc<dyn Fn() -> f64 + Send + Sync>;
 
 /// Where a way falls short by a room of thin ice not yet cleared, the way onto it and over every
 /// whole tile once, ending on one of its exits, which clears it; None where there is no such
@@ -1041,14 +1042,14 @@ fn apart(one: f64, other: f64) -> f64 {
 }
 
 /// `Callable[[Interactable, int], str]`: what a thing is said as (`Navigator.label`).
-pub type Label = Rc<dyn Fn(&Interactable, i64) -> Result<String>>;
+pub type Label = Arc<dyn Fn(&Interactable, i64) -> Result<String> + Send + Sync>;
 /// `Callable[[Interactable, int], str]`: what a thing is called (`Navigator.name_of`).
-pub type NameOf = Rc<dyn Fn(&Interactable, i64) -> Result<String>>;
+pub type NameOf = Arc<dyn Fn(&Interactable, i64) -> Result<String> + Send + Sync>;
 /// `Callable[[str], None]`: say something about the way unasked (`Navigator._tell`).
 pub type Tell = Rc<dyn Fn(&str)>;
 /// `Callable[[int], str | None]`: what the game calls the place a zone is in. It reads the
 /// game's words, so it can raise.
-pub type Place = Rc<dyn Fn(i64) -> Result<Option<String>>>;
+pub type Place = Arc<dyn Fn(i64) -> Result<Option<String>> + Send + Sync>;
 
 /// P and guiding: the way on foot to a thing, said as its legs, and the player followed along
 /// it, the next leg said at each turn and the thing on arriving.
@@ -1129,7 +1130,7 @@ impl Guide {
         own.extend(moves.unwrap_or_default());
         Guide {
             field,
-            place: place.unwrap_or_else(|| Rc::new(|_zone| Ok(None))),
+            place: place.unwrap_or_else(|| Arc::new(|_zone| Ok(None))),
             label,
             name_of,
             tell,

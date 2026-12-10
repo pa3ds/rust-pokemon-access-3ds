@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -17,7 +18,7 @@ use crate::py::Result;
 /// the `Layouts`. Python's keyword arguments with defaults are a short method and a `_with` one:
 /// `screen` and `screen_with`, `pane` and `pane_with_vtable`, `draw` and `draw_with`.
 pub struct FakeLayouts {
-    pub memory: Rc<FakeMemory>,
+    pub memory: Arc<FakeMemory>,
     pub shape: lyt::PaneShape,
     pub pane_class: i64,
     pub layout_class: i64,
@@ -29,13 +30,13 @@ pub struct FakeLayouts {
 
 impl FakeLayouts {
     /// `FakeLayouts(memory, classes)`, for ORAS's panes.
-    pub fn new(memory: &Rc<FakeMemory>, classes: &FakeClasses) -> Self {
+    pub fn new(memory: &Arc<FakeMemory>, classes: &FakeClasses) -> Self {
         FakeLayouts::with_shape(memory, classes, lyt::ORAS)
     }
 
     /// `FakeLayouts(memory, classes, shape)`.
     pub fn with_shape(
-        memory: &Rc<FakeMemory>,
+        memory: &Arc<FakeMemory>,
         classes: &FakeClasses,
         shape: lyt::PaneShape,
     ) -> Self {
@@ -44,7 +45,7 @@ impl FakeLayouts {
 
     /// `FakeLayouts(memory, classes, shape, cached)`.
     pub fn with_cached(
-        memory: &Rc<FakeMemory>,
+        memory: &Arc<FakeMemory>,
         classes: &FakeClasses,
         shape: lyt::PaneShape,
         cached: Option<Cached>,
@@ -59,7 +60,7 @@ impl FakeLayouts {
             children: RefCell::new(IndexMap::new()),
             layouts: Rc::new(Layouts::with_cached(
                 memory.clone(),
-                Rc::new(ClassNames::new(memory.clone(), CODE)),
+                Arc::new(ClassNames::new(memory.clone(), CODE)),
                 shape,
                 cached,
             )),

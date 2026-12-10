@@ -2,6 +2,7 @@
 //! the list scrolls (spike 317).
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -182,10 +183,10 @@ fn test_a_pokedex_s_counts_are_said_as_caught_and_seen() {
 /// having read no HP box, want none either.
 #[test]
 fn test_a_blank_pokedex_asks_a_sweep_as_it_goes_blank_and_again_after_a_while() {
-    let memory: Rc<dyn Memory> = FakeMemory::new();
+    let memory: Arc<dyn Memory> = FakeMemory::new();
     let reader = SunProfile::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory, CODE)),
+        Arc::new(ClassNames::new(memory, CODE)),
         Rc::new(Speech::plain(Recorder::new())),
         Rc::new(|_line: &str| {}),
     );

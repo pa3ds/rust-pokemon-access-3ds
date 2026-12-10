@@ -87,6 +87,7 @@ pub mod super_training;
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -632,18 +633,18 @@ fn short(text: &GameText, found: &pokemon::Pokemon) -> Option<String> {
 impl Subscreens {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         layouts: Rc<Layouts>,
         image_of: ImageOf,
         images: IndexMap<String, String>,
-        text: Rc<GameText>,
+        text: Arc<GameText>,
         game: &Game,
         apps: Rc<RefCell<RunningApp>>,
         tables: &Tables,
         sounds: Rc<FeedbackSounds>,
         frames: Frames,
-        drawn: Option<Rc<dyn Memory>>,
+        drawn: Option<Arc<dyn Memory>>,
         file_of: FileOf,
         on_screen: OnScreen,
         party: Rc<dyn Fn() -> Option<i64>>,

@@ -26,6 +26,7 @@
 use std::cell::Cell as Slot;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -66,7 +67,7 @@ pub struct ThinIce;
 impl Landform for ThinIce {
     fn watch(
         &self,
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         _image: &[u8],
         _text: &GameText,
     ) -> Option<Rc<dyn Tracked>> {
@@ -110,13 +111,13 @@ pub fn crack(ground: Ground, rooms: Vec<IceRoom>, player: (i64, i64)) -> Ground 
 /// the field's ground is, since they crack as the player walks: `ThinIce`'s watch.
 pub struct IceFloors {
     pub classes: Vec<&'static str>,
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     sequence: Slot<Option<i64>>,
     vtable: Slot<i64>,
 }
 
 impl IceFloors {
-    pub fn new(memory: Rc<dyn Memory>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>) -> Self {
         IceFloors {
             classes: vec![CLASS],
             memory,

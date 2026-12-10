@@ -56,6 +56,7 @@ use std::cell::Cell as Slot;
 use std::collections::HashSet;
 use std::fmt;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::binary::{f32, u16, u32};
 use crate::core::discovery::Found;
@@ -191,12 +192,12 @@ pub const HIDDEN_POKEMON: &str = "hidden Pokémon";
 /// The record, for the gen 6 field to list and watch (`gen6.field.features.Watched`): found
 /// by a sweep and kept, since it lives all session.
 pub struct DexNav {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     record: Slot<Option<i64>>,
 }
 
 impl DexNav {
-    pub fn new(memory: Rc<dyn Memory>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>) -> Self {
         DexNav {
             memory,
             record: Slot::new(None),

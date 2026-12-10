@@ -24,6 +24,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -78,7 +79,7 @@ pub type Shown = Rc<dyn Fn() -> Result<Option<i64>>>;
 /// The box the grid shows, from 0, and 0xFF the Battle Box; None out of the Box or where the
 /// byte is not measured.
 pub fn shown(
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     r#where: Option<(i64, i64)>,
     process: Rc<dyn Fn() -> Option<i64>>,
 ) -> Shown {
@@ -208,7 +209,7 @@ impl Titles {
 /// normal: its three tabs only pulse as one is chosen and draw nothing to tell them apart
 /// (or_pc_mode_buttons, spike 288).
 pub struct Mode {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     r#where: (i64, i64),
     process: Rc<dyn Fn() -> Option<i64>>,
     last: Option<i64>,
@@ -217,7 +218,7 @@ pub struct Mode {
 
 impl Mode {
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         r#where: (i64, i64),
         process: Rc<dyn Fn() -> Option<i64>>,
     ) -> Self {
@@ -262,8 +263,8 @@ impl Mode {
 
 /// Names the Pokémon in a slot of a box, the Battle Box or the party (`slots.Occupant`).
 pub struct Occupants {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     party: Rc<dyn Fn() -> Option<i64>>,
     battle_box: Rc<dyn Fn() -> Option<i64>>,
     shown: Shown,
@@ -274,8 +275,8 @@ pub struct Occupants {
 impl Occupants {
     /// `Occupants(memory, names, party, battle_box)`: `shown` left to its default, no box.
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         party: Rc<dyn Fn() -> Option<i64>>,
         battle_box: Rc<dyn Fn() -> Option<i64>>,
     ) -> Self {
@@ -283,8 +284,8 @@ impl Occupants {
     }
 
     pub fn with(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         party: Rc<dyn Fn() -> Option<i64>>,
         battle_box: Rc<dyn Fn() -> Option<i64>>,
         shown: Shown,

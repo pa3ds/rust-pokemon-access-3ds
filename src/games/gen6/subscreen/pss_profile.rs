@@ -24,6 +24,7 @@
 //! as the game's text does (`HISTORY`); two totals and a time follow Location 2.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -67,8 +68,8 @@ pub const HISTORY: [(&str, i64); 6] = [
 
 /// The profile's rows of words, named in its pictures.
 pub struct ProfileValues {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     layouts: Rc<Layouts>,
     file_of: FileOf,
     /// A texture, less `.bclim` -> the game's word for it: History's (`HISTORY`).
@@ -83,8 +84,8 @@ impl ProfileValues {
 
     /// `ProfileValues(memory, names, layouts, file_of)`: no words, and a gap of " ".
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         layouts: Rc<Layouts>,
         file_of: FileOf,
     ) -> Self {
@@ -99,8 +100,8 @@ impl ProfileValues {
     }
 
     pub fn with_words(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         layouts: Rc<Layouts>,
         file_of: FileOf,
         words: IndexMap<String, String>,

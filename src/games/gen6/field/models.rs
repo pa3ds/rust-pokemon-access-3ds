@@ -8,6 +8,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -72,7 +73,7 @@ pub type Current = Rc<dyn Fn() -> Result<Option<ZoneData>>>;
 
 /// The move models on the map, and another part's NPC records, as the list has them.
 pub struct Models {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     game: Rc<Game>,
     works: Rc<Works>,
     rides: Option<Rides>,
@@ -87,7 +88,7 @@ impl Models {
     /// cross, or None in a game without one; and `current` gives the zone data in use, whose
     /// records say what a model drawn as nothing stands in for.
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         game: Rc<Game>,
         works: Rc<Works>,
         rides: Option<Rides>,
@@ -162,7 +163,7 @@ impl Models {
     pub fn people(
         &self,
         zone: i64,
-        chunks: &[Rc<Chunk>],
+        chunks: &[Arc<Chunk>],
         holes: &HashSet<Cell>,
     ) -> Result<Vec<Interactable>> {
         let mut out: Vec<Interactable> = Vec::new();
@@ -419,7 +420,7 @@ impl Models {
 /// the map's north or west edge is wall too, as `reader._buried` has it: Shabboneau Castle's
 /// caretaker, whose record stands him at (0, 0) until his scene walks him in, was listed there
 /// after it, with no way to him.
-pub fn walled_in(chunks: &[Rc<Chunk>], cell: Cell, rides: &HashSet<i64>) -> Result<bool> {
+pub fn walled_in(chunks: &[Arc<Chunk>], cell: Cell, rides: &HashSet<i64>) -> Result<bool> {
     let wall = |near: Cell| -> Result<bool> {
         if near.0 < 0 || near.1 < 0 {
             return Ok(true);

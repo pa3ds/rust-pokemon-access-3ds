@@ -17,6 +17,7 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::binary::{u16, u32};
 use crate::core::memory::Memory;
@@ -186,8 +187,8 @@ fn rowed(pieces: Vec<ScreenText>, on_screen: &[ScreenText]) -> Vec<ScreenText> {
 /// once, Pikachu's turned to after a switch said "Type: Steel", the Pokémon's before, then "Type:
 /// Electric"; so a turn hears no page for a poll, and the page turned to whole after it.
 pub struct Pages {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     measured: bool,
     shape: Shape,
     apps: Rc<RefCell<RunningApp>>,
@@ -211,8 +212,8 @@ impl Pages {
     /// keeps it and its pages' lists, None where not measured: its pages are then its
     /// layouts' alone. Python's default is `Some(ORAS)`.
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         apps: Rc<RefCell<RunningApp>>,
         layouts: Rc<dyn TrackedLayouts>,
         files: Rc<dyn FileMatching>,

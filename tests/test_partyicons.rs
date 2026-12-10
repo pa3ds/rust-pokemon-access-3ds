@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -80,7 +81,7 @@ fn test_the_maisons_group_screen_draws_the_party_after_the_battle_box() {
     species.push("Wurmple".to_string());
     let mut icons = partyicons::PartyIcons::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         species,
         {
             let running = running.clone();
@@ -208,7 +209,7 @@ fn test_the_party_lists_top_screen_names_the_other_players_team() {
     species.push("Wurmple".to_string());
     let mut names = partyicons::PartyIcons::with_list(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         species,
         Rc::new(|| Some(partyicons::LIST.to_string())),
         {
@@ -349,7 +350,7 @@ fn test_a_slot_past_six_is_no_party_member() {
     memory.u32(picture + lyt::PICTURE_MATERIAL, &[picture + 0x200]);
     let mut icons = partyicons::PartyIcons::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         vec![String::new(), "Bulbasaur".to_string()],
         Rc::new(|| Some(partyicons::BAG.to_string())),
     );

@@ -56,6 +56,7 @@
 //! - ADR-0042: a thing of another part of the player's place says its part after its bearing.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -145,9 +146,9 @@ pub fn towards(direction: &str, origin: (i64, i64), cell: (i64, i64), within: i6
 
 /// `Callable[[int, int], str | None]`: what the game calls the place an exit from one zone into
 /// another arrives in. It reads the game's words, so it can raise.
-pub type LeadsTo = Rc<dyn Fn(i64, i64) -> Result<Option<String>>>;
+pub type LeadsTo = Arc<dyn Fn(i64, i64) -> Result<Option<String>> + Send + Sync>;
 /// `Callable[[int, int], str | None]`: the street an exit comes out on.
-pub type Street = Rc<dyn Fn(i64, i64) -> Result<Option<String>>>;
+pub type Street = Arc<dyn Fn(i64, i64) -> Result<Option<String>> + Send + Sync>;
 /// `Callable[[], tuple[int, Naming | None] | None]`: the character that last spoke, and the
 /// name of the one model alone.
 pub type Speaker = Rc<dyn Fn() -> Option<(i64, Option<Named>)>>;
@@ -166,7 +167,7 @@ pub type Part = Rc<dyn Fn(&Interactable, i64) -> Result<Option<String>>>;
 pub struct Options {
     /// None is `DEFAULT_BINDINGS`.
     pub bindings: Option<Bindings>,
-    pub names: Option<Rc<Names>>,
+    pub names: Option<Arc<Names>>,
     pub asker: Option<Asker>,
     pub navigation: Option<Navigation>,
     pub speaker: Option<Speaker>,
@@ -230,7 +231,7 @@ impl Default for Options {
 /// `called` and `_name`, which read nothing of the navigator but the names and the game's words.
 /// Python hands its `Guide` the navigator's bound methods; here the two share this.
 pub struct Naming {
-    names: Rc<Names>,
+    names: Arc<Names>,
     /// What the game calls the place an exit from one zone into another arrives in, or None
     /// where it arrives in the player's own place, as every door of a town does.
     leads_to: LeadsTo,
@@ -323,8 +324,8 @@ pub struct Navigator {
     speech: Rc<Speech>,
     log: Log,
     bindings: Bindings,
-    names: Rc<Names>,
-    naming: Rc<Naming>,
+    names: Arc<Names>,
+    naming: Arc<Naming>,
     pub(crate) asker: Asker,
     speaker: Speaker,
     /// The player's side of the battle as last said, or the enemy's, or None out of one.
@@ -386,12 +387,12 @@ impl Navigator {
             part,
         } = options;
         let wording = navigation.unwrap_or_default();
-        let clock = clock.unwrap_or_else(|| Rc::new(py::time::monotonic));
-        let names = names.unwrap_or_else(|| Rc::new(Names::default()));
-        let naming = Rc::new(Naming {
+        let clock = clock.unwrap_or_else(|| Arc::new(py::time::monotonic));
+        let names = names.unwrap_or_else(|| Arc::new(Names::default()));
+        let naming = Arc::new(Naming {
             names: names.clone(),
-            leads_to: leads_to.unwrap_or_else(|| Rc::new(|_here, _there| Ok(None))),
-            street: street.unwrap_or_else(|| Rc::new(|_zone, _slot| Ok(None))),
+            leads_to: leads_to.unwrap_or_else(|| Arc::new(|_here, _there| Ok(None))),
+            street: street.unwrap_or_else(|| Arc::new(|_zone, _slot| Ok(None))),
         });
         let tell = {
             let (speech, log) = (speech.clone(), log.clone());
@@ -404,11 +405,11 @@ impl Navigator {
             field.clone(),
             {
                 let naming = naming.clone();
-                Rc::new(move |item: &Interactable, zone: i64| naming.label(item, zone))
+                Arc::new(move |item: &Interactable, zone: i64| naming.label(item, zone))
             },
             {
                 let naming = naming.clone();
-                Rc::new(move |item: &Interactable, zone: i64| naming.name_of(item, zone))
+                Arc::new(move |item: &Interactable, zone: i64| naming.name_of(item, zone))
             },
             tell,
             log.clone(),
@@ -1006,7 +1007,7 @@ impl Navigator {
 
     /// What `called` names through, for a reader that asks it while the navigator may be
     /// borrowed: Sun's `Speakers`, whose `spoken_to` is the profile's `navigator.called`.
-    pub(crate) fn naming(&self) -> Rc<Naming> {
+    pub(crate) fn naming(&self) -> Arc<Naming> {
         self.naming.clone()
     }
 

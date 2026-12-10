@@ -29,6 +29,7 @@
 //!   only as it changes.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::binary::u32;
 use crate::core::memory::Memory;
@@ -74,7 +75,7 @@ pub const NO_PLACE: i64 = 0xFFFFFFFF;
 /// said first, as the area switched to, and only as it changes, and its rows say it no more
 /// (`current`): Berry Trees said "Roseli Berry: Route 123", then "Lum Berry: Route 123".
 pub struct Places {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     shape: Shape,
     running: Rc<dyn Fn() -> Option<String>>,
     name: Rc<dyn Fn(i64) -> Option<String>>,
@@ -94,7 +95,7 @@ impl Places {
     /// `name` is what the game calls the place of a touch area, by its index, or None;
     /// `shape` where the game keeps it (Python's default `ORAS`).
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         running: Rc<dyn Fn() -> Option<String>>,
         process: Rc<dyn Fn() -> Option<i64>>,
         name: Rc<dyn Fn(i64) -> Option<String>>,

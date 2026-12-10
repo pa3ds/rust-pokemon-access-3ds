@@ -2,6 +2,7 @@
 //! the Pokémon from the save's boxes and the party the Box keeps, laid out as us_pc has them.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use super::test_battle::record_of;
@@ -17,7 +18,7 @@ const STORAGE: i64 = 0x33000000;
 const PARAMS: i64 = 0x30500000;
 
 struct Box {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     reader: BoxReader,
 }
 
@@ -40,7 +41,7 @@ impl Box {
         }
         let mut reader = BoxReader::new(
             memory.clone(),
-            Rc::new(ClassNames::new(memory.clone(), CODE)),
+            Arc::new(ClassNames::new(memory.clone(), CODE)),
             Rc::new(|| Some(PROCESS)),
         );
         reader.track([FRAME], false);

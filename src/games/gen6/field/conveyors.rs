@@ -14,7 +14,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -57,7 +57,7 @@ pub struct GymFloor {
 /// The objects saying what the switches have turned, found by a sweep as their module
 /// loads.
 pub struct Switches {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     /// Each object's class -> where in it the pointer to what is turned is.
     states: IndexMap<&'static str, i64>,
     pub classes: Vec<&'static str>,
@@ -69,7 +69,7 @@ impl Switches {
     /// Python's `states` is a set of (class, offset) built from the game's `landform.Conveyors`
     /// and `landform.TurningFloor`, whose order its strings make Python's own; here the `Game`'s
     /// order, each once.
-    pub fn new(memory: Rc<dyn Memory>, states: IndexSet<(&'static str, i64)>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, states: IndexSet<(&'static str, i64)>) -> Self {
         let states: IndexMap<&'static str, i64> = states.into_iter().collect();
         let classes = states.keys().copied().collect();
         Switches {

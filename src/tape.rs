@@ -24,12 +24,12 @@
 //! no reader's `except Exception` takes for a failure, and the runtime passes a `Stop` on in the
 //! same way (`is_stop`).
 
+use crate::core::{SyncCell, SyncRefCell};
 use std::any::Any;
-use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufReader, Read};
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -92,8 +92,8 @@ pub fn is_stop(payload: &(dyn Any + Send)) -> bool {
 enum Reply {
     Float(f64),
     Flag(bool),
-    Bytes(Rc<[u8]>),
-    Each(Vec<(i64, Rc<[u8]>)>),
+    Bytes(Arc<[u8]>),
+    Each(Vec<(i64, Arc<[u8]>)>),
     Process(i64, i64, String),
     Raised(Kind, String),
 }
@@ -103,7 +103,7 @@ enum Reply {
 type Question = (u8, Vec<(i64, i64)>);
 
 struct State {
-    source: Box<dyn Read>,
+    source: Box<dyn Read + Send>,
     ahead: VecDeque<(u8, Vec<(i64, i64)>, Reply)>,
     tick: i64,
     records: i64,
@@ -114,9 +114,9 @@ struct State {
     /// The tick's unanswered records by question, oldest first, each with its place in the tick.
     queue: HashMap<Question, VecDeque<(i64, Reply)>>,
     /// The bytes the tick read, by page, in tick order.
-    fresh: HashMap<i64, Vec<(i64, i64, Rc<[u8]>)>>,
+    fresh: HashMap<i64, Vec<(i64, i64, Arc<[u8]>)>>,
     /// The newest bytes earlier ticks read at each (address, length), by page, newest last.
-    held: HashMap<i64, IndexMap<(i64, i64), Rc<[u8]>>>,
+    held: HashMap<i64, IndexMap<(i64, i64), Arc<[u8]>>>,
     /// The seconds of the sleep that ends the tape's tick, or None at the end of the tape.
     end: Option<f64>,
     /// The place of the last record answered exactly: where a covered read is judged from.
@@ -135,17 +135,17 @@ struct State {
 
 /// One tape, read a tick at a time.
 pub struct Tape {
-    state: RefCell<State>,
-    stopped: RefCell<Option<Stop>>,
+    state: SyncRefCell<State>,
+    stopped: SyncRefCell<Option<Stop>>,
     /// Whether what is asked now is the census of P's ways, answered aside (`aside`).
-    aside: Cell<bool>,
+    aside: SyncCell<bool>,
 }
 
 impl Tape {
-    pub fn open(path: &Path) -> Result<Rc<Tape>> {
-        let mut source: Box<dyn Read> = Box::new(BufReader::new(flate2::read::GzDecoder::new(
-            std::fs::File::open(path)?,
-        )));
+    pub fn open(path: &Path) -> Result<Arc<Tape>> {
+        let mut source: Box<dyn Read + Send> = Box::new(BufReader::new(
+            flate2::read::GzDecoder::new(std::fs::File::open(path)?),
+        ));
         let mut magic = vec![0; MAGIC.len()];
         if source.read_exact(&mut magic).is_err() || magic != MAGIC {
             return Err(Error::value(format!("{} is not a tape", path.display())));
@@ -155,8 +155,8 @@ impl Tape {
             (UNSURE, (0, Reply::Flag(false))),
             (REPLY_SECONDS, (0, Reply::Float(0.0))),
         ]);
-        let tape = Rc::new(Tape {
-            state: RefCell::new(State {
+        let tape = Arc::new(Tape {
+            state: SyncRefCell::new(State {
                 source,
                 ahead: VecDeque::new(),
                 tick: 0,
@@ -176,8 +176,8 @@ impl Tape {
                 first: None,
                 now: 0.0,
             }),
-            stopped: RefCell::new(None),
-            aside: Cell::new(false),
+            stopped: SyncRefCell::new(None),
+            aside: SyncCell::new(false),
         });
         tape.load();
         Ok(tape)
@@ -437,7 +437,7 @@ impl Tape {
         let page = crate::py::floordiv(address, PAGE);
         let slice =
             |at: i64, data: &[u8]| data[(address - at) as usize..(end - at) as usize].to_vec();
-        let fresh: Vec<&(i64, i64, Rc<[u8]>)> = state
+        let fresh: Vec<&(i64, i64, Arc<[u8]>)> = state
             .fresh
             .get(&page)
             .map(|holds| {
@@ -523,10 +523,10 @@ impl Tape {
 }
 
 fn hold(
-    fresh: &mut HashMap<i64, Vec<(i64, i64, Rc<[u8]>)>>,
+    fresh: &mut HashMap<i64, Vec<(i64, i64, Arc<[u8]>)>>,
     place: i64,
     address: i64,
-    data: Rc<[u8]>,
+    data: Arc<[u8]>,
 ) {
     let first = crate::py::floordiv(address, PAGE);
     let last = crate::py::floordiv(address + data.len() as i64 - 1, PAGE);
@@ -606,11 +606,11 @@ fn served(reply: Reply) -> Result<Reply> {
 
 /// The emulator, as the tape remembers it answering.
 pub struct TapeRpc {
-    tape: Rc<Tape>,
+    tape: Arc<Tape>,
 }
 
 impl TapeRpc {
-    pub fn new(tape: Rc<Tape>) -> Self {
+    pub fn new(tape: Arc<Tape>) -> Self {
         TapeRpc { tape }
     }
 }
@@ -705,11 +705,11 @@ impl Rpc for TapeRpc {
 
 /// The clock, as the tape remembers it reading.
 pub struct TapeClock {
-    tape: Rc<Tape>,
+    tape: Arc<Tape>,
 }
 
 impl TapeClock {
-    pub fn new(tape: Rc<Tape>) -> Self {
+    pub fn new(tape: Arc<Tape>) -> Self {
         TapeClock { tape }
     }
 }

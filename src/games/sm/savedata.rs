@@ -30,7 +30,7 @@
 //! - ADR-0040: the language is the save's.
 
 use std::cell::Cell;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -57,9 +57,9 @@ pub const LDRB_R0_R0: i64 = 0xE5D00000;
 
 /// The language the save says, or None where the chain or the record is not there yet.
 pub struct SaveLanguage {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     my_status: i64,
-    names: Rc<ClassNames>,
+    names: Arc<ClassNames>,
     instance: Option<i64>,
     getter: Option<i64>,
     offset: Cell<Option<i64>>,
@@ -70,8 +70,8 @@ impl SaveLanguage {
     /// `layout` says where the version's save keeps its record (`SUN_LAYOUT` in Python's
     /// default).
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         exports: &IndexMap<String, i64>,
         layout: VersionLayout,
     ) -> SaveLanguage {
@@ -132,8 +132,8 @@ impl SaveLanguage {
 /// The story's event works the save keeps, `Field::EventWork`, a work at a time as asked: a
 /// camera region may count only while one holds a value (`camera_regions`).
 pub struct EventWorks {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     instance: Option<i64>,
     at: i64,
 }
@@ -141,8 +141,8 @@ pub struct EventWorks {
 impl EventWorks {
     /// `layout` is `SUN_LAYOUT` in Python's default.
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         exports: &IndexMap<String, i64>,
         layout: VersionLayout,
     ) -> EventWorks {

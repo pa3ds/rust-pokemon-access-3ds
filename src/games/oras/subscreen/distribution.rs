@@ -34,6 +34,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -80,14 +81,14 @@ pub const MAX_RECORDS: i64 = 20;
 
 /// Names a picture the Pokémon Distribution draws a Pokémon's icon with.
 pub struct Distribution {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     species: Vec<String>,
     navis: PySet,
 }
 
 impl Distribution {
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>, species: Vec<String>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>, species: Vec<String>) -> Self {
         Distribution {
             memory,
             names,

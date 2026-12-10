@@ -2,7 +2,6 @@
 //! cells, in small fakes laid out as spike 114 read the ROM.
 
 use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
@@ -230,7 +229,7 @@ fn area_with(files: &IndexMap<(i64, i64), Vec<u8>>, heights: bool) -> AreaWalls 
 
 fn ground_of(chunks: Vec<Chunk>) -> Ground {
     Ground {
-        chunks: chunks.into_iter().map(Rc::new).collect(),
+        chunks: chunks.into_iter().map(Arc::new).collect(),
         ..Ground::default()
     }
 }

@@ -7,6 +7,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -95,19 +96,19 @@ impl std::ops::DerefMut for Reader {
 }
 
 /// `ClassNames(memory, CODE)`.
-fn names_of(memory: &Rc<FakeMemory>) -> Rc<ClassNames> {
-    Rc::new(ClassNames::new(memory.clone(), CODE))
+fn names_of(memory: &Arc<FakeMemory>) -> Arc<ClassNames> {
+    Arc::new(ClassNames::new(memory.clone(), CODE))
 }
 
 /// A reader over the game's layouts, made the way every test but one makes it.
-fn reader_of(fake: &FakeLayouts, memory: &Rc<FakeMemory>) -> Reader {
+fn reader_of(fake: &FakeLayouts, memory: &Arc<FakeMemory>) -> Reader {
     CursorReader::new(fake.layouts.clone(), names_of(memory)).into()
 }
 
 /// `CursorReader(fake.layouts, ClassNames(memory, CODE), files)`.
 fn reader_with_files(
     fake: &FakeLayouts,
-    memory: &Rc<FakeMemory>,
+    memory: &Arc<FakeMemory>,
     files: &Rc<LayoutFiles>,
 ) -> Reader {
     CursorReader::with_files(fake.layouts.clone(), names_of(memory), files.clone()).into()
@@ -176,7 +177,7 @@ fn x_menu() -> Vec<ScreenText> {
 
 /// A cursor layout: a root whose only child is a 150 by 40 window, drawn below.
 struct Menu {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     fake: FakeLayouts,
     window: i64,
     reader: Reader,
@@ -766,7 +767,7 @@ const SCRATCH: i64 = COMMAND + 0x3600;
 /// group holding an empty 10 by 10 pane and a picture, and the cursor a 20 by 20 picture alone in
 /// a layout of its own, placed exactly on the chosen button's empty pane.
 struct Battle {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     picture_class: i64,
     fake: FakeLayouts,
     root: i64,
@@ -1181,7 +1182,7 @@ const KEYBOARD_FILE: i64 = 0x08280000;
 /// and an `nw::lyt::Bounding` touch area, and the cursor a picture the game moves into the chosen
 /// key's touch area, all in one layout.
 struct Keyboard {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     picture_class: i64,
     fake: FakeLayouts,
     root: i64,
@@ -1480,7 +1481,7 @@ fn rows() -> Vec<ScreenText> {
 /// and the cursor a window directly under that root, moved and resized onto the chosen item. A
 /// second window directly under the root, hidden, is the frame of a dialog the menu can put up.
 struct MainMenu {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     fake: FakeLayouts,
     cursor: i64,
     other: i64,
@@ -1705,7 +1706,7 @@ const GIRL: (f64, f64) = (80.0, 0.0);
 /// pane, each a white backing, a portrait and a frame of its own, and the cursor a window beside
 /// them that the game slides from one group's place onto the other's, all in one layout.
 struct Chooser {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     fake: FakeLayouts,
     root: i64,
     groups: IndexMap<String, i64>,
@@ -1927,7 +1928,7 @@ const ROW_YS: [f64; 5] = [125.0, 95.0, 65.0, 35.0, 5.0];
 /// the other at x 60, each holding a number and a name, and a plate — a window with no panes of
 /// its own, two panes down from the root — that stays on the row at y 5 while the rows scroll.
 struct Dex {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     fake: FakeLayouts,
     root: i64,
     rows: Vec<i64>,
@@ -2140,7 +2141,7 @@ const MART_ROWS: [(&str, &str, f64); 3] = [
 /// a touch area a slot and each the icon of the Pokémon in it. `as_window` draws the cursor as
 /// X's is (spike 196 on x_poke-mart): a window textured so, beside the rows' TextBoxes.
 struct Mart {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     fake: FakeLayouts,
     root: i64,
     pieces: Vec<ScreenText>,
@@ -2302,7 +2303,7 @@ const CONTEST_MOVES: [(&str, f64, f64); 4] = [
 /// by 20 pane near its top and its name below it, and `cursor.bclim` drawn on the chosen
 /// button's empty pane.
 struct Contest {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     fake: FakeLayouts,
     root: i64,
     pieces: Vec<ScreenText>,
@@ -2491,7 +2492,7 @@ const BOX_ROWS: [&str; 5] = ["DEPOSIT", "SUMMARY", "MARKING", "RELEASE", "CANCEL
 /// own, `bar1.bclim`, 110 by 30 at x 105 and 30 apart, holding its word, and the cursor a plain
 /// pane holding `cursol01.bclim`, which the game moves onto the chosen row.
 struct BoxMenu {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     fake: FakeLayouts,
     root: i64,
     pieces: Vec<ScreenText>,
@@ -2679,7 +2680,7 @@ type Entry = (String, i64, &'static [u8], i64);
 /// plain pane of its own, resting exactly on a touch area.
 struct BoxGrid {
     shape: lyt::PaneShape,
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     fake: FakeLayouts,
     root: i64,
     names: Vec<Entry>,
@@ -3645,7 +3646,7 @@ const CONFIRM_FILE: i64 = 0x08360000;
 /// "Yes" and "No" one above the other, and a picture textured `cursor.bclim` left of them, which
 /// the game moves from one row's height to the other's.
 struct Confirm {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     fake: FakeLayouts,
     root: i64,
     r#box: i64,
@@ -3805,7 +3806,7 @@ const MOVE_BUTTONS: [(&str, f64, f64); 3] = [
 /// words and a touch area, and his pointer a small picture in a layout of its own, under a pane
 /// placed on the button he is about to tap.
 struct Tutorial {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     bounding: i64,
     fake: FakeLayouts,
     pieces: Vec<ScreenText>,
@@ -3968,7 +3969,7 @@ const BAG_FILE: i64 = 0x08520000;
 /// whether its Pokémon can learn the move, and `select_bar.bclim`, a picture under the root
 /// holding the chosen Pokémon's name and its own ABLE!, moved onto the chosen slot.
 struct BagParty {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     fake: FakeLayouts,
     root: i64,
     bar: i64,
@@ -4159,7 +4160,7 @@ const SECRET_BASE_FILE: i64 = 0x084E0000;
 /// game moves onto the chosen row at the row's own size. `yes_no` is its YES and NO instead: the
 /// two words beside the cursor's pane, 110 by 40, whose halves are 50 by 20.
 struct BaseMenu {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     fake: FakeLayouts,
     root: i64,
     yes_no: bool,

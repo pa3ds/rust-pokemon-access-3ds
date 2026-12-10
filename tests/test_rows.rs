@@ -2,6 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::fake_memory::{Counting, FakeClasses, FakeMemory};
 use crate::core::memory::Memory;
@@ -16,7 +17,7 @@ const OTHER_WORK: i64 = 0x08500000;
 
 /// `_rows(memory, running, measured, shown)`.
 fn rows_of(
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     running: &Rc<RefCell<String>>,
     measured: bool,
     shown: bool,

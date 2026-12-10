@@ -4,6 +4,7 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -167,10 +168,10 @@ fn test_the_cases_party_and_block_given_are_put_away_by_its_views() {
 }
 
 /// `RunningApp`, its app the Case's and its process `PROCESS`.
-fn case_running(memory: &Rc<FakeMemory>) -> Rc<RefCell<RunningApp>> {
+fn case_running(memory: &Arc<FakeMemory>) -> Rc<RefCell<RunningApp>> {
     let apps = Rc::new(RefCell::new(RunningApp::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
     )));
     apps.borrow_mut().running = Some(CASE.to_string());
     apps.borrow_mut().process = Some(PROCESS);

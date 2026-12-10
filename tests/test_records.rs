@@ -3,6 +3,7 @@
 //! triggers.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -43,9 +44,9 @@ fn game() -> Game {
 fn records(text: Option<GameText>) -> Records {
     Records::new(
         Rc::new(game()),
-        Rc::new(text.unwrap_or_default()),
-        Rc::new(ZoneTable::new(FakeMemory::new(), Vec::new())),
-        Rc::new(Terrain::new(None, None, None, None, None)),
+        Arc::new(text.unwrap_or_default()),
+        Arc::new(ZoneTable::new(FakeMemory::new(), Vec::new())),
+        Arc::new(Terrain::new(None, None, None, None, None)),
         IndexMap::new(),
         IndexMap::from([(0x28F0, "vending machine".to_string())]),
     )

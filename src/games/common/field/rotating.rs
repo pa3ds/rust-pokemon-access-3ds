@@ -5,7 +5,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -124,13 +124,13 @@ impl RotatingDoor {
 pub type Crossings = HashMap<(Cell, Cell), i64>;
 
 thread_local! {
-    static CROSSINGS: RefCell<HashMap<Vec<Cell>, Rc<Crossings>>> = RefCell::new(HashMap::new());
+    static CROSSINGS: RefCell<HashMap<Vec<Cell>, Arc<Crossings>>> = RefCell::new(HashMap::new());
 }
 
 /// Every step, each way, across the lines out from each rotating door's pivot that an arm
 /// two cells long can stand on, the only steps a door can stop or be turned by, with the door's
 /// place in `pivots`. Asked of every step a search takes, so worked out once a set of doors.
-fn crossings_of(pivots: &[Cell]) -> Rc<Crossings> {
+fn crossings_of(pivots: &[Cell]) -> Arc<Crossings> {
     if let Some(known) = CROSSINGS.with(|cache| cache.borrow().get(pivots).cloned()) {
         return known;
     }
@@ -148,7 +148,7 @@ fn crossings_of(pivots: &[Cell]) -> Rc<Crossings> {
             }
         }
     }
-    let out = Rc::new(out);
+    let out = Arc::new(out);
     CROSSINGS.with(|cache| cache.borrow_mut().insert(pivots.to_vec(), out.clone()));
     out
 }
@@ -160,7 +160,7 @@ pub struct Doors {
     pub doors: Vec<RotatingDoor>,
     /// Every step a door's arm can stand across, with the door's place in `doors` (`_crossings`):
     /// asked of every step a search takes.
-    pub crossings: Rc<Crossings>,
+    pub crossings: Arc<Crossings>,
 }
 
 impl Doors {
@@ -177,8 +177,8 @@ impl Doors {
         })
     }
 
-    pub fn on(ground: &Ground) -> Option<Rc<dyn Traversal>> {
-        Doors::of(ground).map(|doors| Rc::new(doors) as Rc<dyn Traversal>)
+    pub fn on(ground: &Ground) -> Option<Arc<dyn Traversal>> {
+        Doors::of(ground).map(|doors| Arc::new(doors) as Arc<dyn Traversal>)
     }
 }
 

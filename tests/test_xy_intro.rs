@@ -2,6 +2,7 @@
 //! in pa3ds's own words as the cursor comes onto each (spike 216).
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -49,7 +50,7 @@ fn words(language: &str, game: &std::path::Path) -> Words {
 
 /// The intro's process and its work, as X lays them out.
 struct Opening {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     reader: IntroReader,
 }
 

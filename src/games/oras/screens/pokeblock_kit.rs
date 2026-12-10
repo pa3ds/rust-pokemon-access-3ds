@@ -44,6 +44,7 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -92,7 +93,7 @@ pub const PLACE: i64 = lyt::Y - lyt::X + 4;
 
 /// Which of the Kit's screens is up, and the other's layouts.
 pub struct Kit {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     apps: Rc<RefCell<RunningApp>>,
     layouts: Rc<dyn TrackedLayouts>,
     files: Rc<dyn FileMatching>,
@@ -105,7 +106,7 @@ pub struct Kit {
 
 impl Kit {
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         apps: Rc<RefCell<RunningApp>>,
         layouts: Rc<dyn TrackedLayouts>,
         files: Rc<dyn FileMatching>,

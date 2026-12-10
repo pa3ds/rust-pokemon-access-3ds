@@ -931,17 +931,17 @@ pub fn furniture() -> &'static IndexMap<(i64, i64), FurnitureKind> {
 }
 
 /// `lambda memory, _image, _text: DexNav(memory)`, as a factory `Game.features` holds.
-fn dex_nav(memory: Rc<dyn Memory>, _image: &[u8], _text: &GameText) -> Rc<dyn Feature> {
+fn dex_nav(memory: Arc<dyn Memory>, _image: &[u8], _text: &GameText) -> Rc<dyn Feature> {
     Rc::new(DexNav::new(memory))
 }
 
 /// `SecretBases`, as a factory `Game.features` holds.
-fn secret_bases(memory: Rc<dyn Memory>, image: &[u8], text: &GameText) -> Rc<dyn Feature> {
+fn secret_bases(memory: Arc<dyn Memory>, image: &[u8], text: &GameText) -> Rc<dyn Feature> {
     Rc::new(SecretBases::new(memory, image, text))
 }
 
 /// `lambda memory, _image, _text: AshPiles(memory)`, as a factory `Game.features` holds.
-fn ash_piles(memory: Rc<dyn Memory>, _image: &[u8], _text: &GameText) -> Rc<dyn Feature> {
+fn ash_piles(memory: Arc<dyn Memory>, _image: &[u8], _text: &GameText) -> Rc<dyn Feature> {
     Rc::new(AshPiles::new(memory))
 }
 

@@ -16,9 +16,8 @@
 //! - ADR-0003: a class name is an anchor, and says what an object was built as, not that it is
 //!   still alive.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-use std::sync::LazyLock;
+use crate::core::SyncRefCell;
+use std::sync::{Arc, LazyLock};
 
 use indexmap::IndexMap;
 use regex::bytes::Regex;
@@ -252,17 +251,17 @@ fn aligned(image: &[u8], needle: &[u8], align: i64, start: i64) -> Vec<i64> {
 /// anything pointing elsewhere is not one of them — which is what keeps a heap word that
 /// happens to look like a pointer from being named.
 pub struct ClassNames {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     code: (i64, i64),
-    cache: RefCell<IndexMap<i64, Option<String>>>,
+    cache: SyncRefCell<IndexMap<i64, Option<String>>>,
 }
 
 impl ClassNames {
-    pub fn new(memory: Rc<dyn Memory>, code: (i64, i64)) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, code: (i64, i64)) -> Self {
         ClassNames {
             memory,
             code,
-            cache: RefCell::new(IndexMap::new()),
+            cache: SyncRefCell::new(IndexMap::new()),
         }
     }
 

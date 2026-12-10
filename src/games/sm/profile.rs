@@ -22,6 +22,7 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -131,19 +132,19 @@ pub struct Options {
     pub ui: Option<Ui>,
     pub navigation: Option<Navigation>,
     pub text: Option<Rc<SunText>>,
-    pub zones: Option<Rc<SunZones>>,
-    pub named: Option<Rc<Names>>,
+    pub zones: Option<Arc<SunZones>>,
+    pub named: Option<Arc<Names>>,
     /// None is `DEFAULT_BINDINGS`.
     pub keys: Option<Bindings>,
     pub walls: Option<Rc<dyn Walls>>,
     /// Python's `phases`: the cache whose `phase` each poll opens. None is `nullcontext`, no phase.
-    pub phases: Option<Rc<dyn Cache>>,
+    pub phases: Option<Arc<dyn Cache>>,
     pub read_each: Option<ReadEach>,
     /// pa3ds's own words for the cutscenes, by demo (`scenes::load`).
     pub scenes: Vec<Scene>,
     /// Each beat's words by its id (`Described.said`); None words none.
     pub said: Option<Rc<dyn Fn(&str) -> Option<String>>>,
-    pub game_text: Option<Rc<SunGameText>>,
+    pub game_text: Option<Arc<SunGameText>>,
     /// None is `SUN_LAYOUT`.
     pub layout: Option<VersionLayout>,
     /// `[pa3ds.extras] hidden_items`; None is `HIDDEN_OFF`.
@@ -151,8 +152,8 @@ pub struct Options {
     pub tones: Option<Rc<Tones>>,
     pub types: Option<summary::Types>,
     pub game_manager: Option<i64>,
-    pub now: Option<Rc<dyn Memory>>,
-    pub cameras: Option<Rc<dyn CameraSource>>,
+    pub now: Option<Arc<dyn Memory>>,
+    pub cameras: Option<Arc<dyn CameraSource>>,
     pub works: Option<field::Works>,
     pub ways: Option<Ways>,
 }
@@ -168,12 +169,12 @@ pub struct Options {
 /// the screen). A cell is borrowed only for the call into its reader, which never comes back into
 /// the profile.
 pub struct SunProfile {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     /// What P's ways at each listing are read inside, or None where they are not logged
     /// (`app.Settings.ways`).
     ways: Option<Ways>,
-    phase: Option<Rc<dyn Cache>>,
-    names: Rc<ClassNames>,
+    phase: Option<Arc<dyn Cache>>,
+    names: Arc<ClassNames>,
     speech: Rc<Speech>,
     log: Log,
     pub layouts: Rc<Layouts>,
@@ -230,7 +231,7 @@ pub struct SunProfile {
     /// The message windows read: the last sweep's, and any a util has held since.
     windows: RefCell<Vec<i64>>,
     utils: RefCell<Vec<i64>>,
-    zones: Option<Rc<SunZones>>,
+    zones: Option<Arc<SunZones>>,
     pub field: Rc<SunFieldReader>,
     pub navigator: RefCell<Navigator>,
     /// The name of the place the player was last polled in.
@@ -262,7 +263,7 @@ fn spoken_to(
     people: &RefCell<IndexMap<i64, Interactable>>,
     zone: &Cell<Option<i64>>,
     spoke: &Cell<Option<(i64, Option<Naming>)>>,
-    naming: Option<&Rc<navigate::Naming>>,
+    naming: Option<&Arc<navigate::Naming>>,
     model: i64,
 ) -> Result<Option<String>> {
     let item = people.borrow().get(&model).cloned();
@@ -303,8 +304,8 @@ impl FieldSource for SunFieldReader {
 impl SunProfile {
     /// `SunProfile(memory, names, speech, log)`: every other argument at its default.
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         speech: Rc<Speech>,
         log: Log,
     ) -> Self {
@@ -324,8 +325,8 @@ impl SunProfile {
     /// is still wet. `ways` is what P's ways at each listing are read inside, or None where
     /// they are not logged (`app.Settings.ways`).
     pub fn with(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         speech: Rc<Speech>,
         log: Log,
         options: Options,
@@ -355,7 +356,7 @@ impl SunProfile {
         } = options;
         // The layout readers follow pointers down each layout's tree to its words, a pointer out
         // of Sun's memory read as zeros.
-        let panes: Rc<dyn Memory> = Rc::new(InMemory::new(memory.clone()));
+        let panes: Arc<dyn Memory> = Arc::new(InMemory::new(memory.clone()));
         let layouts = Rc::new(Layouts::new(panes.clone(), names.clone(), lyt::SHAPE));
         let app: Rc<RefCell<Option<String>>> = Rc::default();
         // The options retype TEXT SPEED's description at each turn of its value, to show its speed,
@@ -620,7 +621,7 @@ impl SunProfile {
         let spoke: Rc<Cell<Option<(i64, Option<Naming>)>>> = Rc::default();
         let zone: Rc<Cell<Option<i64>>> = Rc::default();
         // The navigator's, built below: Python's `_spoken_to` asks `self.navigator`.
-        let naming: Rc<OnceCell<Rc<navigate::Naming>>> = Rc::default();
+        let naming: Rc<OnceCell<Arc<navigate::Naming>>> = Rc::default();
         let speakers = Rc::new(Speakers::with(
             memory.clone(),
             names.clone(),
@@ -720,7 +721,7 @@ impl SunProfile {
         // The field times the camera's turns by when the running app's poll began (`now`).
         let polled_at = Rc::new(Cell::new(0.0));
         let routes = walls.is_some();
-        let named = named.unwrap_or_else(|| Rc::new(Names::default()));
+        let named = named.unwrap_or_else(|| Arc::new(Names::default()));
         let reader = Rc::new(SunFieldReader::with_furniture(
             memory.clone(),
             names.clone(),
@@ -755,11 +756,11 @@ impl SunProfile {
             named.use_game(
                 Some({
                     let game_text = game_text.clone();
-                    Rc::new(move |model| game_text.sprite(model))
+                    Arc::new(move |model| game_text.sprite(model))
                 }),
                 Some({
                     let game_text = game_text.clone();
-                    Rc::new(move |zone, slot| game_text.place(zone, slot))
+                    Arc::new(move |zone, slot| game_text.place(zone, slot))
                 }),
             );
         }
@@ -773,7 +774,7 @@ impl SunProfile {
                 navigation,
                 leads_to: Some({
                     let zones = zones.clone();
-                    Rc::new(move |here, there| leads_to(zones.as_deref(), here, there))
+                    Arc::new(move |here, there| leads_to(zones.as_deref(), here, there))
                 }),
                 routes,
                 slack: field::SLACK,

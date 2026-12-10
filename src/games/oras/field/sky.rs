@@ -53,6 +53,7 @@
 use std::cell::{Cell as Slot, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -504,7 +505,7 @@ pub fn listed(
     Ok(Field {
         heading: Some("north"),
         reach: Some(REACH),
-        steer: Some(Steer(Rc::new(move |item: &Interactable| {
+        steer: Some(Steer(Arc::new(move |item: &Interactable| {
             steer(&flight, &places, &birds, source_number(item.source))
         }))),
         interactables: items,
@@ -601,7 +602,7 @@ pub fn facing(heading: f64) -> Result<&'static str> {
 /// sky's places and flocks for the navigation keys, and the way the player faces, said once a turn
 /// stops on another, as the bottom screen's arrow shows it.
 pub struct Soaring {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     known: Vec<Place>,
     rows: i64,
     speech: Rc<Speech>,
@@ -613,7 +614,7 @@ pub struct Soaring {
 }
 
 impl Soaring {
-    pub fn new(memory: Rc<dyn Memory>, known: Vec<Place>, speech: Rc<Speech>, log: Log) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, known: Vec<Place>, speech: Rc<Speech>, log: Log) -> Self {
         let rows = 1 + known
             .iter()
             .flat_map(|place| place.rows.iter().copied())

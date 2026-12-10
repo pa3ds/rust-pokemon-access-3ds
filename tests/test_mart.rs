@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -69,7 +70,7 @@ fn test_a_jump_is_said_where_it_lands_and_a_step_at_once() {
     memory.u32(CALL, &[classes.add(mart::BUY)]);
     let mut jumps = mart::Jumps::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         Rc::new(|| vec![CALL + mart::BOX]),
         Rc::new(FakeLayouts),
         Rc::new(FakeFiles),

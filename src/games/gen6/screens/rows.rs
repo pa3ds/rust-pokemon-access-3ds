@@ -73,6 +73,7 @@
 //! - ADR-0043: a row, key or ball is read every tick, a change polling the screen at once.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::memory::Memory;
 use crate::games::gen6::anchors::{Kept, follow};
@@ -185,7 +186,7 @@ pub fn controls(app: &str) -> Option<[i64; 3]> {
 /// cursor, the key under the name entry's or the slot under the fitting room's, read every
 /// tick.
 pub struct Rows {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     running: Rc<dyn Fn() -> Option<String>>,
     process: Rc<dyn Fn() -> Option<i64>>,
     menu: Rc<dyn Fn() -> Result<Option<i64>>>,
@@ -211,7 +212,7 @@ impl Rows {
     /// is read only while it is; `shape` where the game keeps the rows of its own, None where
     /// not measured.
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         running: Rc<dyn Fn() -> Option<String>>,
         process: Rc<dyn Fn() -> Option<i64>>,
         menu: Rc<dyn Fn() -> Result<Option<i64>>>,

@@ -1,7 +1,7 @@
 //! List window tests, against a fake Yes/No prompt laid out as spikes 14, 18 and 20 read it.
 
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
@@ -23,7 +23,7 @@ const HIGHLIGHTED: i64 = 2;
 const CHOSEN: i64 = 6;
 
 struct Prompt {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     labels: Vec<&'static str>,
     other: i64,
     reader: ListReader,
@@ -62,7 +62,7 @@ impl Prompt {
         }
         let mut reader = ListReader::new(
             memory.clone(),
-            Rc::new(ClassNames::new(memory.clone(), CODE)),
+            Arc::new(ClassNames::new(memory.clone(), CODE)),
         );
         reader.track([CONTROLLER]);
         let prompt = Prompt {

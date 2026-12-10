@@ -202,7 +202,7 @@ fn box_with(title: &str, label: &str, current: &str, check: &str) -> Asked {
 /// `navigator`'s arguments, each as the Python defaults it.
 struct Wanted {
     answer: Option<String>,
-    names: Option<Rc<Names>>,
+    names: Option<Arc<Names>>,
     r#where: Field,
     /// The last speaker's character.
     spoke: Option<i64>,
@@ -226,10 +226,10 @@ impl Default for Wanted {
     }
 }
 
-fn navigator(wanted: Wanted) -> (Navigator, Rc<Recorder>, Arc<FakeDialog>, Rc<Names>) {
+fn navigator(wanted: Wanted) -> (Navigator, Rc<Recorder>, Arc<FakeDialog>, Arc<Names>) {
     let backend = Recorder::new();
     let dialog = FakeDialog::new(wanted.answer.as_deref(), wanted.ticked);
-    let named = wanted.names.unwrap_or_else(|| Rc::new(Names::default()));
+    let named = wanted.names.unwrap_or_else(|| Arc::new(Names::default()));
     let (spoke, own) = (wanted.spoke, wanted.own);
     let nav = Navigator::new(
         Rc::new(FakeField {
@@ -368,7 +368,7 @@ fn test_the_box_says_what_is_being_renamed_and_where_it_is() {
 fn test_the_box_for_an_exit_into_another_place_says_the_place() {
     let (mut nav, backend, dialog, _) = navigator(Wanted {
         answer: Some("the Mart".to_string()),
-        leads_to: Some(Rc::new(|_here, _there| Ok(Some("Route 101".to_string())))),
+        leads_to: Some(Arc::new(|_here, _there| Ok(Some("Route 101".to_string())))),
         ..Wanted::default()
     });
     nav.press(CATEGORY_NEXT).unwrap(); // exits
@@ -395,7 +395,7 @@ fn test_the_box_for_an_exit_into_another_place_says_the_place() {
 /// So a correction is a few keystrokes, and so the player hears what it is called now.
 #[test]
 fn test_a_thing_already_named_starts_the_box_with_the_name_it_has() {
-    let names = Rc::new(
+    let names = Arc::new(
         Names::new(
             Some(&shipped(&[("0x13f", "Norman")])),
             None,
@@ -547,7 +547,7 @@ fn test_a_cancelled_box_changes_nothing() {
 /// "Rival" comes back after the player's "May" is cleared, and the player is told it has.
 #[test]
 fn test_an_empty_name_gives_the_thing_back_to_the_shipped_table() {
-    let names = Rc::new(
+    let names = Arc::new(
         Names::new(
             Some(&shipped(&[("0x13f", "Norman")])),
             None,
@@ -590,7 +590,7 @@ fn test_an_empty_name_with_nothing_shipped_says_it_has_no_name() {
 fn test_a_name_is_there_again_the_next_time_pa3ds_starts() {
     let tmp_path = TmpPath::new();
     let path = tmp_path.join("sango-1.toml");
-    let names = Rc::new(Names::new(None, Some(&path), None, None, None).unwrap());
+    let names = Arc::new(Names::new(None, Some(&path), None, None, None).unwrap());
     let (mut nav, _, _, _) = navigator(Wanted {
         names: Some(names),
         ..Wanted::default()
@@ -689,7 +689,7 @@ fn youngsters() -> Field {
 /// on his record's map, and the other Youngster keeps the sprite's.
 #[test]
 fn test_one_youngster_is_named_alone_while_the_box_stays_ticked() {
-    let names = Rc::new(
+    let names = Arc::new(
         Names::new(
             Some(&shipped(&[("0xda", "Youngster")])),
             None,
@@ -736,7 +736,7 @@ fn test_one_youngster_is_named_alone_while_the_box_stays_ticked() {
 
 #[test]
 fn test_the_box_unticked_names_everyone_drawn_alike_and_one_named_alone_keeps_theirs() {
-    let names = Rc::new(Names::default());
+    let names = Arc::new(Names::default());
     names.name_place(ROUTE, MODEL_SOURCE | 7, "Calvin").unwrap();
     let (mut nav, backend, _, _) = navigator(Wanted {
         answer: Some("Youngster".to_string()),
@@ -759,7 +759,7 @@ fn test_the_box_unticked_names_everyone_drawn_alike_and_one_named_alone_keeps_th
 
 #[test]
 fn test_clearing_a_name_given_alone_gives_the_one_back_to_the_sprites() {
-    let names = Rc::new(
+    let names = Arc::new(
         Names::new(
             Some(&shipped(&[("0xda", "Youngster")])),
             None,
@@ -928,11 +928,11 @@ fn test_the_checkbox_comes_after_the_edit_and_before_the_buttons() {
 // ---------------------------------------------------------------- the game's own word for a door
 
 /// Names that know what the game calls the building behind this map's door, slot 0.
-fn game_names() -> Rc<Names> {
+fn game_names() -> Arc<Names> {
     let names = Names::default();
     names.use_game(
         None,
-        Some(Rc::new(|zone, slot| {
+        Some(Arc::new(|zone, slot| {
             if (zone, slot) == (MART, warp(0)) {
                 Some("Pokémon Center".to_string())
             } else {
@@ -940,7 +940,7 @@ fn game_names() -> Rc<Names> {
             }
         })),
     );
-    Rc::new(names)
+    Arc::new(names)
 }
 
 /// A named door replaces the word "door", as a rename does.

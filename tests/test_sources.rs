@@ -4,6 +4,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -28,7 +29,7 @@ const OTHER: i64 = 0x08310400;
 /// `_sources(running, box)`: `r#box` is the box the PC Box's grid shows.
 fn sources_of(running: &str, r#box: Rc<Cell<Option<i64>>>) -> CursorSources {
     let memory = FakeMemory::new();
-    let names = Rc::new(ClassNames::new(memory.clone(), CODE));
+    let names = Arc::new(ClassNames::new(memory.clone(), CODE));
     let layouts = FakeLayouts::new(&memory, &FakeClasses::new(memory.clone()))
         .layouts
         .clone();

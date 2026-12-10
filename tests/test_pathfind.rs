@@ -1074,7 +1074,13 @@ fn test_a_search_given_up_from_outside_stops_where_it_stands() {
         move || {
             stopping(given_up);
             let (walkable, box_) = drawn(&["....", "...."]);
-            match find((0, 0), &goals(&[((3, 1), None)]), &*walkable, box_, &plain()) {
+            match find(
+                (0, 0),
+                &goals(&[((3, 1), None)]),
+                &*walkable,
+                box_,
+                &plain(),
+            ) {
                 Err(error) if error.is(Kind::StoppedError) => {
                     ended.lock().unwrap().push("stopped".to_string());
                 }
@@ -1089,8 +1095,14 @@ fn test_a_search_given_up_from_outside_stops_where_it_stands() {
     assert_eq!(*ended.lock().unwrap(), ["stopped"]);
     let (walkable, box_) = drawn(&["....", "...."]);
     assert!(
-        find((0, 0), &goals(&[((3, 1), None)]), &*walkable, box_, &plain())
-            .unwrap()
-            .is_some()
+        find(
+            (0, 0),
+            &goals(&[((3, 1), None)]),
+            &*walkable,
+            box_,
+            &plain()
+        )
+        .unwrap()
+        .is_some()
     );
 }

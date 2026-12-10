@@ -4,6 +4,7 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -99,7 +100,7 @@ fn cursors_of(items: Vec<CursorItem>) -> CursorPoll {
     }
 }
 
-fn summary_of() -> (Rc<FakeMemory>, Rc<RefCell<RunningApp>>, summary::Pages) {
+fn summary_of() -> (Arc<FakeMemory>, Rc<RefCell<RunningApp>>, summary::Pages) {
     let memory = FakeMemory::new();
     let classes = FakeClasses::starting(memory.clone(), CODE.0 + 0x8000);
     for (&(at, name, _, _), each) in summary::LISTS.iter().zip([MOVES, CONTEST_MOVES, RIBBONS]) {
@@ -108,13 +109,13 @@ fn summary_of() -> (Rc<FakeMemory>, Rc<RefCell<RunningApp>>, summary::Pages) {
     }
     let apps = Rc::new(RefCell::new(RunningApp::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
     )));
     apps.borrow_mut().running = Some(summary::SUMMARY.to_string());
     apps.borrow_mut().process = Some(PROCESS);
     let pages = summary::Pages::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         apps.clone(),
         Rc::new(FakeLayouts),
         Rc::new(FakeFiles),
@@ -335,13 +336,13 @@ fn test_x_has_two_pages_whose_lists_and_place_sit_sooner() {
     }
     let apps = Rc::new(RefCell::new(RunningApp::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
     )));
     apps.borrow_mut().running = Some(summary::SUMMARY.to_string());
     apps.borrow_mut().process = Some(PROCESS);
     let mut pages = summary::Pages::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         apps,
         Rc::new(FakeLayouts),
         Rc::new(FakeFiles),

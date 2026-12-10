@@ -4,6 +4,7 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -49,7 +50,7 @@ fn cursor_works(util: i64) -> i64 {
 
 /// Its lower views, the battle effects' and the contest effects', one drawn, each with one
 /// layout and its list's cursor.
-fn move_reminder(contest_shown: bool) -> (Rc<FakeMemory>, FakeClasses, reminder::Pages) {
+fn move_reminder(contest_shown: bool) -> (Arc<FakeMemory>, FakeClasses, reminder::Pages) {
     let memory = FakeMemory::new();
     let classes = FakeClasses::new(memory.clone());
     memory.u32(PROCESS + reminder::REMEMBER_LIST[0], &[PARENT]);
@@ -97,7 +98,7 @@ fn move_reminder(contest_shown: bool) -> (Rc<FakeMemory>, FakeClasses, reminder:
 }
 
 /// `reminder.Pages(memory, lambda: app, lambda: PROCESS)`.
-fn pages_of(memory: &Rc<FakeMemory>, app: &'static str) -> reminder::Pages {
+fn pages_of(memory: &Arc<FakeMemory>, app: &'static str) -> reminder::Pages {
     reminder::Pages::new(
         memory.clone(),
         Rc::new(move || Some(app.to_string())),

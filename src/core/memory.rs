@@ -4,9 +4,9 @@
 //! - ADR-0004: a poll reads in a phase of whole pages, pipelined, starting from the pages it read
 //!   last time.
 
-use std::cell::RefCell;
+use crate::core::SyncRefCell;
 use std::collections::{BTreeSet, HashMap};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -27,7 +27,7 @@ pub fn nowhere(address: i64, size: i64) -> bool {
 }
 
 /// Anything that reads bytes by address: `PageCache`, `RpcMemory`, a `Snapshot`, or a fake.
-pub trait Memory {
+pub trait Memory: Send + Sync {
     fn read(&self, address: i64, size: i64) -> Result<Vec<u8>>;
 }
 
@@ -76,11 +76,11 @@ pub fn phase<C: Cache + ?Sized, R>(
 /// `Rpc.read` refuses anything over one packet; readers should not have to know that a message
 /// longer than 512 characters needs two.
 pub struct RpcMemory {
-    rpc: Rc<dyn Rpc>,
+    rpc: Arc<dyn Rpc>,
 }
 
 impl RpcMemory {
-    pub fn new(rpc: Rc<dyn Rpc>) -> Self {
+    pub fn new(rpc: Arc<dyn Rpc>) -> Self {
         RpcMemory { rpc }
     }
 }
@@ -145,8 +145,8 @@ impl Memory for RpcMemory {
 /// Not for what the GPU draws: its pages do not start where it does, and the emulator flushes it
 /// wrong for them. `RpcMemory` reads it from its own first byte (`amie.AmiePage`).
 pub struct PageCache {
-    rpc: Rc<dyn Rpc>,
-    state: RefCell<PageState>,
+    rpc: Arc<dyn Rpc>,
+    state: SyncRefCell<PageState>,
 }
 
 #[derive(Default)]
@@ -159,10 +159,10 @@ struct PageState {
 }
 
 impl PageCache {
-    pub fn new(rpc: Rc<dyn Rpc>) -> Self {
+    pub fn new(rpc: Arc<dyn Rpc>) -> Self {
         PageCache {
             rpc,
-            state: RefCell::new(PageState::default()),
+            state: SyncRefCell::new(PageState::default()),
         }
     }
 
@@ -343,9 +343,9 @@ impl Cache for PageCache {
 /// that might be read then was fetched ahead, the GPU's large ones taking an Azahar before 2127.0
 /// down (ADR-0035).
 pub struct ExactCache {
-    rpc: Rc<dyn Rpc>,
+    rpc: Arc<dyn Rpc>,
     exact: RpcMemory,
-    state: RefCell<ExactState>,
+    state: SyncRefCell<ExactState>,
 }
 
 #[derive(Default)]
@@ -358,11 +358,11 @@ struct ExactState {
 }
 
 impl ExactCache {
-    pub fn new(rpc: Rc<dyn Rpc>) -> Self {
+    pub fn new(rpc: Arc<dyn Rpc>) -> Self {
         ExactCache {
             exact: RpcMemory::new(rpc.clone()),
             rpc,
-            state: RefCell::new(ExactState::default()),
+            state: SyncRefCell::new(ExactState::default()),
         }
     }
 }

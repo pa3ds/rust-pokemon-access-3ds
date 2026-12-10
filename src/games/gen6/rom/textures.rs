@@ -29,8 +29,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Component, Path, PathBuf};
-use std::rc::Rc;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::thread::JoinHandle;
 
 use indexmap::IndexMap;
@@ -420,7 +419,7 @@ pub fn said(textures: &[impl AsRef<str>], text: &GameText) -> Result<Option<Stri
 /// Shared (`Rc<Index>`) as every reader's are, so its methods take `&self`.
 pub struct Index {
     path: PathBuf,
-    text: Rc<GameText>,
+    text: Arc<GameText>,
     building: Option<JoinHandle<()>>,
     index: RefCell<Option<IndexMap<String, String>>>,
     /// (address, length) of an image -> its names: hashed once, not every poll a cursor
@@ -430,7 +429,7 @@ pub struct Index {
 
 impl Index {
     /// `Index(path, text, building)`.
-    pub fn new(path: PathBuf, text: Rc<GameText>, building: Option<JoinHandle<()>>) -> Self {
+    pub fn new(path: PathBuf, text: Arc<GameText>, building: Option<JoinHandle<()>>) -> Self {
         Index {
             path,
             text,
@@ -441,7 +440,7 @@ impl Index {
     }
 
     /// `Index(path, text)`: the index is already there.
-    pub fn without_building(path: PathBuf, text: Rc<GameText>) -> Self {
+    pub fn without_building(path: PathBuf, text: Arc<GameText>) -> Self {
         Index::new(path, text, None)
     }
 
@@ -500,7 +499,7 @@ pub fn start(
     archives: &[String],
     title: &str,
     rom: &str,
-    text: Rc<GameText>,
+    text: Arc<GameText>,
     log: &dyn Fn(&str),
 ) -> Result<Option<Index>> {
     if path.exists() {

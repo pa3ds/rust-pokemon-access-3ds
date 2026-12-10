@@ -23,7 +23,7 @@
 //! - ADR-0038: the credits' Pokémon are the save's, read as each beat is said.
 
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::binary::{u16, u32};
 use crate::core::discovery::Found;
@@ -45,7 +45,7 @@ pub const FORM: i64 = 0x1F;
 
 /// The save's Pokémon for each of the credits' moments, read as each is asked for.
 pub struct Memories {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     save: Cell<Option<i64>>,
     boxes: Cell<Option<i64>>,
     /// Every PokemonParam swept, the party's among them.
@@ -53,7 +53,7 @@ pub struct Memories {
 }
 
 impl Memories {
-    pub fn new(memory: Rc<dyn Memory>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>) -> Self {
         Memories {
             memory,
             save: Cell::new(None),

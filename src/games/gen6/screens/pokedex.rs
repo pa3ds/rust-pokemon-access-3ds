@@ -59,7 +59,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use indexmap::{IndexMap, IndexSet};
 use regex::Regex;
@@ -505,7 +505,7 @@ pub type Files = Box<dyn FnMut(Vec<i64>) -> IndexMap<i64, String>>;
 /// it. Asked beside Omega Ruby's list (`sources.CursorSources`), before X's list and search:
 /// a row naming no entry's number and no search label, it passes them as it is.
 pub struct XyRegions {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     running: Rc<dyn Fn() -> Option<String>>,
     kept: Kept,
     files: Files,
@@ -519,7 +519,7 @@ impl XyRegions {
     /// `files` gives the layouts on screen the file each was built from
     /// (`layout_file.FilesOnScreen.poll`).
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         running: Rc<dyn Fn() -> Option<String>>,
         process: Rc<dyn Fn() -> Option<i64>>,
         files: Files,
@@ -659,7 +659,7 @@ impl OrasOpening {
 
 /// Omega Ruby's Pokédex list's entry, said the tick it is chosen in its row's own words.
 pub struct OrasList {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     running: Rc<dyn Fn() -> Option<String>>,
     kept: Kept,
     /// Its `ZukanLaunch` at the last tick, once found and checked by its class.
@@ -675,7 +675,7 @@ pub struct OrasList {
 
 impl OrasList {
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         running: Rc<dyn Fn() -> Option<String>>,
         process: Rc<dyn Fn() -> Option<i64>>,
     ) -> Self {

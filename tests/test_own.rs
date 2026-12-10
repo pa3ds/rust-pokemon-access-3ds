@@ -4,6 +4,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -12,6 +13,7 @@ use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use super::fake_speech::Recorder;
 use super::test_field::Town;
 use super::test_profile::{no_log, profile_of};
+use crate::core::SyncRefCell;
 use crate::core::config::Tables;
 use crate::core::memory::{Cache, Memory};
 use crate::core::rtti::ClassNames;
@@ -34,8 +36,8 @@ use crate::py::Result;
 /// A fake memory read in phases, each entered kept: Python's `phase` context managers, the one
 /// `kit` gives entering nothing that is looked at.
 pub(crate) struct Phases {
-    memory: Rc<FakeMemory>,
-    pub(crate) entered: RefCell<Vec<String>>,
+    memory: Arc<FakeMemory>,
+    pub(crate) entered: SyncRefCell<Vec<String>>,
 }
 
 impl Memory for Phases {
@@ -58,14 +60,14 @@ impl Cache for Phases {
 }
 
 /// What the profile would build a game's own from, over fake memory, `running` the app.
-pub(crate) fn kit(memory: Rc<FakeMemory>, running: Option<&str>, process: Option<i64>) -> Kit {
+pub(crate) fn kit(memory: Arc<FakeMemory>, running: Option<&str>, process: Option<i64>) -> Kit {
     let layouts = FakeLayouts::new(
         &memory,
         &FakeClasses::starting(memory.clone(), CODE.0 + 0x8000),
     )
     .layouts
     .clone();
-    let names = Rc::new(ClassNames::new(memory.clone(), CODE));
+    let names = Arc::new(ClassNames::new(memory.clone(), CODE));
     let apps = Rc::new(RefCell::new(RunningApp::new(memory.clone(), names.clone())));
     apps.borrow_mut().running = running.map(String::from);
     apps.borrow_mut().process = process;
@@ -75,13 +77,13 @@ pub(crate) fn kit(memory: Rc<FakeMemory>, running: Option<&str>, process: Option
         layouts,
         files: Rc::new(LayoutFiles::new(memory.clone())),
         apps,
-        text: Rc::new(GameText::new(Vec::new(), Vec::new())),
+        text: Arc::new(GameText::new(Vec::new(), Vec::new())),
         speech: Rc::new(Speech::plain(Recorder::new())),
         log: Rc::new(|_: &str| {}),
         tables: Tables::default(),
-        phase: Rc::new(Phases {
+        phase: Arc::new(Phases {
             memory,
-            entered: RefCell::new(Vec::new()),
+            entered: SyncRefCell::new(Vec::new()),
         }),
     }
 }
@@ -220,9 +222,9 @@ fn test_a_games_own_lines_come_after_the_screens_words_around_the_descriptions()
 fn test_xs_opening_reads_in_a_phase_of_its_own_only_while_it_runs() {
     let process = 0x08C60000;
     let memory = FakeMemory::new();
-    let phases = Rc::new(Phases {
+    let phases = Arc::new(Phases {
         memory: memory.clone(),
-        entered: RefCell::new(Vec::new()),
+        entered: SyncRefCell::new(Vec::new()),
     });
     for running in [FIELD, intro::APP] {
         let kit = Kit {

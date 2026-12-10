@@ -44,6 +44,7 @@
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 use unicode_general_category::{GeneralCategory, get_general_category};
@@ -91,8 +92,8 @@ type Reading = (String, String, Option<String>, i64);
 
 /// Says each side of a battle when what its panel shows has changed and settled.
 pub struct SunBattleReader {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     layouts: Rc<Layouts>,
     gauges: Vec<i64>,
     /// Panel -> its gauge, as last polled.
@@ -118,7 +119,7 @@ pub struct SunBattleReader {
 impl SunBattleReader {
     /// `memory` should read only inside the blocks the last walk found, as the layouts do: a
     /// gauge's pointers are followed into the battle's records (ADR-0035).
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>, layouts: Rc<Layouts>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>, layouts: Rc<Layouts>) -> Self {
         SunBattleReader {
             memory,
             names,
@@ -360,8 +361,8 @@ impl SunBattleReader {
 /// shown and the queue filled in one frame, so a count still holds for a poll, against a poll's
 /// reads falling either side of it.
 pub struct SunOpponentsParty {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     layouts: Rc<Layouts>,
     trays: Vec<i64>,
     looks: i64,
@@ -371,7 +372,7 @@ pub struct SunOpponentsParty {
 
 impl SunOpponentsParty {
     /// `memory` should read only inside the blocks the last walk found (ADR-0035).
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>, layouts: Rc<Layouts>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>, layouts: Rc<Layouts>) -> Self {
         SunOpponentsParty {
             memory,
             names,

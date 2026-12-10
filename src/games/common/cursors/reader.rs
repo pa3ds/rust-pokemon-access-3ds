@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
@@ -42,19 +43,23 @@ pub struct CursorReader {
 
 impl CursorReader {
     /// `CursorReader(layouts, names)`: no layout files, no cursor panes, no picture names.
-    pub fn new(layouts: Rc<Layouts>, names: Rc<ClassNames>) -> Self {
+    pub fn new(layouts: Rc<Layouts>, names: Arc<ClassNames>) -> Self {
         CursorReader::with(layouts, names, None, false, None)
     }
 
     /// `CursorReader(layouts, names, files)`.
-    pub fn with_files(layouts: Rc<Layouts>, names: Rc<ClassNames>, files: Rc<LayoutFiles>) -> Self {
+    pub fn with_files(
+        layouts: Rc<Layouts>,
+        names: Arc<ClassNames>,
+        files: Rc<LayoutFiles>,
+    ) -> Self {
         CursorReader::with(layouts, names, Some(files), false, None)
     }
 
     /// `CursorReader(layouts, names, files, cursor_panes, pictures)`.
     pub fn with(
         layouts: Rc<Layouts>,
-        names: Rc<ClassNames>,
+        names: Arc<ClassNames>,
         files: Option<Rc<LayoutFiles>>,
         cursor_panes: bool,
         pictures: Option<Pictures>,
@@ -84,7 +89,7 @@ impl CursorReader {
     #[allow(clippy::too_many_arguments)]
     pub fn with_occupant(
         layouts: Rc<Layouts>,
-        names: Rc<ClassNames>,
+        names: Arc<ClassNames>,
         files: Option<Rc<LayoutFiles>>,
         cursor_panes: bool,
         pictures: Option<Pictures>,

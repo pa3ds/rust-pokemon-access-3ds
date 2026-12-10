@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::fake_memory::{FakeClasses, FakeMemory};
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll, Rect};
@@ -180,7 +181,7 @@ const PLATE_ROOT: i64 = 0x082EC748;
 
 /// Omega Ruby's list: `ZukanLaunch` with the chosen entry in its fifth record and the panes
 /// showing it in its fourth (spike 310).
-fn oras_list(index: i64) -> (Rc<FakeMemory>, pokedex::OrasList) {
+fn oras_list(index: i64) -> (Arc<FakeMemory>, pokedex::OrasList) {
     let memory = FakeMemory::new();
     memory.u32(PROCESS + pokedex::LAUNCH, &[LAUNCH]);
     memory.u32(
@@ -541,7 +542,7 @@ fn regions_files() -> pokedex::Files {
 /// X's regions: the process's `Graphics`, its view of the screen up now the regions', the
 /// rows it has built and the region under the cursor (spike 315 on x_pokedex). Python's `built`
 /// defaults to 3.
-fn regions(region: i64, built: i64) -> (Rc<FakeMemory>, pokedex::XyRegions) {
+fn regions(region: i64, built: i64) -> (Arc<FakeMemory>, pokedex::XyRegions) {
     let memory = FakeMemory::new();
     let classes = FakeClasses::new(memory.clone());
     memory.u32(PROCESS + pokedex::GRAPHICS, &[GRAPHICS]);

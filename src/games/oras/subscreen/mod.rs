@@ -29,6 +29,7 @@ pub mod distribution;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -58,8 +59,8 @@ pub struct PokeNav {
 impl PokeNav {
     /// `PokeNav(memory, names, text, pauses)`.
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         text: &GameText,
         pauses: bool,
     ) -> Self {

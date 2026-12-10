@@ -29,6 +29,7 @@
 //! - ADR-0043: a screen's cursor is read from its own objects.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -78,8 +79,8 @@ pub fn priced(names: &[ScreenText], prices: &[ScreenText]) -> IndexMap<String, S
 
 /// The item under a Poké Mart list's cursor, said as it changes.
 pub struct ShopReader {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     text: Option<Rc<SunText>>,
     item: Option<i64>,
     /// The `ShopDraw`s and `ShopFrame`s found.
@@ -92,8 +93,8 @@ impl ShopReader {
     /// `item` is where `ShopDraw` keeps the item under the cursor, None where it is not
     /// known; `text` holds the item names, without which nothing is said.
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         text: Option<Rc<SunText>>,
         item: Option<i64>,
     ) -> Self {

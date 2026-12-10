@@ -118,7 +118,7 @@ pub type Found = Rc<dyn Any>;
 pub struct Matrix<'a> {
     pub zone: i64,
     /// Each chunk by its key, (column, row).
-    pub chunks: IndexMap<(i64, i64), Rc<Chunk>>,
+    pub chunks: IndexMap<(i64, i64), Arc<Chunk>>,
     /// The zone the field map puts a cell in, None where it is not read.
     pub zone_at: &'a dyn Fn(Cell) -> Result<Option<i64>>,
     pub terrain: &'a Terrain,
@@ -181,7 +181,7 @@ pub struct Here<'a> {
     /// The streets, which the vines' ends are placed on (`Rails.on_grid`).
     pub rails: &'a Rails,
     /// The chunk files the field map lists, which say the matrix.
-    pub files: Rc<Vec<i64>>,
+    pub files: Arc<Vec<i64>>,
     /// (zone, a furniture record's script) -> the native its case hands one constant to, and the
     /// constant (`plates.native_furniture`).
     pub natives: &'a IndexMap<(i64, i64), (i64, i64)>,
@@ -198,7 +198,7 @@ pub struct Here<'a> {
     pub zones: &'a ZoneTable,
     /// The cell tables of the chunks loaded now, for what a landform reads off the map as it is
     /// now rather than off the ROM's chunks: a Secret Base's crumbled cliff and holes.
-    pub chunks: Box<dyn Fn() -> Result<Vec<Rc<Chunk>>> + 'a>,
+    pub chunks: Box<dyn Fn() -> Result<Vec<Arc<Chunk>>> + 'a>,
     /// The zone the field map puts a cell in, None where it puts none or is not read.
     pub zone_at: Box<dyn Fn(Cell) -> Result<Option<i64>> + 'a>,
     /// What the furniture record in a cell is called as the field lists it, None where none
@@ -218,7 +218,7 @@ pub trait Landform: Any + Debug + Send + Sync {
     /// (`Here.watch`). None for none.
     fn watch(
         &self,
-        _memory: Rc<dyn Memory>,
+        _memory: Arc<dyn Memory>,
         _image: &[u8],
         _text: &GameText,
     ) -> Option<Rc<dyn Tracked>> {
@@ -576,7 +576,7 @@ pub struct DiveSpots;
 struct DiveFound {
     dives: Vec<Vec<Cell>>,
     zone: i64,
-    surfaces: RefCell<Option<IndexMap<Cell, Rc<HashSet<Cell>>>>>,
+    surfaces: RefCell<Option<IndexMap<Cell, Arc<HashSet<Cell>>>>>,
 }
 
 impl Landform for DiveSpots {
@@ -628,7 +628,7 @@ fn surfaces(
     zones: &ZoneTable,
     zone: i64,
     dives: &[Vec<Cell>],
-) -> Result<IndexMap<Cell, Rc<HashSet<Cell>>>> {
+) -> Result<IndexMap<Cell, Arc<HashSet<Cell>>>> {
     let (row, rows) = (zones.row(zone)?, zones.rows()?);
     let (Some(row), Some(rows)) = (row, rows) else {
         return Ok(IndexMap::new());
@@ -1102,7 +1102,7 @@ pub struct Climbing {
 }
 
 /// What `Climbing` finds: the walls, their sideways steps, and the spots listed.
-type ClimbingFound = (Rc<Walls>, Rc<HashSet<(Cell, Cell)>>, Vec<Interactable>);
+type ClimbingFound = (Arc<Walls>, Arc<HashSet<(Cell, Cell)>>, Vec<Interactable>);
 
 impl Landform for Climbing {
     fn found(&self, matrix: &Matrix) -> Result<Found> {
@@ -1177,7 +1177,7 @@ impl Landform for Grinding {
 
     fn laid(&self, found: &Found, ground: Ground, _here: &Here) -> Result<Ground> {
         Ok(Ground {
-            grind_rails: found_as::<Rc<GrindRails>>(found).clone(),
+            grind_rails: found_as::<Arc<GrindRails>>(found).clone(),
             ..ground
         })
     }
@@ -1198,7 +1198,7 @@ pub struct Vining {
 
 /// What `Vining` finds: the zone's vines' ends and its vines, by the zone its data is, filled in
 /// as they are asked for. None for Python's `NO_VINES`.
-type Vined = RefCell<HashMap<Option<i64>, (Rc<Vec<End>>, Option<Rc<Vines>>)>>;
+type Vined = RefCell<HashMap<Option<i64>, (Rc<Vec<End>>, Option<Arc<Vines>>)>>;
 
 impl Landform for Vining {
     fn found(&self, _matrix: &Matrix) -> Result<Found> {
@@ -1231,7 +1231,7 @@ impl Landform for Vining {
 impl Vining {
     /// The zone's vines' ends, and its vines (`Vines.found`), by the zone its data is, once a
     /// zone; none without its zone data.
-    fn ends(&self, found: &Vined, here: &Here) -> Result<(Rc<Vec<End>>, Option<Rc<Vines>>)> {
+    fn ends(&self, found: &Vined, here: &Here) -> Result<(Rc<Vec<End>>, Option<Arc<Vines>>)> {
         let Some(data) = (here.data)()? else {
             return Ok((Rc::new(Vec::new()), None));
         };
@@ -1271,7 +1271,7 @@ impl Vining {
         let vines = if ends.is_empty() {
             None
         } else {
-            Some(Rc::new(Vines::found(&ends)))
+            Some(Arc::new(Vines::found(&ends)))
         };
         let got = (Rc::new(ends), vines);
         found.borrow_mut().insert(home, got.clone());

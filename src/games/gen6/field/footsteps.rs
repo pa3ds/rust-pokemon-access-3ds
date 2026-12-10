@@ -34,6 +34,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -162,7 +163,7 @@ pub type Underwater = Rc<dyn Fn(i64) -> Result<bool>>;
 pub struct Footsteps {
     steps: Steps,
     form: Option<i64>,
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     play: Play,
     grounds: HashSet<String>,
     every: IndexMap<String, f64>,
@@ -175,7 +176,7 @@ pub struct Footsteps {
 
 impl Footsteps {
     /// `Footsteps(memory, play, grounds)`: `every` at `EVERY`, and no zone under the sea.
-    pub fn new(memory: Rc<dyn Memory>, play: Play, grounds: HashSet<String>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, play: Play, grounds: HashSet<String>) -> Self {
         Footsteps::with(
             memory,
             play,
@@ -188,7 +189,7 @@ impl Footsteps {
     /// `Footsteps(memory, play, grounds, every, underwater)`: ORAS's `steps`, and the form read
     /// where ORAS keeps it.
     pub fn with(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         play: Play,
         grounds: HashSet<String>,
         every: &IndexMap<String, f64>,
@@ -210,7 +211,7 @@ impl Footsteps {
     /// under the sea; `steps` where the game keeps a step; `form` where the model says what
     /// the player rides, None where it is not read (`Game.form`).
     pub fn with_steps(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         play: Play,
         grounds: HashSet<String>,
         every: &IndexMap<String, f64>,

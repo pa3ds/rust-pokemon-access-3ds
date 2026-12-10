@@ -3,12 +3,14 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
 use super::fake_layouts::FakeLayouts;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use super::test_battle::record_of;
+use crate::core::SyncCell;
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::games::common::field::keys::{BERRIES, BERRY_PICKER, POKEMON};
@@ -62,8 +64,8 @@ fn words() -> IndexMap<String, String> {
 /// The fake memory, failing every read past 0xe0000000 once `mapped` is set: Python's test
 /// patches `memory.read` so.
 struct Mapped {
-    memory: Rc<FakeMemory>,
-    mapped: Cell<bool>,
+    memory: Arc<FakeMemory>,
+    mapped: SyncCell<bool>,
 }
 
 impl Memory for Mapped {
@@ -80,8 +82,8 @@ impl Memory for Mapped {
 
 struct Picker {
     found: berry_picker::BerryPicker,
-    memory: Rc<FakeMemory>,
-    reads: Rc<Mapped>,
+    memory: Arc<FakeMemory>,
+    reads: Arc<Mapped>,
     panes: Vec<i64>,
     layouts: Rc<Layouts>,
 }
@@ -177,13 +179,13 @@ fn picker_crying(
         place.extend(y.to_le_bytes());
         memory.write(at + berry_picker::PLACE, &place);
     }
-    let reads = Rc::new(Mapped {
+    let reads = Arc::new(Mapped {
         memory: memory.clone(),
-        mapped: Cell::new(false),
+        mapped: SyncCell::new(false),
     });
     let mut found = berry_picker::BerryPicker::with_settings(
         reads.clone(),
-        Rc::new(ClassNames::new(reads.clone(), CODE)),
+        Arc::new(ClassNames::new(reads.clone(), CODE)),
         fake.layouts.clone(),
         Rc::new(move |pane: i64| Ok(drawn.get(&pane).map(|image| image.to_string()))),
         words(),
@@ -383,7 +385,7 @@ struct Keys {
     pressing: berry_picker::BerryKeys,
     touched: Touched,
     played: Rc<RefCell<Vec<String>>>,
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     panes: Vec<i64>,
     layouts: Rc<Layouts>,
 }

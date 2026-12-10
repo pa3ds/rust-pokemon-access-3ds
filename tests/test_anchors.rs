@@ -4,6 +4,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -25,7 +26,7 @@ const STRIDE: i64 = 0x100;
 /// A process whose work leads to the second of a pool of three models, as the field's leads to
 /// the fifth of its 32, and an array of two blocks, the array's third word empty. The anchors,
 /// the memory and the model's vtable.
-fn game() -> (Anchors, Rc<FakeMemory>, i64) {
+fn game() -> (Anchors, Arc<FakeMemory>, i64) {
     let memory = FakeMemory::new();
     let classes = FakeClasses::new(memory.clone());
     let (model, block) = (classes.add(POOLED), classes.add(LISTED));

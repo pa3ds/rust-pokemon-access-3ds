@@ -8,10 +8,9 @@
 //!   A crossing is a move of P's way from the cell before it (`crossed_from`).
 //! - ADR-0042: of ways as cheap, the one crossing fewest zones of the grid (`find`).
 
-use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
-use std::rc::Rc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -35,7 +34,7 @@ use crate::py::{self, Error, Result};
 
 /// What the ground asks of a rails' corridor (`gen6.field.rail.Corridor`): its own walls are the only
 /// ones there, and it is the whole of where a way may be found.
-pub trait Corridor {
+pub trait Corridor: Send + Sync {
     fn open(&self, cell: Cell) -> Result<bool>;
 
     fn r#box(&self) -> Result<Box>;
@@ -43,7 +42,7 @@ pub trait Corridor {
 
 /// A game's own search for a way, in place of one over the ground's cells (`Ground.search`):
 /// Sun's lattice of the pad's ways (`sm.lattice.Search`).
-pub trait Search {
+pub trait Search: Send + Sync {
     /// `standing` and `stepped` are frozensets in Python, only tested.
     #[allow(clippy::too_many_arguments)]
     fn find(
@@ -139,15 +138,16 @@ pub struct StepWords {
 
 /// What a landform calls a step from a cell to the next on a floor, of its own ground, or None
 /// (`Ground.words`).
-pub type Word = Rc<dyn Fn(&Ground, Cell, Cell, i64, &StepWords) -> Result<Option<String>>>;
+pub type Word =
+    Arc<dyn Fn(&Ground, Cell, Cell, i64, &StepWords) -> Result<Option<String>> + Send + Sync>;
 
 /// What `chunk_at`, `floors_at` and `cached_for` hold: each cell's chunk and floors as worked out,
 /// and the chunks, the ROM's chunks and the stacking they were worked out for, the chunks and the
 /// ROM's by identity, as Python's `is` compares them.
 #[derive(Default)]
 pub struct Cached {
-    cached_for: Option<(Vec<*const Chunk>, Option<*const ()>, bool)>,
-    chunk_at: HashMap<Cell, Option<Rc<Chunk>>>,
+    cached_for: Option<(Vec<usize>, Option<usize>, bool)>,
+    chunk_at: HashMap<Cell, Option<Arc<Chunk>>>,
     floors_at: HashMap<Cell, Vec<(i64, Option<f64>)>>,
 }
 
@@ -258,11 +258,11 @@ impl Grid {
 /// loaded chunk holds a cell, so a way to something far off is not a guess. P's way to a
 /// Fisherman across the sea on Route 109 walked where the sea was not loaded, and was given up
 /// once it was (omega_ruby_surf_2.ctm, spike 136). None without the ROM's chunks to read.
-pub type Far = Rc<dyn Fn(i64, i64) -> Result<Option<Rc<Chunk>>>>;
+pub type Far = Arc<dyn Fn(i64, i64) -> Result<Option<Arc<Chunk>>> + Send + Sync>;
 
 /// `Callable[[Cell], float | None]`: a cell's height as the ROM's chunks say it
 /// (`Ground.ground_height`).
-pub type GroundHeight = Rc<dyn Fn(Cell) -> Result<Option<f64>>>;
+pub type GroundHeight = Arc<dyn Fn(Cell) -> Result<Option<f64>> + Send + Sync>;
 
 /// Where the player can walk, as far as the map loaded now says: what pathfinding walks on.
 ///
@@ -280,7 +280,7 @@ pub type GroundHeight = Rc<dyn Fn(Cell) -> Result<Option<f64>>>;
 /// the way (`ride.after`), and a thing it smashes, but to a player riding it (`smashed`).
 #[derive(Clone)]
 pub struct Ground {
-    pub chunks: Vec<Rc<Chunk>>,
+    pub chunks: Vec<Arc<Chunk>>,
     pub grid: Option<Grid>,
     /// Cells somebody or something stands in: a person, an item ball, a prop.
     pub standing: IndexSet<Cell>,
@@ -289,7 +289,7 @@ pub struct Ground {
     pub stepped: IndexSet<Cell>,
     /// The rails' corridor the player is in, whose own walls are the only ones there: a cell
     /// no line of it holds is not somewhere on these streets.
-    pub corridor: Option<Rc<dyn Corridor>>,
+    pub corridor: Option<Arc<dyn Corridor>>,
     /// The cells of `stepped` that are a mat out, which takes the player out walked onto going
     /// south: a way to anything else steps onto one only going north, and off one any way but south
     /// (`joined`). The Elite Four's rooms in X have one across the steps north of where the player
@@ -389,9 +389,9 @@ pub struct Ground {
     /// player's own light rises into a pond walled off from the sea, and the light that reaches
     /// the sea is the other in their pocket, 47 east 4 north (spike 165). None above the water.
     ///
-    /// A `frozenset` is a `HashSet` in an `Rc`, which the cells of one pocket share: it is only
+    /// A `frozenset` is a `HashSet` in an `Arc`, which the cells of one pocket share: it is only
     /// intersected and tested, so its order is never seen.
-    pub surfaces: IndexMap<Cell, Rc<HashSet<Cell>>>,
+    pub surfaces: IndexMap<Cell, Arc<HashSet<Cell>>>,
     /// Whether a chunk with a deck is walked a floor at a time, the floor a step is on part of
     /// where a search stands (`climb`): its `chunks` keep their floors, each cell open where any
     /// floor is. Sootopolis Gym's lower floor lies under its rooms, joined to the entrance's room
@@ -415,7 +415,7 @@ pub struct Ground {
     pub strands: i64,
     /// The cells of streets laid on the grid, each with the steps its street's ways allow, as
     /// (dx, dz), a diagonal among them, and the key that takes each (`rail.Rails.lanes`).
-    pub lanes: Rc<Lanes>,
+    pub lanes: Arc<Lanes>,
     /// Whether the streets are floors of their own (`Terrain.raised`): their lanes' keys are the
     /// compass's ways nearest each street's own (`rail.Rails.lanes`), which the camera's turn makes
     /// the pad's, since the keys follow cameras looking every way, and a run up or down a ramp is
@@ -451,21 +451,21 @@ pub struct Ground {
     /// and off it sideways onto a ledge only climbing; and their slides, open though blocked, which
     /// carry the player down them as a current does (`carry`; `climb.Walls`, spike 245).
     ///
-    /// An `Rc`: the terrain finds them once a matrix and every ground built on it shares them, as
+    /// An `Arc`: the terrain finds them once a matrix and every ground built on it shares them, as
     /// the Python's grounds share the one object.
-    pub walls: Rc<Walls>,
+    pub walls: Arc<Walls>,
     /// The grind rails: open though blocked, got onto only from an end cell in line, and ridden
     /// end to end with no other step, diagonally where a rail bends (`slants`; `grind.GrindRails`,
     /// spike 247).
     ///
-    /// An `Rc`, as `walls` is.
-    pub grind_rails: Rc<GrindRails>,
+    /// An `Arc`, as `walls` is.
+    pub grind_rails: Arc<GrindRails>,
     /// The vines: an end's cell solid at its level and floor on any other, grabbed from a cell
     /// beside it, facing it, and ridden to where it lands, a level up or down or across a gap
     /// (`vines.Vines`, spike 250).
     ///
-    /// An `Rc`, as `walls` is.
-    pub vines: Rc<Vines>,
+    /// An `Arc`, as `walls` is.
+    pub vines: Arc<Vines>,
     /// What each landform calls a step of its own ground, "slide", "ride the current", the Acro
     /// Bike: a leg is said with the first that names its step, after a ramp's and before a cleared
     /// thing's move and Surf, which are no landform's (`Guide.to`).
@@ -477,7 +477,7 @@ pub struct Ground {
     ///
     /// Python works them out afresh as a copy is made (`__post_init__`); here as a copy is first
     /// asked, which no copy can tell apart (`fresh`).
-    pub cached: Rc<RefCell<Cached>>,
+    pub cached: Arc<Mutex<Cached>>,
     /// Each listed teleporter's cell and the floor it is on, `floor`'s and `ANY_FLOOR` off a
     /// stacked ground, with where it puts the player and on what floor: Laverre Gym's panels. Not
     /// in `stepped`: a step onto one is the way on, the teleport the one move from it, and one the
@@ -491,7 +491,7 @@ pub struct Ground {
     /// `stepped` and box, and whose legs `legs` says: Sun's, where the player is a body walked by
     /// the pad and the cells are pa3ds's own (`sm.lattice`). None where the cells are the game's.
     /// Its ways are not chosen by the zones they cross (ADR-0042): Sun's ground has no `grid`.
-    pub search: Option<Rc<dyn Search>>,
+    pub search: Option<Arc<dyn Search>>,
     /// The cell kinds of the arrow tiles that push the player, each with the way it pushes: open,
     /// stepped onto any way, and the player pushed on that way a cell at a time over any floor
     /// until the cell on cannot be stood in, where they stop and walk any way; an arrow crossed
@@ -542,7 +542,7 @@ impl Default for Ground {
             ground_height: None,
             heights: IndexMap::new(),
             strands: 0,
-            lanes: Rc::new(IndexMap::new()),
+            lanes: Arc::new(IndexMap::new()),
             raised: false,
             crowd: HashSet::new(),
             rides: HashSet::new(),
@@ -551,11 +551,11 @@ impl Default for Ground {
             mounts: HashSet::new(),
             smashed: HashSet::new(),
             body: 0,
-            walls: Rc::new(Walls::default()),
-            grind_rails: Rc::new(GrindRails::default()),
-            vines: Rc::new(Vines::default()),
+            walls: Arc::new(Walls::default()),
+            grind_rails: Arc::new(GrindRails::default()),
+            vines: Arc::new(Vines::default()),
             words: Vec::new(),
-            cached: Rc::new(RefCell::new(Cached::default())),
+            cached: Arc::new(Mutex::new(Cached::default())),
             teleports: IndexMap::new(),
             crossings: Vec::new(),
             search: None,
@@ -620,9 +620,9 @@ impl fmt::Debug for Ground {
 /// `..Of::default()`.
 #[derive(Default)]
 pub struct Of {
-    pub chunks: Vec<Rc<Chunk>>,
+    pub chunks: Vec<Arc<Chunk>>,
     pub grid: Option<Grid>,
-    pub corridor: Option<Rc<dyn Corridor>>,
+    pub corridor: Option<Arc<dyn Corridor>>,
     /// A `frozenset`, only tested.
     pub crossed: HashSet<Cell>,
     pub far: Option<Far>,
@@ -937,11 +937,11 @@ impl Ground {
     /// (omega_ruby_tree-city-regression.ctm, 2026-10-06).
     pub fn floors(&self, cell: Cell) -> Result<Vec<(i64, Option<f64>)>> {
         self.fresh();
-        if let Some(known) = self.cached.borrow().floors_at.get(&cell) {
+        if let Some(known) = self.cache().floors_at.get(&cell) {
             return Ok(known.clone());
         }
         let out = self.floors_of(cell)?;
-        self.cached.borrow_mut().floors_at.insert(cell, out.clone());
+        self.cache().floors_at.insert(cell, out.clone());
         Ok(out)
     }
 
@@ -1622,9 +1622,9 @@ impl Ground {
     }
 
     /// The loaded chunk holding the cell, or else the ROM's.
-    fn chunk(&self, cell: Cell) -> Result<Option<Rc<Chunk>>> {
+    fn chunk(&self, cell: Cell) -> Result<Option<Arc<Chunk>>> {
         self.fresh();
-        if let Some(chunk) = self.cached.borrow().chunk_at.get(&cell) {
+        if let Some(chunk) = self.cache().chunk_at.get(&cell) {
             return Ok(chunk.clone());
         }
         let mut chunk = self.chunks.iter().find(|chunk| chunk.holds(cell)).cloned();
@@ -1633,22 +1633,29 @@ impl Ground {
         {
             chunk = far(py::floordiv(cell.0, CHUNK), py::floordiv(cell.1, CHUNK))?;
         }
-        self.cached
-            .borrow_mut()
-            .chunk_at
-            .insert(cell, chunk.clone());
+        self.cache().chunk_at.insert(cell, chunk.clone());
         Ok(chunk)
+    }
+
+    /// `cached`, held: one thread's at a time, P's or the main loop's.
+    fn cache(&self) -> MutexGuard<'_, Cached> {
+        self.cached.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// `chunk_at` and `floors_at` emptied where they were worked out for other chunks, other
     /// ROM's chunks or another stacking than this ground's: Python's `__post_init__`.
     fn fresh(&self) {
         let now = (
-            self.chunks.iter().map(Rc::as_ptr).collect::<Vec<_>>(),
-            self.far.as_ref().map(|far| Rc::as_ptr(far) as *const ()),
+            self.chunks
+                .iter()
+                .map(|chunk| Arc::as_ptr(chunk) as usize)
+                .collect::<Vec<_>>(),
+            self.far
+                .as_ref()
+                .map(|far| Arc::as_ptr(far) as *const () as usize),
             self.stacked,
         );
-        let mut cached = self.cached.borrow_mut();
+        let mut cached = self.cache();
         if cached.cached_for.as_ref() != Some(&now) {
             cached.chunk_at.clear();
             cached.floors_at.clear();
@@ -2186,7 +2193,7 @@ impl Ground {
 
     /// The traversals this ground has, in `TRAVERSALS`' order, the order a search keeps their
     /// states in.
-    pub fn traversals(&self) -> Result<Vec<Rc<dyn Traversal>>> {
+    pub fn traversals(&self) -> Result<Vec<Arc<dyn Traversal>>> {
         let mut out = Vec::new();
         for on in TRAVERSALS {
             if let Some(way) = on(self)? {
@@ -2299,7 +2306,7 @@ impl Ground {
 struct Walk<'a> {
     ground: &'a Ground,
     active: bool,
-    ways: Vec<Rc<dyn Traversal>>,
+    ways: Vec<Arc<dyn Traversal>>,
     /// Where each traversal's state is in the search's, in `ways`' order.
     spans: Vec<(usize, usize)>,
     stacked: bool,
@@ -2433,7 +2440,7 @@ impl Arrives<'_> {
 ///
 /// Only the crossings' can fail, finding the cells before each in the ground's.
 #[allow(clippy::type_complexity)]
-pub const TRAVERSALS: [fn(&Ground) -> Result<Option<Rc<dyn Traversal>>>; 8] = [
+pub const TRAVERSALS: [fn(&Ground) -> Result<Option<Arc<dyn Traversal>>>; 8] = [
     |ground| Ok(Riding::on(ground)),
     |ground| Ok(Walls::on(ground)),
     |ground| Ok(GrindRails::on(ground)),
@@ -2457,7 +2464,7 @@ fn mine(way: &[Step], from: usize, to: usize) -> Result<Vec<&[i64]>> {
 }
 
 /// Whether the cell can be walked, or None when no loaded chunk holds it.
-pub fn walkable(chunks: &[Rc<Chunk>], cell: (i64, i64)) -> Result<Option<bool>> {
+pub fn walkable(chunks: &[Arc<Chunk>], cell: (i64, i64)) -> Result<Option<bool>> {
     for chunk in chunks {
         if chunk.holds(cell) {
             return Ok(Some(chunk.walkable(cell)?));

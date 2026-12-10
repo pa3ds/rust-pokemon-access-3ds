@@ -18,6 +18,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -67,8 +68,8 @@ pub fn said(heading: Option<&str>, words: &[String], values: &[i64], pauses: boo
 
 /// Says the conditions of the Pokémon whose star is on screen, once a Pokémon.
 pub struct Conditions {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     layouts: Rc<Layouts>,
     files: Rc<LayoutFiles>,
     apps: Rc<RefCell<RunningApp>>,
@@ -87,8 +88,8 @@ pub struct Conditions {
 impl Conditions {
     /// Python's `pauses` defaults to False.
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         layouts: Rc<Layouts>,
         files: Rc<LayoutFiles>,
         apps: Rc<RefCell<RunningApp>>,

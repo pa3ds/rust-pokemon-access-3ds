@@ -2,6 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -37,7 +38,7 @@ fn pss_profile() -> String {
 /// `SimpleNamespace(running=app, process=None)`: the app running, which a test changes.
 fn running(app: &str) -> Rc<RefCell<RunningApp>> {
     let (_, memory) = page(amie::NUMBER);
-    let apps = RunningApp::new(memory.clone(), Rc::new(ClassNames::new(memory, CODE)));
+    let apps = RunningApp::new(memory.clone(), Arc::new(ClassNames::new(memory, CODE)));
     let apps = Rc::new(RefCell::new(apps));
     apps.borrow_mut().running = Some(app.to_string());
     apps
@@ -60,11 +61,11 @@ fn subscreens_drawing(apps: Rc<RefCell<RunningApp>>, image_of: ImageOf) -> Subsc
     .clone();
     let found = Subscreens::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         layouts,
         image_of,
         IndexMap::new(),
-        Rc::new(GameText {
+        Arc::new(GameText {
             species: species(),
             ..GameText::new(Vec::new(), Vec::new())
         }),

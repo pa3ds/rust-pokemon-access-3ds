@@ -3,6 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -43,7 +44,7 @@ fn named(species: i64) -> Option<String> {
 
 struct Game {
     found: head_it::HeadIt,
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     panes: Vec<i64>,
     layouts: Rc<Layouts>,
 }
@@ -152,7 +153,7 @@ fn game_given(given: Given) -> Game {
     }
     let mut found = head_it::HeadIt::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         fake.layouts.clone(),
         Rc::new(move |pane: i64| Ok(drawn.get(&pane).map(|image| image.to_string()))),
         Rc::new(|found: &pokemon::Pokemon| self::named(found.species)),

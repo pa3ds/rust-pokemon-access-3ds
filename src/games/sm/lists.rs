@@ -26,7 +26,7 @@
 //! - ADR-0035: every read is to the byte.
 //! - ADR-0043: a screen's cursor is read from its own objects.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -67,8 +67,8 @@ pub type Place = (i64, f64);
 
 /// Where the running screen's lists are, by the list views its chains led to.
 pub struct ListPlaces {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     views: Vec<i64>,
     /// Each view's `PaneList`, as `places` last read it.
     lists: IndexMap<i64, i64>,
@@ -78,7 +78,7 @@ pub struct ListPlaces {
 }
 
 impl ListPlaces {
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>) -> Self {
         ListPlaces {
             memory,
             names,

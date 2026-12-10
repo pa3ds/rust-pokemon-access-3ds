@@ -20,7 +20,7 @@
 //! (omega_ruby_ashes.ctm).
 
 use std::cell::Cell as Slot;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::binary::{self, u16, u32};
 use crate::core::discovery::{Found, HEAP_SPAN, within};
@@ -83,13 +83,13 @@ pub const GONE: [i64; 2] = [1, 3];
 /// loads.
 pub struct AshPiles {
     pub classes: Vec<&'static str>,
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     sequence: Slot<Option<i64>>,
     vtable: Slot<i64>,
 }
 
 impl AshPiles {
-    pub fn new(memory: Rc<dyn Memory>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>) -> Self {
         AshPiles {
             classes: vec![CLASS],
             memory,

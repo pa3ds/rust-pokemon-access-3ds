@@ -31,6 +31,7 @@
 //!   keeps from everyone.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::binary;
 use crate::core::memory::Memory;
@@ -175,7 +176,7 @@ pub type Only = Rc<dyn Fn(i64) -> Result<bool>>;
 /// The hidden items of the zone the player is in that are still to be found, out of the
 /// executable's table and the save's flags (`gen6.field.Feature`).
 pub struct HiddenItems {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     works: Rc<Works>,
     rows: Vec<Row>,
     only: Option<Only>,
@@ -184,7 +185,12 @@ pub struct HiddenItems {
 impl HiddenItems {
     /// `works` holds the save's flags; `only` says which zones to list them in, under the
     /// sea, or None for every zone.
-    pub fn new(memory: Rc<dyn Memory>, works: Rc<Works>, image: &[u8], only: Option<Only>) -> Self {
+    pub fn new(
+        memory: Arc<dyn Memory>,
+        works: Rc<Works>,
+        image: &[u8],
+        only: Option<Only>,
+    ) -> Self {
         HiddenItems {
             memory,
             works,

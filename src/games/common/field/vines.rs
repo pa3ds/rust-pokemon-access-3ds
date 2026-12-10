@@ -7,7 +7,7 @@
 //! - ADR-0024: a ride on a vine is said as a leg, the step that grabs it with the ride.
 
 use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -164,11 +164,11 @@ impl Vines {
         }
     }
 
-    pub fn on(ground: &Ground) -> Option<Rc<dyn Traversal>> {
+    pub fn on(ground: &Ground) -> Option<Arc<dyn Traversal>> {
         if ground.vines.vines.is_empty() {
             None
         } else {
-            Some(ground.vines.clone() as Rc<dyn Traversal>)
+            Some(ground.vines.clone() as Arc<dyn Traversal>)
         }
     }
 

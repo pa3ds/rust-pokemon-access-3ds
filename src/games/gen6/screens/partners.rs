@@ -20,7 +20,7 @@
 //! first at (56, 35), and the view's sixteen slots past the count held 0xffff.
 
 use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -41,7 +41,7 @@ pub const MOST: i64 = 16;
 
 /// Names a picture of the Maison's partner buttons by the partner whose portrait it draws.
 pub struct Partners {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     /// View -> its vtable, to tell it from what takes its memory once it is freed.
     views: IndexMap<i64, i64>,
     /// Image -> the partner it draws, until the next sweep: screen text asks of every picture
@@ -50,7 +50,7 @@ pub struct Partners {
 }
 
 impl Partners {
-    pub fn new(memory: Rc<dyn Memory>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>) -> Self {
         Partners {
             memory,
             views: IndexMap::new(),

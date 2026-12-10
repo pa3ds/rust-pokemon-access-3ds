@@ -36,6 +36,7 @@
 //!   ADR-0003 has every structure found, only the offsets fixed.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -88,7 +89,7 @@ pub const CARRYING: i64 = 7;
 /// The name of the item the Bag's own objects say its list's cursor is on, and of its pocket
 /// as it changes, while it runs.
 pub struct Chosen {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     shape: Shape,
     process: Rc<dyn Fn() -> Option<i64>>,
     items: Vec<String>,
@@ -106,7 +107,7 @@ impl Chosen {
     /// `process` is the Bag's while it runs, else None; `items` the ROM's item names, by
     /// number (`GameText.items`), and `pockets` its pockets' (`GameText.pockets`).
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         shape: Shape,
         process: Rc<dyn Fn() -> Option<i64>>,
         items: Vec<String>,

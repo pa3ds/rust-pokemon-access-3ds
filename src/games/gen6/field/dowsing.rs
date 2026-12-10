@@ -21,6 +21,7 @@
 //! the colour and which way the player faces (ADR-0017).
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::binary::u32;
 use crate::core::discovery::{HEAP_SPAN, within};
@@ -61,7 +62,7 @@ pub fn level(memory: &dyn Memory, process: i64, offset: i64) -> Result<Option<i6
 /// What the lights show, said as it changes: the colour, or "nothing" once they go off. A
 /// field voice (`heard`).
 pub struct Lights {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     offset: i64,
     process: Rc<dyn Fn() -> Option<i64>>,
     /// The level the last poll read.
@@ -72,13 +73,13 @@ pub struct Lights {
 
 impl Lights {
     /// `Lights(memory, offset)`: `process` left to its default, none.
-    pub fn new(memory: Rc<dyn Memory>, offset: i64) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, offset: i64) -> Self {
         Lights::with_process(memory, offset, Rc::new(|| None))
     }
 
     /// `process` is the field's process while the field runs, None otherwise.
     pub fn with_process(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         offset: i64,
         process: Rc<dyn Fn() -> Option<i64>>,
     ) -> Self {

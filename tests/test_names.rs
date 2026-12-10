@@ -3,6 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use indexmap::IndexMap;
@@ -126,7 +127,7 @@ fn test_the_games_own_word_comes_before_the_shipped_one() {
     let names = load(&data, "sango-1", &tmp_path.join("home"));
     assert_eq!(names.sprite(RIVAL).as_deref(), Some("Rival"));
     names.use_game(
-        Some(Rc::new(|character| {
+        Some(Arc::new(|character| {
             (character == RIVAL).then(|| "May".to_string())
         })),
         None,
@@ -141,7 +142,7 @@ fn test_the_players_own_name_comes_before_the_games() {
     let data = shipped(&tmp_path, "sprite-0x13a = Rival\n");
     let names = load(&data, "sango-1", &tmp_path.join("home"));
     names.use_game(
-        Some(Rc::new(|character| {
+        Some(Arc::new(|character| {
             (character == RIVAL).then(|| "May".to_string())
         })),
         None,
@@ -268,7 +269,7 @@ fn test_the_shipped_table_names_a_slot_behind_the_player_and_the_game() {
     assert_eq!(names.place(BED.0, BED.1).as_deref(), Some("bed"));
     names.use_game(
         None,
-        Some(Rc::new(|zone, slot| {
+        Some(Arc::new(|zone, slot| {
             ((zone, slot) == BED).then(|| "Hideout".to_string())
         })),
     );

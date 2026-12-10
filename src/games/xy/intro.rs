@@ -26,7 +26,7 @@
 //! `pictures.ftl` (`pictures.MODEL`), as Omega Ruby's boy and girl and Sun's passport photos are in
 //! theirs: the game never names them.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::binary::u32;
 use crate::core::memory::Memory;
@@ -53,13 +53,13 @@ pub const PLACES: [&str; 3] = ["left", "middle", "right"];
 
 /// Says the mirror or portrait under the cursor, as the choice opens and at each move.
 pub struct IntroReader {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     /// The step, the gender and the place said last.
     shown: Option<(i64, i64, i64)>,
 }
 
 impl IntroReader {
-    pub fn new(memory: Rc<dyn Memory>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>) -> Self {
         IntroReader {
             memory,
             shown: None,

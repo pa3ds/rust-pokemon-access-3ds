@@ -6,6 +6,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use indexmap::IndexMap;
@@ -59,7 +60,7 @@ fn test_a_foot_comes_down_once_as_the_frame_passes_it() {
 }
 
 struct Walk {
-    memory: Rc<FakeMemory>,
+    memory: Arc<FakeMemory>,
     layout: Steps,
     played: Rc<RefCell<Vec<String>>>,
     steps: Footsteps,

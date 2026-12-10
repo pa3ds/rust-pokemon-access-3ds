@@ -35,6 +35,7 @@
 //! - ADR-0043: a screen's cursor is read from its own objects.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::binary::{u16, u32};
 use crate::core::memory::Memory;
@@ -72,8 +73,8 @@ type Key = (i64, i64, Option<String>);
 
 /// The slot under the PC Box's cursor, said with the Pokémon in it as either changes.
 pub struct BoxReader {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     process: Rc<dyn Fn() -> Option<i64>>,
     found: Vec<i64>,
     said: Option<Key>,
@@ -91,8 +92,8 @@ pub struct BoxReader {
 impl BoxReader {
     /// `process` is the process running, once named (`apps.RunningApp.process`).
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         process: Rc<dyn Fn() -> Option<i64>>,
     ) -> Self {
         BoxReader {

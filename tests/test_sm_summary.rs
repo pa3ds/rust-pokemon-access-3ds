@@ -1,6 +1,7 @@
 //! A summary's types, by the ROM's personal data (`sm.summary`).
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -79,7 +80,7 @@ fn test_the_summary_reads_the_pokemon_its_frame_keeps_in_each_version() {
         entries.push(entry(11, 2, 1, 0));
         let reader = SummaryTypes::with(
             memory.clone(),
-            Rc::new(ClassNames::new(memory.clone(), CODE)),
+            Arc::new(ClassNames::new(memory.clone(), CODE)),
             Some(Types {
                 entries,
                 ..Default::default()
@@ -98,7 +99,7 @@ fn test_the_summary_reads_the_pokemon_its_frame_keeps_in_each_version() {
 
 const FRAME_AT: i64 = 0x30010000;
 
-fn pages(memory: &Rc<FakeMemory>, page_at: i64) -> summary::Pages {
+fn pages(memory: &Arc<FakeMemory>, page_at: i64) -> summary::Pages {
     summary::Pages::new(memory.clone(), Rc::new(|| Ok(Some(FRAME_AT))), page_at)
 }
 

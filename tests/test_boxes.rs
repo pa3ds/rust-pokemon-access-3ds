@@ -2,6 +2,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -100,7 +101,7 @@ fn test_a_slot_is_named_from_the_save_of_its_group() {
     memory.u32(PARTY + partyicons::COUNT, &[1]);
     let mut occupants = boxes::Occupants::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         Rc::new(|| Some(PARTY)),
         Rc::new(|| Some(BATTLE)),
     );
@@ -149,7 +150,7 @@ fn test_the_boxs_own_byte_says_which_of_two_boxes_of_one_name_is_shown() {
     });
     let mut occupants = boxes::Occupants::with(
         memory.clone(),
-        Rc::new(ClassNames::new(memory.clone(), CODE)),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
         Rc::new(|| None),
         Rc::new(|| None),
         shown.clone(),

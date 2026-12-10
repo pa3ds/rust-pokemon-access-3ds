@@ -27,6 +27,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::binary::u32;
 use crate::core::memory::Memory;
@@ -78,8 +79,8 @@ pub const LOADED_CODE: (i64, i64) = (0x00100000, 0x01000000);
 
 /// Tracks the process manager and says when the process it runs changes.
 pub struct RunningApp {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     clock: Rc<dyn Fn() -> f64>,
     asks: i64,
     /// When the next sweep for the manager may be asked for (`EVERY`).
@@ -104,11 +105,15 @@ pub struct RunningApp {
 
 impl RunningApp {
     /// `RunningApp(memory, names)`: `clock` left to its default, `time.monotonic`.
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>) -> Self {
         RunningApp::with(memory, names, Rc::new(py::time::monotonic))
     }
 
-    pub fn with(memory: Rc<dyn Memory>, names: Rc<ClassNames>, clock: Rc<dyn Fn() -> f64>) -> Self {
+    pub fn with(
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
+        clock: Rc<dyn Fn() -> f64>,
+    ) -> Self {
         RunningApp {
             memory,
             names,

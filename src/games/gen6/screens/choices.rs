@@ -22,7 +22,7 @@
 //! - ADR-0012: a choice box says the option under its cursor as it opens, then each moved to.
 
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -54,8 +54,8 @@ pub const MAX_STATE: i64 = 4;
 
 /// Tracks choice boxes and reports the option under the cursor.
 pub struct ChoiceReader {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     active: Vec<i64>,
     /// Box -> the index last announced, for boxes currently up.
     shown: IndexMap<i64, i64>,
@@ -64,7 +64,7 @@ pub struct ChoiceReader {
 }
 
 impl ChoiceReader {
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>) -> Self {
         ChoiceReader {
             memory,
             names,

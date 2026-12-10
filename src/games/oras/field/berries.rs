@@ -30,6 +30,7 @@
 
 use std::cell::Cell as Slot;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -78,14 +79,14 @@ pub const RIPE: i64 = 5;
 /// Every berry spot, (zone, cell) by its number, for the field to list, each said by what
 /// grows in it where the save is found; none without the ROM.
 pub struct BerrySpots {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     spots: Vec<(i64, Cell)>,
     items: Vec<String>,
     save: Slot<Option<i64>>,
 }
 
 impl BerrySpots {
-    pub fn new(memory: Rc<dyn Memory>, spots: Vec<(i64, Cell)>, items: Vec<String>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, spots: Vec<(i64, Cell)>, items: Vec<String>) -> Self {
         BerrySpots {
             memory,
             spots,
@@ -95,7 +96,7 @@ impl BerrySpots {
     }
 
     /// The factory `Game.features` holds.
-    pub fn of(memory: Rc<dyn Memory>, _image: &[u8], text: &GameText) -> Rc<dyn Feature> {
+    pub fn of(memory: Arc<dyn Memory>, _image: &[u8], text: &GameText) -> Rc<dyn Feature> {
         Rc::new(BerrySpots::new(
             memory,
             text.berries.clone(),

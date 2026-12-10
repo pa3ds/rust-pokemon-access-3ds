@@ -23,6 +23,7 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -351,7 +352,7 @@ impl FilesOnScreen {
 /// panes, walked depth first, are the names its file lists. The files are resident and pooled
 /// (spike 3), so each is read once.
 pub struct LayoutFiles {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     archives: RefCell<HashSet<i64>>,
     by_panes: RefCell<IndexMap<Vec<String>, Rc<LayoutFile>>>,
     /// The same files by their pane names sorted, for a layout whose panes have been moved.
@@ -364,7 +365,7 @@ pub struct LayoutFiles {
 }
 
 impl LayoutFiles {
-    pub fn new(memory: Rc<dyn Memory>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>) -> Self {
         LayoutFiles {
             memory,
             archives: RefCell::new(HashSet::new()),

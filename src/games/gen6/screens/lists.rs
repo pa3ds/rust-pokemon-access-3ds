@@ -23,7 +23,7 @@
 //! - ADR-0012: a list window says the item under its cursor as it opens, then each moved to.
 
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -66,8 +66,8 @@ pub const MAX_ITEMS: i64 = 16;
 
 /// Tracks list windows through their controllers and reports what the cursor is on.
 pub struct ListReader {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     active: Vec<i64>,
     /// Controller -> the index last announced, for lists currently on screen.
     shown: IndexMap<i64, i64>,
@@ -78,7 +78,7 @@ pub struct ListReader {
 }
 
 impl ListReader {
-    pub fn new(memory: Rc<dyn Memory>, names: Rc<ClassNames>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>) -> Self {
         ListReader {
             memory,
             names,

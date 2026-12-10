@@ -17,6 +17,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -59,8 +60,8 @@ pub const BUTTON: &str = "button_pokemon";
 
 /// Gives the Switch screen's row labels their rows, and names its party's buttons.
 pub struct SwitchScreen {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     layouts: Rc<Layouts>,
     image_of: ImageOf,
     /// What the game calls the rows, none where its text is not read.
@@ -75,8 +76,8 @@ pub struct SwitchScreen {
 
 impl SwitchScreen {
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         layouts: Rc<Layouts>,
         image_of: ImageOf,
         labels: Vec<String>,

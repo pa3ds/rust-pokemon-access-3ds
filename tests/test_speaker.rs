@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -52,10 +53,10 @@ fn standing(memory: &FakeMemory, at: i64, character: i64, slot: i64) {
     memory.u32(at + mmodel::CHARACTER, &[character]);
 }
 
-fn reader(memory: &Rc<FakeMemory>) -> SpeakerReader {
+fn reader(memory: &Arc<FakeMemory>) -> SpeakerReader {
     SpeakerReader::with_default_drawn(
         memory.clone(),
-        Rc::new(Names::new(Some(&shipped_names()), None, None, None, None).unwrap()),
+        Arc::new(Names::new(Some(&shipped_names()), None, None, None, None).unwrap()),
     )
 }
 
@@ -97,7 +98,7 @@ fn test_a_work_object_speaks_as_whoever_it_was_filled_with() {
     ]);
     let speaker = SpeakerReader::with_default_drawn(
         memory.clone(),
-        Rc::new(Names::new(Some(&named), None, None, None, None).unwrap()),
+        Arc::new(Names::new(Some(&named), None, None, None, None).unwrap()),
     );
     speaker.track([TALK]);
     assert_eq!(speaker.character_of(WINDOW).unwrap(), Some(0x13A));
@@ -113,7 +114,7 @@ fn test_somebody_named_alone_speaks_as_that_name() {
     talking(&memory, TALK, WINDOW, NORMAN_MODEL);
     standing(&memory, NORMAN_MODEL, 0xDA, 7);
     let shipped = IndexMap::from([("0xda".to_string(), "Youngster".to_string())]);
-    let names = Rc::new(Names::new(Some(&shipped), None, None, None, None).unwrap());
+    let names = Arc::new(Names::new(Some(&shipped), None, None, None, None).unwrap());
     let speaker = SpeakerReader::with_default_drawn(memory.clone(), names.clone());
     speaker.track([TALK]);
     assert_eq!(

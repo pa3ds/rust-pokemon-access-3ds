@@ -20,6 +20,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -56,7 +57,7 @@ pub const FOUND: &str = "habitat-found";
 
 /// Says the habitat page's places, and owns its top screen's words while its map is up.
 pub struct HabitatReader {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     layouts: Rc<Layouts>,
     files: Rc<LayoutFiles>,
     /// A touch area's pane name -> its place, in the AreaNav's order.
@@ -79,7 +80,7 @@ pub struct HabitatReader {
 
 impl HabitatReader {
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         layouts: Rc<Layouts>,
         files: Rc<LayoutFiles>,
         places: IndexMap<String, String>,

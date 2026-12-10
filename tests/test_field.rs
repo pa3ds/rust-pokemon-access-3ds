@@ -18,6 +18,7 @@ use crate::core::memory::Memory;
 use crate::core::pathfind;
 use crate::core::rtti::ClassNames;
 use crate::core::speech::Category;
+use crate::core::{SyncRefCell, lock};
 use crate::games::common::field::chunk::{
     ANY_FLOOR, BLOCKED, CHUNK, COUNTER, Chunk, Floor, KIND_SHIFT,
 };
@@ -170,7 +171,7 @@ fn given_feature(reader: Rc<dyn Feature>) -> FeatureFactory {
 }
 
 /// ORAS's DexNav, as its `Game.features` builds it.
-pub(crate) fn dexnav(memory: Rc<dyn Memory>, _image: &[u8], _text: &GameText) -> Rc<dyn Feature> {
+pub(crate) fn dexnav(memory: Arc<dyn Memory>, _image: &[u8], _text: &GameText) -> Rc<dyn Feature> {
     Rc::new(DexNav::new(memory))
 }
 
@@ -222,7 +223,7 @@ pub(crate) struct Given {
 /// `teleports` given, the shipped table's `tiles` and `furniture_words`, `[pa3ds.extras]
 /// hidden_items` and the executable's `image`; the places in `parts` listed whole unless `whole`
 /// says otherwise.
-pub(crate) fn field_reader(memory: Rc<FakeMemory>, given: Given, game: Game) -> Rc<FieldReader> {
+pub(crate) fn field_reader(memory: Arc<FakeMemory>, given: Given, game: Game) -> Rc<FieldReader> {
     let Given {
         words,
         tiles,
@@ -252,18 +253,18 @@ pub(crate) fn field_reader(memory: Rc<FakeMemory>, given: Given, game: Game) -> 
     };
     let text = GameText {
         pc: words.get(&PC_KIND).cloned(),
-        streets: streets.map(|streets| Rc::new(Streets(streets)) as Rc<dyn StreetSource>),
+        streets: streets.map(|streets| Arc::new(Streets(streets)) as Arc<dyn StreetSource>),
         outdoors,
         street_records,
         berries,
         zone_table,
         map_chunks: far.map(|cells| {
-            Rc::new(Chunks {
+            Arc::new(Chunks {
                 cells,
                 heights: far_heights,
                 floors: far_floors,
                 matrix: matrices,
-            }) as Rc<dyn ChunkSource>
+            }) as Arc<dyn ChunkSource>
         }),
         shared,
         natives,
@@ -531,7 +532,7 @@ pub(crate) fn border_with(z: i64, gaps: &[(i64, i64)]) -> Vec<(i64, i64)> {
 
 /// Littleroot as spike 78 found it, with the player outside the door.
 pub(crate) struct Town {
-    pub memory: Rc<FakeMemory>,
+    pub memory: Arc<FakeMemory>,
     pub vtable: i64,
     pub block_vtable: i64,
     /// The map blocks in use, by address, each with its file.
@@ -1007,8 +1008,8 @@ fn test_a_warp_walked_through_is_stairs_by_its_height_over_the_ground_it_is_walk
     town.reader = field_reader(
         town.memory.clone(),
         Given {
-            far: Some(Rc::new(|_file| Ok(None))),
-            far_heights: Some(Rc::new(move |file| {
+            far: Some(Arc::new(|_file| Ok(None))),
+            far_heights: Some(Arc::new(move |file| {
                 Ok(if file == 7 {
                     Some(heights.clone())
                 } else {
@@ -2225,7 +2226,7 @@ fn test_a_side_no_loaded_chunk_holds_narrows_an_edge_by_the_roms_chunk() -> Resu
     town.reader = field_reader(
         town.memory.clone(),
         Given {
-            far: Some(Rc::new(move |file| {
+            far: Some(Arc::new(move |file| {
                 Ok(if file == 8 { Some(route.clone()) } else { None })
             })),
             ..Given::default()
@@ -2599,7 +2600,7 @@ struct Gated {
 impl Landform for Gated {
     fn watch(
         &self,
-        _memory: Rc<dyn Memory>,
+        _memory: Arc<dyn Memory>,
         _image: &[u8],
         _text: &GameText,
     ) -> Option<Rc<dyn Tracked>> {
@@ -3316,7 +3317,7 @@ fn test_a_person_behind_a_counter_is_talked_to_across_it() -> Result<()> {
             ..Field::new(0x103, (19, 19))
         },
         Of {
-            chunks: vec![Rc::new(Chunk::new((0, 0), words))],
+            chunks: vec![Arc::new(Chunk::new((0, 0), words))],
             ..Of::default()
         },
     )?;
@@ -3354,7 +3355,7 @@ fn test_a_person_is_walked_up_to_across_their_body_not_round_to_a_cell_behind_th
             ..Field::new(0x103, (19, 19))
         },
         Of {
-            chunks: vec![Rc::new(Chunk::new((0, 0), words))],
+            chunks: vec![Arc::new(Chunk::new((0, 0), words))],
             ..Of::default()
         },
     )?;
@@ -3406,7 +3407,7 @@ fn test_a_way_past_a_body_goes_past_the_person_s_own_body_alone() -> Result<()> 
             ..Field::new(0x103, (19, 25))
         },
         Of {
-            chunks: vec![Rc::new(Chunk::new((0, 0), words))],
+            chunks: vec![Arc::new(Chunk::new((0, 0), words))],
             ..Of::default()
         },
     )?;
@@ -3448,7 +3449,7 @@ fn test_two_open_cells_touching_at_a_corner_are_joined_only_by_a_strand() -> Res
             .map(|i| open.get(&(i % CHUNK, i / CHUNK)).copied().unwrap_or(wall))
             .collect();
         Ground {
-            chunks: vec![Rc::new(Chunk::new((0, 0), words))],
+            chunks: vec![Arc::new(Chunk::new((0, 0), words))],
             strands,
             ..Ground::default()
         }
@@ -3482,7 +3483,7 @@ fn test_the_ground_where_no_chunk_is_loaded_is_the_roms_chunk_the_field_map_list
     town.reader = field_reader(
         town.memory.clone(),
         Given {
-            far: Some(Rc::new(move |file| {
+            far: Some(Arc::new(move |file| {
                 Ok(if file == 7 {
                     Some(town_chunk.clone())
                 } else {
@@ -3518,10 +3519,10 @@ fn test_a_drop_is_not_walked_off_but_by_its_ladder() -> Result<()> {
     town.reader = field_reader(
         town.memory.clone(),
         Given {
-            far: Some(Rc::new(move |file| {
+            far: Some(Arc::new(move |file| {
                 Ok(if file == 7 { Some(words.clone()) } else { None })
             })),
-            far_heights: Some(Rc::new(move |file| {
+            far_heights: Some(Arc::new(move |file| {
                 Ok(if file == 7 {
                     Some(heights.clone())
                 } else {
@@ -3573,7 +3574,7 @@ fn test_the_search_is_the_whole_matrix_where_the_roms_chunks_are_read() -> Resul
     town.reader = field_reader(
         town.memory.clone(),
         Given {
-            far: Some(Rc::new(|_file| Ok(None))),
+            far: Some(Arc::new(|_file| Ok(None))),
             ..Given::default()
         },
         game(),
@@ -3889,7 +3890,7 @@ fn raised_lanes(points: &[(i64, (f64, f64))], lines: &[(i64, i64, i64)]) -> Resu
     };
     let rails = rail::Rails::new(
         FakeMemory::new(),
-        Some(Rc::new(move |_files: &[i64]| Ok(network.clone()))),
+        Some(Arc::new(move |_files: &[i64]| Ok(network.clone()))),
         rail::Records::default(),
         camera::ORAS,
         Vec::new(),
@@ -3973,10 +3974,10 @@ fn ramp_terrain(streets: Option<rail::Streets>) -> Terrain {
     let (cells, heights) = (ground.words.clone(), ground.heights.clone());
     let floors = vec![ground, landing];
     Terrain::new(
-        Some(Rc::new(move |_file| Ok(Some(cells.clone()))) as FarCells),
-        Some(Rc::new(move |_file| Ok(floors.clone())) as FarFloors),
-        Some(Rc::new(move |_file| Ok(Some(heights.clone()))) as FarHeights),
-        Some(Rc::new(|_number| Ok(None)) as FarMatrices),
+        Some(Arc::new(move |_file| Ok(Some(cells.clone()))) as FarCells),
+        Some(Arc::new(move |_file| Ok(floors.clone())) as FarFloors),
+        Some(Arc::new(move |_file| Ok(Some(heights.clone()))) as FarHeights),
+        Some(Arc::new(|_number| Ok(None)) as FarMatrices),
         streets,
     )
 }
@@ -4042,13 +4043,13 @@ fn test_a_deck_level_with_the_ground_is_no_drop_wherever_the_player_stands() -> 
     let (cells, heights) = (ground.words.clone(), ground.heights.clone());
     let floors = vec![ground, deck];
     let terrain = Terrain::new(
-        Some(Rc::new(move |_file| Ok(Some(cells.clone()))) as FarCells),
-        Some(Rc::new(move |_file| Ok(floors.clone())) as FarFloors),
-        Some(Rc::new(move |_file| Ok(Some(heights.clone()))) as FarHeights),
-        Some(Rc::new(|_number| Ok(None)) as FarMatrices),
+        Some(Arc::new(move |_file| Ok(Some(cells.clone()))) as FarCells),
+        Some(Arc::new(move |_file| Ok(floors.clone())) as FarFloors),
+        Some(Arc::new(move |_file| Ok(Some(heights.clone()))) as FarHeights),
+        Some(Arc::new(|_number| Ok(None)) as FarMatrices),
         None,
     );
-    *terrain.files.borrow_mut() = (1, Rc::new(vec![0]));
+    *lock(&terrain.files) = (1, Arc::new(vec![0]));
     assert!(terrain.cliffs(&IndexMap::new())?.is_empty());
     let far = terrain.far(0, 0)?.expect("the chunk");
     let laid = Chunk {
@@ -4056,7 +4057,7 @@ fn test_a_deck_level_with_the_ground_is_no_drop_wherever_the_player_stands() -> 
         ..(*terrain.flattened(&far, None, false)?).clone()
     };
     let ground = Ground {
-        chunks: vec![Rc::new(laid)],
+        chunks: vec![Arc::new(laid)],
         stacked: terrain.stacked(&|| Ok(Vec::new()))?,
         level: Some(137.0),
         ..Ground::default()
@@ -4099,7 +4100,7 @@ fn test_a_gap_in_a_turning_floor_strip_is_a_wall_of_the_ground_floor_alone() -> 
         ramp: false,
     };
     let ground = Ground {
-        chunks: vec![Rc::new(Chunk {
+        chunks: vec![Arc::new(Chunk {
             floors: vec![floor.clone(), high],
             ..Chunk::new((0, 0), floor.words.clone())
         })],
@@ -4149,12 +4150,12 @@ fn test_a_ramp_in_the_streets_is_climbed_from_the_ground_to_the_landing_it_reach
         heights: IndexMap::from([(foot, 0.0), (top, 90.0)]),
         sides: IndexMap::from([(foot, (0.0, 9.0)), (top, (0.0, 9.0))]),
     };
-    let streets: rail::Streets = Rc::new(move |_files: &[i64]| Ok(street.clone()));
+    let streets: rail::Streets = Arc::new(move |_files: &[i64]| Ok(street.clone()));
 
     let goal = goals_of(&[((16, 8), None)]);
     for (read, found) in [(Some(streets), true), (None, false)] {
         let terrain = ramp_terrain(read);
-        *terrain.files.borrow_mut() = (1, Rc::new(vec![0]));
+        *lock(&terrain.files) = (1, Arc::new(vec![0]));
         let far = terrain.far(0, 0)?.expect("the chunk");
         let chunk = terrain.with_streets(&far)?;
         let laid = Chunk {
@@ -4162,7 +4163,7 @@ fn test_a_ramp_in_the_streets_is_climbed_from_the_ground_to_the_landing_it_reach
             ..(*terrain.flattened(&chunk, None, false)?).clone()
         };
         let ground = Ground {
-            chunks: vec![Rc::new(laid)],
+            chunks: vec![Arc::new(laid)],
             stacked: terrain.stacked(&|| Ok(Vec::new()))?,
             level: Some(0.0),
             ..Ground::default()
@@ -4624,7 +4625,7 @@ fn test_a_rotating_door_turns_only_where_its_arms_sweep_open_cells() -> Result<(
         })
         .collect();
     let ground = Ground {
-        chunks: vec![Rc::new(Chunk::new((0, 0), words))],
+        chunks: vec![Arc::new(Chunk::new((0, 0), words))],
         doors: vec![door],
         ..Ground::default()
     };
@@ -4676,7 +4677,7 @@ struct StandingDoors {
 impl Landform for StandingDoors {
     fn watch(
         &self,
-        _memory: Rc<dyn Memory>,
+        _memory: Arc<dyn Memory>,
         _image: &[u8],
         _text: &GameText,
     ) -> Option<Rc<dyn Tracked>> {
@@ -4749,7 +4750,7 @@ struct CrackedIce {
 impl Landform for CrackedIce {
     fn watch(
         &self,
-        _memory: Rc<dyn Memory>,
+        _memory: Arc<dyn Memory>,
         _image: &[u8],
         _text: &GameText,
     ) -> Option<Rc<dyn Tracked>> {
@@ -4842,7 +4843,7 @@ fn test_orass_gyms_are_swept_for_after_the_saves_works_the_doors_first() {
 fn test_a_mat_out_is_crossed_north_and_walked_round_south() -> Result<()> {
     let mat: HashSet<(i64, i64)> = (3..8).map(|x| (x, 5)).collect();
     let ground = Ground {
-        chunks: vec![Rc::new(Chunk::new(
+        chunks: vec![Arc::new(Chunk::new(
             (0, 0),
             vec![0x20; (CHUNK * CHUNK) as usize],
         ))],
@@ -5394,10 +5395,10 @@ fn test_climbing_walls_are_listed_a_run_of_blue_spots_or_a_ledge_at_a_time() -> 
     town.reader = field_reader(
         town.memory.clone(),
         Given {
-            far: Some(Rc::new(move |file| {
+            far: Some(Arc::new(move |file| {
                 Ok(if file == 7 { Some(words.clone()) } else { None })
             })),
-            far_heights: Some(Rc::new(move |file| {
+            far_heights: Some(Arc::new(move |file| {
                 Ok(if file == 7 {
                     Some(heights.clone())
                 } else {
@@ -5449,7 +5450,7 @@ fn test_a_ramps_side_is_never_stepped_across_on_foot() -> Result<()> {
     town.reader = field_reader(
         town.memory.clone(),
         Given {
-            far: Some(Rc::new(move |file| {
+            far: Some(Arc::new(move |file| {
                 Ok(if file == 7 { Some(words.clone()) } else { None })
             })),
             ..Given::default()
@@ -5497,10 +5498,10 @@ fn test_a_slide_is_found_where_the_cells_past_its_top_fall_to_a_lower_landing() 
     town.reader = field_reader(
         town.memory.clone(),
         Given {
-            far: Some(Rc::new(move |file| {
+            far: Some(Arc::new(move |file| {
                 Ok(if file == 7 { Some(words.clone()) } else { None })
             })),
-            far_heights: Some(Rc::new(move |file| {
+            far_heights: Some(Arc::new(move |file| {
                 Ok(if file == 7 {
                     Some(heights.clone())
                 } else {
@@ -5567,10 +5568,10 @@ fn test_grind_rails_are_found_on_every_floor_through_a_notch_and_never_past_a_wa
     town.reader = field_reader(
         town.memory.clone(),
         Given {
-            far: Some(Rc::new(move |file| {
+            far: Some(Arc::new(move |file| {
                 Ok(if file == 7 { Some(words.clone()) } else { None })
             })),
-            far_floors: Some(Rc::new(move |file| {
+            far_floors: Some(Arc::new(move |file| {
                 Ok(if file == 7 {
                     floors.clone()
                 } else {
@@ -5633,8 +5634,8 @@ fn test_vines_are_listed_under_climbing_each_end_by_what_its_ride_does() -> Resu
     town.reader = field_reader(
         town.memory.clone(),
         Given {
-            streets: Some(Rc::new(move |_chunks: &[i64]| Ok(network.clone()))),
-            far: Some(Rc::new(|_file| Ok(None))),
+            streets: Some(Arc::new(move |_chunks: &[i64]| Ok(network.clone()))),
+            far: Some(Arc::new(|_file| Ok(None))),
             natives: IndexMap::from([
                 ((TOWN, 0x1B), (57, 0)),
                 ((TOWN, 0x1C), (57, 1)),
@@ -5863,8 +5864,8 @@ fn test_under_the_water_each_light_is_joined_to_those_the_sea_above_reaches() ->
     let reader = field_reader(
         town.memory.clone(),
         Given {
-            far: Some(Rc::new(move |file| Ok(tables.get(&file).cloned()))),
-            matrices: Some(Rc::new(|number| {
+            far: Some(Arc::new(move |file| Ok(tables.get(&file).cloned()))),
+            matrices: Some(Arc::new(|number| {
                 Ok(if number == 28 {
                     Some((1, vec![8]))
                 } else {
@@ -6731,8 +6732,8 @@ fn on_one_line_under(
     town.reader = field_reader(
         town.memory.clone(),
         Given {
-            streets: Some(Rc::new(move |_chunks: &[i64]| Ok(network.clone()))),
-            far: Some(Rc::new(|_file| Ok(None))),
+            streets: Some(Arc::new(move |_chunks: &[i64]| Ok(network.clone()))),
+            far: Some(Arc::new(|_file| Ok(None))),
             ..Given::default()
         },
         Game {
@@ -6921,17 +6922,17 @@ fn test_a_map_changed_since_the_sweep_has_one_maps_streets_read_until_the_next()
         cameras: 0,
         ..Default::default()
     };
-    let asked: Rc<RefCell<Vec<Vec<i64>>>> = Rc::new(RefCell::new(Vec::new()));
+    let asked: Arc<SyncRefCell<Vec<Vec<i64>>>> = Arc::new(SyncRefCell::new(Vec::new()));
     let mut town = Town::new();
     let heard = asked.clone();
     town.reader = field_reader(
         town.memory.clone(),
         Given {
-            streets: Some(Rc::new(move |chunks: &[i64]| {
+            streets: Some(Arc::new(move |chunks: &[i64]| {
                 heard.borrow_mut().push(chunks.to_vec());
                 Ok(network.clone())
             })),
-            far: Some(Rc::new(|_file| Ok(None))),
+            far: Some(Arc::new(|_file| Ok(None))),
             ..Given::default()
         },
         game(),
@@ -7352,7 +7353,7 @@ fn test_a_door_on_a_line_the_game_has_not_loaded_is_listed_from_the_rom() -> Res
     let mut town = Town::new();
     network(&town.memory);
     town.memory.u32(TABLE + 8 + 0x20 + 2 * 16 + 4, &[0]);
-    let asked: Rc<RefCell<Vec<Vec<i64>>>> = Rc::new(RefCell::new(Vec::new()));
+    let asked: Arc<SyncRefCell<Vec<Vec<i64>>>> = Arc::new(SyncRefCell::new(Vec::new()));
     let unloaded = rail::Line::new(C, P3, P2, 5, ACROSS, walls(5, &[]));
     let record = asked.clone();
     let streets = move |chunks: &[i64]| -> Result<rail::Network> {
@@ -7371,7 +7372,7 @@ fn test_a_door_on_a_line_the_game_has_not_loaded_is_listed_from_the_rom() -> Res
     town.reader = field_reader(
         town.memory.clone(),
         Given {
-            streets: Some(Rc::new(streets)),
+            streets: Some(Arc::new(streets)),
             ..Given::default()
         },
         game(),
@@ -7589,7 +7590,7 @@ pub(crate) fn text_file(number: i64, lines: Vec<Vec<u8>>) -> GameText {
         })
     };
     GameText {
-        lines: IndexMap::from([("text".to_string(), TextLines(Rc::new(read)))]),
+        lines: IndexMap::from([("text".to_string(), TextLines(Arc::new(read)))]),
         ..GameText::default()
     }
 }
@@ -7696,7 +7697,7 @@ struct BaseFloor;
 impl Landform for BaseFloor {
     fn watch(
         &self,
-        _memory: Rc<dyn Memory>,
+        _memory: Arc<dyn Memory>,
         _image: &[u8],
         _text: &GameText,
     ) -> Option<Rc<dyn Tracked>> {
@@ -7863,7 +7864,7 @@ fn test_a_model_in_the_maps_corner_walled_in_against_its_edge_is_not_on_the_map(
             }
         })
         .collect();
-    let chunks = vec![Rc::new(Chunk::new((0, 0), words))];
+    let chunks = vec![Arc::new(Chunk::new((0, 0), words))];
     assert!(walled_in(&chunks, (0, 0), &HashSet::new())?);
     assert!(!walled_in(&chunks, (1, 1), &HashSet::new())?);
     Ok(())

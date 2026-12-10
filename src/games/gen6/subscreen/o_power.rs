@@ -30,6 +30,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -64,7 +65,7 @@ pub type Pictures = Rc<dyn Fn(i64) -> Result<Vec<String>>>;
 
 /// The save's O-Power record and the screens that show it.
 pub struct OPower {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     on_screen: OnScreen,
     file_of: FileOf,
     /// The roots of the layouts drawn now, on either screen.
@@ -87,7 +88,7 @@ impl OPower {
     /// `OPower(memory, on_screen, file_of, shown, pictures, pauses)`; Python's `pauses` defaults
     /// to False and its `clock` to `time.monotonic`.
     pub fn new(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         on_screen: OnScreen,
         file_of: FileOf,
         shown: Shown,
@@ -107,7 +108,7 @@ impl OPower {
 
     /// `OPower(memory, on_screen, file_of, shown, pictures, pauses, clock)`.
     pub fn with_clock(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         on_screen: OnScreen,
         file_of: FileOf,
         shown: Shown,

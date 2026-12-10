@@ -17,6 +17,7 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -40,7 +41,7 @@ use crate::py::Result;
 pub struct Oras {
     /// The app running: Python's `_apps`, named apart from `apps`, ORAS's own apps.
     running: Rc<RefCell<RunningApp>>,
-    text: Rc<GameText>,
+    text: Arc<GameText>,
     pauses: bool,
     nav: PokeNav,
     standings: RefCell<contest::Standings>,

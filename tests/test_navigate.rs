@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
+use crate::core::SyncCell;
 use crate::core::config::Navigation;
 use crate::core::keys::{SHIFT_DOWN, SHIFT_UP, key_name};
 use crate::core::names::Names;
@@ -115,7 +116,7 @@ fn landform_words() -> Vec<Word> {
     forms
         .into_iter()
         .map(|form| {
-            Rc::new(
+            Arc::new(
                 move |ground: &Ground, cell, step, floor, words: &StepWords| {
                     form.word(ground, cell, step, floor, words)
                 },
@@ -155,7 +156,7 @@ struct FakeField {
     /// The belts as they run once `switch` is pressed.
     switched: RefCell<IndexMap<Cell, &'static str>>,
     switch: Slot<Option<Cell>>,
-    surfaces: RefCell<IndexMap<Cell, Rc<HashSet<Cell>>>>,
+    surfaces: RefCell<IndexMap<Cell, Arc<HashSet<Cell>>>>,
     /// A stacked ground's cells, each with its lower floor's height and its upper's, None where
     /// that floor is closed; no cell, and the ground is not stacked.
     floors: RefCell<IndexMap<Cell, (Option<f64>, Option<f64>)>>,
@@ -176,9 +177,9 @@ struct FakeField {
     flat: RefCell<HashSet<Cell>>,
     /// The words of `spiky` and `flat`: Route 9's unless set.
     ridden: Slot<(i64, i64)>,
-    walls: RefCell<Rc<Walls>>,
-    grinds: RefCell<Rc<GrindRails>>,
-    vines: RefCell<Rc<Vines>>,
+    walls: RefCell<Arc<Walls>>,
+    grinds: RefCell<Arc<GrindRails>>,
+    vines: RefCell<Arc<Vines>>,
     /// Steps between open cells a drop apart, as the reader finds them off the ROM's heights.
     cliffs: RefCell<HashSet<(Cell, Cell)>>,
     /// The ROM's ground heights, 0 where none is given; none at all, and none are known.
@@ -226,9 +227,9 @@ impl FakeField {
             spiky: RefCell::new(HashSet::new()),
             flat: RefCell::new(HashSet::new()),
             ridden: Slot::new((SPIKY, FLAT)),
-            walls: RefCell::new(Rc::new(Walls::default())),
-            grinds: RefCell::new(Rc::new(GrindRails::default())),
-            vines: RefCell::new(Rc::new(Vines::default())),
+            walls: RefCell::new(Arc::new(Walls::default())),
+            grinds: RefCell::new(Arc::new(GrindRails::default())),
+            vines: RefCell::new(Arc::new(Vines::default())),
             cliffs: RefCell::new(HashSet::new()),
             heights: RefCell::new(IndexMap::new()),
             visit: Slot::new(Some((0x08D209B8, 0x6))),
@@ -362,7 +363,7 @@ impl FieldSource for FakeField {
             let mut ground = Ground::of(
                 r#where,
                 Of {
-                    chunks: vec![Rc::new(Chunk {
+                    chunks: vec![Arc::new(Chunk {
                         floors: stack,
                         ..Chunk::new(origin, words)
                     })],
@@ -381,7 +382,7 @@ impl FieldSource for FakeField {
         let mut ground = Ground::of(
             r#where,
             Of {
-                chunks: vec![Rc::new(Chunk::new(origin, words))],
+                chunks: vec![Arc::new(Chunk::new(origin, words))],
                 grid: self.grid.borrow().clone(),
                 clears: oras::game().clears.clone(),
                 ..Of::default()
@@ -409,7 +410,7 @@ impl FieldSource for FakeField {
         ground.ground_height = if heights.is_empty() {
             None
         } else {
-            Some(Rc::new(move |cell: Cell| {
+            Some(Arc::new(move |cell: Cell| {
                 Ok(Some(heights.get(&cell).copied().unwrap_or(0.0)))
             }))
         };
@@ -484,10 +485,10 @@ struct Want {
     ledges: Vec<Cell>,
     sea: Vec<Cell>,
     slopes: Vec<Cell>,
-    names: Option<Rc<Names>>,
+    names: Option<Arc<Names>>,
     leads_to: Option<LeadsTo>,
     street: Option<Street>,
-    clock: Rc<dyn Fn() -> f64>,
+    clock: Arc<dyn Fn() -> f64 + Send + Sync>,
     navigation: Option<Navigation>,
     door_sign: Option<DoorSign>,
     place: Option<Place>,
@@ -507,7 +508,7 @@ impl Default for Want {
             names: None,
             leads_to: None,
             street: None,
-            clock: Rc::new(|| 0.0),
+            clock: Arc::new(|| 0.0),
             navigation: None,
             door_sign: None,
             place: None,
@@ -896,14 +897,14 @@ fn test_a_category_is_said_with_how_many_things_are_in_it() {
 /// 13, then 9. A key then waits for the next poll, and answers anyway after half a second.
 #[test]
 fn test_a_key_pressed_before_the_zones_models_are_set_up_waits_for_them() {
-    let now = Rc::new(Slot::new(0.0));
+    let now = Arc::new(SyncCell::new(0.0));
     let clock = now.clone();
     let settling = || Field {
         settling: true,
         ..town()
     };
     let mut rig = navigator(Want {
-        clock: Rc::new(move || clock.get()),
+        clock: Arc::new(move || clock.get()),
         ..on(settling())
     });
     rig.press(CATEGORY_PREVIOUS);
@@ -927,16 +928,16 @@ fn test_a_key_pressed_before_the_zones_models_are_set_up_waits_for_them() {
 /// other keys do not wait.
 #[test]
 fn test_p_pressed_as_sun_s_camera_swings_waits_for_it_to_stop() {
-    let now = Rc::new(Slot::new(0.0));
+    let now = Arc::new(SyncCell::new(0.0));
     let clock = now.clone();
-    let settling = CameraSettling(Rc::new(|| Ok(true)));
+    let settling = CameraSettling(Arc::new(|| Ok(true)));
     let swinging = move || Field {
         camera_settling: Some(settling.clone()),
         ..street()
     };
     let mut rig = navigator(Want {
         blocked: house_front(),
-        clock: Rc::new(move || clock.get()),
+        clock: Arc::new(move || clock.get()),
         ..on(swinging())
     });
     rig.press_key("p");
@@ -1233,7 +1234,7 @@ fn test_the_selection_is_kept_within_a_list_that_shrank() {
 /// The town's place and Route 101's, as the profile has them from the zone table and the
 /// ROM: the edge leads onto the route, the door into one of the town's own houses.
 fn route_101() -> LeadsTo {
-    Rc::new(|here: i64, there: i64| {
+    Arc::new(|here: i64, there: i64| {
         assert_eq!(here, town().zone);
         Ok(if there == 0x17 {
             Some("Route 101".to_string())
@@ -1267,7 +1268,7 @@ fn test_an_exit_into_another_place_says_the_place() {
 /// instead of it; a name that already says it is left alone.
 #[test]
 fn test_a_named_exit_keeps_the_place_after_its_name() {
-    let names = Rc::new(Names::default());
+    let names = Arc::new(Names::default());
     names
         .name_place(town().zone, 0x17, "the gap in the trees")
         .unwrap();
@@ -1297,7 +1298,7 @@ fn test_a_named_exit_keeps_the_place_after_its_name() {
 fn test_an_exit_within_one_place_says_the_street_it_comes_out_on() {
     let mut rig = navigator(Want {
         exits: true,
-        street: Some(Rc::new(|_zone: i64, source: i64| {
+        street: Some(Arc::new(|_zone: i64, source: i64| {
             Ok(if source == 0 {
                 Some("Vernal Avenue".to_string())
             } else {
@@ -1686,7 +1687,7 @@ fn test_p_says_the_way_leg_by_leg_and_the_next_leg_at_each_turn() {
 /// turn; the first leg, from where the player stands, by the camera now.
 #[test]
 fn test_each_leg_after_the_first_is_said_by_the_camera_where_it_starts() {
-    let lean_at = LeanAt(Rc::new(|cell: Cell| {
+    let lean_at = LeanAt(Arc::new(|cell: Cell| {
         Ok(if cell.0 >= 95 { Some(-1) } else { None })
     }));
     let mut rig = navigator(Want {
@@ -2907,7 +2908,7 @@ fn gym_wall(rig: &Rig, level: Option<f64>, wide: bool) {
         })
         .collect();
     let climbing = xy::climbing();
-    *rig.field.walls.borrow_mut() = Rc::new(Walls::found(
+    *rig.field.walls.borrow_mut() = Arc::new(Walls::found(
         &table,
         climbing.face,
         &climbing.sideways,
@@ -2953,7 +2954,7 @@ fn gym_slides(rig: &Rig) {
         }
     }
     let climbing = xy::climbing();
-    *rig.field.walls.borrow_mut() = Rc::new(Walls::found(
+    *rig.field.walls.borrow_mut() = Arc::new(Walls::found(
         &table,
         climbing.face,
         &climbing.sideways,
@@ -3016,7 +3017,7 @@ const RAIL_END: i64 = 0x8B000020;
 ///
 /// Python's `across` defaults to True.
 fn gym_rails(rig: &Rig, floors: &[IndexMap<Cell, i64>], across: bool) {
-    *rig.field.grinds.borrow_mut() = Rc::new(GrindRails::found(
+    *rig.field.grinds.borrow_mut() = Arc::new(GrindRails::found(
         floors,
         xy::GRINDING.rail,
         xy::GRINDING.end,
@@ -3164,7 +3165,7 @@ const COUMARINE_GYM: i64 = 0xBF;
 
 /// Vines on the fake stacked ground, as the reader finds Coumarine Gym's (spike 250).
 fn gym_vines(rig: &Rig, ends: &[End]) {
-    *rig.field.vines.borrow_mut() = Rc::new(Vines::found(ends));
+    *rig.field.vines.borrow_mut() = Arc::new(Vines::found(ends));
 }
 
 /// `End(number, cell, height, swing, stand, faces)`.
@@ -4015,7 +4016,7 @@ fn switch() -> Interactable {
 #[test]
 fn test_p_goes_by_the_belts_switch_where_the_belts_as_they_run_lead_nowhere() {
     let grunt = somebody((105, 170), 0x08D269E8);
-    let now = Rc::new(Slot::new(0.0));
+    let now = Arc::new(SyncCell::new(0.0));
     let open: HashSet<Cell> = (90..106).map(|x| (x, 170)).chain([(92, 169)]).collect();
     let blocked: Vec<Cell> = (80..120)
         .flat_map(|x| (160..200).map(move |z| (x, z)))
@@ -4024,7 +4025,7 @@ fn test_p_goes_by_the_belts_switch_where_the_belts_as_they_run_lead_nowhere() {
     let clock = now.clone();
     let mut rig = navigator(Want {
         blocked,
-        clock: Rc::new(move || clock.get()),
+        clock: Arc::new(move || clock.get()),
         ..on(Field {
             interactables: vec![switch(), grunt.clone()],
             ..Field::new(0x136, (92, 170))
@@ -4660,16 +4661,16 @@ fn test_p_says_to_line_up_first_where_a_corner_would_catch_a_player_off_the_line
 /// the player is on it, sneaking or not.
 #[test]
 fn test_guiding_says_which_way_to_line_up_once_stopped_and_lined_up_once_there() {
-    let now = Rc::new(Slot::new(0.0));
+    let now = Arc::new(SyncCell::new(0.0));
     let clock = now.clone();
     let mut rig = navigator(Want {
         blocked: hedge(),
-        clock: Rc::new(move || clock.get()),
+        clock: Arc::new(move || clock.get()),
         ..on(gap((95.0, 179.0)))
     });
     rig.press(PATHFIND);
 
-    fn stand(rig: &mut Rig, now: &Slot<f64>, x: f64, after: f64) {
+    fn stand(rig: &mut Rig, now: &SyncCell<f64>, x: f64, after: f64) {
         now.set(now.get() + after);
         *rig.field.r#where.borrow_mut() = Some(gap((x, 179.0)));
         let r#where = rig.field.poll().unwrap().unwrap();
@@ -5253,9 +5254,9 @@ fn test_under_the_water_p_goes_to_the_light_whose_sea_reaches_the_things_pocket(
         ..on(under)
     });
     *rig.field.surfaces.borrow_mut() = IndexMap::from([
-        (pond, Rc::new(HashSet::from([pond]))),
-        (sea, Rc::new(HashSet::from([sea, theirs]))),
-        (theirs, Rc::new(HashSet::from([sea, theirs]))),
+        (pond, Arc::new(HashSet::from([pond]))),
+        (sea, Arc::new(HashSet::from([sea, theirs]))),
+        (theirs, Arc::new(HashSet::from([sea, theirs]))),
     ]);
     rig.press(PATHFIND);
     assert_eq!(
@@ -6052,7 +6053,7 @@ fn test_a_leg_into_another_place_says_it() {
     let (door, person) = (here.interactables[0].clone(), here.interactables[1].clone());
     let mut rig = navigator(Want {
         blocked: house_front(),
-        place: Some(Rc::new(move |zone| {
+        place: Some(Arc::new(move |zone| {
             Ok(places.get(&zone).map(|place| place.to_string()))
         })),
         ..on(Field {
@@ -6320,7 +6321,7 @@ fn test_on_a_rail_a_camera_left_at_an_angle_is_straightened_first() {
 /// (spike 105).
 #[test]
 fn test_the_way_is_said_again_once_the_camera_stops_somewhere_new() {
-    let now = Rc::new(Slot::new(0.0));
+    let now = Arc::new(SyncCell::new(0.0));
     let rail = Field {
         heading: Some("east"),
         bearing: Some(90.0),
@@ -6329,13 +6330,13 @@ fn test_the_way_is_said_again_once_the_camera_stops_somewhere_new() {
     let clock = now.clone();
     let mut rig = navigator(Want {
         blocked: house_front(),
-        clock: Rc::new(move || clock.get()),
+        clock: Arc::new(move || clock.get()),
         ..on(rail.clone())
     });
     rig.press_key("p");
 
     /// The camera at `bearing` for `seconds`, the runtime polling every twentieth.
-    fn camera(rig: &mut Rig, now: &Slot<f64>, rail: &Field, bearing: f64, seconds: f64) {
+    fn camera(rig: &mut Rig, now: &SyncCell<f64>, rail: &Field, bearing: f64, seconds: f64) {
         *rig.field.r#where.borrow_mut() = Some(Field {
             heading: Some(nearest(bearing).unwrap()),
             bearing: Some(bearing),
@@ -6372,7 +6373,7 @@ fn test_the_way_is_said_again_once_the_camera_stops_somewhere_new() {
 /// now, the leg in hand and those after.
 #[test]
 fn test_in_sun_the_way_is_said_again_once_the_camera_settles_on_another_eighth() {
-    let now = Rc::new(Slot::new(0.0));
+    let now = Arc::new(SyncCell::new(0.0));
     let street = Field {
         bearing: Some(0.0),
         ..street()
@@ -6380,7 +6381,7 @@ fn test_in_sun_the_way_is_said_again_once_the_camera_settles_on_another_eighth()
     let clock = now.clone();
     let mut rig = navigator(Want {
         blocked: house_front(),
-        clock: Rc::new(move || clock.get()),
+        clock: Arc::new(move || clock.get()),
         ..on(street.clone())
     });
     rig.press_key("p");

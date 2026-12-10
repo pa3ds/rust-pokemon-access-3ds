@@ -78,6 +78,7 @@
 use std::cell::{OnceCell, RefCell};
 use std::fmt::Display;
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -438,8 +439,8 @@ fn cached<T: Clone>(cell: &OnceCell<T>, work: impl FnOnce() -> Result<T>) -> Res
 /// and touch mode's targets, which ask a few times a poll, read it once, and only what they
 /// ask; anything that cannot be read is None.
 pub struct PlayerRead {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     players: IndexMap<i64, i64>,
     fields: PlayerFields,
     found: OnceCell<Option<(i64, i64)>>,
@@ -451,8 +452,8 @@ pub struct PlayerRead {
 
 impl PlayerRead {
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         players: IndexMap<i64, i64>,
         fields: PlayerFields,
     ) -> Self {
@@ -601,7 +602,7 @@ impl PlayerRead {
 /// Names the picture of the Pokémon the Pokémon-Amie page shows by its species, and offers
 /// Amie's Pokémon to beckon and its stylus to rub with.
 pub struct AmiePage {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     /// A party member as the player knows it, by nickname or species (`Subscreens.short`).
     call: Name,
     /// Where this game's `Player` keeps what is read of it (`Game.amie_player`).
@@ -613,7 +614,7 @@ pub struct AmiePage {
     /// Reading it flushes it from the GPU's copy, right only from its own first byte on: from the
     /// pages round it, `PageCache`'s, it came back wrapped as far round as the buffer lies off a
     /// page, 4 to 8 rows on Omega Ruby and half a column on X, and up to half of it gone.
-    drawn: Option<Rc<dyn Memory>>,
+    drawn: Option<Arc<dyn Memory>>,
     /// The stylus over the still picture (`StylusKeys`).
     pub stylus: Stylus,
     /// When the Pokémon will have moved between the screens, and what is said then
@@ -621,7 +622,7 @@ pub struct AmiePage {
     moving: Option<(f64, String)>,
     /// Whether a Pokémon too big for the bottom screen has been brought down (`_view`).
     down: bool,
-    names: Rc<ClassNames>,
+    names: Arc<ClassNames>,
     species: Vec<String>,
     /// Where the page keeps its Pokémon's number, its holder `HOLDER` after it.
     at: i64,
@@ -656,8 +657,8 @@ impl AmiePage {
     pub const CLASSES: [&'static str; 3] = [CLASS, PLAYER, pokemon::PARAM_CLASS];
 
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         species: Vec<String>,
         call: Name,
     ) -> Self {
@@ -666,8 +667,8 @@ impl AmiePage {
 
     /// `AmiePage(memory, names, species, call, number)`; Python's `drawn` defaults to None.
     pub fn with_number(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         species: Vec<String>,
         call: Name,
         number: i64,
@@ -677,12 +678,12 @@ impl AmiePage {
 
     /// `AmiePage(...)` with every argument.
     pub fn with_aim(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         species: Vec<String>,
         call: Name,
         number: i64,
-        drawn: Option<Rc<dyn Memory>>,
+        drawn: Option<Arc<dyn Memory>>,
         fields: PlayerFields,
     ) -> Self {
         AmiePage {

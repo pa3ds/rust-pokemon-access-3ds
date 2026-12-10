@@ -20,6 +20,7 @@
 //! where Shauna waits at the spot it would run to. So she waits south first and east or west after.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -136,7 +137,7 @@ pub struct FurfrouChase {
 }
 
 impl FurfrouChase {
-    pub fn new(memory: Rc<dyn Memory>, text: &GameText) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, text: &GameText) -> Self {
         let works = Works::new(memory);
         let classes = works.classes.clone();
         FurfrouChase {
@@ -151,7 +152,7 @@ impl FurfrouChase {
 
     /// `lambda memory, _image, text: FurfrouChase(memory, text)`, the factory `Game.features`
     /// holds.
-    pub fn of(memory: Rc<dyn Memory>, _image: &[u8], text: &GameText) -> Rc<dyn Feature> {
+    pub fn of(memory: Arc<dyn Memory>, _image: &[u8], text: &GameText) -> Rc<dyn Feature> {
         Rc::new(FurfrouChase::new(memory, text))
     }
 

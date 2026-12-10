@@ -1,6 +1,6 @@
 //! Sun's cursor sources (`sm.sources`), asked as the screen poll asks them.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -39,10 +39,10 @@ impl RowLists for Lists {
 /// nothing is read from.
 #[test]
 fn test_box_search_s_rows_pass_over_an_item_with_no_pieces_left() {
-    let memory: Rc<dyn Memory> = FakeMemory::new();
+    let memory: Arc<dyn Memory> = FakeMemory::new();
     let layouts = Layouts::new(
         memory.clone(),
-        Rc::new(ClassNames::new(memory, CODE)),
+        Arc::new(ClassNames::new(memory, CODE)),
         lyt::SHAPE,
     );
     let (mut row_cursors, mut row_said) = (IndexMap::new(), IndexMap::new());

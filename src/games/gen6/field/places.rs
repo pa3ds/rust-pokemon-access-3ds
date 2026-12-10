@@ -9,50 +9,53 @@
 //!   into it says it (`part_name`, `PlaceNames.arrived`, `PlaceNames.leads_to`,
 //!   `PlaceNames.place`).
 
-use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
 use crate::core::words::{current, own};
+use crate::core::{SyncCell, SyncRefCell};
 use crate::games::common::field::things::{
     FURNITURE_SOURCE, Interactable, MODEL_SOURCE, WARP_SOURCE, source_kind, source_number,
 };
 use crate::games::gen6::field::reader::FieldReader;
+use crate::games::gen6::field::zonetable::ZoneTable;
 use crate::games::gen6::rom::archives::GameText;
 use crate::py::Result;
 
 /// The game's names for places and the slots on its maps, as the navigator and the arrival in a
 /// place ask them.
+///
+/// Python's asks the field reader for its zone table each time; here it asks `zones`, which P's
+/// thread can, and `part` is handed the reader.
 pub struct PlaceNames {
-    text: Rc<GameText>,
+    text: Arc<GameText>,
     items_at: IndexMap<(i64, i64), i64>,
-    field: Rc<dyn Fn() -> Rc<FieldReader>>,
+    zones: Zones,
     /// Whether the player is a girl, and their name, as the last whole sweep read the save
     /// (`mystatus.player`): which of Littleroot's houses is theirs.
-    pub player: RefCell<Option<(bool, String)>>,
+    pub player: SyncRefCell<Option<(bool, String)>>,
     /// The place-name index of the zone the player was last polled in.
-    place: Cell<Option<i64>>,
+    place: SyncCell<Option<i64>>,
     /// The part of a place in parts last said, or None since the player left one.
-    part: RefCell<Option<String>>,
+    part: SyncRefCell<Option<String>>,
 }
+
+/// The zone table of the field reader the profile reads the map through now (`profile.field`).
+pub type Zones = Arc<dyn Fn() -> Arc<ZoneTable> + Send + Sync>;
 
 impl PlaceNames {
     /// `text` is the game's own words out of the player's ROM, `items_at` the item a thing is by
-    /// its record (`Game.items_at`), and `field` the field reader, whose zone table and parts say
-    /// where each zone is.
-    pub fn new(
-        text: Rc<GameText>,
-        items_at: IndexMap<(i64, i64), i64>,
-        field: Rc<dyn Fn() -> Rc<FieldReader>>,
-    ) -> Self {
+    /// its record (`Game.items_at`), and `zones` the field reader's zone table, which says where
+    /// each zone is.
+    pub fn new(text: Arc<GameText>, items_at: IndexMap<(i64, i64), i64>, zones: Zones) -> Self {
         PlaceNames {
             text,
             items_at,
-            field,
-            player: RefCell::new(None),
-            place: Cell::new(None),
-            part: RefCell::new(None),
+            zones,
+            player: SyncRefCell::new(None),
+            place: SyncCell::new(None),
+            part: SyncRefCell::new(None),
         }
     }
 
@@ -112,8 +115,7 @@ impl PlaceNames {
         if !text.loaded() {
             return Ok(None);
         }
-        let field = (self.field)();
-        let zones = &field.zones;
+        let zones = (self.zones)();
         let (ours, theirs) = (zones.place_index(here)?, zones.place_index(there)?);
         let (Some(ours), Some(theirs)) = (ours, theirs) else {
             return Ok(None);
@@ -134,7 +136,7 @@ impl PlaceNames {
     /// What the game calls the place `zone` is in, or the part of it where it is a place in
     /// parts, "Southern Route 119" (ADR-0042); None where not known.
     pub fn place(&self, zone: i64) -> Result<Option<String>> {
-        let index = (self.field)().zones.place_index(zone)?;
+        let index = (self.zones)().place_index(zone)?;
         let place = match index {
             Some(index) if self.text.loaded() => self.text.place(index),
             _ => None,
@@ -148,9 +150,14 @@ impl PlaceNames {
 
     /// The part of the player's place in parts `item` stands in, where it is another part than
     /// the player's `zone` and has a name: said after its bearing (ADR-0042). None for an exit
-    /// into that part, which says it already, and for anything of the player's own part.
-    pub fn part(&self, item: &Interactable, zone: i64) -> Result<Option<String>> {
-        let field = (self.field)();
+    /// into that part, which says it already, and for anything of the player's own part. `field`
+    /// is the field reader, whose parts say where each zone is.
+    pub fn part(
+        &self,
+        field: &FieldReader,
+        item: &Interactable,
+        zone: i64,
+    ) -> Result<Option<String>> {
         let Some(there) = field.zone_at(item.cell)? else {
             return Ok(None);
         };
@@ -190,7 +197,7 @@ impl PlaceNames {
         if !self.text.loaded() {
             return Ok(None);
         }
-        let Some(index) = (self.field)().zones.place_index(zone)? else {
+        let Some(index) = (self.zones)().place_index(zone)? else {
             return Ok(None);
         };
         let name = self.text.place(index);

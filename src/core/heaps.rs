@@ -41,6 +41,7 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -141,7 +142,7 @@ pub type ReadEach = Rc<dyn Fn(&[(i64, i64)]) -> Result<IndexMap<i64, Vec<u8>>>>;
 
 /// Watches every heap linked to the ones adopted, and says what each has just allocated.
 pub struct Heaps {
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     read_each: Option<ReadEach>,
     head: i64,
     count: Option<i64>,
@@ -164,7 +165,7 @@ fn dict(pairs: &[(i64, i64)]) -> IndexMap<i64, i64> {
 impl Heaps {
     /// Python's defaults are no `count`, no `largest`, an `unread` that says no to every heap and
     /// no `read_each`.
-    pub fn new(memory: Rc<dyn Memory>, head: i64, span: (i64, i64)) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, head: i64, span: (i64, i64)) -> Self {
         Heaps::with(memory, head, span, None, None, Rc::new(|_heap| false), None)
     }
 
@@ -177,7 +178,7 @@ impl Heaps {
     /// address and leaving out any that failed: the marks of the blocks an area load allocates,
     /// thousands at once, which read one at a time held polling up (issue 4).
     pub fn with(
-        memory: Rc<dyn Memory>,
+        memory: Arc<dyn Memory>,
         head: i64,
         span: (i64, i64),
         count: Option<i64>,

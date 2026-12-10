@@ -4,6 +4,7 @@
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -32,7 +33,7 @@ fn nothing() -> IndexMap<i64, String> {
     IndexMap::new()
 }
 
-fn bag_objects(memory: &Rc<FakeMemory>, item: i64) {
+fn bag_objects(memory: &Arc<FakeMemory>, item: i64) {
     let classes = FakeClasses::new(memory.clone());
     memory.u32(PROCESS + 0x24, &[MAIN]);
     memory.u32(MAIN, &[classes.add(bag::MAIN)]);
@@ -54,7 +55,7 @@ fn moved(cursor: i64, r#box: i64, rows: &[i64]) -> CursorPoll {
     }
 }
 
-fn chosen_at(memory: &Rc<FakeMemory>, process: Rc<dyn Fn() -> Option<i64>>) -> bag::Chosen {
+fn chosen_at(memory: &Arc<FakeMemory>, process: Rc<dyn Fn() -> Option<i64>>) -> bag::Chosen {
     bag::Chosen::new(
         memory.clone(),
         bag::ORAS,

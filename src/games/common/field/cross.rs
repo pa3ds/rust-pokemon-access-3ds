@@ -13,7 +13,7 @@
 //! (`pathfind::Leg::crossed`).
 
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -34,7 +34,7 @@ pub struct Crossings {
 }
 
 impl Crossings {
-    pub fn on(ground: &Ground) -> Result<Option<Rc<dyn Traversal>>> {
+    pub fn on(ground: &Ground) -> Result<Option<Arc<dyn Traversal>>> {
         if ground.crossings.is_empty() {
             return Ok(None);
         }
@@ -42,7 +42,7 @@ impl Crossings {
         Ok(if hops.is_empty() {
             None
         } else {
-            Some(Rc::new(Crossings { hops_from: hops }))
+            Some(Arc::new(Crossings { hops_from: hops }))
         })
     }
 

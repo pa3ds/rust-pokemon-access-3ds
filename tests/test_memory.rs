@@ -1,20 +1,20 @@
 //! RpcMemory tests, through the fake emulator.
 
-use std::cell::Cell;
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
 use super::fake_emulator::FakeEmulator;
+use crate::core::SyncCell;
 use crate::core::memory::{Cache, ExactCache, Memory, PageCache, RpcMemory, phase};
 use crate::core::rpc::{MAX_READ, Process, Rpc, UdpRpc};
 use crate::py::{Error, Kind, Result};
 
 const M: usize = MAX_READ as usize;
 
-fn connect(emu: &FakeEmulator) -> Rc<dyn Rpc> {
-    Rc::new(UdpRpc::connect(emu.port()).unwrap())
+fn connect(emu: &FakeEmulator) -> Arc<dyn Rpc> {
+    Arc::new(UdpRpc::connect(emu.port()).unwrap())
 }
 
 fn counting() -> Vec<u8> {
@@ -240,8 +240,8 @@ fn test_a_null_pointer_reads_as_zeros_and_is_never_fetched_ahead() {
 
 /// An emulator answering every batch of reads but those sent while `stalled`.
 struct Stalling {
-    stalled: Cell<bool>,
-    answered: Cell<i64>,
+    stalled: SyncCell<bool>,
+    answered: SyncCell<i64>,
 }
 
 impl Rpc for Stalling {
@@ -287,9 +287,9 @@ impl Rpc for Stalling {
 
 #[test]
 fn test_a_phase_the_emulator_stalls_as_it_starts_leaves_nothing_cached() {
-    let rpc = Rc::new(Stalling {
-        stalled: Cell::new(false),
-        answered: Cell::new(0),
+    let rpc = Arc::new(Stalling {
+        stalled: SyncCell::new(false),
+        answered: SyncCell::new(0),
     });
     let cache = PageCache::new(rpc.clone());
     phase(&cache, "screen", || cache.read(0x08001000, 4)).unwrap();

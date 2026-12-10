@@ -14,6 +14,7 @@ use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use pa3ds::app::{self, Settings};
 use pa3ds::core::config::{Tables, Ui};
@@ -42,7 +43,7 @@ impl Backend for Heard {
 /// name ends in `DESCRIBED` was recorded with `descriptions` on, as `spikes/tape_replay.py`
 /// records it. P's ways are logged at each listing, read aside from the tape (`Tape.aside`), as
 /// the Python's replay against its labels does (ADR-0041).
-fn replay_settings(name: &str, tape: &Rc<Tape>) -> Settings {
+fn replay_settings(name: &str, tape: &Arc<Tape>) -> Settings {
     let home = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .map(|local| local.join("pa3ds").join("captures").join("replay-home"));
@@ -155,7 +156,7 @@ fn replay(path: &Path, against: &Path) -> Result<bool, String> {
         })
     };
     let previous = time::set_clock(Some(Box::new(TapeClock::new(tape.clone()))));
-    let rpc: Rc<dyn Rpc> = Rc::new(TapeRpc::new(tape.clone()));
+    let rpc: Arc<dyn Rpc> = Arc::new(TapeRpc::new(tape.clone()));
     let speech = Rc::new(Speech::plain(Rc::new(Heard(said.clone()))));
     let ran = panic::catch_unwind(AssertUnwindSafe(|| {
         app::run(rpc, speech, replay_settings(name, &tape), &|| false, log)

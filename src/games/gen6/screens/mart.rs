@@ -20,6 +20,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::binary::u32;
 use crate::core::memory::Memory;
@@ -38,8 +39,8 @@ pub const LIST: &str = "shop_lower.bclyt";
 
 /// Holds the Mart's list's cursor back while a jump of a page scrolls the list.
 pub struct Jumps {
-    memory: Rc<dyn Memory>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
     boxes: Rc<dyn Fn() -> Vec<i64>>,
     layouts: Rc<dyn TrackedLayouts>,
     files: Rc<dyn FileMatching>,
@@ -50,8 +51,8 @@ pub struct Jumps {
 
 impl Jumps {
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         boxes: Rc<dyn Fn() -> Vec<i64>>,
         layouts: Rc<dyn TrackedLayouts>,
         files: Rc<dyn FileMatching>,

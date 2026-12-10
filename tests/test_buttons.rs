@@ -2,7 +2,7 @@
 //! and B).
 
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::fake_memory::FakeMemory;
 use crate::games::gen6::screens::buttons::{
@@ -45,7 +45,7 @@ fn touch_bar(memory: &FakeMemory, taking: bool) {
     memory.write(TOUCH_BAR + INPUT, &[taking as u8]);
 }
 
-fn party(locked: bool, taking: bool) -> Rc<FakeMemory> {
+fn party(locked: bool, taking: bool) -> Arc<FakeMemory> {
     let memory = FakeMemory::new();
     manager(&memory, LIST, PARTY_WORK, locked, 2);
     manager(&memory, CORNERS, PARTY_WORK, true, 2);

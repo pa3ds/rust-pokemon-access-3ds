@@ -2,7 +2,7 @@
 //! shapes, legs counted in the game's steps, rounded up (`sm.lattice`).
 
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -39,8 +39,8 @@ fn laid(sides: &[Side], start: Point, up: f64) -> Lattice {
         start,
         FLOOR,
         up,
-        Rc::new(Walls::new(sides).unwrap()),
-        Rc::new(|_point| Ok(Some(vec![FLOOR]))),
+        Arc::new(Walls::new(sides).unwrap()),
+        Arc::new(|_point| Ok(Some(vec![FLOOR]))),
     )
 }
 
@@ -63,8 +63,8 @@ fn search(over: Lattice, bodies: Vec<(Body, Cell)>, lean: i64, turn: i64) -> Sea
         over,
         bodies,
         HashSet::new(),
-        Rc::new(cell_of),
-        Rc::new(centre),
+        Arc::new(cell_of),
+        Arc::new(centre),
         turn,
         lean,
         IndexMap::new(),
@@ -375,8 +375,8 @@ fn test_a_ledge_is_jumped_down_from_the_cell_before_it_by_the_key_walking_off_it
             (25.0, -75.0),
             (240, 240),
             0.0,
-            Rc::new(Walls::new(&[]).unwrap()),
-            Rc::new(under),
+            Arc::new(Walls::new(&[]).unwrap()),
+            Arc::new(under),
         )
     };
     let ledges: IndexMap<Cell, Vec<Cell>> = IndexMap::from([((0, -2), vec![(0, 0)])]);
@@ -384,8 +384,8 @@ fn test_a_ledge_is_jumped_down_from_the_cell_before_it_by_the_key_walking_off_it
         over(),
         Vec::new(),
         HashSet::new(),
-        Rc::new(cell_of),
-        Rc::new(centre),
+        Arc::new(cell_of),
+        Arc::new(centre),
         0,
         0,
         ledges,
@@ -425,8 +425,8 @@ fn test_ground_no_block_holds_runs_on_at_the_floor_walked_from() {
         (25.0, 25.0),
         FLOOR,
         0.0,
-        Rc::new(Walls::new(&[]).unwrap()),
-        Rc::new(|point: Point| Ok((point.1 > -50.0).then(|| vec![FLOOR]))),
+        Arc::new(Walls::new(&[]).unwrap()),
+        Arc::new(|point: Point| Ok((point.1 > -50.0).then(|| vec![FLOOR]))),
     );
     let way = plain(over)
         .find(
@@ -530,7 +530,7 @@ fn test_a_body_whose_cell_is_left_standing_in_is_walked_round_and_not_once_it_is
 #[test]
 fn test_a_ground_with_a_search_of_its_own_finds_and_says_its_ways_by_it() {
     let ground = Ground {
-        search: Some(Rc::new(plain(laid_at(&[])))),
+        search: Some(Arc::new(plain(laid_at(&[])))),
         ..Ground::default()
     };
     let way = ground

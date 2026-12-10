@@ -3,6 +3,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::fake_memory::FakeMemory;
 use crate::core::speech::Category;
@@ -14,11 +15,11 @@ const FIELD_WORK: i64 = 0x08248DD4;
 const RECORD: i64 = 0x0828B748;
 const OFFSET: i64 = 0x1D0;
 
-fn lights(level: i64) -> (Rc<FakeMemory>, Lights) {
+fn lights(level: i64) -> (Arc<FakeMemory>, Lights) {
     lights_under(level, FIELD_WORK)
 }
 
-fn lights_under(level: i64, parent: i64) -> (Rc<FakeMemory>, Lights) {
+fn lights_under(level: i64, parent: i64) -> (Arc<FakeMemory>, Lights) {
     let memory = FakeMemory::new();
     memory.u32(PROCESS + WORK, &[FIELD_WORK]);
     memory.u32(FIELD_WORK + OFFSET, &[RECORD]);

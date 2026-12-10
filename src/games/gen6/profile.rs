@@ -22,10 +22,12 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
 use crate::app::most_common;
+use crate::core::SyncRefCell;
 use crate::core::binary::u32;
 use crate::core::clips::Clips;
 use crate::core::config::{DRAG_TOGGLE, PARTY_BEEPS, PARTY_OFF, Tables};
@@ -79,6 +81,7 @@ use crate::games::gen6::field::places::PlaceNames;
 use crate::games::gen6::field::reader::{FieldReader, MOVE_MODEL_CLASS};
 use crate::games::gen6::field::speaker::SpeakerReader;
 use crate::games::gen6::field::voice::Voice;
+use crate::games::gen6::field::zonetable::ZoneTable;
 use crate::games::gen6::field::{camera, mapblock, talk};
 use crate::games::gen6::game::Game;
 use crate::games::gen6::own::{Kit, Own, OwnApp};
@@ -179,10 +182,10 @@ pub const ANCHOR_EVERY: f64 = 0.2;
 #[derive(Default)]
 pub struct Options {
     /// None is `Names()`.
-    pub named: Option<Rc<Names>>,
+    pub named: Option<Arc<Names>>,
     /// None is `DEFAULT_BINDINGS`.
     pub keys: Option<Bindings>,
-    pub text: Rc<GameText>,
+    pub text: Arc<GameText>,
     pub pictures: Option<Rc<Index>>,
     /// The executable as read from its code, `b""` when there is none.
     pub image: Vec<u8>,
@@ -200,7 +203,7 @@ pub struct Options {
     pub contexts: Option<Contexts>,
     /// None is `Tables()`.
     pub tables: Option<Tables>,
-    pub drawn: Option<Rc<dyn Memory>>,
+    pub drawn: Option<Arc<dyn Memory>>,
 }
 
 /// The gen 6 readers, and what each sweep and poll does with them, for ORAS or for X and Y.
@@ -210,8 +213,8 @@ pub struct Options {
 /// runtime's `between` can re-enter the profile from (a sweep's `between` polls dialogue and
 /// answers keys).
 pub struct Gen6Profile {
-    memory: Rc<dyn Cache>,
-    names: Rc<ClassNames>,
+    memory: Arc<dyn Cache>,
+    names: Arc<ClassNames>,
     /// Touch mode's targets as last logged, or None where they are not (`census`).
     census: RefCell<Option<String>>,
     /// What P's ways at each listing are read inside, or None where they are not logged
@@ -257,8 +260,10 @@ pub struct Gen6Profile {
     /// one it was made with, as it does there, and what is read through the profile is read
     /// through whichever this holds (`field`, `set_field`).
     field: Rc<RefCell<Rc<FieldReader>>>,
+    /// `field`'s zone table, which `places` reads, on P's thread too.
+    zones: Arc<SyncRefCell<Arc<ZoneTable>>>,
     /// What the game calls where the player arrives, where an exit leads and a slot on a map.
-    pub places: Rc<PlaceNames>,
+    pub places: Arc<PlaceNames>,
     /// What the heap is swept for in this game: the classes of what it alone has,
     /// `HEAP_CLASSES`, the subscreens' classes, and what the field's own readers find their
     /// objects by. Its own come first, before the touch bars, as ORAS's subscreen's did inside
@@ -386,8 +391,8 @@ impl FieldSource for FieldReader {
 
 impl Gen6Profile {
     pub fn new(
-        memory: Rc<dyn Cache>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Cache>,
+        names: Arc<ClassNames>,
         speech: Rc<Speech>,
         log: Log,
         game: &Game,
@@ -419,8 +424,8 @@ impl Gen6Profile {
         let tone = tones.clone();
         let beeping = tones.clone();
         let cache = memory;
-        let memory: Rc<dyn Memory> = cache.clone();
-        let named = named.unwrap_or_else(|| Rc::new(Names::empty()));
+        let memory: Arc<dyn Memory> = cache.clone();
+        let named = named.unwrap_or_else(|| Arc::new(Names::empty()));
         // The page cache's pages, which a layout pool gone is looked for again in; none from a
         // snapshot or a fake, which cache none.
         let cached: Option<Cached> = cache.has_cached().then(|| {
@@ -607,11 +612,12 @@ impl Gen6Profile {
             None,
             None,
         )));
+        let zones = Arc::new(SyncRefCell::new(field.zones.clone()));
         let field = Rc::new(RefCell::new(field));
         // What the game calls where the player arrives, where an exit leads and a slot on a map.
-        let places = Rc::new(PlaceNames::new(text.clone(), game.items_at.clone(), {
-            let field = field.clone();
-            Rc::new(move || field.borrow().clone())
+        let places = Arc::new(PlaceNames::new(text.clone(), game.items_at.clone(), {
+            let zones = zones.clone();
+            Arc::new(move || zones.borrow().clone())
         }));
 
         // Touch mode walks the bottom screen's touch areas, and taps one on the player's key
@@ -1117,19 +1123,21 @@ impl Gen6Profile {
                 }),
                 leads_to: Some({
                     let places = places.clone();
-                    Rc::new(move |here, there| places.leads_to(here, there))
+                    Arc::new(move |here, there| places.leads_to(here, there))
                 }),
                 place: Some({
                     let places = places.clone();
-                    Rc::new(move |zone| places.place(zone))
+                    Arc::new(move |zone| places.place(zone))
                 }),
                 part: Some({
-                    let places = places.clone();
-                    Rc::new(move |item: &Interactable, zone| places.part(item, zone))
+                    let (places, field) = (places.clone(), field.clone());
+                    Rc::new(move |item: &Interactable, zone| {
+                        places.part(&field.borrow(), item, zone)
+                    })
                 }),
                 street: Some({
                     let places = places.clone();
-                    Rc::new(move |zone, slot| Ok(places.street(zone, slot)))
+                    Arc::new(move |zone, slot| Ok(places.street(zone, slot)))
                 }),
                 door_sign: Some({
                     let places = places.clone();
@@ -1281,11 +1289,11 @@ impl Gen6Profile {
         // the game's own word, behind whatever the player has called them and ahead of pa3ds's.
         let sprite: GameSprite = {
             let text = text.clone();
-            Rc::new(move |character| game_word(&text, character))
+            Arc::new(move |character| game_word(&text, character))
         };
         let place: GamePlace = {
             let places = places.clone();
-            Rc::new(move |zone, slot| places.slot(zone, slot))
+            Arc::new(move |zone, slot| places.slot(zone, slot))
         };
         named.use_game(Some(sprite), Some(place));
         Gen6Profile {
@@ -1311,6 +1319,7 @@ impl Gen6Profile {
             tones: beeping,
             speaker,
             field,
+            zones,
             places,
             classes: classes.into_iter().collect(),
             own: alone,
@@ -1366,6 +1375,7 @@ impl Gen6Profile {
 
     /// `profile.field = field`.
     pub fn set_field(&self, field: Rc<FieldReader>) {
+        *self.zones.borrow_mut() = field.zones.clone();
         *self.field.borrow_mut() = field;
     }
 
@@ -2467,7 +2477,7 @@ impl FieldSource for OwnApps {
 /// `Gen6Profile._frames`: the game's count of frames, which a scene's beats are timed by
 /// (`gen6.frames`): read in whatever phase asks, since a scene starts inside the field's.
 fn frames_of(
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     managers: Rc<RefCell<PySet>>,
 ) -> Rc<dyn Fn() -> Result<Option<i64>>> {
     Rc::new(move || {
@@ -2478,7 +2488,7 @@ fn frames_of(
 
 /// A line of the "story" text or the "text" by its file and number, as the ROM has it, or
 /// None.
-fn line_of(text: Rc<GameText>) -> Lines {
+fn line_of(text: Arc<GameText>) -> Lines {
     Rc::new(move |archive: &str, file: i64, number: i64| {
         let lines = match text.lines.get(archive) {
             Some(lines) => (lines.0)(file)?,
@@ -2496,7 +2506,7 @@ fn line_of(text: Rc<GameText>) -> Lines {
 /// the player's own save keeps for the credits' moment (spike 222), None where it keeps none;
 /// `yours`, the nickname the player gave that Pokémon, None where they gave none or no longer
 /// have it; `sprite`, what a speaker drawn as it is called.
-fn recall(named: Rc<Names>, own: Rc<dyn Own>) -> Recall {
+fn recall(named: Arc<Names>, own: Rc<dyn Own>) -> Recall {
     Rc::new(move |kind: &str, number: i64| {
         if kind == "sprite" {
             return Ok(named.sprite(number));
@@ -2507,7 +2517,7 @@ fn recall(named: Rc<Names>, own: Rc<dyn Own>) -> Recall {
 
 /// The game's own word for what a description names, `{ POKEMON(383) }` a Pokémon by its
 /// number and `{ GAME() }` the game itself, or None.
-fn word_of(text: Rc<GameText>) -> Word {
+fn word_of(text: Arc<GameText>) -> Word {
     Rc::new(move |kind: &str, number: i64| {
         if kind == "place" {
             return text.place(number);

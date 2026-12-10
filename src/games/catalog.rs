@@ -6,6 +6,7 @@
 //!   catalog and app above them.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::rpc::Rpc;
 use crate::core::speech::Speech;
@@ -59,7 +60,7 @@ pub fn for_title(title: i64) -> Running {
 /// `image` is the executable as read from `code`.
 pub fn start(
     game: Running,
-    rpc: Rc<dyn Rpc>,
+    rpc: Arc<dyn Rpc>,
     speech: Rc<Speech>,
     code: (i64, i64),
     setup: Setup,

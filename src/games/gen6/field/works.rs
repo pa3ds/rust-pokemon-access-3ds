@@ -6,7 +6,7 @@
 //! (or_elite_four_glacia). The flags are a bit each from +0x2f4, the low bit first.
 
 use std::cell::Cell;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::core::discovery::Found;
 use crate::core::memory::Memory;
@@ -23,13 +23,13 @@ pub const FIRST_WORK: i64 = 0x4000;
 /// The save's `field::EventWork`, tracked by every sweep (`gen6.field.Tracked`).
 pub struct Works {
     pub classes: Vec<&'static str>,
-    memory: Rc<dyn Memory>,
+    memory: Arc<dyn Memory>,
     /// Where the save keeps its works, once a sweep has found them.
     pub event: Cell<Option<i64>>,
 }
 
 impl Works {
-    pub fn new(memory: Rc<dyn Memory>) -> Self {
+    pub fn new(memory: Arc<dyn Memory>) -> Self {
         Works {
             classes: vec![EVENT_CLASS],
             memory,

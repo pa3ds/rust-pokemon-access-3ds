@@ -32,6 +32,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::ops::{BitOr, BitOrAssign};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -183,8 +184,8 @@ impl CursorSources {
     /// menu's, where it has one.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        memory: Rc<dyn Memory>,
-        names: Rc<ClassNames>,
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
         apps: Rc<RefCell<RunningApp>>,
         layouts: Rc<Layouts>,
         files: Rc<LayoutFiles>,

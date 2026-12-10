@@ -9,7 +9,7 @@
 //!   down, and no way ends where a push carries the player on.
 
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -48,11 +48,11 @@ fn pushed_index(way: Option<&str>) -> i64 {
 pub struct Arrows;
 
 impl Arrows {
-    pub fn on(ground: &Ground) -> Option<Rc<dyn Traversal>> {
+    pub fn on(ground: &Ground) -> Option<Arc<dyn Traversal>> {
         if ground.arrows.is_empty() {
             None
         } else {
-            Some(Rc::new(Arrows))
+            Some(Arc::new(Arrows))
         }
     }
 }
