@@ -1279,70 +1279,69 @@ impl Search {
         let crossings: Vec<(Point, Point)> = hops
             .iter()
             .flat_map(|(&cell, hopped)| {
-                hopped
-                    .iter()
-                    .map(move |&(to, _thing, _height)| ((self.centre_of)(cell), (self.centre_of)(to)))
+                hopped.iter().map(move |&(to, _thing, _height)| {
+                    ((self.centre_of)(cell), (self.centre_of)(to))
+                })
             })
             .collect();
 
         // The way on foot from where `laid` starts: over the mesh, else over `laid` whole, and
         // from a player wedged over `aside`'s, laid half a node over `laid` when first wanted.
-        let walk = |laid: &Lattice,
-                    aside: &OnceLock<Lattice>|
-         -> Result<Option<Vec<(Point, Move)>>> {
-            let mut nodes = None;
-            if let Some(navmesh) = &self.navmesh {
-                let way = navmesh.way(
-                    laid, &bodies, &walkable, &goal, &estimate, &centres, &crossings, &landings,
-                    &lands, &jumped,
-                )?;
-                nodes = way.map(|way| moves(&way));
-            }
-            // Nodes this search of the player's own rows was let walk to.
-            let looked: Slot<i64> = Slot::new(0);
-
-            let own = |point: Point| -> Result<bool> {
-                let open = walkable(point)?;
-                looked.set(looked.get() + open as i64);
-                Ok(open)
-            };
-
-            if nodes.is_none() {
-                nodes = laid.search(
-                    &bodies, &own, &goal, &estimate, closest, &landings, &centres, &lands,
-                    &jumped, LIMIT,
-                )?;
-            }
-            let missed = match &nodes {
-                None => true,
-                Some(nodes) => {
-                    let (point, r#move) = nodes[nodes.len() - 1];
-                    !goal(point, r#move.key)?
+        let walk =
+            |laid: &Lattice, aside: &OnceLock<Lattice>| -> Result<Option<Vec<(Point, Move)>>> {
+                let mut nodes = None;
+                if let Some(navmesh) = &self.navmesh {
+                    let way = navmesh.way(
+                        laid, &bodies, &walkable, &goal, &estimate, &centres, &crossings,
+                        &landings, &lands, &jumped,
+                    )?;
+                    nodes = way.map(|way| moves(&way));
                 }
-            };
-            let wedged = WEDGED_NOW.with(Slot::get);
-            if missed
-                && (laid.looked() as i64 <= wedged || looked.get() < (SEAL as i64).min(wedged))
-            {
-                // A player wedged where their own rows go nowhere may walk out along the rows
-                // half a node over. Its way is said from where the player stands, half a node
-                // aside of the rows that found it: no leg says a quarter of a step.
-                let again = aside.get_or_init(|| half_over(laid)).search(
-                    &bodies, &walkable, &goal, &estimate, false, &landings, &centres, &lands,
-                    &jumped, LIMIT,
-                )?;
-                if let Some(again) = again {
-                    let mut way: Vec<(Point, i64)> = vec![(laid.start, -1)];
-                    way.extend(
-                        py::slice_from(&again, 1)
-                            .iter()
-                            .map(|&(point, r#move)| (point, r#move.key)),
-                    );
-                    nodes = Some(moves(&way));
+                // Nodes this search of the player's own rows was let walk to.
+                let looked: Slot<i64> = Slot::new(0);
+
+                let own = |point: Point| -> Result<bool> {
+                    let open = walkable(point)?;
+                    looked.set(looked.get() + open as i64);
+                    Ok(open)
+                };
+
+                if nodes.is_none() {
+                    nodes = laid.search(
+                        &bodies, &own, &goal, &estimate, closest, &landings, &centres, &lands,
+                        &jumped, LIMIT,
+                    )?;
                 }
-            }
-            Ok(nodes)
-        };
+                let missed = match &nodes {
+                    None => true,
+                    Some(nodes) => {
+                        let (point, r#move) = nodes[nodes.len() - 1];
+                        !goal(point, r#move.key)?
+                    }
+                };
+                let wedged = WEDGED_NOW.with(Slot::get);
+                if missed
+                    && (laid.looked() as i64 <= wedged || looked.get() < (SEAL as i64).min(wedged))
+                {
+                    // A player wedged where their own rows go nowhere may walk out along the rows
+                    // half a node over. Its way is said from where the player stands, half a node
+                    // aside of the rows that found it: no leg says a quarter of a step.
+                    let again = aside.get_or_init(|| half_over(laid)).search(
+                        &bodies, &walkable, &goal, &estimate, false, &landings, &centres, &lands,
+                        &jumped, LIMIT,
+                    )?;
+                    if let Some(again) = again {
+                        let mut way: Vec<(Point, i64)> = vec![(laid.start, -1)];
+                        way.extend(
+                            py::slice_from(&again, 1)
+                                .iter()
+                                .map(|&(point, r#move)| (point, r#move.key)),
+                        );
+                        nodes = Some(moves(&way));
+                    }
+                }
+                Ok(nodes)
+            };
 
         let Some(mut nodes) = walk(lattice, &self.aside)? else {
             return Ok(None);
@@ -1360,8 +1359,9 @@ impl Search {
                 rider.walls.radius - lattice.walls.radius,
             )?;
             let near = |point: Point, key: i64| rides.goal(point, key);
-            let mut rode =
-                self.ridden(rider, &nodes, &bodies, &walkable, &near, &landings, &lands, &jumped)?;
+            let mut rode = self.ridden(
+                rider, &nodes, &bodies, &walkable, &near, &landings, &lands, &jumped,
+            )?;
             let (point, r#move) = rode[rode.len() - 1];
             if near(point, r#move.key)? {
                 (nodes, ends) = (rode, &rides);
@@ -1517,7 +1517,8 @@ impl Search {
                         .map_or(&[][..], |near| near.as_slice())
                     {
                         let apart = dist(point, points[k]);
-                        if found.is_none_or(|(least, at)| apart < least || (apart == least && k < at))
+                        if found
+                            .is_none_or(|(least, at)| apart < least || (apart == least && k < at))
                         {
                             found = Some((apart, k));
                         }
@@ -1529,9 +1530,8 @@ impl Search {
             Ok(found)
         };
 
-        let within = |point: Point| -> Result<bool> {
-            Ok(nearest(point)?.is_some() && walkable(point)?)
-        };
+        let within =
+            |point: Point| -> Result<bool> { Ok(nearest(point)?.is_some() && walkable(point)?) };
 
         let reckon = |point: Point| -> Result<f64> {
             let node = rider.node(point)?;
@@ -1559,7 +1559,16 @@ impl Search {
         };
 
         let rode = rider.search(
-            bodies, &within, goal, &estimate, true, hops, &[], landed, jumps, RIDDEN,
+            bodies,
+            &within,
+            goal,
+            &estimate,
+            true,
+            hops,
+            &[],
+            landed,
+            jumps,
+            RIDDEN,
         )?;
         if let Some(error) = failed.take() {
             return Err(error);
@@ -1602,10 +1611,7 @@ impl Search {
     /// ponytail: a rock's steps are those into its cells, which reach half a cell past it; say
     /// them by the body's own shape if a way that only passes beside one is said to break it.
     pub fn legs(&self, way: &[Step], legs: &[Leg]) -> Result<Option<Vec<Leg>>> {
-        let moves: Vec<Option<Move>> = way
-            .iter()
-            .map(|step| step.moved.map(Move::of))
-            .collect();
+        let moves: Vec<Option<Move>> = way.iter().map(|step| step.moved.map(Move::of)).collect();
         if moves.is_empty() || moves.iter().any(Option::is_none) {
             return Ok(None);
         }
@@ -1785,8 +1791,7 @@ impl<'a> Reached<'a> {
         // The way walked last is the way faced: within an eighth of the way to face, the
         // person is before the player as the game counts it (80 degrees either side).
         let facing = py::modulo(search.turn * 90 + 45 * index as i64, 360);
-        let off =
-            (py::modulo_f(lattice.bearing(key) - facing as f64 + 180.0, 360.0) - 180.0).abs();
+        let off = (py::modulo_f(lattice.bearing(key) - facing as f64 + 180.0, 360.0) - 180.0).abs();
         Ok(off <= 45.0 + 1e-6)
     }
 }

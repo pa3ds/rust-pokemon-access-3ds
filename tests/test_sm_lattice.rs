@@ -1312,5 +1312,9 @@ fn test_a_ride_is_not_left_behind_a_wall_from_the_way_it_is_walked_on_by() {
         .position(|&rode| !rode)
         .expect("a node walked");
     assert_eq!(way[off - 1].cell, (0, -1));
-    assert!(py::slice_from(&way, off as i64).iter().all(|step| step.cell.0 == 0));
+    assert!(
+        py::slice_from(&way, off as i64)
+            .iter()
+            .all(|step| step.cell.0 == 0)
+    );
 }

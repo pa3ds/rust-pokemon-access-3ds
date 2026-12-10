@@ -6,10 +6,10 @@ use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
 
+use super::test_sm_zones::{event_data, f32s, part, record, u32le};
 use crate::core::pathfind::{self, Options};
 use crate::games::common::field::chunk::{CHUNK, Chunk};
 use crate::games::common::field::ground::Ground;
-use super::test_sm_zones::{event_data, f32s, part, record, u32le};
 use crate::games::sm::walls::{self, AreaWalls, Side, SunWalls};
 use crate::games::sm::zones::{
     ACTION_RECORD, ACTION_SHAPE, ACTION_TYPE, ACTIONS, AREA_FILES, EVENTS, LEDGE, LINE, LedgeLine,
@@ -478,7 +478,16 @@ fn test_a_player_off_the_area_s_blocks_keeps_the_ground_nearest_them() {
 fn test_two_pockets_meeting_at_a_corner_are_one_where_a_body_walks_between_them() {
     let side = 6;
     let mut cells = vec![0u8; side * side];
-    for (x, z) in [(0, 0), (1, 0), (0, 1), (1, 1), (2, 2), (3, 2), (2, 3), (3, 3)] {
+    for (x, z) in [
+        (0, 0),
+        (1, 0),
+        (0, 1),
+        (1, 1),
+        (2, 2),
+        (3, 2),
+        (2, 3),
+        (3, 3),
+    ] {
         cells[z * side + x] = 1;
     }
 

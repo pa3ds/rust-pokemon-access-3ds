@@ -37,10 +37,7 @@ pub(crate) fn event_data(parts: &IndexMap<i64, Vec<Vec<u8>>>) -> Vec<u8> {
 
 /// An 'ED' of 16 sections, each with the parts given, a zone each, or empty ones, and the
 /// tag given where a section is found by its own.
-fn event_data_tagged(
-    parts: &IndexMap<i64, Vec<Vec<u8>>>,
-    tags: &IndexMap<i64, &[u8]>,
-) -> Vec<u8> {
+fn event_data_tagged(parts: &IndexMap<i64, Vec<Vec<u8>>>, tags: &IndexMap<i64, &[u8]>) -> Vec<u8> {
     let zone_count = parts.values().map(Vec::len).max().unwrap();
     let mut sections: Vec<Vec<u8>> = Vec::new();
     for number in 0..16 {
@@ -582,7 +579,10 @@ fn test_a_pushing_puzzle_s_gaps_are_the_squares_of_its_second_list_found_by_its_
                         Some(zones::WARP_SHAPE),
                     )])],
                 ),
-                (9, vec![puzzle(model, &[[1, 0, 1]], &[[0, 0, 1], [1, 2, 5]])]),
+                (
+                    9,
+                    vec![puzzle(model, &[[1, 0, 1]], &[[0, 0, 1], [1, 2, 5]])],
+                ),
             ]),
             &IndexMap::from([(9, zones::PUSHES)]),
         ))

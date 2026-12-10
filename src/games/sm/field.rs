@@ -875,15 +875,7 @@ impl SunFieldReader {
         // and what the walk out of a nook reaches, which the cells close off (`_out`).
         let mut joined = past(&r#where.interactables, turn);
         joined.extend(self.out(&walls, standing, found.3, height, turn)?);
-        let chunks = walls.chunks(
-            None,
-            0,
-            Some(standing),
-            turn,
-            height,
-            Some(at),
-            &joined,
-        )?;
+        let chunks = walls.chunks(None, 0, Some(standing), turn, height, Some(at), &joined)?;
         let ground = Ground::of(
             r#where,
             Of {

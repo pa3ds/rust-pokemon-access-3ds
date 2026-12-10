@@ -1293,7 +1293,13 @@ fn test_the_way_to_a_hole_crawled_through_ends_before_it_and_says_to_interact() 
     let stood = with_warp(beside);
     assert_eq!(
         Bedroom::new()
-            .keys(&["k", "p"], Some(TestWalls::walls()), None, Some(stood), None)
+            .keys(
+                &["k", "p"],
+                Some(TestWalls::walls()),
+                None,
+                Some(stood),
+                None
+            )
             .last()
             .unwrap(),
         "hole, 1 east, then interact"
@@ -1306,7 +1312,13 @@ fn test_the_way_to_a_hole_crawled_through_ends_before_it_and_says_to_interact() 
     let walked = with_warp(across);
     assert_eq!(
         Bedroom::new()
-            .keys(&["k", "p"], Some(TestWalls::walls()), None, Some(walked), None)
+            .keys(
+                &["k", "p"],
+                Some(TestWalls::walls()),
+                None,
+                Some(walked),
+                None
+            )
             .last()
             .unwrap(),
         "1 east"
@@ -1483,7 +1495,13 @@ fn test_p_finds_the_way_out_of_a_nook_the_cells_close_off() {
         rooms.walls.nook((50, 60), None, None)
             && !TestWalls::bedroom().walls.nook((50, 60), None, None)
     );
-    let spoken = Bedroom::new().keys(&["k", "p", "l", "p"], Some(Rc::new(rooms)), None, None, None);
+    let spoken = Bedroom::new().keys(
+        &["k", "p", "l", "p"],
+        Some(Rc::new(rooms)),
+        None,
+        None,
+        None,
+    );
     assert_eq!(
         spoken[1..],
         [
