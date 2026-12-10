@@ -1,5 +1,5 @@
-//! Sun's save language, followed from the GameManager the executable names (`sm.savedata`), and
-//! the names it exports (`core.cro`).
+//! Sun's save language and event works, followed from the GameManager the executable names
+//! (`sm.savedata`), and the names it exports (`core.cro`).
 
 use std::rc::Rc;
 
@@ -9,7 +9,9 @@ use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::cro;
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
-use crate::games::sm::savedata::{CLASS, INSTANCE, LANGUAGE_GETTER, SaveLanguage};
+use crate::games::sm::savedata::{
+    CLASS, EVENT_WORK, EventWorks, INSTANCE, LANGUAGE_GETTER, SaveLanguage,
+};
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT};
 
 const INSTANCE_AT: i64 = 0x0067206C;
@@ -131,6 +133,64 @@ fn test_a_rom_without_the_names_reads_nothing() {
     assert_eq!(
         SaveLanguage::new(memory, names, &IndexMap::new(), SUN_LAYOUT)
             .language()
+            .unwrap(),
+        None
+    );
+}
+
+/// `_works(at, class_name)`.
+fn works_at(at: i64, class_name: &str) -> (Rc<dyn Memory>, Rc<ClassNames>) {
+    let memory = FakeMemory::new();
+    let vtable = FakeClasses::new(memory.clone()).add(class_name);
+    memory.u32(INSTANCE_AT, &[MANAGER]);
+    memory.u32(MANAGER + 0x24, &[GAME_DATA]);
+    memory.u32(GAME_DATA + 0x04, &[SAVE]);
+    memory.u32(SAVE + at, &[vtable]);
+    memory.write(SAVE + at + 4 + (0x4131 - 0x4000) * 2, &4u16.to_le_bytes());
+    let memory: Rc<dyn Memory> = memory;
+    let names = Rc::new(ClassNames::new(memory.clone(), CODE));
+    (memory, names)
+}
+
+/// Route 1's steps' work, 4 on sun_route_1_zone_line's save (spike 325, `works`); one not set
+/// is 0, and a number below the works is none.
+#[test]
+fn test_an_event_work_is_its_u16_in_the_save_s_event_works() {
+    let (memory, names) = works_at(SUN_LAYOUT.event_works, EVENT_WORK);
+    let works = EventWorks::new(memory, names, &exports(), SUN_LAYOUT);
+    assert_eq!(
+        (
+            works.work(0x4131).unwrap(),
+            works.work(0x40A8).unwrap(),
+            works.work(0x3FFF).unwrap()
+        ),
+        (Some(4), Some(0), None)
+    );
+}
+
+#[test]
+fn test_ultra_sun_keeps_its_event_works_further_into_the_save() {
+    let (memory, names) = works_at(ULTRA_LAYOUT.event_works, EVENT_WORK);
+    assert_eq!(
+        EventWorks::new(memory.clone(), names.clone(), &exports(), ULTRA_LAYOUT)
+            .work(0x4131)
+            .unwrap(),
+        Some(4)
+    );
+    assert_eq!(
+        EventWorks::new(memory, names, &exports(), SUN_LAYOUT)
+            .work(0x4131)
+            .unwrap(),
+        None
+    );
+}
+
+#[test]
+fn test_event_works_that_are_another_class_read_nothing() {
+    let (memory, names) = works_at(SUN_LAYOUT.event_works, "N8Savedata8MyStatusE");
+    assert_eq!(
+        EventWorks::new(memory, names, &exports(), SUN_LAYOUT)
+            .work(0x4131)
             .unwrap(),
         None
     );

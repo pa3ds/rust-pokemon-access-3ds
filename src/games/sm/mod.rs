@@ -49,6 +49,9 @@ pub struct VersionLayout {
     /// Where the save keeps its trainer record, `Savedata::MyStatus` (`savedata`): 0xea0 in Sun
     /// and 0xee8 in Ultra Sun, as 68 and 73 of their functions reach it.
     pub my_status: i64,
+    /// Where the save keeps its event works, `Field::EventWork` (`savedata.EventWorks`): 0x1590 in
+    /// Sun and 0x15d8 in Ultra Sun, as each camera's code asks for a region's work.
+    pub event_works: i64,
     /// Where the GameManager keeps its lists of the layouts drawn (`anchors`): Ultra Sun's fields
     /// from +0x54 on are 4 bytes on, a `RotomPowerManager` before them (spike 325).
     pub drawn: i64,
@@ -118,6 +121,7 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     shop_item: Some(0xC4),
     plaza: &[0x119, 0x11A],
     my_status: 0xEA0,
+    event_works: 0x1590,
     drawn: 0xA8,
     gauges: 0x52C,
     balls: 0x544,
@@ -167,6 +171,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     shop_item: Some(0xC4),
     plaza: &[0x13E, 0x13F],
     my_status: 0xEE8,
+    event_works: 0x15D8,
     drawn: 0xAC,
     gauges: 0x548,
     balls: 0x560,
