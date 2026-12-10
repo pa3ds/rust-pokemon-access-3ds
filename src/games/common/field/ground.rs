@@ -26,7 +26,7 @@ use crate::games::common::field::ride::{Riding, bumps, riding};
 use crate::games::common::field::rotating::{Doors, RotatingDoor};
 use crate::games::common::field::teleport::Teleporters;
 use crate::games::common::field::things::{
-    ARROWS, Field, Interactable, POKEMON, TRIGGER_SOURCE, WARP_SOURCE, WATER_SOURCE,
+    ARROWS, Field, HIDDEN_SOURCE, Interactable, POKEMON, TRIGGER_SOURCE, WARP_SOURCE, WATER_SOURCE,
 };
 use crate::games::common::field::traversal::{Name, Traversal};
 use crate::games::common::field::vines::Vines;
@@ -1867,6 +1867,20 @@ impl Ground {
             }
             if !beside.is_empty() {
                 break;
+            }
+        }
+        if beside.is_empty() && item.place_kind() == Some(HIDDEN_SOURCE) {
+            // A hidden item in rock shut on every side is found from a corner, facing it: Frost
+            // Cavern's at (54, 34), by its door, from (55, 35) facing north-west, where P said "no
+            // path" (y_frost_cavern_hidden_item). No other in X, Y or Alpha Sapphire is shut so
+            // with a corner open.
+            for &(x, z) in &cells {
+                for (direction, (dx, dz)) in pathfind::DIAGONALS {
+                    let near = (x - dx, z - dz);
+                    if !cells.contains(&near) && self.by(near, item.height)? {
+                        beside.insert(near, Some(direction));
+                    }
+                }
             }
         }
         let past = self.past_bodies(item, &cells, &beside)?;

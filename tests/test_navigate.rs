@@ -2559,6 +2559,33 @@ fn test_shift_p_jumps_the_shore_onto_the_water_and_off_it() {
     assert_eq!(last(&rig.backend), "2 south");
 }
 
+/// Frost Cavern's hidden Escape Rope at (54, 34) is in rock on every side, and A finds it
+/// from (55, 35) facing north-west, where P said "no path to hidden item"
+/// (y_frost_cavern_hidden_item). P walks to the corner, and there says it a step each way.
+#[test]
+fn test_p_to_a_hidden_item_shut_in_rock_ends_at_its_open_corner() {
+    let hidden = Interactable {
+        source: 17 << 32 | 81,
+        faced: true,
+        ..Interactable::new("items", "hidden item", (100, 170))
+    };
+    let mut rock: Vec<Cell> = (96..101)
+        .flat_map(|x| (166..175).map(move |z| (x, z)))
+        .collect();
+    rock.extend((101..106).flat_map(|x| (166..171).map(move |z| (x, z))));
+    let mut rig = navigator(Want {
+        blocked: rock,
+        ..on(Field {
+            interactables: vec![hidden],
+            ..Field::new(0x139, (104, 171))
+        })
+    });
+    rig.press(PATHFIND);
+    assert_eq!(last(&rig.backend), "3 west");
+    step(&mut rig, &[(103, 171), (102, 171), (101, 171)]);
+    assert_eq!(last(&rig.backend), "hidden item, 1 west 1 north");
+}
+
 /// Water is listed under obstacles at its patch's edge cell nearest the player (2026-11-12):
 /// P walks up to the edge nearest they can reach, facing it, where A starts Surf, and Shift and
 /// P goes no further. In Ever Grande City the edge nearest was water beside a rock in the pond,
