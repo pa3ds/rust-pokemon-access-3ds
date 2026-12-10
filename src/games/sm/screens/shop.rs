@@ -28,6 +28,7 @@
 //! Bound by:
 //! - ADR-0043: a screen's cursor is read from its own objects.
 
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -39,7 +40,7 @@ use crate::core::rtti::ClassNames;
 use crate::games::common::announce::Focus;
 use crate::games::common::screen::ScreenText;
 use crate::games::sm::rom::text::SunText;
-use crate::py::Result;
+use crate::py::{self, Result};
 
 pub const CLASS: &str = "N3App4Shop8ShopDrawE";
 pub const FRAME: &str = "N3App4Shop9ShopFrameE";
@@ -49,7 +50,7 @@ pub const FRAME_SCROLL: i64 = 0x7E;
 /// System text file 36, the items' names by number, in Sun's numbering.
 pub const ITEM_NAMES: i64 = 36;
 /// The start of the names of the list's rows' TextBoxes, `Text_ItemName_00` on: while they are on
-/// screen the list is up.
+/// screen the list is up, and `ShopDraw`, which only a sweep finds, is wanted.
 pub const LIST_PANE: &[u8] = b"Text_ItemName";
 /// The start of the names of the rows' prices, each beside its name under the row's own pane.
 pub const PRICE_PANE: &[u8] = b"Text_ItemPrice";
@@ -87,6 +88,17 @@ pub struct ShopReader {
     objects: Vec<i64>,
     /// The draw and the item said last.
     shown: Option<(i64, String)>,
+    /// The TextBoxes of the list's rows on screen, its names and prices, this reader's to
+    /// say, as the last screen poll read them (`read_rows`).
+    pub rows: HashSet<i64>,
+    /// The rows' prices by the item on their row (`priced`).
+    prices: IndexMap<String, String>,
+    /// The TextBoxes of the list's names, top row first. They stay put as the list scrolls,
+    /// their words moving through them, so one is read afresh as Quit is reached.
+    row_names: Vec<i64>,
+    /// A Mart's list is on screen with its `ShopDraw` not found yet (`sweep_wanted`).
+    wanted: bool,
+    asked: bool,
 }
 
 impl ShopReader {
@@ -105,6 +117,11 @@ impl ShopReader {
             item,
             objects: Vec::new(),
             shown: None,
+            rows: HashSet::new(),
+            prices: IndexMap::new(),
+            row_names: Vec::new(),
+            wanted: false,
+            asked: false,
         }
     }
 
@@ -122,6 +139,75 @@ impl ShopReader {
     /// Whether the shop is read here at all: its items are named by the ROM's text.
     pub fn reads(&self) -> bool {
         self.text.is_some()
+    }
+
+    /// Take in the list's rows on screen, each TextBox named by `name_of`, and give them:
+    /// the money, the count in the bag and the description are the screen's, said as they
+    /// change, as ORAS's are.
+    pub fn read_rows(
+        &mut self,
+        on_screen: &[ScreenText],
+        name_of: impl Fn(i64) -> Result<Vec<u8>>,
+    ) -> Result<HashSet<i64>> {
+        let mut names: Vec<ScreenText> = Vec::new();
+        for piece in on_screen {
+            if name_of(piece.r#box)?.starts_with(LIST_PANE) {
+                names.push(piece.clone());
+            }
+        }
+        let mut prices: Vec<ScreenText> = Vec::new();
+        for piece in on_screen {
+            if name_of(piece.r#box)?.starts_with(PRICE_PANE) {
+                prices.push(piece.clone());
+            }
+        }
+        self.prices = priced(&names, &prices);
+        self.row_names = py::sorted_by_lt(names.iter().collect(), |a, b| -a.row < -b.row)
+            .into_iter()
+            .map(|piece| piece.r#box)
+            .collect();
+        self.rows = names.iter().chain(&prices).map(|p| p.r#box).collect();
+        self.wanted = !self.rows.is_empty() && self.shown.is_none();
+        Ok(self.rows.clone())
+    }
+
+    /// Whether `ShopDraw`, behind a Mart's list on screen, is wanted from a sweep, asked once
+    /// a list. The chains do not reach it: left to the next timed sweep, the list's first item
+    /// was said 0.75 s late (sun_pokemart).
+    pub fn sweep_wanted(&mut self) -> bool {
+        if self.wanted && !self.asked {
+            self.asked = true;
+            return true;
+        }
+        if !self.wanted {
+            self.asked = false;
+        }
+        false
+    }
+
+    /// What `poll` says, with the price on the item's row, "Potion $200", as ORAS says a
+    /// Mart's row; on Quit, the word its row shows now (`text_of`).
+    pub fn said(&mut self, text_of: impl Fn(i64) -> Result<String>) -> Result<Option<Focus>> {
+        let row_names = self.row_names.clone();
+        let item = self.poll(|row| {
+            if row < row_names.len() as i64 {
+                text_of(row_names[row as usize])
+            } else {
+                Ok(String::new())
+            }
+        })?;
+        let Some(item) = item else {
+            return Ok(None);
+        };
+        Ok(Some(
+            match self.prices.get(&item.label).filter(|price| !price.is_empty()) {
+                None => item,
+                Some(price) => Focus {
+                    label: format!("{} {price}", item.label),
+                    ..item
+                },
+            },
+        ))
     }
 
     /// The item the cursor has come to, if it has moved or the list just opened. On Quit,

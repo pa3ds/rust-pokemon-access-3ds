@@ -1,16 +1,19 @@
 //! Sun's objects followed from its GameManager (`sm.anchors`, spike 325).
 
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
 
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
+use crate::games::common::layout::Layouts;
 use crate::games::common::lyt;
 use crate::games::sm::anchors::{self as sm_anchors, SunAnchors};
 use crate::games::sm::field::reader as field;
-use crate::games::sm::screens::shop;
+use crate::games::sm::lyt as sm_lyt;
+use crate::games::sm::screens::{battle, shop};
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, msgwin, savedata, talk};
 
 const INSTANCE: i64 = 0x0067206C;
@@ -149,28 +152,32 @@ fn test_an_event_holds_the_player_while_the_game_manager_s_stack_has_one_on_top(
     assert!(!anchors.held().unwrap());
 }
 
-/// Ultra Sun's action menu keeps its cursor hidden: its choice at +0x278 is read, the Parts pane
-/// of that button from where its version keeps them, and only while the menu takes input.
+/// Ultra Sun's action menu keeps its cursor hidden: the chains find the menu on the view list,
+/// and its choice at +0x278 is read, the Parts pane of that button from where its version keeps
+/// them, and only while the menu takes input (`battle.BattleMenus`).
+///
+/// Python casts None in for the menus' layouts, which this never reads: here layouts of the
+/// same memory.
 #[test]
 fn test_the_action_menu_s_own_choice_is_its_chosen_button_while_it_takes_input() {
     let (act, pane) = (0x34017000, 0x34018000);
     for layout in [SUN_LAYOUT, ULTRA_LAYOUT] {
         let (memory, _vtables) = game(layout);
         let classes = FakeClasses::new(memory.clone());
-        memory.u32(act, &[classes.add(&sm_anchors::act_select())]);
+        memory.u32(act, &[classes.add(battle::ACT_SELECT)]);
         memory.u32(VIEWS + 8, &[act]);
-        memory.u32(act + sm_anchors::ACT_CHOSEN, &[2]);
-        memory.u32(act + sm_anchors::ACT_STATE, &[sm_anchors::ACT_INPUT]);
+        memory.u32(act + battle::ACT_CHOSEN, &[2]);
+        memory.u32(act + battle::ACT_STATE, &[battle::ACT_INPUT]);
         memory.u32(act + layout.act_buttons + 8, &[pane]);
-        let mut anchors = SunAnchors::with(memory.clone(), names(&memory), INSTANCE, layout);
+        let names = names(&memory);
+        let mut anchors = SunAnchors::with(memory.clone(), names.clone(), INSTANCE, layout);
         anchors.poll().unwrap();
-        assert_eq!(
-            anchors.chosen_action().unwrap(),
-            Some((act, pane)),
-            "{layout:?}"
-        );
-        memory.u32(act + sm_anchors::ACT_STATE, &[4]);
-        assert_eq!(anchors.chosen_action().unwrap(), None);
+        assert_eq!(anchors.act_view.get(), act, "{layout:?}");
+        let layouts = Rc::new(Layouts::new(memory.clone(), names.clone(), sm_lyt::SHAPE));
+        let menus = battle::BattleMenus::new(memory.clone(), names, layouts, layout.act_buttons);
+        assert_eq!(menus.chosen(act).unwrap(), Some((act, pane)), "{layout:?}");
+        memory.u32(act + battle::ACT_STATE, &[4]);
+        assert_eq!(menus.chosen(act).unwrap(), None);
     }
 }
 

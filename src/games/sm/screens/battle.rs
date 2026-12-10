@@ -43,7 +43,7 @@
 //!   battle is up.
 
 use std::cell::Cell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -55,10 +55,15 @@ use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::core::words::own;
 use crate::games::common::battle::{Battler, GAUGE_RECORD, MAX_ASKS, REASK, RECORD_PARAM, SIGNS};
+use crate::games::common::cursors::shared::{CursorItem, CursorPoll, cursors_off};
 use crate::games::common::layout::Layouts;
+use crate::games::common::pictures::pane_words;
 use crate::games::common::pokemon;
 use crate::games::common::screen::ScreenText;
 use crate::games::sm::SPECIES_MAX;
+use crate::games::sm::heaps::readable;
+use crate::games::sm::screens::bag::FRAME_LISTENER;
+use crate::games::sm::screens::moved::{Word, Words};
 use crate::games::sm::screens::summary::STAT_ROWS;
 use crate::py::{self, Error, Result};
 
@@ -87,6 +92,33 @@ pub const RECORD_MAX_HP: i64 = 0x0E;
 /// (0, 0) until the box came on screen after Rowlet was sent out, 0x01 and (106, 108) from then
 /// (sun_9.ctm, 2026-09-27). Read then, "Popplio♂ L5 100%" was said before "You are challenged".
 pub const UNPLACED: i64 = 0x10;
+
+/// A battle's action menu, `btl::app::BattleUIActSelectLowerDraw`, which keeps its own
+/// choice (`BattleMenus.chosen`).
+pub const ACT_SELECT: &str = "N3btl3app26BattleUIActSelectLowerDrawE";
+/// The action menu's chosen button, a word 0 to 3 (FIGHT, POKÉMON, BAG, RUN), which the d-pad,
+/// the touch screen and A all go through, and its state, a byte, 2 while it takes input (1 opening,
+/// 4 closing, 5 closed): the same in both decompiles.
+pub const ACT_CHOSEN: i64 = 0x278;
+pub const ACT_STATE: i64 = 0x288;
+pub const ACT_INPUT: i64 = 2;
+pub const ACT_BUTTONS: i64 = 4;
+/// Where the confirmation keeps its TextBoxes, the pocket's name, the item's, its count and its
+/// description, which it writes in one frame (Ultra Sun's `Battle` module +0xa2bb4; us_battle_bag,
+/// spike 325).
+pub const CONFIRM_TEXTS: i64 = 0xB4;
+pub const CONFIRM_BOXES: i64 = 4;
+/// The confirmation's `btl::BattleUIItemConfirmFrame`, a pointer `bag.FRAME_LISTENER` into it,
+/// as the Bag's view points at its frame, and the frame's item, its place in the pocket, 0 to 1 and
+/// back as left and right turned between Poké Ball and Great Ball (us_battle_bag, spike 325).
+pub const CONFIRM_FRAME: i64 = 0x90;
+pub const CONFIRM_PLACE: i64 = 0x3C;
+/// Follows of the chains (`profile.ANCHOR_EVERY`) that must find none of the screens a battle's
+/// action menu stays under (`anchors.UNDER_ACTION`) before its choice is said (`BattleMenus`): a
+/// gap between two of them, up to 0.2 s, is seen by one. A battle polls its screen six or so
+/// times a second, and ten polls' wait left "bag" unsaid as the Bag closed and the player moved
+/// on (us_battle_bag).
+pub const OVER_FOLLOWS: i64 = 2;
 
 /// A panel's words as `_read` makes them: the name, the level, the HP and the name's TextBox.
 type Reading = (String, String, Option<String>, i64);
@@ -695,4 +727,256 @@ pub fn stat_rows(on_screen: &[ScreenText]) -> Option<(String, HashSet<i64>)> {
         }
     }
     None
+}
+
+/// A battle's action menu and its item's confirmation, each said as its own choice, from the
+/// views the GameManager's chains last found (`anchors.SunAnchors`): neither has a cursor that
+/// says it.
+pub struct BattleMenus {
+    memory: Arc<dyn Memory>,
+    names: Arc<ClassNames>,
+    layouts: Rc<Layouts>,
+    act_buttons: i64,
+    /// The action menu's button last said as its cursor's item, or 0 while the menu takes no
+    /// input (`_action`).
+    action_said: i64,
+    /// Follows of the chains since one found a screen the action menu stays under.
+    over_since: i64,
+    confirm_seen: Vec<String>,
+    /// The item confirmation's words as the last poll read them, and as last said, or none
+    /// while it is not up (`_confirming`).
+    confirm_said: Vec<String>,
+}
+
+impl BattleMenus {
+    /// `act_buttons` is where the version's action menu keeps its buttons' panes
+    /// (`VersionLayout.act_buttons`).
+    pub fn new(
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
+        layouts: Rc<Layouts>,
+        act_buttons: i64,
+    ) -> Self {
+        BattleMenus {
+            memory,
+            names,
+            layouts,
+            act_buttons,
+            action_said: 0,
+            over_since: OVER_FOLLOWS,
+            confirm_seen: Vec::new(),
+            confirm_said: Vec::new(),
+        }
+    }
+
+    /// The chains were followed, and found a screen the action menu stays under, or none
+    /// (`anchors.SunAnchors.over_action`).
+    pub fn followed(&mut self, over_action: bool) {
+        self.over_since = if over_action {
+            0
+        } else {
+            self.over_since + 1
+        };
+    }
+
+    /// The cursors as the action menu, `act_view`, and the item's confirmation,
+    /// `confirm_view`, have them, each view as the chains last found it, or 0.
+    pub fn poll(
+        &mut self,
+        cursors: CursorPoll,
+        on_screen: &[ScreenText],
+        act_view: i64,
+        confirm_view: i64,
+    ) -> Result<CursorPoll> {
+        let cursors = self._action(cursors, act_view)?;
+        self._confirming(cursors, on_screen, confirm_view)
+    }
+
+    /// The battle's action menu, `view`, and the Parts pane of the button it has chosen,
+    /// `Btn_Fight` or another, while it takes input; None otherwise. Its own choice, not where
+    /// its cursor is drawn: Ultra Sun builds the menu's `MenuCursor` hidden and marks the chosen
+    /// button by enlarging it, and its cursor was never read (us_meeting_hau).
+    pub fn chosen(&self, view: i64) -> Result<Option<(i64, i64)>> {
+        if view == 0 || self._class(view)?.as_deref() != Some(ACT_SELECT) {
+            return Ok(None);
+        }
+        let head = self._words(view + ACT_CHOSEN, (ACT_STATE - ACT_CHOSEN) / 4 + 1)?;
+        if head.len() as i64 * 4 <= ACT_STATE - ACT_CHOSEN {
+            return Ok(None);
+        }
+        let (chosen, state) = (head[0], head[head.len() - 1] & 0xFF);
+        if state != ACT_INPUT || !(0..ACT_BUTTONS).contains(&chosen) {
+            return Ok(None);
+        }
+        let pane = self._word(view + self.act_buttons + 4 * chosen)?;
+        Ok(if pane != 0 { Some((view, pane)) } else { None })
+    }
+
+    /// Every tick: the action menu's choice and state, of the menu `view`, as the chains last
+    /// found it (`moved.Moved`).
+    pub fn action(&self, view: i64) -> Result<Words> {
+        let size = ACT_STATE + 4 - ACT_CHOSEN;
+        if view == 0 || !readable(view + ACT_CHOSEN, size) {
+            return Ok(Words::new());
+        }
+        Ok(Words::from([(
+            view,
+            Word::Bytes(self.memory.read(view + ACT_CHOSEN, size)?),
+        )]))
+    }
+
+    /// Every tick: the item confirmation's item, its place in the pocket, of the
+    /// confirmation `view`, as the chains last found it (`moved.Moved`).
+    pub fn confirmed(&self, view: i64) -> Result<Words> {
+        let frame = if view != 0 {
+            self._word(view + CONFIRM_FRAME)?
+        } else {
+            0
+        };
+        let place = frame - FRAME_LISTENER + CONFIRM_PLACE;
+        if frame == 0 || !readable(place, 4) {
+            return Ok(Words::new());
+        }
+        Ok(Words::from([(
+            view,
+            Word::Bytes(self.memory.read(place, 4)?),
+        )]))
+    }
+
+    /// The cursors with the battle's action menu's chosen button as its cursor's item, from
+    /// the menu's own choice while it takes input (`chosen`), said by its button's name,
+    /// `Btn_Fight` "fight", as Sun's cursor pane says it; and with no other cursor over the
+    /// menu's layout. Ultra Sun's cursor is hidden, and a pane shown alone over the
+    /// Pokémon's own button was taken for one: "Dart Lv.5 23/23" (us_meeting_hau).
+    fn _action(&mut self, cursors: CursorPoll, act_view: i64) -> Result<CursorPoll> {
+        // The menu keeps its state, taking input, with BAG chosen all the while the Bag is up,
+        // and its button drawn a moment as the item's confirmation opened said "bag" again
+        // (us_battle_bag). So with POKÉMON chosen under the party list, and the menu alone on
+        // the view list for up to 0.2 s as one of the party's screens gave way to the next:
+        // "pokémon" was said between the list, a Pokémon's Switch and Restore, and the Bag
+        // Restore opens (us_battle_bag, filed again with six Pokémon).
+        let chosen = if self.over_since < OVER_FOLLOWS {
+            None
+        } else {
+            self.chosen(act_view)?
+        };
+        let placement = match chosen {
+            None => None,
+            Some((_view, pane)) => self.layouts.placement(pane)?,
+        };
+        let (Some((view, pane)), Some(placement)) = (chosen, placement) else {
+            self.action_said = 0;
+            return Ok(cursors);
+        };
+        if !placement.shown {
+            self.action_said = 0;
+            return Ok(cursors);
+        }
+        let mut cursors = cursors_off(cursors, |piece| piece.root == placement.root);
+        let words = pane_words(&self.layouts.pane_name(pane)?);
+        let Some(words) = words else {
+            return Ok(cursors);
+        };
+        if pane == self.action_said {
+            return Ok(cursors);
+        }
+        let opened = self.action_said == 0;
+        self.action_said = pane;
+        let item = CursorItem::new(
+            view,
+            vec![ScreenText {
+                top: placement.top,
+                root: placement.root,
+                parent: pane,
+                ..ScreenText::new(pane, words, false)
+            }],
+            opened,
+        );
+        cursors.items.push(item);
+        Ok(cursors)
+    }
+
+    /// The cursors with the battle's item confirmation's item as an item of its own: its
+    /// name, count and description, "Great Ball 1 A good, high-performance Poké Ball…", as it
+    /// opens and as left and right turn to the pocket's other items, its pocket's name left to
+    /// the Bag's title. Left to Use, a menu's cursor that never moves, they were never said, and
+    /// twenty seconds of turning between Poké Ball and Great Ball went silent; read as the
+    /// screen's changes, they came apart, "1", the description, "12", and "Poké Balls", the
+    /// name of 12 Poké Balls, was taken for the pocket's (us_battle_bag). The game writes them
+    /// in one frame, and a poll read them half written once in a hundred, the new count beside
+    /// the old name: said once they read the same two polls running.
+    fn _confirming(
+        &mut self,
+        cursors: CursorPoll,
+        on_screen: &[ScreenText],
+        view: i64,
+    ) -> Result<CursorPoll> {
+        let data = if view != 0 {
+            self.memory.read(view + CONFIRM_TEXTS, 4 * CONFIRM_BOXES)?
+        } else {
+            Vec::new()
+        };
+        let boxes: Vec<i64> = (0..data.len() as i64 / 4)
+            .map(|index| u32(&data, 4 * index))
+            .collect::<Result<_>>()?;
+        let placement = if !boxes.is_empty() && boxes[0] != 0 {
+            self.layouts.placement(boxes[0])?
+        } else {
+            None
+        };
+        let Some(placement) = placement else {
+            self.confirm_seen.clear();
+            self.confirm_said.clear();
+            return Ok(cursors);
+        };
+        let shown: HashMap<i64, &ScreenText> =
+            on_screen.iter().map(|piece| (piece.r#box, piece)).collect();
+        // The name, then the count, then the description.
+        let pieces: Vec<ScreenText> = [boxes[1], boxes[2], boxes[3]]
+            .iter()
+            .filter_map(|r#box| shown.get(r#box).map(|&piece| piece.clone()))
+            .collect();
+        let words: Vec<String> = pieces.iter().map(|piece| piece.text.clone()).collect();
+        let mut cursors = cursors;
+        cursors
+            .lists
+            .insert(placement.root, boxes.iter().copied().collect());
+        let held = words == self.confirm_seen;
+        self.confirm_seen = words.clone();
+        if pieces.is_empty() || !held || words == self.confirm_said {
+            return Ok(cursors);
+        }
+        let opened = self.confirm_said.is_empty();
+        self.confirm_said = words;
+        cursors.items.push(CursorItem::new(view, pieces, opened));
+        Ok(cursors)
+    }
+
+    fn _class(&self, address: i64) -> Result<Option<String>> {
+        if address != 0 && readable(address, 4) {
+            self.names.of_object(address)
+        } else {
+            Ok(None)
+        }
+    }
+
+    /// The word at `address`, or 0 where it is not in Sun's memory.
+    fn _word(&self, address: i64) -> Result<i64> {
+        if !readable(address, 4) {
+            return Ok(0);
+        }
+        let data = self.memory.read(address, 4)?;
+        Ok(if data.len() == 4 { u32(&data, 0)? } else { 0 })
+    }
+
+    /// `count` words from `address`, read at once; none where they are not in Sun's memory.
+    fn _words(&self, address: i64, count: i64) -> Result<Vec<i64>> {
+        if count <= 0 || !readable(address, 4 * count) {
+            return Ok(Vec::new());
+        }
+        let data = self.memory.read(address, 4 * count)?;
+        (0..data.len() as i64 / 4)
+            .map(|i| u32(&data, 4 * i))
+            .collect()
+    }
 }

@@ -33,7 +33,7 @@ use crate::games::sm::screens::battle::stat_rows;
 use crate::games::sm::screens::lists::counted_rows;
 use crate::games::sm::screens::party::{PLATE_LEVEL, levels_after_names};
 use crate::games::sm::screens::shop::{self, ShopReader};
-use crate::games::sm::screens::sources::cursors_off;
+use crate::games::common::cursors::shared::cursors_off;
 use crate::games::sm::screens::summary::{chart_stats, labelled_rows, types_after_moves};
 use crate::games::sm::talk::Speakers;
 use crate::games::sm::rom::text::SunText;

@@ -51,7 +51,7 @@ use crate::core::rom::Rom;
 use crate::core::rtti::ClassNames;
 use crate::core::words::own;
 use crate::games::common::garc::garc_files;
-use crate::games::common::layout::Layouts;
+use crate::games::common::layout::{Layouts, MAX_DEPTH};
 use crate::games::common::lyt as common_lyt;
 use crate::games::common::pokemon;
 use crate::games::common::screen::ScreenText;
@@ -317,6 +317,68 @@ impl SummaryTypes {
             Some(plain) => pokemon::parse(&plain, SPECIES_MAX),
         }
     }
+}
+
+/// What the memo is drawn over, while it shows: the stats page's layouts, by their roots,
+/// `stats_works` their works (`anchors.SunAnchors.stats_works`), and the pane the bottom
+/// screen's moves and Ability hang from, which it covers with a card, its panes as shown as
+/// ever (`_move_card`). The page stays drawn under the memo, its layouts its own view's, and none
+/// of it is shown or heard as another Pokémon is turned to: its stats and moves were said with
+/// its memo (us_pc).
+pub fn under_memo(
+    layouts: &Layouts,
+    on_screen: &[ScreenText],
+    stats_works: impl IntoIterator<Item = i64>,
+) -> Result<(HashSet<i64>, Option<i64>)> {
+    let works = layouts.works();
+    let covered = stats_works
+        .into_iter()
+        .filter_map(|work| works.get(&work).copied())
+        .collect();
+    let bottom: Vec<ScreenText> = on_screen.iter().filter(|p| !p.top).cloned().collect();
+    Ok((covered, _move_card(layouts, &bottom)?))
+}
+
+/// The pane the summary's move rows (`MOVE_ROW`) and its Ability hang from, or None.
+fn _move_card(layouts: &Layouts, pieces: &[ScreenText]) -> Result<Option<i64>> {
+    for piece in pieces {
+        // `itertools.pairwise` over the box and its parents: each pane with the one it hangs
+        // from, the next parent read before the pane's name is asked.
+        let mut at = piece.r#box;
+        for parent in layouts.parents(piece.r#box, MAX_DEPTH) {
+            let parent = parent?;
+            let name = layouts.pane_name(at)?;
+            if MOVE_ROW.iter().any(|row| name.starts_with(row)) {
+                return Ok(Some(parent));
+            }
+            at = parent;
+        }
+    }
+    Ok(None)
+}
+
+/// The TextBoxes the move panel is drawn over, while it shows, as the moves page's cursor is
+/// on a move: the stats page's ID No., Exp. Points and To Next Lv. (`UNDER_MOVE_PANEL`), left
+/// drawn under it. Read with them, its rows came in among theirs, "ID No. Category Physical
+/// 905706" (us_party).
+pub fn under_move_panel(layouts: &Layouts, on_screen: &[ScreenText]) -> Result<HashSet<i64>> {
+    let mut described = false;
+    for piece in on_screen {
+        if layouts.pane_name(piece.r#box)? == DESCRIPTION {
+            described = true;
+            break;
+        }
+    }
+    if !described {
+        return Ok(HashSet::new());
+    }
+    let mut under = HashSet::new();
+    for piece in on_screen {
+        if layouts.pane_name(piece.parent)? == UNDER_MOVE_PANEL {
+            under.insert(piece.r#box);
+        }
+    }
+    Ok(under)
 }
 
 /// Whether the summary has just turned back to its stats, or shows its memo, by the page its

@@ -40,6 +40,7 @@ use crate::core::words::own;
 use crate::games::common::announce::Announcements;
 use crate::games::common::battle::{MAX_ASKS, REASK};
 use crate::games::common::cursors::reader::CursorReader;
+use crate::games::common::cursors::shared::cursors_off;
 use crate::games::common::dialogue::DialogueReader;
 use crate::games::common::field::ground::{Ground, ROCK_SMASH, STRENGTH};
 use crate::games::common::field::guide::FieldSource;
@@ -66,7 +67,7 @@ use crate::games::sm::heaps::InMemory;
 use crate::games::sm::screens::langselect::{self, LangSelectReader};
 use crate::games::sm::screens::moved::CHASE;
 use crate::games::sm::screens::shop;
-use crate::games::sm::screens::sources::{CursorSources, cursors_off};
+use crate::games::sm::screens::sources::CursorSources;
 use crate::games::sm::screens::{lists, party};
 use crate::games::sm::talk::{self, Speakers};
 use crate::games::sm::rom::text::SunText;
@@ -1506,9 +1507,10 @@ impl Profile for SunProfile {
     }
 
     /// Whether a reader needs something only a sweep finds: the gauge behind an HP box on
-    /// screen, as in ORAS, or the layout of a Pokédex page nothing is read on, asked as it goes
-    /// blank and every `REASK` polls after, as the battle's gauges are: Rowlet's page was built
-    /// after the two sweeps its going blank brought.
+    /// screen, as in ORAS, the shop's object behind a Mart's list, asked once a list, or the
+    /// layout of a Pokédex page nothing is read on, asked as it goes blank and every `REASK`
+    /// polls after, as the battle's gauges are: Rowlet's page was built after the two sweeps its
+    /// going blank brought.
     fn sweep_wanted(&self) -> Result<bool> {
         if !self.blank.get() {
             self.blank_asks.set(0);
@@ -1518,6 +1520,9 @@ impl Profile for SunProfile {
             if due {
                 return Ok(true);
             }
+        }
+        if self.sources.borrow_mut().sweep_wanted() {
+            return Ok(true);
         }
         Ok(self.battle.borrow_mut().sweep_wanted())
     }

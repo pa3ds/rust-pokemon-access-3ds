@@ -43,7 +43,6 @@ use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::games::common::lyt;
 use crate::games::sm::heaps::readable;
-use crate::games::sm::screens::moved::{Word, Words};
 use crate::games::sm::field::camera;
 use crate::games::sm::field::reader as field;
 use crate::games::sm::screens::{bag, battle, r#box, langselect, lists, shop, summary};
@@ -119,17 +118,6 @@ pub fn item_confirm() -> String {
     mangled("btl::app::BattleUIItemConfirmLowerDraw")
 }
 
-/// Where the confirmation keeps its TextBoxes, the pocket's name, the item's, its count and its
-/// description, which it writes in one frame (Ultra Sun's `Battle` module +0xa2bb4; us_battle_bag,
-/// spike 325).
-pub const CONFIRM_TEXTS: i64 = 0xB4;
-pub const CONFIRM_BOXES: i64 = 4;
-/// The confirmation's `btl::BattleUIItemConfirmFrame`, a pointer `bag.FRAME_LISTENER` into it,
-/// as the Bag's view points at its frame, and the frame's item, its place in the pocket, 0 to 1 and
-/// back as left and right turned between Poké Ball and Great Ball (us_battle_bag, spike 325).
-pub const CONFIRM_FRAME: i64 = 0x90;
-pub const CONFIRM_PLACE: i64 = 0x3C;
-
 /// The screens a battle's action menu stays under, its choice kept: the party list, a Pokémon's
 /// Switch and Restore, the Bag and the item's confirmation (us_battle_bag, spike 325's view list).
 /// The Bag's list is on the list a follow before its `BagDraw`, and Restore's Bag said "pokémon"
@@ -154,19 +142,6 @@ pub fn stats_page() -> String {
     mangled("App::Tool::FieldStatusUpperDraw")
 }
 
-/// A battle's action menu, which keeps its own choice (`SunAnchors.chosen_action`). `ACT_SELECT`:
-/// a function, since its name is made.
-pub fn act_select() -> String {
-    mangled("btl::app::BattleUIActSelectLowerDraw")
-}
-
-/// The action menu's chosen button, a word 0 to 3 (FIGHT, POKÉMON, BAG, RUN), which the d-pad,
-/// the touch screen and A all go through, and its state, a byte, 2 while it takes input (1 opening,
-/// 4 closing, 5 closed): the same in both decompiles.
-pub const ACT_CHOSEN: i64 = 0x278;
-pub const ACT_STATE: i64 = 0x288;
-pub const ACT_INPUT: i64 = 2;
-pub const ACT_BUTTONS: i64 = 4;
 /// The drawn lists' head, in words: +0x08 the list filling now, +0x0c and +0x10 each list's
 /// count, +0x14 and +0x18 each list's array of `LytWk`s.
 pub const DRAWN_HEAD: i64 = 7;
@@ -226,7 +201,7 @@ pub struct SunAnchors {
     /// What each group led to when last followed, as handed over.
     last: IndexMap<&'static str, Vec<Led>>,
     /// The battle's action menu, as the views were last followed, or 0.
-    act_view: Cell<i64>,
+    pub act_view: Cell<i64>,
     /// The Bag's view, as the views were last followed, or 0: a battle's Bag is reached by it
     /// (`bag`).
     pub bag_view: Cell<i64>,
@@ -330,15 +305,14 @@ impl SunAnchors {
     }
 
     /// Each view's talk window or field menu, its cursor's layout, its util, the util's window
-    /// and layouts; the battle's action menu kept for its choice (`chosen_action`).
+    /// and layouts; the battle's action menu kept for its choice (`battle.BattleMenus.chosen`).
     fn views(&self, manager: i64) -> Result<Vec<Led>> {
         let mut out: Vec<Led> = Vec::new();
         self.act_view.set(0);
         self.bag_view.set(0);
         self.confirm_view.set(0);
         self.over_action.set(false);
-        let (act_select, item_confirm, under_action) =
-            (act_select(), item_confirm(), under_action());
+        let (item_confirm, under_action) = (item_confirm(), under_action());
         let stats_page_class = stats_page();
         let mut stats: Vec<i64> = Vec::new();
         for view in self.words(self.word(manager + VIEWS)?, VIEW_SLOTS)? {
@@ -349,7 +323,7 @@ impl SunAnchors {
                 out.push((view, name.clone()));
             }
             let stats_page = name.as_deref() == Some(stats_page_class.as_str());
-            if name.as_deref() == Some(act_select.as_str()) {
+            if name.as_deref() == Some(battle::ACT_SELECT) {
                 self.act_view.set(view);
             }
             if name.as_deref() == Some(bag::VIEW) {
@@ -429,59 +403,6 @@ impl SunAnchors {
         } else {
             Ok(0)
         }
-    }
-
-    /// The battle's action menu and the Parts pane of the button it has chosen, `Btn_Fight` or
-    /// another, while it takes input; None otherwise. Its own choice, not where its cursor is
-    /// drawn: Ultra Sun builds the menu's `MenuCursor` hidden and marks the chosen button by
-    /// enlarging it, and its cursor was never read (us_meeting_hau).
-    pub fn chosen_action(&self) -> Result<Option<(i64, i64)>> {
-        let view = self.act_view.get();
-        if view == 0 || self.class(view)? != Some(act_select()) {
-            return Ok(None);
-        }
-        let head = self.words(view + ACT_CHOSEN, (ACT_STATE - ACT_CHOSEN) / 4 + 1)?;
-        if head.len() as i64 * 4 <= ACT_STATE - ACT_CHOSEN {
-            return Ok(None);
-        }
-        let (chosen, state) = (head[0], head[head.len() - 1] & 0xFF);
-        if state != ACT_INPUT || !(0..ACT_BUTTONS).contains(&chosen) {
-            return Ok(None);
-        }
-        let pane = self.word(view + self.layout.act_buttons + 4 * chosen)?;
-        Ok(if pane != 0 { Some((view, pane)) } else { None })
-    }
-
-    /// Every tick: the action menu's choice and state, of the menu the chains last found
-    /// (`moved.Moved`).
-    pub fn action(&self) -> Result<Words> {
-        let (view, size) = (self.act_view.get(), ACT_STATE + 4 - ACT_CHOSEN);
-        if view == 0 || !readable(view + ACT_CHOSEN, size) {
-            return Ok(Words::new());
-        }
-        Ok(Words::from([(
-            view,
-            Word::Bytes(self.memory.read(view + ACT_CHOSEN, size)?),
-        )]))
-    }
-
-    /// Every tick: the item confirmation's item, its place in the pocket, of the confirmation
-    /// the chains last found (`moved.Moved`).
-    pub fn confirmed(&self) -> Result<Words> {
-        let view = self.confirm_view.get();
-        let frame = if view != 0 {
-            self.word(view + CONFIRM_FRAME)?
-        } else {
-            0
-        };
-        let place = frame - bag::FRAME_LISTENER + CONFIRM_PLACE;
-        if frame == 0 || !readable(place, 4) {
-            return Ok(Words::new());
-        }
-        Ok(Words::from([(
-            view,
-            Word::Bytes(self.memory.read(place, 4)?),
-        )]))
     }
 
     /// Whether an event of the game's holds the player: the top of the GameManager's event

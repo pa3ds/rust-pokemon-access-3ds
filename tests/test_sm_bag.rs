@@ -11,7 +11,6 @@ use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
 use crate::games::common::screen::ScreenText;
-use crate::games::sm::screens::sources::{BagKept, bag_items};
 use crate::games::sm::rom::text::SunText;
 use crate::games::sm::screens::{bag, shop};
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout};
@@ -67,10 +66,9 @@ fn chosen(name: &str) -> IndexMap<i64, String> {
     IndexMap::from([(CURSOR, name.to_string())])
 }
 
-/// The cursor sources with nothing of a Bag said yet, for `_bag_items` alone: here what the
-/// function keeps.
-fn sources() -> BagKept {
-    BagKept::default()
+/// The Bag's rows with nothing of a Bag said yet.
+fn sources() -> bag::BagRows {
+    bag::BagRows::new()
 }
 
 fn names_as_it_turns(layout: &VersionLayout) {
@@ -192,8 +190,8 @@ fn test_the_frame_s_choice_is_read_as_the_poll_comes_to_it() {
 }
 
 /// us_party's pocket turns read "Poké Ball, Work Up" and "Oran Berry, Work Up" a poll, the
-/// frame on TM01 as its row says "Work Up"; us_bag moved a Potion carried with Y, "Potion" again. Python makes a `CursorSources` with nothing
-/// of a Bag said (`sources`): here the function it calls, given what it keeps.
+/// frame on TM01 as its row says "Work Up"; us_bag moved a Potion carried with Y, "Potion"
+/// again.
 #[test]
 fn test_a_pocket_s_slide_says_no_two_items_and_a_carried_item_is_said_as_it_moves() {
     let mut reader = sources();
@@ -201,7 +199,7 @@ fn test_a_pocket_s_slide_says_no_two_items_and_a_carried_item_is_said_as_it_move
         let mut out: Vec<String> = Vec::new();
         for (name, words) in polls {
             let items = cursors(words).items;
-            let found = bag_items(&mut reader, items, &chosen(name), &HashSet::new());
+            let found = reader.items(items, &chosen(name), &HashSet::new());
             out.extend(found.iter().map(|each| {
                 each.pieces
                     .iter()
@@ -241,15 +239,13 @@ fn test_a_pocket_s_slide_says_no_two_items_and_a_carried_item_is_said_as_it_move
     );
 }
 
-/// What `bag_items` says over the polls, each the frame's name and the cursor's words, from a
-/// `sources` of its own.
+/// What `BagRows.items` says over the polls, each the frame's name and the cursor's words, from
+/// a `sources` of its own.
 fn bag_said(polls: &[(&str, &[&str])]) -> Vec<String> {
     let mut reader = sources();
     let mut out: Vec<String> = Vec::new();
     for (name, words) in polls {
-        let found = bag_items(
-            &mut reader,
-            cursors(words).items,
+        let found = reader.items(cursors(words).items,
             &chosen(name),
             &HashSet::new(),
         );
@@ -384,7 +380,7 @@ fn test_a_battle_s_bag_s_row_caught_half_written_waits_a_poll() {
         let mut reader = sources();
         let mut out: Vec<String> = Vec::new();
         for words in polls {
-            for each in bag_items(&mut reader, cursors(words).items, &IndexMap::new(), rows) {
+            for each in reader.items(cursors(words).items, &IndexMap::new(), rows) {
                 out.push(
                     each.pieces
                         .iter()

@@ -781,6 +781,19 @@ impl Layouts {
         }
     }
 
+    /// Whether `pane` is `above` or hangs from it, at any depth.
+    pub fn hangs_from(&self, pane: i64, above: i64) -> Result<bool> {
+        if pane == above {
+            return Ok(true);
+        }
+        for at in self.parents(pane, MAX_DEPTH) {
+            if at? == above {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     fn head(&self, address: i64, size: i64) -> Result<Vec<u8>> {
         // A read no longer than the object: in Sun the byte after one may be the GPU's (ADR-0035).
         if !self.panes.borrow().contains_key(&(address, size)) {

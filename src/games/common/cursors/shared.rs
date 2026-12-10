@@ -798,3 +798,10 @@ pub fn place_of(rect: &Rect) -> Result<Where> {
 pub fn class_of(tree: &IndexMap<i64, String>, pane: i64) -> Option<&str> {
     tree.get(&pane).map(String::as_str)
 }
+
+/// The cursors' poll less every item and stand over a piece another reader says.
+pub fn cursors_off(mut cursors: CursorPoll, whose: impl Fn(&ScreenText) -> bool) -> CursorPoll {
+    cursors.items.retain(|item| !item.pieces.iter().any(&whose));
+    cursors.under.retain(|under| !under.iter().any(&whose));
+    cursors
+}

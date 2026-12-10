@@ -78,7 +78,7 @@ pub struct VersionLayout {
     /// (`anchors`): 4 bytes on in Ultra Sun, as its own code updates it in each decompile.
     pub skill_cursor: i64,
     /// Where a battle's action menu, `BattleUIActSelectLowerDraw`, keeps its buttons' Parts panes,
-    /// a word each by the button's number, FIGHT first (`anchors.SunAnchors.chosen_action`): Ultra
+    /// a word each by the button's number, FIGHT first (`screens.battle.BattleMenus.chosen`): Ultra
     /// Sun's +0x458, as each decompile fills them from the menu's button table.
     pub act_buttons: i64,
     /// Where the Bag's process keeps its `BagFrame`, and where the frame keeps the item under the
