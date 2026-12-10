@@ -123,11 +123,11 @@ pub const BARRIERS: usize = 2;
 /// the player calling Lapras from (84, 110) is next on the water at (84, 113)
 /// (sun_brooklet_hill_2, sun_brooklet_hill_3). In Sun it stands only in areas with water, at
 /// Kala'e Bay between the shore and the sea and between the sea and the island's shallows (spike
-/// 338, spike B `kinds`).
+/// 338, spike 343 `kinds`).
 pub const SHORE: usize = 1;
 /// The floor kinds of the water Lapras Paddle rides over: the sea, 8, at Kala'e Bay and along
 /// the routes, and inland water, 21, Brooklet Hill's pond, Seaward Cave's and Vast Poni Canyon's,
-/// in both games (spike B `kinds`). Not 7, which lies past Kala'e Bay's shore wall under the
+/// in both games (spike 343 `kinds`). Not 7, which lies past Kala'e Bay's shore wall under the
 /// island's shallows, and in Malie Garden and the two lakes with no shore round it.
 ///
 /// A `frozenset`, only tested.

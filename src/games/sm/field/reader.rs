@@ -113,13 +113,13 @@ pub const PHOTO_SPOT: &str = "photo spot";
 pub const FISHING: &str = "N5Field21FieldFishingSpotActorE";
 /// A fishing spot, said `kind-fishing-spot`: a pile of rocks in the water, bubbling at times, the
 /// only place a rod is cast. The game never names one; its people call them "piles of rocks that
-/// have bubbles erupting from them" (story text 608 line 1). Nothing listed them, and a player fished
-/// from Lapras at Brooklet Hill not knowing where one was (sun_fishing).
+/// have bubbles erupting from them" (story text 608 line 1). Nothing listed them, and a player
+/// fished from Lapras at Brooklet Hill not knowing where one was (sun_fishing).
 pub const FISHING_SPOT: &str = "fishing spot";
 /// What stands still and is drawn, an actor a record of the area's models (`zones.MODELS`):
-/// +0x14 f32 x, y, z, the record's place, as the other actors'; +0x10 u8 1 while its model is in the
-/// scene, which a model whose flag is set is not put back into as the field loads again; +0x4c -> its
-/// record (the decompile's `FieldStaticModelActor`; spike A).
+/// +0x14 f32 x, y, z, the record's place, as the other actors'; +0x10 u8 1 while its model is in
+/// the scene, which a model whose flag is set is not put back into as the field loads again;
+/// +0x4c -> its record (the decompile's `FieldStaticModelActor`; spike 342).
 pub const STATIC: &str = "N5Field21FieldStaticModelActorE";
 pub const STATIC_SHOWN: i64 = 0x10;
 pub const STATIC_RECORD: i64 = 0x4C;
@@ -136,7 +136,7 @@ pub const SPRAY: &str = "spray";
 pub const WATER_KIND: &str = "water";
 /// The kinds of zone whose water is listed: outdoors, and caves and trails, Seaward Cave's and
 /// the totem's den at Brooklet Hill among them, in parts or not. No area of Sun's with water is
-/// indoors (`B kinds`), so a room's listing never waits for its walls.
+/// indoors (`343_sun_brooklet_rom.py kinds`), so a room's listing never waits for its walls.
 ///
 /// A `frozenset`, only tested.
 pub const WATERED: [i64; 2] = [OUTDOORS, ENCLOSED];
@@ -1776,7 +1776,7 @@ impl SunFieldReader {
     /// The sprays of water the field shows in the area (`SPRAY`), turned as the pad walks
     /// them: each static model's actor in the scene that stands where the area's records put a
     /// spray, its own record that spray's, for the trial's other models share its place (a
-    /// census of Brooklet Hill, spike A). Read only where the area has a spray.
+    /// census of Brooklet Hill, spike 342). Read only where the area has a spray.
     fn spray_list(&self, area: i64, zone: i64) -> Result<Vec<Interactable>> {
         let found = self.zones.as_ref().and_then(|zones| zones.areas.get(&area));
         let mut sprays: IndexMap<(i64, i64), &Record> = IndexMap::new();

@@ -493,7 +493,7 @@ fn test_a_fishing_spot_is_read_in_its_part_s_zone() {
 }
 
 /// Brooklet Hill's first spray, model 0x87 under number 701, and another model of the trial's
-/// under 703 at its place, whose fish flee (spike A): both are kept, each by what it is drawn
+/// under 703 at its place, whose fish flee (spike 342): both are kept, each by what it is drawn
 /// as, and the first found where it stands.
 #[test]
 fn test_an_area_keeps_every_model_and_finds_one_by_its_place() {

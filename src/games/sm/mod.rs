@@ -88,11 +88,12 @@ pub struct VersionLayout {
     /// The frame's number for its first pocket, Medicine, the rest in order after it: Sun's 0,
     /// Ultra Sun's 1 (sun_bag, us_bag).
     pub bag_medicine: i64,
-    /// The static models (`zones.MODELS`) drawn as a spray of water in Lana's trial, where a Pokémon
-    /// is: Sun's 0x87, two on Brooklet Hill's pond, and 0x8b, the totem's in its den, alone in the
-    /// ROM (spike A, sun_brooklet_hill_3). Ultra Sun's are 0x88 and 0x8c: every model of the trial's
-    /// is Sun's plus one there, under the same numbers at the same places, and their files in four
-    /// archives are Sun's to the byte; no movie has shown one. A `frozenset` only looked in.
+    /// The static models (`zones.MODELS`) drawn as a spray of water in Lana's trial, where a
+    /// Pokémon is: Sun's 0x87, two on Brooklet Hill's pond, and 0x8b, the totem's in its den,
+    /// alone in the ROM (spike 342, sun_brooklet_hill_3). Ultra Sun's are 0x88 and 0x8c: every
+    /// model of the trial's is Sun's plus one there, under the same numbers at the same places,
+    /// and their files in four archives are Sun's to the byte; no movie has shown one. A
+    /// `frozenset` only looked in.
     pub sprays: &'static [i64],
 }
 

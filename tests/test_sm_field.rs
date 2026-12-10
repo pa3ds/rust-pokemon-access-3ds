@@ -1129,7 +1129,7 @@ fn test_a_fishing_spot_s_actor_is_listed_as_one() {
 
 /// Lana's trial's sprays of water were in no list, and a player found one by its sound over
 /// the pond's, the music's and Lapras's (sun_brooklet_hill_3). A spray is a static model's actor,
-/// and other models of the trial's stand at its place (spike A): one is listed where its own
+/// and other models of the trial's stand at its place (spike 342): one is listed where its own
 /// record is a spray's and its model is shown; a spray hidden, the fish gone, is not, though
 /// another model stands shown where it was.
 #[test]
