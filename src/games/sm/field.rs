@@ -210,6 +210,12 @@ pub const ACTOR_HEAD: i64 = 0x20;
 /// sees were in none, and the player walked through one of them (sun_5.ctm): someone whose shapes
 /// are in none is not listed (`left`).
 pub const PROP_SCENE: i64 = 0x0C;
+/// Whether the game's collision takes the prop: 1 as it is made, 0 once the game puts it out
+/// without taking it from its group. A rock a ride breaks keeps its body in the bodies' group, put
+/// out, until the field is next loaded, and Tauros had run through four of them still listed
+/// (sun_tauros_charge, spike A); props of another group round two things on Route 1 are put out
+/// and back as the player walks. A prop put out is as one in no group.
+pub const PROP_ACTIVE: i64 = 0x20;
 /// Where a move model keeps the collision scenes it is pushed back by, each walked against with
 /// an actor of the model's own, as `FieldMoveModel::GetHitCntFromOshikaeshiScene` asks them (both
 /// decompiles): its +0x74 to +0xb4 are a table of the field's `CollisionSceneDefault`s, and these
@@ -1303,7 +1309,7 @@ impl SunFieldReader {
                 continue;
             };
             let group = u32(&head, PROP_SCENE)?;
-            if group == 0 {
+            if group == 0 || head[PROP_ACTIVE as usize] == 0 {
                 self.loose
                     .borrow_mut()
                     .push((f32(&head, PROP_X)?, f32(&head, PROP_Z)?));

@@ -1809,6 +1809,7 @@ fn prop(bedroom: &Bedroom, actor: i64, shape: i64, group: i64, at: (f64, f64), v
     };
     bedroom.memory.u32(actor, &[bedroom.vtables[field::PROP]]);
     bedroom.memory.u32(actor + field::PROP_SCENE, &[group]);
+    bedroom.memory.u32(actor + field::PROP_ACTIVE, &[1]);
     bedroom.memory.u32(actor + field::PROP_SHAPE, &[shape]);
     floats(
         &bedroom.memory,
@@ -1897,7 +1898,8 @@ fn rocky(rock: Record) -> SunZones {
 /// said "then can't continue" with nothing listed to say why (spike 335). A rock is the ROM's
 /// record of one with a solid prop still round its place, listed over the cells that prop
 /// closes, which the ground has as cleared by its ride; with the prop in no group it is
-/// neither listed nor cleared.
+/// neither listed nor cleared, nor with the prop put out in its group, as a rock just broken
+/// is until the field is next loaded (sun_tauros_charge).
 #[test]
 fn test_a_rock_a_ride_breaks_is_an_obstacle_while_its_body_stands_and_its_cells_are_cleared() {
     let bedroom = Bedroom::new();
@@ -1964,6 +1966,9 @@ fn test_a_rock_a_ride_breaks_is_an_obstacle_while_its_body_stands_and_its_cells_
             cells.iter().map(|&cell| (cell, ROCK_SMASH)).collect()
         )
     );
+    bedroom.memory.u32(BODY + field::PROP_ACTIVE, &[0]);
+    assert_eq!(read(), (Vec::new(), IndexMap::new()));
+    bedroom.memory.u32(BODY + field::PROP_ACTIVE, &[1]);
     bedroom.memory.u32(BODY + field::PROP_SCENE, &[0]);
     assert_eq!(read(), (Vec::new(), IndexMap::new()));
 }

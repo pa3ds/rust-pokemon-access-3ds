@@ -178,8 +178,7 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   seconds: "no path found in time".
 - **Only the rocks Tauros Charge breaks are obstacles.** The water Lapras crosses, the rocks in
   it, the boulders Machamp pushes and the rocky ground Mudsdale walks are not listed yet, and
-  `P` says only "then can't continue" where one stops it. Breaking a rock has not been tried
-  with pa3ds: a broken one should leave the list.
+  `P` says only "then can't continue" where one stops it.
 - **For the first few seconds after a save loads**, `P` can lead through things that stand in
   the way, a rock among them: pa3ds learns of them a moment after the ground. Press `P` again.
 - **Standing on the path from one part of a place into the next**, a way that cannot arrive

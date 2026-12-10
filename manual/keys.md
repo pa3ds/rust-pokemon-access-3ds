@@ -59,7 +59,7 @@ In Sun and Moon and the Ultra games the obstacles are the rocks Tauros Charge br
 "sturdy-looking rock", the game's words when you face one. `P` to something behind one says
 "then can't continue, requires Tauros Charge", and `Shift+P` goes through it, saying those steps
 with the ride: "Tauros Charge 3 east". Where a way round the rock is no more than five steps
-longer, `Shift+P` goes round it.
+longer, `Shift+P` goes round it. A rock you break leaves the list.
 
 While soaring, the mirage spots list the storm clouds where Tornadus, Thundurus and Landorus are
 met, and the dimensional rift where Dialga, Palkia and Giratina are, wherever the game puts them
