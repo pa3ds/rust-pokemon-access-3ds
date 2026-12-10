@@ -95,9 +95,9 @@ pub fn heap_classes() -> Vec<&'static str> {
         langselect::CLASS,
         shop::CLASS,
         shop::FRAME,
+        r#box::FRAME,
+        common_lyt::DRAWINFO_CLASS,
     ]);
-    classes.extend(r#box::CLASSES);
-    classes.push(common_lyt::DRAWINFO_CLASS);
     classes.extend(field::CLASSES);
     classes.extend([
         apps::MANAGER_CLASS,
@@ -2279,10 +2279,9 @@ impl Profile for SunProfile {
     }
 
     /// Whether a reader needs something only a sweep finds: the gauge behind an HP box on
-    /// screen, as in ORAS, the shop's object behind a Mart's list, asked once a list, or the
-    /// layout of a Pokédex page nothing is read on, asked as it goes blank and every `REASK`
-    /// polls after, as the battle's gauges are: Rowlet's page was built after the two sweeps its
-    /// going blank brought.
+    /// screen, as in ORAS, or the layout of a Pokédex page nothing is read on, asked as it goes
+    /// blank and every `REASK` polls after, as the battle's gauges are: Rowlet's page was built
+    /// after the two sweeps its going blank brought.
     fn sweep_wanted(&self) -> Result<bool> {
         if !self.blank.get() {
             self.blank_asks.set(0);
@@ -2292,9 +2291,6 @@ impl Profile for SunProfile {
             if due {
                 return Ok(true);
             }
-        }
-        if self.sources.borrow_mut().sweep_wanted() {
-            return Ok(true);
         }
         Ok(self.battle.borrow_mut().sweep_wanted())
     }

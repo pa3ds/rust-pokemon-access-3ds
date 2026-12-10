@@ -31,8 +31,8 @@
 //! 1  people   0x78 a record: +0x24 u32 the flag that hides it, which the new game's script
 //!             sets (spike 291; spike 115 took it for a script), +0x34 u32 the model it is
 //!             drawn as (0x77, 0x04, 0x21 in the bedroom, as RAM has them), +0x38 u32 what it
-//!             runs when talked to, a case of the zone's script below 0x100
-//!             (`script.TALK_CASES`), +0x70 and +0x74 offsets to more of its own
+//!             runs when talked to, a case of the zone's script below 0x100 and a global
+//!             script's (`a/0/9/2`) from there, +0x70 and +0x74 offsets to more of its own
 //! 2  warps    0x58: +0x30 u32 the number of the warp it comes out at, +0x34 u16 its zone,
 //!             +0x36 u16 the zone it comes out in, +0x38 u32 its type (`WARP_*`), +0x3c f32 x,
 //!             y, z where a player coming in through it is put, +0x54 u32 its shape
@@ -359,8 +359,9 @@ pub struct SunZones {
 }
 
 impl SunZones {
-    /// The zone table, the place names in `language`, and every area's events. A RomError
-    /// where any is not what Sun has.
+    /// The zone table, the place names in `language`, every area's events, where each
+    /// crossing's script puts the player, and the outdoor areas' zone shapes (`parts`). A
+    /// RomError where any is not what Sun has.
     pub fn load(rom: &Rom, language: &str) -> Result<SunZones> {
         let files = garc_files(&rom.read(ZONE_TABLE)?)?;
         let Some(table) = files.into_iter().next() else {
@@ -616,7 +617,7 @@ fn gaps(data: &[u8]) -> Result<Vec<Record>> {
 
 /// Each ledge an area's events draw a line along, a `LEDGE` action: the line's two ends in
 /// world units, and the way down it seen from above, east and south. None where `data`, the
-/// area's events unpacked, is not events.
+/// area's events unpacked, is not events, an empty tuple.
 ///
 /// The way down is away from where the record is turned: about the upright by twice the angle
 /// its quaternion's y and w make, 0 looking south and a quarter turn east, which is towards

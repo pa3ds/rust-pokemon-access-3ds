@@ -19,7 +19,8 @@
 //! everything around them, and the ground P walks. A camera between two quarters walks the player a
 //! little off each leg, and a player who leaves the way is given a new one. A camera swinging about
 //! a quarter's edge would turn the whole compass back and forth with it, so the compass keeps its
-//! quarter until the camera looks `HYSTERESIS` degrees past the edge (2026-09-27).
+//! quarter until the camera looks `pad.HYSTERESIS` degrees past the edge (`pad.quarter`,
+//! 2026-09-27).
 
 use crate::games::common::field::pad::QUARTERS;
 use crate::py;

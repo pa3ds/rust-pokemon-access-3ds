@@ -757,8 +757,6 @@ impl Gen6Profile {
             Some(registered.clone()),
         )));
 
-        // Omega Ruby's boy and girl are portraits the game never names, said in pa3ds's words
-        // (`pictures.named`).
         // A cursor over pictures alone says what the game calls them, by the image or by the
         // game's word for the texture, as touch mode does: the AreaNav's tabs, Places to
         // Berries, which left and right walk (or_area_nav2); and the Battle Maison's partners by

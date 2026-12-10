@@ -462,19 +462,18 @@ fn holds(heads: &[i64], body: (i64, i64)) -> bool {
     at < heads.len() && heads[at] < body.1
 }
 
-/// Whether a heap object is one of these ids, whose own blocks the watch leaves unwalked, as
+/// Whether a heap object is one of `UNREAD`, whose own blocks the watch leaves unwalked, as
 /// the walk does. Told by the id, since heap 0x21 is made after the watch starts.
 ///
 /// A read that fails is a panic carrying the error: the callback answers a bool, where Python's
 /// raised through the watch that called it.
-pub fn unread(memory: Arc<dyn Memory>, ids: &[i64]) -> Rc<dyn Fn(i64) -> bool> {
-    let ids: Vec<i64> = ids.to_vec();
+pub fn unread(memory: Arc<dyn Memory>) -> Rc<dyn Fn(i64) -> bool> {
     Rc::new(move |heap| {
         let id = memory
             .read(heap + ID, 4)
             .and_then(|data| u32(&data, 0))
             .unwrap_or_else(|error| std::panic::panic_any(error));
-        ids.contains(&id)
+        UNREAD.contains(&id)
     })
 }
 

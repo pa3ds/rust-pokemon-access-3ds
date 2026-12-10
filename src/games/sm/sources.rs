@@ -60,7 +60,6 @@ use crate::py::{self, Log, Result};
 
 /// The Pokédex's app, whose cursors' items are held till they settle (`CursorSources._settled`).
 pub const POKEDEX: &str = lists::DEX;
-pub const BOX_SEARCH: &str = lists::BOX_SEARCH;
 /// The battle's app, as `apps` names it: the moment a trainer's tray is looked for from.
 pub const BATTLE: &str = "N3btl10BattleProcE";
 /// The PC Box's app, as `apps` names it.
@@ -175,9 +174,6 @@ pub struct CursorSources {
     row_cursors: IndexMap<i64, i64>,
     /// The words of the row each list's cursor last said (`_rowed`).
     row_said: IndexMap<i64, Vec<String>>,
-    /// A Mart's list is on screen with its shop object not found yet.
-    shop_wanted: bool,
-    shop_asked: bool,
     /// A Mart's list's prices by the item on their row, as the last screen poll read them.
     prices: IndexMap<String, String>,
     /// The TextBoxes of a Mart's list's rows, its names and prices: the shop reader's.
@@ -334,8 +330,6 @@ impl CursorSources {
             since_scroll: SCROLL_POLLS,
             row_cursors: IndexMap::new(),
             row_said: IndexMap::new(),
-            shop_wanted: false,
-            shop_asked: false,
             prices: IndexMap::new(),
             shop_rows: HashSet::new(),
             shop_names: Vec::new(),
@@ -355,11 +349,7 @@ impl CursorSources {
     pub fn track(&mut self, found: &Found, adding: bool) {
         self.shop
             .track(found.of(&[shop::CLASS, shop::FRAME]), adding);
-        let boxed: Vec<i64> = r#box::CLASSES
-            .iter()
-            .flat_map(|&name| found.of(&[name]))
-            .collect();
-        self.r#box.track(boxed, adding);
+        self.r#box.track(found.of(&[r#box::FRAME]), adding);
         self.lists.borrow_mut().track(found.of(&[lists::LIST_VIEW]));
         let entries = found.of(&[NAME_ENTRY]);
         if adding {
@@ -388,19 +378,6 @@ impl CursorSources {
                 self.over_since + 1
             };
         }
-    }
-
-    /// Whether the shop's object behind a Mart's list is wanted from a sweep, asked once a
-    /// list.
-    pub fn sweep_wanted(&mut self) -> bool {
-        if self.shop_wanted && !self.shop_asked {
-            self.shop_asked = true;
-            return true;
-        }
-        if !self.shop_wanted {
-            self.shop_asked = false;
-        }
-        false
     }
 
     // -- every tick ------------------------------------------------------------------------------
@@ -469,8 +446,8 @@ impl CursorSources {
             }
         }
         if self.shop.reads() {
-            // A Mart's list: the shop's reader says the item under the cursor, which only a sweep
-            // finds as the list opens; the cursor over the list would read its rows whole.
+            // A Mart's list: the shop's reader says the item under the cursor, by the draw the
+            // chains reach (`anchors`); the cursor over the list would read its rows whole.
             let mut names: Vec<ScreenText> = Vec::new();
             for piece in &on_screen {
                 if self.layouts.name(piece.r#box)?.starts_with(shop::LIST_PANE) {
@@ -501,9 +478,8 @@ impl CursorSources {
                 // Mart).
                 cursors = cursors_off(cursors, |piece| rows.contains(&piece.r#box));
             }
-            self.shop_wanted = !rows.is_empty() && self.shop.showing().is_none();
         }
-        let places = if matches!(app.as_deref(), Some(POKEDEX | BOX_SEARCH)) {
+        let places = if matches!(app.as_deref(), Some(POKEDEX | lists::BOX_SEARCH)) {
             self.lists.borrow_mut().places()?
         } else {
             IndexMap::new()
@@ -561,7 +537,7 @@ impl CursorSources {
             self.held.clear();
             self.pages.clear();
         }
-        if app.as_deref() == Some(BOX_SEARCH) {
+        if app.as_deref() == Some(lists::BOX_SEARCH) {
             cursors = rowed(
                 &mut self.row_cursors,
                 &mut self.row_said,
@@ -584,7 +560,7 @@ impl CursorSources {
             self.since_scroll + i64::from(!chased)
         };
         let scrolling: HashSet<i64> =
-            if app.as_deref() == Some(BOX_SEARCH) && self.since_scroll < SCROLL_POLLS {
+            if app.as_deref() == Some(lists::BOX_SEARCH) && self.since_scroll < SCROLL_POLLS {
                 cursors
                     .under
                     .iter()

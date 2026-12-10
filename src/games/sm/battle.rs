@@ -117,8 +117,8 @@ pub struct SunBattleReader {
 }
 
 impl SunBattleReader {
-    /// `memory` should read only inside the blocks the last walk found, as the layouts do: a
-    /// gauge's pointers are followed into the battle's records (ADR-0035).
+    /// `memory` should read only where Sun keeps its objects, as the layouts do: a gauge's
+    /// pointers are followed into the battle's records (`heaps.InMemory`, ADR-0035).
     pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>, layouts: Rc<Layouts>) -> Self {
         SunBattleReader {
             memory,
@@ -173,7 +173,9 @@ impl SunBattleReader {
     }
 
     /// Whether a panel drawn as the HP box is on the top screen with no gauge found for it,
-    /// first when seen and again every `REASK` polls, since only a sweep finds a gauge.
+    /// first when seen and again every `REASK` polls: the chains reach a battle's gauges
+    /// (`anchors.BATTLE_CHAIN`), but not those of Kukui's catching tutorial, which a sweep
+    /// alone finds.
     pub fn sweep_wanted(&mut self) -> bool {
         if !self.unread || self.asks >= MAX_ASKS * (REASK + 1) {
             return false;
@@ -371,7 +373,7 @@ pub struct SunOpponentsParty {
 }
 
 impl SunOpponentsParty {
-    /// `memory` should read only inside the blocks the last walk found (ADR-0035).
+    /// `memory` should read only where Sun keeps its objects (`heaps.InMemory`, ADR-0035).
     pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>, layouts: Rc<Layouts>) -> Self {
         SunOpponentsParty {
             memory,

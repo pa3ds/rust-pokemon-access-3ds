@@ -64,8 +64,8 @@ pub const EDGE: f64 = 0.5;
 /// and a search that finds nothing would take a minute. Hau'oli City from its boutique's door is
 /// 46,000 of them walls alone, and with its fences crossed more than the 60,000 this was: the way to
 /// the path to Route 2, 157 steps, was not found.
-/// ponytail: a search that finds nothing is cut short here, and says as near as it got; the plan's
-/// step 2.5 knows which nodes join beforehand and makes none.
+/// ponytail: a search that finds nothing is cut short here, and says as near as it got; which nodes
+/// join, kept for each area, would make none (the roadmap's "step 2.5").
 pub const LIMIT: i64 = 150_000;
 /// Each of the pad's eight ways, clockwise from up, as a step across the lattice: along the way
 /// right walks, then the way down walks.

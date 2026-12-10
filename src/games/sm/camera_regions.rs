@@ -135,7 +135,7 @@ pub struct Triangle {
     pub weights: (i64, i64, i64),
 }
 
-/// An area's camera regions, and the zones' default cameras.
+/// An area's camera regions; the zones' default cameras are `Cameras`'.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Regions {
     pub views: Vec<View>,

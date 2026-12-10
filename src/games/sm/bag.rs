@@ -141,7 +141,7 @@ pub struct BagSource {
     items: i64,
     process: Rc<dyn Fn() -> Option<i64>>,
     view: Rc<dyn Fn() -> i64>,
-    frame: Option<(i64, i64, i64)>,
+    frame: (i64, i64, i64),
     medicine: i64,
     /// The list's cursor: the one whose words named the item the frame had chosen. Sun's
     /// cursors mark no menu rows (`CursorPoll.rows`), as gen 6's Bag finds its list's by.
@@ -172,8 +172,8 @@ pub struct BagSource {
 
 impl BagSource {
     /// `process` is the running process and `view` the Bag's view the chains last found, or
-    /// 0; `frame` the version's (process -> frame, item, pocket) offsets, None where they are
-    /// not measured, and `medicine` its number for the first pocket; `items` the item names'
+    /// 0; `frame` the version's (process -> frame, item, pocket) offsets, and `medicine` its
+    /// number for the first pocket; `items` the item names'
     /// file. `now` reads the frame's choice as asked, where `memory` may answer from reads
     /// fetched as the poll began. Python's `view` defaults to `lambda: 0`, and `now` to None.
     #[allow(clippy::too_many_arguments)]
@@ -183,7 +183,7 @@ impl BagSource {
         text: Option<Rc<SunText>>,
         items: i64,
         process: Rc<dyn Fn() -> Option<i64>>,
-        frame: Option<(i64, i64, i64)>,
+        frame: (i64, i64, i64),
         medicine: i64,
         view: Rc<dyn Fn() -> i64>,
         now: Option<Arc<dyn Memory>>,
@@ -213,9 +213,10 @@ impl BagSource {
     /// Every tick: the item and pocket the frame the last poll found has chosen
     /// (`moved.Moved`).
     pub fn words(&self) -> Result<Words> {
-        let (Some(at), Some((_at, item_at, pocket_at))) = (self.at, self.frame) else {
+        let Some(at) = self.at else {
             return Ok(Words::new());
         };
+        let (_at, item_at, pocket_at) = self.frame;
         Ok(Words::from([(
             at,
             Word::Bytes(self.memory.read(at + item_at, pocket_at + 4 - item_at)?),
@@ -248,14 +249,13 @@ impl BagSource {
         self.battle = false;
         let frame = self.frame_at()?;
         self.at = frame;
-        let (Some(frame), Some(text), Some((_at, item_at, pocket_at))) =
-            (frame, self.text.clone(), self.frame)
-        else {
+        let (Some(frame), Some(text)) = (frame, self.text.clone()) else {
             self.cursor = None;
             self.pocket_number = None;
             self.pocket = None;
             return Ok((IndexMap::new(), None));
         };
+        let (_at, item_at, pocket_at) = self.frame;
         let data = self.now.read(frame + item_at, pocket_at + 4 - item_at)?;
         let (number, pocket) = (u16(&data, 0)?, u32(&data, pocket_at - item_at)?);
         let name = if number != 0 {
@@ -357,9 +357,7 @@ impl BagSource {
     /// view's (`viewed`).
     fn frame_at(&mut self) -> Result<Option<i64>> {
         self.viewed = false;
-        let Some(layout) = self.frame else {
-            return Ok(None);
-        };
+        let layout = self.frame;
         let process = (self.process)();
         let frame = match process {
             Some(process) if self.names.of_object(process)?.as_deref() == Some(PROCESS) => {

@@ -80,9 +80,6 @@ use crate::games::gen6::rom::maps::{ChunkSource, StreetSource};
 use crate::py::{self, PySet, Result};
 
 /// What a sweep looks for. The slot's own shape is `mmodel`'s, as every structure's is.
-///
-/// The Python's docstring for this follows `MAP_IN`'s since `WORK` and the rest came between
-/// them, where it documents nothing; it is kept here, on the constant it names.
 pub const MOVE_MODEL_CLASS: &str = mmodel::CLASS;
 /// Where the field's process holds the field's work (`FieldReader.anchor`, spike 282).
 pub const WORK: i64 = 0x24;

@@ -1,4 +1,5 @@
-//! Sun's zone scripts: which line of text a thing, a sign or a person shows (spike 291).
+//! Sun's zone scripts: which line of text a thing or a sign shows, and where a crossing puts the
+//! player (spikes 291 and 334).
 //!
 //! An area's eighth file in the event archive ('ZS', `zones.AREA_FILES`) is a pack of one script a
 //! zone, in the area's order. Each is a Pawn program, written from Pawn's own documentation of its
@@ -47,8 +48,6 @@ pub const MESSAGE: i64 = 0xFD1CF919;
 pub const PUT: i64 = 0x33636F3B;
 
 pub const PROC: i64 = 46;
-pub const RET: i64 = 47;
-pub const RETN: i64 = 48;
 pub const CALL: i64 = 49;
 pub const PUSH_C: i64 = 39;
 pub const SWITCH: i64 = 129;
@@ -72,8 +71,6 @@ pub const NO_OPERAND: [i64; 60] = [
 pub const TWO_OPERANDS: [i64; 7] = [125, 127, 135, 154, 155, 156, 157];
 /// Calls followed down to find the message window: the bedroom's are three deep.
 pub const DEPTH: i64 = 6;
-/// A person's case from here is a global script's (`a/0/9/2`).
-pub const TALK_CASES: i64 = 0x100;
 
 /// (address, opcode, operands).
 pub type Instruction = (i64, i64, Vec<i64>);
@@ -94,8 +91,8 @@ fn arg(args: &[i64], i: usize) -> Result<i64> {
         .ok_or_else(|| Error::index("tuple index out of range"))
 }
 
-/// One zone's script: the case `main` runs for each thing and person, and the line each
-/// shows first.
+/// One zone's script: the case `main` runs for each thing, the line it shows first, and where
+/// a crossing's puts the player.
 pub struct ZoneScript {
     natives: Vec<i64>,
     code: Vec<Instruction>,

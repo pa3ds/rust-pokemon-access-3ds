@@ -137,9 +137,8 @@ pub fn start(
         &window::game_title(window::EMULATOR),
         None,
     )?);
-    // The field's move models are in a heap of their own, beside the dialogue's, and the field
-    // reads its pointers only inside a small block the last walk found (spike 113). The running
-    // process is in heap 6, two small blocks (`sm.apps`, spike 116).
+    // The field's move models are in a heap of their own, beside the dialogue's (spike 113). The
+    // running process is in heap 6, two small blocks (`sm.apps`, spike 116).
     //
     // `DIALOGUE_HEAPS | NAME_ENTRY_HEAPS | field.HEAPS | {apps.HEAP}` is a set, read in the order
     // Python iterates it.
@@ -168,7 +167,7 @@ pub fn start(
         heaps::SPAN,
         Some(heaps::COUNT),
         Some(heaps::SMALL),
-        heaps::unread(exact.clone(), &heaps::UNREAD),
+        heaps::unread(exact.clone()),
         Some({
             let watched = watched.clone();
             Rc::new(move |reads: &[(i64, i64)]| watched.read_each(reads))

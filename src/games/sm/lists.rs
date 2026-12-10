@@ -70,8 +70,6 @@ pub struct ListPlaces {
     memory: Arc<dyn Memory>,
     names: Arc<ClassNames>,
     views: Vec<i64>,
-    /// Each view's `PaneList`, as `places` last read it.
-    lists: IndexMap<i64, i64>,
     /// The `PaneList` of each view `places` last found a list on.
     placed: IndexMap<i64, i64>,
     panes: IndexMap<i64, Vec<i64>>,
@@ -83,7 +81,6 @@ impl ListPlaces {
             memory,
             names,
             views: Vec::new(),
-            lists: IndexMap::new(),
             placed: IndexMap::new(),
             panes: IndexMap::new(),
         }
@@ -100,7 +97,6 @@ impl ListPlaces {
     /// Another app has started: its lists are its own, and the last one's are gone.
     pub fn forget(&mut self) {
         self.views.clear();
-        self.lists.clear();
         self.placed.clear();
         self.panes.clear();
     }
@@ -119,7 +115,6 @@ impl ListPlaces {
             }
             let listed = u32(&self.memory.read(view + VIEW_LIST, 4)?, 0)?;
             if listed != 0 && !self.placed.values().any(|&placed| placed == listed) {
-                self.lists.insert(view, listed);
                 self.placed.insert(view, listed);
                 out.insert(
                     view,
@@ -161,7 +156,7 @@ impl ListPlaces {
         row: i64,
         y_of: impl Fn(i64) -> Result<Option<f64>>,
     ) -> Result<Option<i64>> {
-        let listed = self.lists.get(&view).copied().unwrap_or(0);
+        let listed = self.placed.get(&view).copied().unwrap_or(0);
         if listed == 0 {
             return Ok(None);
         }

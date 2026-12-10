@@ -1278,8 +1278,8 @@ pub struct Guide {
     /// a hop up a bumpy slope and a leg along a rail, its name for the Acro Bike, said on it too
     /// (spikes 159, 267 and 271).
     words: StepWords,
-    /// Whether the field's walls are read, so P can find a way. Sun keeps its walls as
-    /// meshes pa3ds does not read, and a way found without them would lead through them.
+    /// Whether the field's walls are read, so P can find a way: a way found without them
+    /// would lead through them.
     routes: bool,
     /// Cells either way a player may be off the path and still be walking it. None in ORAS,
     /// where every step lands in a cell of the grid. Sun's player walks anywhere, a body a cell

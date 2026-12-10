@@ -49,7 +49,7 @@ pub const FRAME_SCROLL: i64 = 0x7E;
 /// System text file 36, the items' names by number, in Sun's numbering.
 pub const ITEM_NAMES: i64 = 36;
 /// The start of the names of the list's rows' TextBoxes, `Text_ItemName_00` on: while they are on
-/// screen the list is up, and `ShopDraw`, which only a sweep finds, is wanted.
+/// screen the list is up.
 pub const LIST_PANE: &[u8] = b"Text_ItemName";
 /// The start of the names of the rows' prices, each beside its name under the row's own pane.
 pub const PRICE_PANE: &[u8] = b"Text_ItemPrice";
@@ -82,7 +82,7 @@ pub struct ShopReader {
     memory: Arc<dyn Memory>,
     names: Arc<ClassNames>,
     text: Option<Rc<SunText>>,
-    item: Option<i64>,
+    item: i64,
     /// The `ShopDraw`s and `ShopFrame`s found.
     objects: Vec<i64>,
     /// The draw and the item said last.
@@ -90,13 +90,13 @@ pub struct ShopReader {
 }
 
 impl ShopReader {
-    /// `item` is where `ShopDraw` keeps the item under the cursor, None where it is not
-    /// known; `text` holds the item names, without which nothing is said.
+    /// `item` is where `ShopDraw` keeps the item under the cursor; `text` holds the item
+    /// names, without which nothing is said.
     pub fn new(
         memory: Arc<dyn Memory>,
         names: Arc<ClassNames>,
         text: Option<Rc<SunText>>,
-        item: Option<i64>,
+        item: i64,
     ) -> Self {
         ShopReader {
             memory,
@@ -119,21 +119,16 @@ impl ShopReader {
         };
     }
 
-    /// Whether this version's shop is read here at all.
+    /// Whether the shop is read here at all: its items are named by the ROM's text.
     pub fn reads(&self) -> bool {
-        self.item.is_some() && self.text.is_some()
-    }
-
-    /// The item said last while the list is up, None while it is not.
-    pub fn showing(&self) -> Option<String> {
-        self.shown.as_ref().map(|shown| shown.1.clone())
+        self.text.is_some()
     }
 
     /// The item the cursor has come to, if it has moved or the list just opened. On Quit,
     /// `row_word` gives the word on that row of the list as it is now (Python's default, ""
     /// for every row, is `|_row| Ok(String::new())`).
     pub fn poll(&mut self, row_word: impl Fn(i64) -> Result<String>) -> Result<Option<Focus>> {
-        let (Some(item), Some(text)) = (self.item, self.text.clone()) else {
+        let Some(text) = self.text.clone() else {
             return Ok(None);
         };
         let Some(draw) = self.of(CLASS)? else {
@@ -142,7 +137,7 @@ impl ShopReader {
         };
         let name = match self.quit_row()? {
             Some(row) => Some(row_word(row)?),
-            None => text.line(ITEM_NAMES, u16(&self.memory.read(draw + item, 2)?, 0)?),
+            None => text.line(ITEM_NAMES, u16(&self.memory.read(draw + self.item, 2)?, 0)?),
         };
         let Some(name) = name.filter(|name| !name.is_empty()) else {
             return Ok(None);

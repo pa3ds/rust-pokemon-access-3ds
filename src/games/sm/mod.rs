@@ -3,9 +3,9 @@
 //!
 //! What agrees: the ROM's text files, a message window's fields, the string buffer's and the
 //! control sequences that break a message into pages. What does not: the classes' names, a
-//! TextBox's fields, where the heap is, and a speaker the game names itself. Only dialogue is read
-//! so far; Moon is Sun's other version and is taken to be laid out as Sun is, since no Moon has
-//! been read.
+//! TextBox's fields, where the heap is, and a speaker the game names itself. Ultra Sun is read as
+//! Sun is, with offsets of its own where they differ (`VersionLayout`); Moon and Ultra Moon are the
+//! pairs' other versions and are taken to be laid out as theirs are, since neither has been read.
 
 use std::collections::HashSet;
 use std::sync::OnceLock;
@@ -40,9 +40,8 @@ pub struct VersionLayout {
     pub town_map: &'static str,
     /// The language choice's language under the cursor, the choice after it (`langselect`).
     pub chosen_language: i64,
-    /// Where a Poké Mart list's `ShopDraw` keeps the item under the cursor (`shop`), None where it
-    /// is not measured.
-    pub shop_item: Option<i64>,
+    /// Where a Poké Mart list's `ShopDraw` keeps the item under the cursor (`shop`).
+    pub shop_item: i64,
     /// Festival Plaza's zones, which the zone table gives the place of a Pokémon Center: named by
     /// the X menu's own line instead (`zones.PLAZA`). A `frozenset` only looked in.
     pub plaza: &'static [i64],
@@ -83,9 +82,9 @@ pub struct VersionLayout {
     /// Sun's +0x458, as each decompile fills them from the menu's button table.
     pub act_buttons: i64,
     /// Where the Bag's process keeps its `BagFrame`, and where the frame keeps the item under the
-    /// cursor and the pocket (`bag`); None where not measured. Sun's and Ultra Sun's alike,
-    /// measured live over each (us_bag, sun_bag).
-    pub bag_frame: Option<(i64, i64, i64)>,
+    /// cursor and the pocket (`bag`). Sun's and Ultra Sun's alike, measured live over each
+    /// (us_bag, sun_bag).
+    pub bag_frame: (i64, i64, i64),
     /// The frame's number for its first pocket, Medicine, the rest in order after it: Sun's 0,
     /// Ultra Sun's 1 (sun_bag, us_bag).
     pub bag_medicine: i64,
@@ -122,7 +121,7 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     field_models: "a/1/9/6",
     town_map: "a/2/4/1",
     chosen_language: 0x12C,
-    shop_item: Some(0xC4),
+    shop_item: 0xC4,
     plaza: &[0x119, 0x11A],
     my_status: 0xEA0,
     event_works: 0x1590,
@@ -136,7 +135,7 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     dex_list: (0x70, 0x110),
     skill_cursor: 0x1C0,
     act_buttons: 0x448,
-    bag_frame: Some((0x54, 0x64, 0x6C)),
+    bag_frame: (0x54, 0x64, 0x6C),
     bag_medicine: 0,
 };
 /// Ultra Sun's, read against Sun's in its ROM and its bedroom (spike 317, 2026-11-23): every class
@@ -174,7 +173,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     field_models: "a/2/0/0",
     town_map: "a/2/4/5",
     chosen_language: 0x130,
-    shop_item: Some(0xC4),
+    shop_item: 0xC4,
     plaza: &[0x13E, 0x13F],
     my_status: 0xEE8,
     event_works: 0x15D8,
@@ -188,7 +187,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     dex_list: (0x74, 0x114),
     skill_cursor: 0x1C4,
     act_buttons: 0x458,
-    bag_frame: Some((0x54, 0x64, 0x6C)),
+    bag_frame: (0x54, 0x64, 0x6C),
     bag_medicine: 1,
 };
 

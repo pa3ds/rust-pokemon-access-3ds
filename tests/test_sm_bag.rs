@@ -79,7 +79,7 @@ fn names_as_it_turns(layout: &VersionLayout) {
     let memory = FakeMemory::new();
     let classes = FakeClasses::new(memory.clone());
     memory.u32(PROCESS, &[classes.add(bag::PROCESS)]);
-    let (frame_at, item_at, pocket_at) = layout.bag_frame.unwrap_or((0, 0, 0));
+    let (frame_at, item_at, pocket_at) = layout.bag_frame;
     memory.u32(PROCESS + frame_at, &[FRAME]);
     memory.u32(FRAME, &[classes.add(bag::FRAME)]);
     let chose = |item: i64, pocket: i64| {
@@ -157,7 +157,7 @@ fn test_the_frame_s_choice_is_read_as_the_poll_comes_to_it() {
     let (fetched, now) = (FakeMemory::new(), FakeMemory::new());
     let classes = FakeClasses::new(fetched.clone());
     fetched.u32(PROCESS, &[classes.add(bag::PROCESS)]);
-    let (frame_at, item_at, pocket_at) = ULTRA_LAYOUT.bag_frame.unwrap_or((0, 0, 0));
+    let (frame_at, item_at, pocket_at) = ULTRA_LAYOUT.bag_frame;
     fetched.u32(PROCESS + frame_at, &[FRAME]);
     fetched.u32(FRAME, &[classes.add(bag::FRAME)]);
     for (memory, (item, pocket)) in [(&fetched, (17, 1)), (&now, (4, 2))] {
@@ -324,7 +324,7 @@ fn test_the_plate_chosen_is_its_partys_while_the_keys_choose() {
     let (plates, data, party, params) = (0x303D2FFC, 0x32DE33FC, 0x33F7F9B8, 0x30500000);
     memory.u32(PROCESS, &[classes.add(bag::PROCESS)]);
     memory.u32(
-        PROCESS + ULTRA_LAYOUT.bag_frame.unwrap_or((0, 0, 0)).0,
+        PROCESS + ULTRA_LAYOUT.bag_frame.0,
         &[FRAME],
     );
     memory.u32(FRAME, &[classes.add(bag::FRAME)]);

@@ -741,10 +741,8 @@ fn test_a_mart_s_list_says_the_item_under_its_cursor_by_its_number() {
         reader.poll(|_| Ok(String::new())).unwrap(),
         Some(focus("Antidote", false))
     );
-    assert_eq!(reader.showing().as_deref(), Some("Antidote"));
     memory.u32(DRAW, &[0]);
     assert_eq!(reader.poll(|_| Ok(String::new())).unwrap(), None);
-    assert_eq!(reader.showing(), None);
 }
 
 /// Past the last item `ShopDraw` keeps that item (us_pokemart); `ShopFrame`'s row and the rows
@@ -780,7 +778,6 @@ fn test_a_mart_s_quit_is_said_by_the_word_on_its_row() {
     assert_eq!(reader.poll(rows).unwrap(), Some(focus("Poké Ball", true)));
     memory.write(frame + shop::FRAME_ROW, &1u16.to_le_bytes());
     assert_eq!(reader.poll(rows).unwrap(), Some(focus("Quit", false)));
-    assert_eq!(reader.showing().as_deref(), Some("Quit"));
     memory.write(frame + shop::FRAME_ROW, &0u16.to_le_bytes());
     assert_eq!(reader.poll(rows).unwrap(), Some(focus("Poké Ball", false)));
 }

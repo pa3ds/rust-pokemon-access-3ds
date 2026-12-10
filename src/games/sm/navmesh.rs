@@ -32,7 +32,7 @@ use crate::core::SyncRefCell;
 use crate::core::clips::sum;
 use crate::core::pathfind::{Cell, check_stopped};
 use crate::games::sm::lattice::{
-    Body, CELL, CROSS, Lattice, PITCH, Point, RADIUS, dist, less, more,
+    Body, CELL, CROSS, KEYS, Lattice, PITCH, Point, RADIUS, dist, less, more,
 };
 use crate::games::sm::walls::{AreaWalls, Level};
 use crate::py::{self, PySet, Result};
@@ -350,7 +350,7 @@ impl<'a> Way<'a> {
         bodies: &'a [Body],
         walkable: &'a dyn Fn(Point) -> Result<bool>,
     ) -> Way<'a> {
-        let units = (0..CROSS)
+        let units = (0..KEYS.len() as i64)
             .map(|key| {
                 let angle = laid.up + ((45 * key) as f64).to_radians();
                 (angle.sin(), -angle.cos())
@@ -451,9 +451,9 @@ impl<'a> Way<'a> {
         let bearing = dx.atan2(-dz) - self.laid.up;
         let one = py::modulo(
             py::floor(py::modulo_f(bearing.to_degrees(), 360.0) / 45.0)?,
-            CROSS,
+            KEYS.len() as i64,
         );
-        let other = py::modulo(one + 1, CROSS);
+        let other = py::modulo(one + 1, KEYS.len() as i64);
         let ((ax, az), (bx, bz)) = (self.units[one as usize], self.units[other as usize]);
         let det = ax * bz - az * bx;
         let pieces = [
@@ -514,13 +514,9 @@ impl<'a> Way<'a> {
     /// A stretch's straight pieces, each cut into the pad's keys (`two_keys`), halved while
     /// the line is walked and neither order is, and walked by a fill from where the player has
     /// got to, to near its end, else near a corner on, else near the stretch's end, where still
-    /// not walked; with the floor and the place it ends on. None where no fill walks a piece,
-    /// which is kept (`stuck`).
-    fn pad(
-        &mut self,
-        corners: &[Point],
-        mut level: Level,
-    ) -> Result<Option<(Vec<Corner>, Level, Point)>> {
+    /// not walked; with the floor it ends on. None where no fill walks a piece, which is kept
+    /// (`stuck`).
+    fn pad(&mut self, corners: &[Point], mut level: Level) -> Result<Option<(Vec<Corner>, Level)>> {
         let mut corners = corners.to_vec();
         let mut out: Vec<Corner> = Vec::new();
         let (mut at, mut first, mut i) = (corners[0], true, 1);
@@ -565,7 +561,7 @@ impl<'a> Way<'a> {
             out.extend(runs(&done.nodes));
             (level, at, i, first) = (done.level, done.end, aimed + 1, false);
         }
-        Ok(Some((out, level, at)))
+        Ok(Some((out, level)))
     }
 
     /// A stretch's legs drawn together: from each leg's start, the legs on to the furthest

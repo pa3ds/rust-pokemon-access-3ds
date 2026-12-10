@@ -178,9 +178,8 @@ fn test_a_pokedex_s_counts_are_said_as_caught_and_seen() {
 
 /// Rowlet's page is built after A opens it, and only a sweep finds its layout.
 ///
-/// Python makes a bare `SunProfile` with bare sources wanting no Mart's sweep and a battle reader
-/// that wants no sweep: here a whole one, whose sources, having seen no Mart, and battle reader,
-/// having read no HP box, want none either.
+/// Python makes a bare `SunProfile` with a battle reader that wants no sweep: here a whole one,
+/// whose battle reader, having read no HP box, wants none either.
 #[test]
 fn test_a_blank_pokedex_asks_a_sweep_as_it_goes_blank_and_again_after_a_while() {
     let memory: Arc<dyn Memory> = FakeMemory::new();

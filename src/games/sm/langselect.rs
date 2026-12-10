@@ -25,12 +25,11 @@ use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::games::common::announce::Focus;
 use crate::games::sm::text::SunText;
-use crate::games::sm::{SUN_LAYOUT, VersionLayout};
+use crate::games::sm::VersionLayout;
 use crate::py::Result;
 
 pub const CLASS: &str = "N3App10LangSelect19LangSelectUpperDrawE";
 pub const SCREEN: i64 = 0xB4;
-pub const LANGUAGE: i64 = SUN_LAYOUT.chosen_language;
 /// The choice's byte, after the language's.
 pub const CHOICE: i64 = 1;
 pub const LIST: i64 = 0;

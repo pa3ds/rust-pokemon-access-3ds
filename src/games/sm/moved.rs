@@ -18,6 +18,8 @@
 //!     a `PaneList`       its row and, standing on a whole row, the rows scrolled (`lists`): the
 //!                        Pokédex's and Box Search's lists scroll under their cursors
 //!     the action menu    its own choice, Ultra Sun's cursor hidden (`anchors.SunAnchors.action`)
+//!     a battle's item    the item confirmation's item, its place in the pocket
+//!     confirmation       (`anchors.SunAnchors.confirmed`)
 //! ```
 //!
 //! Each is found at the screen poll, by the chains or the cursor reader, and only read here.

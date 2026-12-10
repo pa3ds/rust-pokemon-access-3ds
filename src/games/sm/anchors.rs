@@ -18,7 +18,7 @@
 //!
 //! A layout work's DrawInfo is its +0x14, and a `gfl2::lyt::LytWk` its work's +0x04. A screen of its
 //! own is reached from the process running: the battle's +0x30 +0x10 +0xd8 to its `BtlvUi`, whose
-//! gauges are a word a position; the PC Box's +0x5c and +0x54; the summary's +0x3c; the language
+//! gauges are a word a position; the PC Box's +0x5c; the summary's +0x3c; the language
 //! choice's +0x34 +0x54; and a Mart, an event, its +0x80 +0x5c.
 //!
 //! Each object is checked by its class before it is handed over, and what the chains lead to is

@@ -47,7 +47,6 @@ use crate::games::sm::SPECIES_MAX;
 use crate::py::Result;
 
 pub const FRAME: &str = "N3App3Box13BoxLowBgFrameE";
-pub const CLASSES: [&str; 1] = [FRAME];
 pub const PROCESS: &str = "N3App3Box4ProcE";
 pub const STORAGE: &str = "N8Savedata10BoxPokemonE";
 pub const SLOT: i64 = 0x108;

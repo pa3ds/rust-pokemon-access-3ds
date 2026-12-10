@@ -24,7 +24,8 @@
 //! a TextBox 0x100, each 0x20 bytes into a heap block of its own.
 //!
 //! Bound by:
-//! - ADR-0035: a pane is read only as far as the smallest pane goes, and only inside a small block.
+//! - ADR-0035: a pane is read only as far as the smallest pane goes, and only where Sun keeps its
+//!   objects.
 
 use crate::games::common::lyt::PaneShape;
 

@@ -12,8 +12,9 @@
 //! Meowth's `0x77` `pm0052`.
 //!
 //! **Signs and things** say what their zone's script shows first (`script`): a sign a line of story
-//! file 21, its first line its name, "Trainer Tips", "Route 1"; anything else read by facing it a
-//! line of its zone's own story file, its first sentence its name, "It's a Wii U!".
+//! file 21 (Ultra Sun's 23, `sm.VersionLayout`), its first line its name, "Trainer Tips", "Route
+//! 1"; anything else read by facing it a line of its zone's own story file, its first sentence its
+//! name, "It's a Wii U!".
 //!
 //! **Doors** in from outdoors are named for what the **Town Map** (file 0, `sm.VersionLayout`)
 //! lists, records of 0x2c bytes:
