@@ -250,6 +250,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   stands where the move it comes from stood,
   first to fourth, and a move with no Z-Move stays in its place, dimmed. `L` and `A` together
   open its details, which end with the move it comes from and that move's PP.
+- **A move with fewer than 10 PP left runs "PP" into the count**, "PP9/10", where one with
+  more says "PP 15/15".
 - **A Z-Move's details say neither its type nor its category**: "Category Power 100".
 
 ## Ultra Sun and Ultra Moon
