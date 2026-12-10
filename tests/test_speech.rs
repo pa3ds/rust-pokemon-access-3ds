@@ -139,6 +139,17 @@ fn test_the_game_fonts_button_glyphs_become_the_letters_on_the_buttons() {
     );
 }
 
+/// The Poké Finder's tutorial, "Tap on Rotom or press \u{e005}." (sun_pokefinder_tutorial).
+#[test]
+fn test_the_r_buttons_glyph_is_said_as_r() {
+    let backend = Rc::new(Recorder::default());
+    Speech::plain(backend.clone()).say("“Tap on Rotom or press \u{e005}.”", Category::Dialogue);
+    assert_eq!(
+        spoken(&backend),
+        [("“Tap on Rotom or press R.”".to_string(), false)]
+    );
+}
+
 #[test]
 fn test_blank_text_says_nothing() {
     let backend = Rc::new(Recorder::default());

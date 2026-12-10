@@ -148,9 +148,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 
 ## Sun and Moon
 
-- **The story stops in Hau'oli City** at the Poké Finder, the Rotom Dex's camera: the game
-  makes you finish its tutorial, which only the touch screen answers, and touch mode finds
-  nothing to touch. This is in Ultra Sun and Ultra Moon too.
+- **The Poké Finder's photo spots** are not in the map's list, and the six photos you choose
+  among after a shoot are each said "photobutton". Press R on a spot to open the Poké Finder.
 - **Townspeople are named by how they look**, "Old woman", "Clerk", "Little boy": the game has
   no word for them, so pa3ds chose one from their clothes and what they say, and one can be
   wrong. A few people, about 15 in the whole game, are still "person".

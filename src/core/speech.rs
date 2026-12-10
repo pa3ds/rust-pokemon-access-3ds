@@ -99,13 +99,17 @@ pub const HEARD_ANYWHERE: [Category; 3] = [Category::System, Category::Warning, 
 /// (spike 32); U+E08F, the ♀ beside it in the font, has not been seen in a replay yet. Ultra Sun's
 /// adventure rules write the buttons, "Open the X menu with U+E002! ... Then press U+E003 and you
 /// can save your progress!", and were said with a gap where each was (us_opening); U+E000 to U+E003
-/// are the font's A, B, X and Y in that order.
+/// are the font's A, B, X and Y in that order. U+E005 is R: the Poké Finder's tutorial says "Tap on
+/// Rotom or press U+E005", and R opens it, and its manual "press U+E005 or the A Button"
+/// (sun_pokefinder_tutorial). Sun's and Ultra Sun's English text use no other of the font's
+/// buttons.
 pub fn symbol(c: char) -> char {
     match c {
         '\u{e000}' => 'A',
         '\u{e001}' => 'B',
         '\u{e002}' => 'X',
         '\u{e003}' => 'Y',
+        '\u{e005}' => 'R',
         '\u{e08e}' => '♂',
         '\u{e08f}' => '♀',
         c => c,
