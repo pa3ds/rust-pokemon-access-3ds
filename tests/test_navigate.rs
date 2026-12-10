@@ -2561,7 +2561,7 @@ fn test_shift_p_jumps_the_shore_onto_the_water_and_off_it() {
 
 /// Frost Cavern's hidden Escape Rope at (54, 34) is in rock on every side, and A finds it
 /// from (55, 35) facing north-west, where P said "no path to hidden item"
-/// (y_frost_cavern_hidden_item). P walks to the corner, and there says it a step each way.
+/// (y_frost_cavern_hidden_item). P walks to the corner, and there says it by the corner.
 #[test]
 fn test_p_to_a_hidden_item_shut_in_rock_ends_at_its_open_corner() {
     let hidden = Interactable {
@@ -2583,7 +2583,7 @@ fn test_p_to_a_hidden_item_shut_in_rock_ends_at_its_open_corner() {
     rig.press(PATHFIND);
     assert_eq!(last(&rig.backend), "3 west");
     step(&mut rig, &[(103, 171), (102, 171), (101, 171)]);
-    assert_eq!(last(&rig.backend), "hidden item, 1 west 1 north");
+    assert_eq!(last(&rig.backend), "hidden item, 1 northwest");
 }
 
 /// Water is listed under obstacles at its patch's edge cell nearest the player (2026-11-12):

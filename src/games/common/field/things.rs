@@ -771,7 +771,10 @@ fn detail(item: &Interactable, place: Option<&str>) -> String {
 
 /// Direction and distance from `origin` to `cell`, as "3 east 2 north", or "here"; a comma
 /// apart under `pauses` (`pathfind.pausing`). Where the camera rests anywhere, as Sun's, along
-/// the pad's own eight ways either side of it, "5 northeast 1 north" (`pathfind.split`).
+/// the pad's own eight ways either side of it, "5 northeast 1 north" (`pathfind.split`). A cell a
+/// corner away is said by its corner, "1 northwest": "1 west 1 north" was walked west and then
+/// north, and a hidden item in rock is taken facing it from its corner
+/// (y_frost_cavern_hidden_item).
 pub fn bearing(origin: (i64, i64), cell: (i64, i64)) -> Result<String> {
     let (dx, dz) = (cell.0 - origin.0, cell.1 - origin.1);
     if let Some(split) = pathfind::split(dx, dz)? {
@@ -780,6 +783,14 @@ pub fn bearing(origin: (i64, i64), cell: (i64, i64)) -> Result<String> {
         } else {
             apart(&split)
         });
+    }
+    if dx.abs() == 1 && dz.abs() == 1 {
+        let corner = pathfind::DIAGONALS
+            .iter()
+            .find(|&&(_, step)| step == (dx, dz))
+            .map(|&(name, _)| name)
+            .expect("one of the four corners");
+        return Ok(own("steps", &[("count", &1_i64), ("way", &way(corner))]));
     }
     let mut parts: Vec<String> = Vec::new();
     if dx != 0 {

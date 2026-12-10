@@ -1433,7 +1433,7 @@ fn test_a_teleporter_into_its_own_zone_says_the_cell_it_comes_out_at() -> Result
         ])
     );
     assert!(
-        town.listing()?[0].contains("teleporter to zone 0x6 1 east 1 north out at 6 east 4 south")
+        town.listing()?[0].contains("teleporter to zone 0x6 1 northeast out at 6 east 4 south")
     );
     Ok(())
 }

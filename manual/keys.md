@@ -9,7 +9,9 @@ When one of them is also bound to an Azahar button, pa3ds says so as it starts.
 pa3ds lists what is on the map in categories: all, exits, interactables, obstacles, people, items,
 berries, ash, bike, riding, climbing, currents, arrows and pokémon, and while soaring, towns,
 routes, landmarks and mirage spots. A category with nothing in it is skipped. Each thing is said
-with where it is from you: "door, 1 of 3, 3 east 2 north". A thing more than two squares' height
+with where it is from you: "door, 1 of 3, 3 east 2 north"; a thing a corner away from you is said
+by the corner, "hidden item, 1 northwest", where up and left held together face it. A thing more
+than two squares' height
 above or below you says how far, in the game's units, 18 to a square: "item ball, 1 north, 90
 below"; Sun and Moon count 50 to a square, and Kukui's loft is "248 above" his lab's floor.
 North is the way up walks you: where the camera is turned, as in Parfum Palace's garden in
