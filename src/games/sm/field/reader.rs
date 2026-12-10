@@ -141,12 +141,14 @@ pub const TERRAIN_VARIANT: i64 = 0x24;
 pub const TERRAIN_HEAD: i64 = 0x28;
 /// What a sweep looks for. The models are reached from their manager, whose list says which is
 /// the player's.
-pub const CLASSES: [&str; 8] = [
+pub const CLASSES: [&str; 10] = [
     MANAGER,
     STATE,
     THING,
     WARP,
     ITEM,
+    SPOT,
+    FISHING,
     props::PROP,
     camera::CLASS,
     TERRAIN,
