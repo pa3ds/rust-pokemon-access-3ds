@@ -110,6 +110,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   been tried on the emulator but not heard in play. Where a diagonal slide would run off the ice
   onto floor with nothing beside it, nobody knows yet where it stops, so `P` never takes one there,
   and may find no way where there is one.
+- **Route 12's Skiddo** jumps ledges you cannot, and `P` does not know it yet: it says "no path" to
+  the item ball west of the Skiddo's ledges, at the end of a corridor walled in on every side.
 - **Shalour Gym's rails**: `P` takes the rail out of the Gym only from the centre down to the
   entrance, never back up it. Skating onto a rail with the D-pad has not been tried.
 - **The Tower of Mastery's ramp**: the camera turns as you climb, and `P` says the way in the
