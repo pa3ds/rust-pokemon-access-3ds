@@ -102,6 +102,7 @@ mod test_sm_bag;
 mod test_sm_battle;
 mod test_sm_box;
 mod test_sm_camera;
+mod test_sm_camera_regions;
 mod test_sm_field;
 mod test_sm_gametext;
 mod test_sm_moved;

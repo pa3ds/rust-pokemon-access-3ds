@@ -249,3 +249,5 @@ pub mod anchors;
 pub mod moved;
 
 pub mod sources;
+
+pub mod camera_regions;
