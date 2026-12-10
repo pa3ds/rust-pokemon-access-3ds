@@ -376,9 +376,12 @@ through the tunnel": walk there and press A facing it.
 
 **Doors you open with A.** In Sun and Moon and the Ultra games a door does not open when you
 walk into it: you face it and press A, as you would talk to someone. `P` leads you to the spot
-before the door, the last step towards it, and then says where the door is from you, such as
-"Pokémon Center, 2 north": press A. If nothing happens you have turned away from it: push the
-way it says and press A again.
+before the door, the last step towards it, and its way ends "then interact", as in "4 north, 2
+east, then interact". Arriving, it says where the door is from you, such as "Pokémon Center, 2
+north": press A. If nothing happens you have turned away from it: push the way it says and
+press A again. A hole you crawl through, such as Melemele Meadow's into Seaward Cave, is
+entered the same way and is a "hole" in the list; so is a ladder, "stairs up" at its foot and
+"stairs down" at its top, as in Professor Kukui's lab.
 
 **Ramps.** In the Tower of Mastery, in X and Y, a ramp winds up round the tower twice, past the
 stairs on each landing to the top. `P` says each stretch of it as one step of the way, "8 west,

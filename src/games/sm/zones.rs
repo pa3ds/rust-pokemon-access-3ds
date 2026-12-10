@@ -72,7 +72,8 @@
 //!
 //! Bound by:
 //! - ADR-0024: a crossing pressed A at is a move of P's way, to the place its case passes. A door
-//!   is pressed A at from the place its record gives before it (`WARP_FRONT`).
+//!   is pressed A at from the place its record gives before it (`WARP_FRONT`), and so is every
+//!   other warp A takes the player through (`WARP_ENTERED`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -149,9 +150,15 @@ pub const WARP_ZONE: i64 = 0x34;
 pub const WARP_TO: i64 = 0x36;
 pub const WARP_TYPE: i64 = 0x38;
 pub const WARP_SHAPE: i64 = 0x54;
-/// Three floats: for a door, a place 70 units before it, the way it faces, in all but a few:
-/// where the game stands a player come out of it (spike 337).
+/// Three floats: for a warp A takes the player through (`WARP_ENTERED`), a place before it, the
+/// way it faces: where the game stands a player come out of it, and walks them to before it takes
+/// them in. 70 units out for a door, in all but a few, 45 to 120 for a hole (spike 337).
 pub const WARP_FRONT: i64 = 0x3C;
+/// How the player goes in. 0 for every warp walked across, types 0, 8 and 9, all 414 of Sun's
+/// and 482 of Ultra Sun's. Set for every warp A takes them through, faced, with the game's own A
+/// drawn over it: 1 for a door (0x2c for two), 0x22 for a hole, and 0x21 for a ladder's foot and
+/// its top, types 3 and 4 (spike 337).
+pub const WARP_ENTERED: i64 = 0x50;
 pub const THING_SCRIPT: i64 = 0x24;
 pub const THING_CODE: i64 = 0x30;
 pub const THING_KIND: i64 = 0x34;
@@ -180,6 +187,9 @@ pub const WARP_UP: i64 = 3;
 /// A box leading to another place in the same zone, 248 units higher or lower: two pairs, in
 /// zone 0x25 on Route 1 and in Vast Poni Canyon.
 pub const WARP_DOWN: i64 = 4;
+/// A box: a hole crawled through on A, to another on its far side: Melemele Meadow's into
+/// Seaward Cave, Po Town's and Vast Poni Canyon's (24 in Sun, 28 in Ultra Sun).
+pub const WARP_HOLE: i64 = 7;
 /// A line with no door, paired with another: a cave's mouth, the way onto Mahalo Trail, from one
 /// floor of a cave to the next (194 pairs).
 pub const WARP_OPENING: i64 = 8;
@@ -281,8 +291,9 @@ pub struct Record {
     /// reads and the least that work holds then, on both records (`script.ZoneScript.opens`): two
     /// of Hau'oli City's gates, their paint wet until work 0x4143 holds 5.
     pub opens: Option<(i64, i64)>,
-    /// For a door, the place before it the game stands a player come out of it (`WARP_FRONT`):
-    /// A opens the door from there, faced.
+    /// For a warp A takes the player through (`WARP_ENTERED`), a door, a hole or the way up or
+    /// down a floor, the place before it the game stands a player come out of it (`WARP_FRONT`):
+    /// A takes them through from there, faced. None for a warp walked across.
     pub front: Option<(f64, f64)>,
 }
 
@@ -722,7 +733,7 @@ fn warp(part: &[u8], at: i64, _zone: Option<i64>) -> Result<Record> {
         leads_to: Some(u16(part, at + WARP_TO)?),
         kind,
         number: u32(part, at + NUMBER)?,
-        front: (kind == WARP_DOOR).then(|| (float(&front, 0), float(&front, 2))),
+        front: (u32(part, at + WARP_ENTERED)? != 0).then(|| (float(&front, 0), float(&front, 2))),
         ..Default::default()
     })
 }

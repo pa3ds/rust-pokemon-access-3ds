@@ -301,12 +301,20 @@ fn test_a_warp_keeps_its_type_and_says_where_it_leads() {
 }
 
 /// Route 1's Pokémon Center in Ultra Sun: the door's record holds a second place, 70 units
-/// before it the way it faces, where the game stands a player come out of it (spike 337).
+/// before it the way it faces, where the game stands a player come out of it; and so does
+/// Melemele Meadow's hole into Seaward Cave, 120 out. Each record says how the player goes in
+/// (`WARP_ENTERED`); a warp walked across says nothing there, and P is given no such place
+/// (spike 337).
 #[test]
-fn test_a_door_keeps_the_place_before_it_and_no_other_warp_does() {
+fn test_a_warp_a_takes_the_player_through_keeps_the_place_before_it() {
     let front = zones::WARP_FRONT as usize;
+    let entered = zones::WARP_ENTERED as usize;
     let mut door = warp(25760.57, 19297.38, ROUTE, 0x4D, zones::WARP_DOOR);
     door[front..front + 12].copy_from_slice(&f32s(&[25792.79, -969.0, 19359.45]));
+    door[entered..entered + 4].copy_from_slice(&1u32.to_le_bytes());
+    let mut hole = warp(1432.0, 3131.0, ROUTE, 0x16, zones::WARP_HOLE);
+    hole[front..front + 12].copy_from_slice(&f32s(&[1524.0, -100.0, 3208.0]));
+    hole[entered..entered + 4].copy_from_slice(&0x22u32.to_le_bytes());
     let mut edge = warp(18497.5, 14483.25, ROUTE, TOWN, zones::WARP_EDGE);
     edge[front..front + 12].copy_from_slice(&f32s(&[18497.5, 0.0, 14553.25]));
     let data = event_data(&IndexMap::from([(
@@ -318,6 +326,11 @@ fn test_a_door_keeps_the_place_before_it_and_no_other_warp_does() {
                 Some(zones::WARP_SHAPE),
             ),
             (
+                hole,
+                Some(r#box(1432.0, 3131.0, 70.0, 300.0)),
+                Some(zones::WARP_SHAPE),
+            ),
+            (
                 edge,
                 Some(line(18651.75, 14483.25, 18342.25, 14483.25)),
                 Some(zones::WARP_SHAPE),
@@ -325,12 +338,14 @@ fn test_a_door_keeps_the_place_before_it_and_no_other_warp_does() {
         ])],
     )]));
     let area = zones::area(&data).unwrap();
-    let [in_, across] = &area.warps[0][..] else {
+    let [in_, through, across] = &area.warps[0][..] else {
         panic!("{:?}", area.warps[0])
     };
     // `pytest.approx`: within a millionth of each.
     let (x, z) = in_.front.expect("a place before the door");
     assert!((x - 25792.79).abs() <= 25792.79 * 1e-6 && (z - 19359.45).abs() <= 19359.45 * 1e-6);
+    let (x, z) = through.front.expect("a place before the hole");
+    assert!((x - 1524.0).abs() <= 1524.0 * 1e-6 && (z - 3208.0).abs() <= 3208.0 * 1e-6);
     assert_eq!(across.front, None);
 }
 

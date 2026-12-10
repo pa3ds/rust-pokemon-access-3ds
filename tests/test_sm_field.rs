@@ -1231,6 +1231,71 @@ fn test_a_door_is_listed_where_it_stands_and_reached_at_the_place_before_it() {
     assert_eq!((out.size, out.pressed_from), ((3, 5), Vec::new()));
 }
 
+/// Melemele Meadow's hole into Seaward Cave: P said "warp, here" over its box, where walking
+/// in does nothing. Faced, the game draws its A over it, and A takes the player through from
+/// the place its record gives before it, as at a door (spike 337). So it is a hole, at its own
+/// cell, and the way to it ends before it with "then interact": no key is named, a player's
+/// keys being theirs to set. A warp walked across ends its way with nothing.
+#[test]
+fn test_the_way_to_a_hole_crawled_through_ends_before_it_and_says_to_interact() {
+    let bedroom = rom();
+    let hole = Record {
+        zone: Some(BEDROOM),
+        leads_to: Some(OUTSIDE),
+        kind: zones::WARP_HOLE,
+        front: Some((52.5 * C, 60.5 * C)),
+        ..record(
+            53.5 * C,
+            60.5 * C,
+            Some(Shape {
+                west: 52.5 * C,
+                north: 59.5 * C,
+                east: 54.5 * C,
+                south: 61.5 * C,
+            }),
+        )
+    };
+    let with_warp = |warp: Record| {
+        let mut areas = bedroom.areas.clone();
+        areas[&AREA] = Area {
+            warps: vec![vec![warp]],
+            ..bedroom.areas[&AREA].clone()
+        };
+        SunZones {
+            areas,
+            ..bedroom.clone()
+        }
+    };
+    let through = with_warp(hole.clone());
+    assert_eq!(
+        Bedroom::new().keys(
+            &["k", "p"],
+            Some(TestWalls::walls()),
+            None,
+            Some(through),
+            None
+        ),
+        [
+            "Route 1",
+            "hole to Iki Town, 1 of 3, 3 east",
+            "2 east, then interact"
+        ]
+    );
+    let across = Record {
+        kind: zones::WARP_OPENING,
+        front: None,
+        ..hole
+    };
+    let walked = with_warp(across);
+    assert_eq!(
+        Bedroom::new()
+            .keys(&["k", "p"], Some(TestWalls::walls()), None, Some(walked), None)
+            .last()
+            .unwrap(),
+        "1 east"
+    );
+}
+
 /// Iki Town's sign, the direction signs and the Island Challenge Markers were said "object" in
 /// play (2026-11-28): their kinds show lines of the signs' file, as the others' do, and a
 /// password board's finds one only by chance.

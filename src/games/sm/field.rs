@@ -2191,7 +2191,7 @@ pub(crate) fn made(
     };
     if name == WARP {
         // A door is where it stands, not its box: walking into it does nothing, and A opens it
-        // from before it, faced (spike 337).
+        // from before it, faced; and so every other warp A takes the player through (spike 337).
         let front = record.and_then(|record| record.front);
         let (first, size) = match front {
             Some(_) => (at, (1, 1)),
@@ -2304,6 +2304,7 @@ fn exit(record: Option<&Record>) -> &'static str {
         sm_zones::WARP_OPENING => "path",
         sm_zones::WARP_UP => "stairs up",
         sm_zones::WARP_DOWN => "stairs down",
+        sm_zones::WARP_HOLE => "hole",
         _ => "warp",
     }
 }

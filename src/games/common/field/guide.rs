@@ -2373,6 +2373,11 @@ impl Guide {
             if short {
                 text += &format!(", {}{blocker}", own("p-then-cant-continue", &[]));
             }
+            // An exit A takes the player through, which walking into does not: the game
+            // draws its A over one faced, and the way says so, by no key's name.
+            if !item.pressed_from.is_empty() && !short {
+                text += &format!(", {}", own("p-then-interact", &[]));
+            }
             if ice {
                 text += &format!(", {}", own("p-and-ice-cleared", &[]));
             }

@@ -188,6 +188,11 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **Someone standing right before a door**: `P` cannot lead you to the spot before it, and
   says "then can't continue". Walk towards the door as the list says it and press A facing
   it.
+- **A ladder is listed twice**, as in Professor Kukui's lab: "stairs up" is its foot and
+  "stairs down" its top. `P` leads you to the end on your own floor, and says "no path" to the
+  other.
+- **Water needs a ride pa3ds does not know of**: `P` says "no path" to anything across water,
+  as in Kala'e Bay, with a ride or without.
 - **Most things are "object"**: the game names only its signs and boards, so books, diaries
   and the like are "object" until you face them and read what the game says, or name them
   yourself. A Pokémon Center's PC is "PC", every bed "bed", every house's TV "TV", the piles of

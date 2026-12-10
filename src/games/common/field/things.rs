@@ -304,7 +304,8 @@ pub struct Interactable {
     /// across its counter from where her range reaches over it (spike 318). Empty for anything
     /// else, and in any game that does not say.
     pub talked_from: Vec<(Cell, Option<&'static str>)>,
-    /// For a door A opens and walking into does not, the cells a way to it ends in, before it:
+    /// For an exit A takes the player through and walking into does not, a door or a hole crawled
+    /// through, the cells a way to it ends in, before it:
     /// Sun's, each the cell of the place the game stands a player come out of it. Empty for
     /// anything else.
     pub pressed_from: Vec<Cell>,
