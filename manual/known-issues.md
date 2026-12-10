@@ -199,8 +199,11 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **A ladder is listed twice**, as in Professor Kukui's lab: "stairs up" is its foot and
   "stairs down" its top. `P` leads you to the end on your own floor, and says "no path" to the
   other.
-- **Water needs a ride pa3ds does not know of**: `P` says "no path" to anything across water,
-  as in Kala'e Bay, with a ride or without.
+- **Water needs a ride pa3ds does not know of**: nothing lists the water or says where Lapras
+  Paddle can be called, and `P` says "no path" to anything across water, as in Kala'e Bay and
+  round Brooklet Hill's pond, with a ride or without.
+- **Lana's splashes at Brooklet Hill are not listed**: a sighted player sees each as a small
+  white spray on the pond, the totem's too; pa3ds has not found them yet, so follow the sound.
 - **Most things are "object"**: the game names only its signs and boards, so books, diaries
   and the like are "object" until you face them and read what the game says, or name them
   yourself. A Pokémon Center's PC is "PC", every bed "bed", every house's TV "TV", the piles of
