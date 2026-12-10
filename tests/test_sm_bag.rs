@@ -271,6 +271,31 @@ fn test_a_row_caught_with_the_last_name_cut_waits_for_its_words() {
     );
 }
 
+/// sun_bag: Awakening dropped between Antidote and Paralyze Heal, the row under the cursor
+/// "Potion" for most of a second, the frame on Awakening; a TM's row, its move, still says
+/// the move.
+#[test]
+fn test_a_drop_says_the_item_dropped_where_the_row_names_another() {
+    assert_eq!(
+        bag_said(&[
+            ("Awakening", &["Awakening"]),
+            ("Awakening", &["Potion"]),
+            ("Awakening", &["Potion"]),
+            ("Antidote", &["Antidote"]),
+            ("TM01", &["Work Up"]),
+            ("TM01", &["Work Up"]),
+        ]),
+        [
+            "Awakening",
+            "Awakening",
+            "Awakening",
+            "Antidote",
+            "Work Up",
+            "Work Up"
+        ]
+    );
+}
+
 /// us_bag's Give: the frame's plates, their cursor from 6 to 0 to 1 as the keys choose, the
 /// party from their IntermediateData's PokeParty; in a battle, its party's own PokemonParams.
 #[test]

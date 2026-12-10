@@ -1211,7 +1211,11 @@ pub type BagWords = IndexMap<i64, (Vec<String>, bool, String)>;
 /// them. An item carried with Y is said again as it moves, its words the same (us_bag). A row
 /// caught as the game writes it, the chosen item's name cut short, "Poké B" (us_pokemart's Sell),
 /// or the last one's, "Paraly" for Paralyze Heal as the Free Space came to Potion (us_bag), waits
-/// a poll for its words.
+/// a poll for its words. And words that change to name another item than the one the frame still
+/// has chosen are the frame's item: as an item carried with Y was dropped, the row under the
+/// cursor said "Potion" for most of a second, the frame on Awakening, the item dropped and the
+/// next key's step up from it (sun_bag, 103.33 s). So a drop says the item dropped, which gen 6's
+/// says nothing of (`common.bag_sort`): its row is said as no other's would be.
 pub fn bag_items(
     bag_words: &mut BagWords,
     items: Vec<CursorItem>,
@@ -1236,6 +1240,27 @@ pub fn bag_items(
         }) {
             continue;
         }
+        // An item with no pieces, which Python's `item.pieces[0]` would fail on, is left as it is.
+        let item = match item.pieces.first() {
+            Some(first)
+                if bag_words.contains_key(&item.cursor)
+                    && *name == left
+                    && !item
+                        .pieces
+                        .iter()
+                        .any(|piece| piece.text.contains(name.as_str()))
+                    && !item.pieces.iter().map(|piece| &piece.text).eq(last.iter()) =>
+            {
+                CursorItem {
+                    pieces: vec![ScreenText {
+                        text: name.clone(),
+                        ..first.clone()
+                    }],
+                    ..item
+                }
+            }
+            _ => item,
+        };
         let named = naming(&item, name, &left);
         let words: Vec<String> = named
             .pieces
