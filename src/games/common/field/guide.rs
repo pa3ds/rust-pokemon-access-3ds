@@ -671,7 +671,8 @@ type Through = (
 ///
 /// In Seafloor Cavern the way north was a gap a cell wide between two pillars, and the player,
 /// told "2 north" there, stood 0.18 to 0.46 of a cell east or west of its line and was refused it
-/// for a hundred seconds (movie38, spike 202).
+/// for a hundred seconds (movie38, spike 202). None on a ground with a search of its own, whose
+/// way sets off from where the player stands (`Ground.search`).
 fn nudge(
     ground: &Ground,
     place: Option<(f64, f64)>,
@@ -681,7 +682,7 @@ fn nudge(
     let Some(place) = place else {
         return Ok(None);
     };
-    if at + 1 >= path.len() as i64 {
+    if at + 1 >= path.len() as i64 || ground.search.is_some() {
         return Ok(None);
     }
     let cell = path[at as usize];

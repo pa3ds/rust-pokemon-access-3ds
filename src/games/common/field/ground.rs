@@ -41,6 +41,25 @@ pub trait Corridor {
     fn r#box(&self) -> Result<Box>;
 }
 
+/// A game's own search for a way, in place of one over the ground's cells (`Ground.search`):
+/// Sun's lattice of the pad's ways (`sm.lattice.Search`).
+pub trait Search {
+    /// `standing` and `stepped` are frozensets in Python, only tested.
+    #[allow(clippy::too_many_arguments)]
+    fn find(
+        &self,
+        standing: &IndexSet<Cell>,
+        stepped: &IndexSet<Cell>,
+        r#box: Box,
+        start: Cell,
+        goals: &IndexMap<Cell, Option<&'static str>>,
+        closest: bool,
+        hops: &Hops,
+    ) -> Result<Option<Vec<Step>>>;
+
+    fn legs(&self, way: &[Step], legs: &[Leg]) -> Result<Option<Vec<Leg>>>;
+}
+
 pub const CUT: i64 = 15;
 
 pub const SURF: i64 = 57;
@@ -468,6 +487,11 @@ pub struct Ground {
     /// The listed things that, pressed A at, put the player past what they stand in
     /// (`Interactable.crosses`, `crossed_from`).
     pub crossings: Vec<Interactable>,
+    /// The game's own search for a way, which `find` makes over this ground's `standing`,
+    /// `stepped` and box, and whose legs `legs` says: Sun's, where the player is a body walked by
+    /// the pad and the cells are pa3ds's own (`sm.lattice`). None where the cells are the game's.
+    /// Its ways are not chosen by the zones they cross (ADR-0042): Sun's ground has no `grid`.
+    pub search: Option<Rc<dyn Search>>,
     /// The cell kinds of the arrow tiles that push the player, each with the way it pushes: open,
     /// stepped onto any way, and the player pushed on that way a cell at a time over any floor
     /// until the cell on cannot be stood in, where they stop and walk any way; an arrow crossed
@@ -534,6 +558,7 @@ impl Default for Ground {
             cached: Rc::new(RefCell::new(Cached::default())),
             teleports: IndexMap::new(),
             crossings: Vec::new(),
+            search: None,
             arrows: IndexMap::new(),
         }
     }
@@ -586,6 +611,7 @@ impl fmt::Debug for Ground {
             .field("words", &self.words.len())
             .field("teleports", &self.teleports)
             .field("crossings", &self.crossings)
+            .field("search", &self.search.is_some())
             .finish()
     }
 }
@@ -1139,9 +1165,15 @@ impl Ground {
         Ok(out)
     }
 
-    /// `legs`, `way`'s, with each traversal's own said as it says them (`Traversal.legs`).
+    /// `legs`, `way`'s, with each traversal's own said as it says them (`Traversal.legs`); a
+    /// way the game's own `search` found, its legs so.
     pub fn legs(&self, way: &[Step], legs: Vec<Leg>) -> Result<Vec<Leg>> {
         let mut legs = legs;
+        if let Some(search) = &self.search
+            && let Some(own) = search.legs(way, &legs)?
+        {
+            legs = own;
+        }
         let mut from = 0;
         for traversal in self.traversals()? {
             let to = from + traversal.width();
@@ -1946,6 +1978,24 @@ impl Ground {
         closest: bool,
         walkable: Option<&dyn Fn(Cell) -> Result<bool>>,
     ) -> Result<Option<Vec<Step>>> {
+        if let Some(search) = &self.search
+            && walkable.is_none()
+        {
+            let hops = if self.crossings.is_empty() {
+                Hops::new()
+            } else {
+                self.crossed_from()?
+            };
+            return search.find(
+                &self.standing,
+                &self.stepped,
+                self.r#box(start, goals.keys().copied())?,
+                start,
+                goals,
+                closest,
+                &hops,
+            );
+        }
         if goals.keys().any(|cell| self.mats.contains(cell)) {
             return Ground {
                 mats: HashSet::new(),
