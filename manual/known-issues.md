@@ -187,6 +187,10 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   way is more than six steps from the one you would walk.
 - **On Tauros, `Shift+P` across water says no "dismount" at the shore.** Get off there, and
   call Lapras as it says.
+- **Facing the water where a way ends may not call Lapras**: at some places on a shore the game
+  offers Lapras only a little to one side. Step a little along the shore and try again.
+- **`Shift+P` can say "no path" where `P` leads part of the way**, as to Melemele Sea from
+  Route 1's Hau'oli Outskirts early in the game. Use `P`'s way there.
 - **On the other rides on land, `P` gives a way for someone on foot.** A ride is wider than you
   are, and the way may go through a gap it does not fit. If you are stopped there, get off.
 - **For the first few seconds after a save loads**, `P` can lead through things that stand in
@@ -221,7 +225,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   leaving things out, the first list key after each step waits the same way.
 - **`P`'s way can be a step or two longer than the shortest** in Sun and Moon, and have a leg
   more: it is found fast by keeping to straight lines between open ground, and now and then
-  that goes a little out of the way.
+  that goes a little out of the way, even a step one way and back, "1 east, 1 west".
+- **A message can now and then be said half-written**, its start run into the end of the one
+  before, and said again whole a moment later.
 - **`P` during a scene**: a scene moves the camera as the game's own map of its camera never
   says. `P` waits up to a second for a scene's camera to hold still and says the way by it,
   which can be wrong once the scene gives the camera back: press `P` again then.
