@@ -1,5 +1,5 @@
 //! Sun's ways as the pad walks them: a **lattice** of the pad's eight ways at the camera's angle
-//! (docs/plans/sun-navigation.md, step 2; docs/findings/sun-maps.md).
+//! (ADR-0024 as amended 2026-12-08; docs/findings/sun-maps.md).
 //!
 //! Sun has no cells. Its walls are triangles at any angle, the player a body 37 units round walked
 //! by the circle pad, and the cells pa3ds lays over the field are a model of its own: a cell is open
@@ -18,6 +18,10 @@
 //! the shape of is walked round by that shape (`Body`), for as long as its cell is in
 //! `Ground.standing`: the way to the sightseer in Hau'oli City's boutique goes past his Pyukumuku a
 //! body's width off, not a cell round it.
+//!
+//! Bound by:
+//! - ADR-0024: in Sun a way is found over the moves the pad makes, round walls and bodies by the
+//!   player's radius, a turn costing a step; a door is ended at before it, faced (`SPOT`).
 
 use std::cell::{Cell as Slot, RefCell};
 use std::cmp::Ordering;
@@ -77,8 +81,9 @@ pub const NEAR: i64 = 3;
 pub const STOP_EVERY: i64 = 256;
 /// Nodes a search looks at before it asks whether its goals are walled in, and the most those
 /// walled in may join (`Lattice.search`): a house's floor is a few hundred cells, four nodes each.
-/// ponytail: a goal walled in with more takes the whole search to find so; the plan's step 2.5
-/// knows which nodes join beforehand.
+/// ponytail: a goal walled in with more takes the whole search to find so; which nodes join, known
+/// beforehand for each area, would say so at once (the roadmap's "a way to a thing nothing
+/// reaches").
 pub const SEAL: usize = 4_000;
 /// Nodes at the most a lattice has looked at, its searches reaching no goal, for the player to
 /// stand wedged where its rows go nowhere, and the lattice half a node over to be searched

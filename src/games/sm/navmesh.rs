@@ -1,5 +1,5 @@
 //! Sun's ways over a **navigation mesh**, P's search, the lattice walking what it does not
-//! (docs/plans/sun-navigation.md, "Next"; spike 328).
+//! (ADR-0024 as amended 2026-12-08; spike 328).
 //!
 //! The lattice (`sm.lattice`) walks every half step round the player until it reaches the goal: a way
 //! across Hau'oli City looked at tens of thousands of nodes, half a second and more, and most of any
@@ -11,12 +11,16 @@
 //! pad either side of it, at the camera's angle, and walked as the lattice walks a move
 //! (`Lattice.walked`). What is not walked so, a corner cut too near a wall or a person in the way,
 //! is walked by a small lattice from where the player has got to (a fill); so is every ledge and
-//! crossing, and the last three steps, to the goal as P's goals are, faced and in reach. Where no
+//! crossing, and the last six steps, to the goal as P's goals are, faced and in reach. Where no
 //! fill walks a piece, the rectangles are searched again without the joins it crosses, and at the
 //! last the way is left to the lattice whole (`Search.find`).
 //!
 //! The rectangles are the walls' cells, which pa3ds reads from the ROM: nothing of them is kept
 //! between areas, and nothing that comes and goes, the people and the props, is in them.
+//!
+//! Bound by:
+//! - ADR-0024: the mesh plans and the lattice walks; where the mesh gives up, the lattice finds
+//!   the way whole, so P finds every way the lattice alone finds.
 
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, HashSet};
