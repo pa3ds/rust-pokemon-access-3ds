@@ -202,14 +202,13 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **Water needs a ride pa3ds does not know of**: nothing lists the water or says where Lapras
   Paddle can be called, and `P` says "no path" to anything across water, as in Kala'e Bay and
   round Brooklet Hill's pond, with a ride or without.
-- **Lana's splashes at Brooklet Hill are not listed**: a sighted player sees each as a small
-  white spray on the pond, the totem's too; pa3ds has not found them yet, so follow the sound.
 - **Most things are "object"**: the game names only its signs and boards, so books, diaries
   and the like are "object" until you face them and read what the game says, or name them
   yourself. A Pokémon Center's PC is "PC", every bed "bed", every house's TV "TV", the piles of
   Berries under trees "Berry tree", the places where R opens the Poké Finder "photo spot", and
   the piles of rocks in the water where you cast a rod "fishing spot", among the signs. Whether a
-  fishing spot is bubbling is not said.
+  fishing spot is bubbling is not said. The sprays of water in Lana's trial are "spray", among
+  the signs too, while the game shows them: ride into one to start its scene, no button needed.
 - **The compass turns with the camera**: where the camera swings as you walk a bend, the list's
   ways turn with it an eighth at a time, and a thing said a few steps before can be said another
   way. `P` says each leg in the keys you will walk it with.

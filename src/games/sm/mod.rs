@@ -88,6 +88,12 @@ pub struct VersionLayout {
     /// The frame's number for its first pocket, Medicine, the rest in order after it: Sun's 0,
     /// Ultra Sun's 1 (sun_bag, us_bag).
     pub bag_medicine: i64,
+    /// The static models (`zones.MODELS`) drawn as a spray of water in Lana's trial, where a Pokémon
+    /// is: Sun's 0x87, two on Brooklet Hill's pond, and 0x8b, the totem's in its den, alone in the
+    /// ROM (spike A, sun_brooklet_hill_3). Ultra Sun's are 0x88 and 0x8c: every model of the trial's
+    /// is Sun's plus one there, under the same numbers at the same places, and their files in four
+    /// archives are Sun's to the byte; no movie has shown one. A `frozenset` only looked in.
+    pub sprays: &'static [i64],
 }
 
 impl VersionLayout {
@@ -137,6 +143,7 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     act_buttons: 0x448,
     bag_frame: (0x54, 0x64, 0x6C),
     bag_medicine: 0,
+    sprays: &[0x87, 0x8B],
 };
 /// Ultra Sun's, read against Sun's in its ROM and its bedroom (spike 317, 2026-11-23): every class
 /// the readers find has Sun's name, and every field of each is where Sun's is but a move model's,
@@ -189,6 +196,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     act_buttons: 0x458,
     bag_frame: (0x54, 0x64, 0x6C),
     bag_medicine: 1,
+    sprays: &[0x88, 0x8C],
 };
 
 /// `GAME`: a function, since a `String` and a `HashSet` cannot be built in a constant.

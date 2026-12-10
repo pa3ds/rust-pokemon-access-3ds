@@ -492,6 +492,59 @@ fn test_a_fishing_spot_is_read_in_its_part_s_zone() {
     assert!(found.is_some_and(|found| found.zone == Some(ROUTE)));
 }
 
+/// Brooklet Hill's first spray, model 0x87 under number 701, and another model of the trial's
+/// under 703 at its place, whose fish flee (spike A): both are kept, each by what it is drawn
+/// as, and the first found where it stands.
+#[test]
+fn test_an_area_keeps_every_model_and_finds_one_by_its_place() {
+    let door = warp(10350.0, 2555.0, ROUTE, 0x45, zones::WARP_EDGE);
+
+    let model = |x: f64, z: f64, number: i64, drawn: i64| -> Vec<u8> {
+        record(
+            zones::MODEL_RECORD,
+            4,
+            x,
+            z,
+            number,
+            &[(zones::MODEL_MODEL, "<I", drawn)],
+        )
+    };
+
+    let area = zones::area(&event_data(&IndexMap::from([
+        (
+            zones::WARPS,
+            vec![part(vec![(
+                door,
+                Some(r#box(10350.0, 2555.0, 70.0, 200.0)),
+                Some(zones::WARP_SHAPE),
+            )])],
+        ),
+        (
+            zones::MODELS,
+            vec![part(vec![
+                (model(2940.0, 5190.0, 701, 0x87), None, None),
+                (model(2940.0, 5190.0, 703, 0x88), None, None),
+            ])],
+        ),
+    ])))
+    .unwrap();
+    let kept: Vec<(i64, i64, Option<i64>)> = area.models[0]
+        .iter()
+        .map(|found| (found.number, found.code, found.zone))
+        .collect();
+    assert_eq!(kept, [(701, 0x87, Some(ROUTE)), (703, 0x88, Some(ROUTE))]);
+    let found = SunZones {
+        rows: vec![],
+        text: SunText::new(IndexMap::new()),
+        areas: IndexMap::from([(AREA, area)]),
+        plaza: Default::default(),
+        parts: IndexMap::new(),
+    }
+    .record(AREA, zones::MODELS, 2940.0, 5190.0)
+    .unwrap();
+    assert!(found.is_some_and(|found| found.code == 0x87));
+}
+
 /// Verdant Cavern's last chamber as its events have it, cut down (spike 335): a rock is a model
 /// and a `BREAK` action under one number. A rock in the sea is drawn as another model, and an
 /// action of another type stands at no model: neither is a rock.

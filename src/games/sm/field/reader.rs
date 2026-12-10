@@ -114,6 +114,20 @@ pub const FISHING: &str = "N5Field21FieldFishingSpotActorE";
 /// have bubbles erupting from them" (story text 608 line 1). Nothing listed them, and a player fished
 /// from Lapras at Brooklet Hill not knowing where one was (sun_fishing).
 pub const FISHING_SPOT: &str = "fishing spot";
+/// What stands still and is drawn, an actor a record of the area's models (`zones.MODELS`):
+/// +0x14 f32 x, y, z, the record's place, as the other actors'; +0x10 u8 1 while its model is in the
+/// scene, which a model whose flag is set is not put back into as the field loads again; +0x4c -> its
+/// record (the decompile's `FieldStaticModelActor`; spike A).
+pub const STATIC: &str = "N5Field21FieldStaticModelActorE";
+pub const STATIC_SHOWN: i64 = 0x10;
+pub const STATIC_RECORD: i64 = 0x4C;
+pub const STATIC_HEAD: i64 = 0x50;
+/// A spray of water on Lana's trial's pond, said `kind-spray`, where a Pokémon is: riding into it
+/// starts the scene, the first time the fish fleeing and the second a Wishiwashi's battle, and the
+/// totem's in its den. Seen, heard as splashing, and in no list, so a player found it by ear over
+/// the pond's own sound and the music (sun_brooklet_hill_3). Listed while its model is shown
+/// (`STATIC_SHOWN`), the first gone once its Wishiwashi is beaten.
+pub const SPRAY: &str = "spray";
 /// A Pokémon Center's PC, said `kind-PC`: the game never names it where it stands.
 pub const PC: &str = "PC";
 /// A bed (`zones.BEDS`), said `kind-bed`: the game describes one and never names it.
@@ -141,7 +155,7 @@ pub const TERRAIN_VARIANT: i64 = 0x24;
 pub const TERRAIN_HEAD: i64 = 0x28;
 /// What a sweep looks for. The models are reached from their manager, whose list says which is
 /// the player's.
-pub const CLASSES: [&str; 10] = [
+pub const CLASSES: [&str; 11] = [
     MANAGER,
     STATE,
     THING,
@@ -152,6 +166,7 @@ pub const CLASSES: [&str; 10] = [
     props::PROP,
     camera::CLASS,
     TERRAIN,
+    STATIC,
 ];
 /// The heap the move models, their manager and the area loaded are in, beside the dialogue's: the
 /// spike 112 capture read every small block of every heap every 2 s for 100 s of sun_3.ctm, and
@@ -333,6 +348,7 @@ struct Tracked {
     actors: IndexMap<i64, String>,
     cameras: Vec<i64>,
     terrains: Vec<i64>,
+    statics: Vec<i64>,
 }
 
 /// The area's things as last seen, by key, in the world's cells (`things`).
@@ -414,6 +430,7 @@ pub struct SunFieldReader {
     shown: i64,
     place: i64,
     area_number: i64,
+    sprays: &'static [i64],
     /// A model from its start to where it stands, in one read.
     head: i64,
     props: RefCell<props::Props>,
@@ -513,6 +530,7 @@ impl SunFieldReader {
             shown,
             place,
             area_number: layout.area_number,
+            sprays: layout.sprays,
             head: place + PLACE_SIZE,
             props: RefCell::new(props::Props::new(
                 {
@@ -574,13 +592,15 @@ impl SunFieldReader {
             actors,
             cameras,
             terrains,
+            statics,
         } = &mut *tracked;
-        let mut known: [(&str, &mut Vec<i64>); 5] = [
+        let mut known: [(&str, &mut Vec<i64>); 6] = [
             (MANAGER, managers),
             (STATE, states),
             (props::PROP, &mut props.found),
             (camera::CLASS, cameras),
             (TERRAIN, terrains),
+            (STATIC, statics),
         ];
         if !found.partial {
             actors.clear();
@@ -1244,6 +1264,7 @@ impl SunFieldReader {
         let mut items = self.people(player, area, r#where.zone)?;
         items.extend(self.things(area, r#where.zone)?);
         items.extend(self.rocks(area, r#where.zone)?);
+        items.extend(self.spray_list(area, r#where.zone)?);
         let parted = match &self.zones {
             Some(zones) if zones.one_ground(r#where.zone)? => zones.parts.get(&area),
             _ => None,
@@ -1683,6 +1704,77 @@ impl SunFieldReader {
                     .borrow()
                     .talked_from(x, z, &shapes, self.turn.get())?,
                 ..Interactable::new("people", "person", at)
+            });
+        }
+        Ok(out)
+    }
+
+    /// The sprays of water the field shows in the area (`SPRAY`), turned as the pad walks
+    /// them: each static model's actor in the scene that stands where the area's records put a
+    /// spray, its own record that spray's, for the trial's other models share its place (a
+    /// census of Brooklet Hill, spike A). Read only where the area has a spray.
+    fn spray_list(&self, area: i64, zone: i64) -> Result<Vec<Interactable>> {
+        let found = self.zones.as_ref().and_then(|zones| zones.areas.get(&area));
+        let mut sprays: IndexMap<(i64, i64), &Record> = IndexMap::new();
+        if let Some(found) = found {
+            for record in found.models.iter().flatten() {
+                if self.sprays.contains(&record.code) {
+                    sprays.insert(cell_of((record.x, record.z))?, record);
+                }
+            }
+        }
+        let mut out: Vec<Interactable> = Vec::new();
+        if sprays.is_empty() {
+            return Ok(out);
+        }
+        let statics = self.tracked.borrow().statics.clone();
+        self.fetch(&statics, STATIC_HEAD)?;
+        let mut heads: Vec<Vec<u8>> = Vec::new();
+        for actor in statics {
+            if self.class(actor)?.as_deref() != Some(STATIC) {
+                continue;
+            }
+            let Some(head) = self.read(actor, STATIC_HEAD)? else {
+                continue;
+            };
+            if head[STATIC_SHOWN as usize] == 1
+                && cell_at(&head, ACTOR_X)?.is_some_and(|cell| sprays.contains_key(&cell))
+            {
+                heads.push(head);
+            }
+        }
+        let records: Vec<i64> = heads
+            .iter()
+            .map(|head| u32(head, STATIC_RECORD))
+            .collect::<Result<_>>()?;
+        self.fetch(&records, sm_zones::MODEL_RECORD)?;
+        let mut listed: HashSet<(i64, i64)> = HashSet::new();
+        for head in &heads {
+            let record = self.read(u32(head, STATIC_RECORD)?, sm_zones::MODEL_RECORD)?;
+            let cell = cell_at(head, ACTOR_X)?;
+            let (Some(record), Some(cell)) = (record, cell) else {
+                continue;
+            };
+            if listed.contains(&cell)
+                || cell_at(&record, 4)? != Some(cell)
+                || !self.sprays.contains(&u32(&record, sm_zones::MODEL_MODEL)?)
+            {
+                continue;
+            }
+            listed.insert(cell);
+            let (x, y, z) = (
+                f32(head, ACTOR_X)?,
+                f32(head, ACTOR_Y)?,
+                f32(head, ACTOR_Z)?,
+            );
+            let home = sprays[&cell].zone;
+            let (first, size) = turned_box(cell, (1, 1), self.turn.get());
+            out.push(Interactable {
+                size,
+                source: place_of(FURNITURE_SOURCE, x, z)?,
+                home: Some(home.unwrap_or(zone)),
+                height: Some(y),
+                ..Interactable::new("signs", SPRAY, first)
             });
         }
         Ok(out)
@@ -2312,6 +2404,17 @@ pub(crate) fn thing(record: Option<&Record>, furniture: &IndexMap<i64, String>) 
 /// Every record of an area's parts, one list each zone's (`zones.Area.rocks`).
 fn each(parts: &[Vec<Record>]) -> Vec<&Record> {
     parts.iter().flatten().collect()
+}
+
+/// The world's cell of the place at `at`, f32 x and 8 bytes on z, or None where none is.
+/// Python's `_cell_of`, whose `at` defaults to `ACTOR_X`.
+fn cell_at(data: &[u8], at: i64) -> Result<Option<(i64, i64)>> {
+    let (x, z) = (f32(data, at)?, f32(data, at + 8)?);
+    if x.is_finite() && z.is_finite() {
+        Ok(Some(cell_of((x, z))?))
+    } else {
+        Ok(None)
+    }
 }
 
 /// The first cell and the size of what a record's shape covers, or the actor's own cell.

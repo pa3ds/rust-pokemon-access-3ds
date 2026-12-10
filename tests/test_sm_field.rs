@@ -318,6 +318,7 @@ impl Bedroom {
             field::ITEM,
             field::SPOT,
             field::FISHING,
+            field::STATIC,
             props::PROP,
             props::BOX,
             props::CYLINDER,
@@ -1121,6 +1122,64 @@ fn test_a_fishing_spot_s_actor_is_listed_as_one() {
         .of("signs")
         .iter()
         .filter(|item| item.kind == field::FISHING_SPOT)
+        .map(|item| item.cell)
+        .collect();
+    assert_eq!(cells, [(49, 62)]);
+}
+
+/// Lana's trial's sprays of water were in no list, and a player found one by its sound over
+/// the pond's, the music's and Lapras's (sun_brooklet_hill_3). A spray is a static model's actor,
+/// and other models of the trial's stand at its place (spike A): one is listed where its own
+/// record is a spray's and its model is shown; a spray hidden, the fish gone, is not, though
+/// another model stands shown where it was.
+#[test]
+fn test_a_spray_is_listed_while_its_own_model_is_shown() {
+    let bedroom = Bedroom::new();
+    let base = rom();
+    let sprays: [(f64, i64, i64); 3] = [(49.5, 701, 0x87), (45.5, 702, 0x87), (45.5, 703, 0x88)];
+    let models: Vec<Record> = sprays
+        .iter()
+        .map(|&(x, number, code)| Record {
+            zone: Some(BEDROOM),
+            code,
+            number,
+            ..record(x * C, 62.5 * C, None)
+        })
+        .collect();
+    let area = base.areas[&AREA].clone();
+    let ground = SunZones {
+        areas: IndexMap::from([(
+            AREA,
+            Area {
+                models: vec![models],
+                ..area
+            },
+        )]),
+        ..base
+    };
+    let mut heap = bedroom.found.heap.clone();
+    for (index, (&(x, number, code), shown)) in sprays.iter().zip([1u8, 0, 1]).enumerate() {
+        let index = index as i64;
+        let (actor, record) = (0x3037B068 + index * 0x60, 0x3037C000 + index * 0x40);
+        bedroom.memory.u32(actor, &[bedroom.vtables[field::STATIC]]);
+        floats(
+            &bedroom.memory,
+            actor + field::ACTOR_X,
+            &[x * C, 1.0, 62.5 * C],
+        );
+        bedroom.memory.write(actor + field::STATIC_SHOWN, &[shown]);
+        bedroom.memory.u32(actor + field::STATIC_RECORD, &[record]);
+        floats(&bedroom.memory, record + 4, &[x * C, 1.0, 62.5 * C]);
+        bedroom.memory.u32(record + zones::NUMBER, &[number]);
+        bedroom.memory.u32(record + zones::MODEL_MODEL, &[code]);
+        heap.insert(actor, field::STATIC.to_string());
+    }
+    let found = found_of(&bedroom.found.pages, heap);
+    let r#where = bedroom.listed(Some(ground), Some(&found)).unwrap();
+    let cells: Vec<(i64, i64)> = r#where
+        .of("signs")
+        .iter()
+        .filter(|item| item.kind == field::SPRAY)
         .map(|item| item.cell)
         .collect();
     assert_eq!(cells, [(49, 62)]);

@@ -43,7 +43,8 @@
 //! 4  models   0x38, what stands still and is drawn, the section tagged 'ES': +0x24 u32 the
 //!             flag that hides it, +0x30 u32 the model it is drawn as, +0x34 u32 a circle of
 //!             its own kind, u32 1, u32 0, its centre, f32 radius and height; read for a
-//!             rock's model alone (`ROCKS`)
+//!             rock's model (`ROCKS`) and the sprays of Lana's trial (`VersionLayout.sprays`),
+//!             the field building a `Field::FieldStaticModelActor` for each
 //! 5  actions  0x3c, the section tagged 'EA': +0x24 u32 the flag that hides it, +0x30 u32 its
 //!             type, `BREAK` a rock a ride breaks, which a model stands at under the same
 //!             number, the flag its own too (findings, spike 335); `LEDGE` a line along a
@@ -389,6 +390,8 @@ pub struct Area {
     pub gaps: Vec<Record>,
     /// The fishing spots (`FISHING`).
     pub fishing: Vec<Vec<Record>>,
+    /// What stands still and is drawn (`MODELS`), each by the model it is drawn as.
+    pub models: Vec<Vec<Record>>,
 }
 
 /// Sun's zones as its ROM has them: their place names, and every area's records.
@@ -545,8 +548,9 @@ impl SunZones {
         Ok(kind == Some(OUTDOORS) || kind == Some(ENCLOSED))
     }
 
-    /// The record of `section` (`WARPS`, `THINGS`, `PEOPLE`, `ITEMS`, `TRAINERS`, `FISHING`
-    /// or `SPOTS`) this area places at (x, z), or None: a person who has walked is not.
+    /// The record of `section` (`WARPS`, `THINGS`, `PEOPLE`, `ITEMS`, `TRAINERS`, `MODELS`,
+    /// `FISHING` or `SPOTS`) this area places at (x, z), or None: a person who has walked is
+    /// not.
     pub fn record(&self, area: i64, section: i64, x: f64, z: f64) -> Result<Option<Record>> {
         let lists: &[Vec<Record>] = match self.areas.get(&area) {
             None => &[],
@@ -556,6 +560,7 @@ impl SunZones {
                 PEOPLE => &found.people,
                 ITEMS => &found.items,
                 TRAINERS => &found.trainers,
+                MODELS => &found.models,
                 FISHING => &found.fishing,
                 SPOTS => &found.spots,
                 _ => return Err(Error::key(section.to_string())),
@@ -616,8 +621,9 @@ pub(crate) fn area(data: &[u8]) -> Result<Area> {
     };
 
     // A rock is two records under one number, the area's own: what is drawn, and what breaks it.
+    let drawn = section(MODELS, MODEL_RECORD, model)?;
     let mut models: HashMap<i64, i64> = HashMap::new();
-    for part in section(MODELS, MODEL_RECORD, model)? {
+    for part in &drawn {
         for record in part {
             models.insert(record.number, record.code);
         }
@@ -649,6 +655,7 @@ pub(crate) fn area(data: &[u8]) -> Result<Area> {
         rocks,
         gaps: gaps(data)?,
         fishing: section(FISHING, FISHING_RECORD, spot)?,
+        models: drawn,
     })
 }
 
