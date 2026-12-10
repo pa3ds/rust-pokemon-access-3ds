@@ -694,11 +694,37 @@ pub fn rows_of(
                 })
                 .cloned()
                 .collect();
-            let group: Vec<ScreenText> = beside
+            let mut group: Vec<ScreenText> = beside
                 .iter()
                 .filter(|other| other.parent == piece.parent)
                 .cloned()
                 .collect();
+            if group.len() > 1 {
+                // What is drawn in the gaps between a row's own pieces is read between them: the
+                // save screen's clock has its hour and minutes under one pane and its colon under
+                // the date's, and turning, said "1104" (us_battle_bag). What lies under one of
+                // them is another pane's, as the list's price under a Poké Mart's total is.
+                let mates = group;
+                // `min` and `max` as Python's: the first kept unless another is strictly past it.
+                let west = mates[1..]
+                    .iter()
+                    .fold(mates[0].left, |west, p| min_of(west, p.left));
+                let east = mates[1..].iter().fold(mates[0].right, |east, p| {
+                    if p.right > east { p.right } else { east }
+                });
+                group = beside
+                    .iter()
+                    .filter(|other| {
+                        other.parent == piece.parent
+                            || (west <= other.left
+                                && other.right <= east
+                                && mates
+                                    .iter()
+                                    .all(|p| other.right <= p.left || p.right <= other.left))
+                    })
+                    .cloned()
+                    .collect();
+            }
             let found = distinct(in_rows(if group.len() > 1 { group } else { beside }));
             if !found.is_empty() {
                 row = found;

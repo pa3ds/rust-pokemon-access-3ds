@@ -13,7 +13,7 @@ use crate::core::words::own;
 use crate::games::common::screen::{
     self, Pictures, ScreenPoll, ScreenText, ScreenTextReader, after_the_name,
 };
-use crate::games::common::screen_order::{in_rows, join};
+use crate::games::common::screen_order::{in_rows, join, rows_of};
 use crate::games::common::{lyt, msgwin, pictures};
 
 const LEFT: i64 = 0;
@@ -2278,5 +2278,54 @@ fn test_a_moves_type_is_read_after_its_name_on_either_side_of_the_move_list() {
             piece(4, "WEIGHT", -30.0, -10.0, 9, false),
         ]),
         "TYPE Fire HEIGHT WEIGHT"
+    );
+}
+
+/// ADR-0013: the save screen's clock turning said "1104" for 11:04, its hour and minutes
+/// under one pane and its colon under the date's (us_battle_bag); what is drawn between a row's
+/// own pieces is read between them, and what lies past them, the date, still is not. What lies
+/// under one of them is not either: a Poké Mart's total said the list's price under it too,
+/// "x2 $2,000 $400" (sun_pokemart).
+#[test]
+fn test_a_changed_value_is_said_with_what_lies_between_its_row_mates() {
+    let under = |piece: ScreenText, root: i64, parent: i64| ScreenText {
+        root,
+        parent,
+        ..piece
+    };
+    let said = |changed: &ScreenText, on_screen: &[ScreenText]| -> Vec<String> {
+        rows_of(std::slice::from_ref(changed), on_screen, &HashSet::new())
+            .iter()
+            .map(|row| join(row, false))
+            .collect()
+    };
+    let (layout, date_pane, clock_pane) = (0x319AEEE4, 0x319AEFB8, 0x319B1EA0);
+    let date = ScreenText::placed(0x10, "12/02/2026", false, -144.0, -69.0, 50.0, 15.0);
+    let colon = ScreenText::placed(0x14, ":", false, -22.8, -15.2, 50.0, 15.0);
+    let hour = ScreenText::placed(0x18, "11", false, -39.0, -24.0, 50.0, 15.0);
+    let minutes = ScreenText::placed(0x1C, "04", true, -14.0, 1.0, 50.0, 15.0);
+    let date = under(date, layout, date_pane);
+    let colon = under(colon, layout, date_pane);
+    let hour = under(hour, layout, clock_pane);
+    let minutes = under(minutes, layout, clock_pane);
+    assert_eq!(
+        said(&minutes, &[date, colon, minutes.clone(), hour]),
+        ["11:04"]
+    );
+
+    let (layout, list_pane, total_pane) = (0x31A1A940, 0x31A1AD48, 0x31A301B0);
+    let item = ScreenText::placed(0x10, "Repel", false, -52.0, -14.5, -19.0, 15.0);
+    let price = ScreenText::placed(0x14, "$400", false, 158.0, 188.0, -19.0, 15.0);
+    let times = ScreenText::placed(0x18, TIMES, false, 53.5, 58.5, -21.0, 9.9);
+    let count = ScreenText::placed(0x1C, "2", true, 64.0, 71.5, -21.0, 15.0);
+    let total = ScreenText::placed(0x20, "$2,000", false, 148.0, 193.0, -21.0, 15.0);
+    let item = under(item, layout, list_pane);
+    let price = under(price, layout, list_pane);
+    let times = under(times, layout, total_pane);
+    let count = under(count, layout, total_pane);
+    let total = under(total, layout, total_pane);
+    assert_eq!(
+        said(&count, &[item, price, times, count.clone(), total]),
+        [format!("{TIMES}2 $2,000")]
     );
 }

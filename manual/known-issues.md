@@ -180,8 +180,6 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **Leaving a summary says the whole party again.**
 - **Choosing a Pokémon in the party can say its held item** after the question, "What would you
   like to do with Puka?, Magnet".
-- **The save screen's clock can lose its colon**, "1012" for 10:12, when a minute passes with
-  the save's details up.
 
 ## Ultra Sun and Ultra Moon
 
