@@ -297,7 +297,7 @@ also walk, a way along the pit's floor goes round them.
 **Riding Rhyhorn and Mamoswine.** In X and Y, only a Rhyhorn crosses Route 9's spiky ground, and
 only a Mamoswine Route 17's deep snow. The riding category lists each patch of flat ground, where
 you get on by facing the Pokémon and pressing A, and get off with B. `P` walks you to it,
-"Mamoswine 1 east", across and off again, "get off 3 north". The Pokémon is wider than you, and
+"Mamoswine 1 east", across and off again, "dismount 3 north". The Pokémon is wider than you, and
 `P` keeps it clear of the walls. Rocks are obstacles: riding, face one and press A to smash it,
 which `P` says as "smash 1 east" where the Pokémon reaches it.
 
@@ -305,7 +305,7 @@ which `P` says as "smash 1 east" where the Pokémon reaches it.
 ways, up as well as down, which you cannot on foot. Walk into one to get on, and press B to
 get off: you are put beside it, and it stays where you left it, in your way if it stands in
 a gap. The one you ride is not in the list until you get off. `P` walks you to one, "Skiddo 1 north", rides it over the ledges, a jump counted
-with the squares before and after it, and says "get off" where the rest of the way is on
+with the squares before and after it, and says "dismount" where the rest of the way is on
 foot, with the Skiddo left clear of it.
 
 **Climbing walls.** In Cyllage Gym, in X and Y, the rock walls are climbed from the blue spots at

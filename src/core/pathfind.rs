@@ -168,7 +168,7 @@ pub struct Leg {
     /// Python's `isinstance(leg, Vined)`.
     pub vined: bool,
     /// Whether it is the pasture's subclass `GotOff`, getting off the ridden Pokémon as a leg of
-    /// its own, "get off": B puts the player beside it, and they walk on from there.
+    /// its own, "dismount": B puts the player beside it, and they walk on from there.
     pub got_off: bool,
     /// Whether it is the teleporters' subclass `Teleported`: Python's `isinstance(leg,
     /// Teleported)`. A teleport, the step from a teleporter to where it puts the player, as a leg

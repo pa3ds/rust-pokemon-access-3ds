@@ -2937,7 +2937,7 @@ fn test_p_riding_crosses_spiky_ground_and_gets_off_onto_plain_ground() {
     *rig.field.spiky.borrow_mut() = spikes();
     *rig.field.flat.borrow_mut() = flats();
     rig.press(PATHFIND);
-    assert_eq!(last(&rig.backend), "8 east, get off 2 east");
+    assert_eq!(last(&rig.backend), "8 east, dismount 2 east");
 }
 
 /// Route 9 (spike 238): the player walked onto flat ground, faced the Rhyhorn waiting there and
@@ -2967,7 +2967,7 @@ fn test_p_on_foot_gets_on_the_rhyhorn_waiting_on_flat_ground_to_cross_the_spikes
     rig.press(PATHFIND);
     assert_eq!(
         last(&rig.backend),
-        "1 east, Rhyhorn 1 east, 9 east, get off 2 east"
+        "1 east, Rhyhorn 1 east, 9 east, dismount 2 east"
     );
 }
 
@@ -2999,7 +2999,7 @@ fn test_p_on_foot_gets_on_the_mamoswine_waiting_on_flat_ground_to_cross_the_snow
     rig.press(PATHFIND);
     assert_eq!(
         last(&rig.backend),
-        "1 east, Mamoswine 1 east, 9 east, get off 2 east"
+        "1 east, Mamoswine 1 east, 9 east, dismount 2 east"
     );
 }
 
@@ -3056,12 +3056,12 @@ fn test_p_riding_gets_off_where_the_ridden_pokemon_no_longer_fits_on_flat_ground
     flat.extend([(100, 175), (101, 175)]);
     *rig.field.flat.borrow_mut() = flat;
     rig.press(PATHFIND);
-    assert_eq!(last(&rig.backend), "3 east, get off 4 east");
+    assert_eq!(last(&rig.backend), "3 east, dismount 4 east");
 }
 
 /// Route 17 (spike 272): a rock stands at the foot of the flat ground at (82, 92), across the
 /// only way on; the Mamoswine smashes it, the player gets off beside it and walks on where it
-/// stood. P said "get off 1 south, then can't continue".
+/// stood. P said "dismount 1 south, then can't continue".
 #[test]
 fn test_p_riding_walks_on_over_the_rock_it_smashed_before_getting_off() {
     let nook: Vec<Cell> = [100, 101]
@@ -3085,7 +3085,7 @@ fn test_p_riding_walks_on_over_the_rock_it_smashed_before_getting_off() {
     *rig.field.flat.borrow_mut() = flat;
     rig.press(CATEGORY_PREVIOUS);
     rig.press(PATHFIND);
-    assert_eq!(last(&rig.backend), "2 east, smash 1 east, get off 4 east");
+    assert_eq!(last(&rig.backend), "2 east, smash 1 east, dismount 4 east");
 }
 
 /// Route 9 (spike 238): only a player riding crosses the spikes, so with nothing to ride the way
@@ -3135,7 +3135,7 @@ fn test_p_riding_smashes_a_rock_standing_in_the_only_way_across_the_spikes() {
     rig.press(PATHFIND);
     assert_eq!(
         last(&rig.backend),
-        "1 east, smash 1 east, 6 east, get off 2 east"
+        "1 east, smash 1 east, 6 east, dismount 2 east"
     );
 }
 
@@ -3452,7 +3452,7 @@ fn test_p_gets_on_a_skiddo_jumps_the_ledge_up_and_gets_off_to_walk_on() {
     rig.press(PATHFIND);
     assert_eq!(
         last(&rig.backend),
-        "1 east, Skiddo 1 east, 11 east, get off, 6 east"
+        "1 east, Skiddo 1 east, 11 east, dismount, 6 east"
     );
 }
 
@@ -3497,7 +3497,7 @@ fn test_p_leaves_the_skiddo_where_it_is_not_in_the_way_on() {
     rig.press(PATHFIND);
     assert_eq!(
         last(&rig.backend),
-        "4 east, get off, 2 east, 2 north, 5 east"
+        "4 east, dismount, 2 east, 2 north, 5 east"
     );
     let way = path_of(&guidance(&rig));
     assert!(!way.is_empty() && !way.contains(&(98, 170)) && way.contains(&(99, 171)));

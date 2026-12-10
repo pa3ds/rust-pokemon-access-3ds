@@ -19,7 +19,7 @@ use indexmap::IndexMap;
 use crate::core::SyncRefCell;
 use crate::core::pathfind::{self, Cell, Leg, STEPS, State, Step};
 use crate::games::common::field::ground::Ground;
-use crate::games::common::field::ride::{GET_OFF, body_of};
+use crate::games::common::field::ride::{DISMOUNT, body_of};
 use crate::games::common::field::traversal::{Name, Traversal};
 use crate::py::{Error, Result};
 
@@ -371,7 +371,7 @@ impl Traversal for Pasture {
         Ok(out)
     }
 
-    /// Getting on by the Pokémon's name, "Skiddo 1 north", and getting off, "get off":
+    /// Getting on by the Pokémon's name, "Skiddo 1 north", and getting off, "dismount":
     /// ridden on, the way carries no word, a jump being the key held as any step is.
     fn said(
         &self,
@@ -385,7 +385,7 @@ impl Traversal for Pasture {
             if rides(mine[i]) && !rides(mine[i - 1]) {
                 out.insert(i as i64, name(&ground.mounts)?);
             } else if rides(mine[i - 1]) && !rides(mine[i]) {
-                out.insert(i as i64, GET_OFF.to_string());
+                out.insert(i as i64, DISMOUNT.to_string());
             }
         }
         Ok(out)
