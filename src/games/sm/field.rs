@@ -54,9 +54,9 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
+use std::f64::consts::TAU;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::f64::consts::TAU;
 use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
@@ -76,11 +76,11 @@ use crate::games::common::field::things::{
 };
 use crate::games::sm::camera::{self, turned, turned_box, unturned};
 use crate::games::sm::camera_regions::{CameraSource, remainder};
-use crate::games::sm::{heaps, lattice};
 use crate::games::sm::walls::STEP as WALK_UP;
 use crate::games::sm::walls::{AreaWalls, Block, SunWalls};
 use crate::games::sm::zones::{self as sm_zones, Record, SunZones};
 use crate::games::sm::{SUN_LAYOUT, VersionLayout};
+use crate::games::sm::{heaps, lattice};
 use crate::py::{self, Result};
 
 pub const MANAGER: &str = "N5Field9MoveModel21FieldMoveModelManagerE";
@@ -646,7 +646,11 @@ impl SunFieldReader {
             height,
             climb: Some(WALK_UP as f64),
             settling: self.unsure.get(),
-            bearing: if held { None } else { Some((eighth * 45) as f64) },
+            bearing: if held {
+                None
+            } else {
+                Some((eighth * 45) as f64)
+            },
             lean_at,
             lean_here: Some(lean_here),
             camera_settling: Some(camera_settling),
@@ -840,7 +844,13 @@ impl SunFieldReader {
                 levels
                     .iter()
                     .copied()
-                    .reduce(|least, level| if off(&level) < off(&least) { level } else { least })
+                    .reduce(|least, level| {
+                        if off(&level) < off(&least) {
+                            level
+                        } else {
+                            least
+                        }
+                    })
                     .expect("levels is not empty")
             }
         };

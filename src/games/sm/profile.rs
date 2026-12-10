@@ -32,9 +32,9 @@ use crate::core::discovery::Found;
 use crate::core::heaps::ReadEach;
 use crate::core::memory::{self, Cache, Memory};
 use crate::core::names::{FURNITURE, Names};
+use crate::core::pathfind::EIGHTHS;
 use crate::core::rtti::{ClassNames, demangle};
 use crate::core::speech::{Category, Speech};
-use crate::core::pathfind::EIGHTHS;
 use crate::core::tones::{Tones, beeps, triangle};
 use crate::core::words::own;
 use crate::games::common::announce::Announcements;
@@ -1262,7 +1262,10 @@ impl SunProfile {
             return Ok(());
         }
         if self.facing.get().is_some() && self.now.get() >= self.quiet.get() {
-            (self.log)(&format!("field: tone for facing {}", EIGHTHS[facing as usize]));
+            (self.log)(&format!(
+                "field: tone for facing {}",
+                EIGHTHS[facing as usize]
+            ));
             if let Some(tones) = &self.tones {
                 let (across, down) = facing_tone(facing);
                 // The sound thread not starting, raised to the field's poll in Python.

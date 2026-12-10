@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use crate::games::sm::camera_regions::{self, BLEND, FOLLOW, SINE, Regions, View};
+use crate::games::sm::camera_regions::{self, BLEND, FOLLOW, Regions, SINE, View};
 use crate::games::sm::zones::ZONE_ROW;
 use crate::py::{self, Kind, Result};
 
@@ -269,10 +269,7 @@ fn test_a_circle_weighs_from_its_inner_ratio_out() {
 #[test]
 fn test_a_region_on_an_event_work_counts_only_while_it_holds_its_value() {
     let regions = Regions::parse(&area(&[
-        table(
-            &[follow(22.8), follow_with(0.6, 9, 0x40A8, 2, false)],
-            &[],
-        ),
+        table(&[follow(22.8), follow_with(0.6, 9, 0x40A8, 2, false)], &[]),
         circles(&[(0.0, 0.0, 100.0, 0, 0.0), (0.0, 0.0, 100.0, 1, 0.0)]),
         mesh(&[]),
     ]))

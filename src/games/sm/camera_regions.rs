@@ -336,10 +336,7 @@ impl Cameras {
     }
 
     /// The defaults are read now: a RomError where the ROM has none.
-    pub fn from_rom(
-        image: &Rom,
-        works: Rc<dyn Fn(i64) -> Result<Option<i64>>>,
-    ) -> Result<Cameras> {
+    pub fn from_rom(image: &Rom, works: Rc<dyn Fn(i64) -> Result<Option<i64>>>) -> Result<Cameras> {
         Ok(Cameras::new(image.path.clone(), defaults(image)?, works))
     }
 }

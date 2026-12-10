@@ -231,7 +231,10 @@ impl fmt::Display for Leg {
                 "{}",
                 own(
                     "p-face",
-                    &[("way", &way_with(self.direction, self.lean)), ("then", &self.how)]
+                    &[
+                        ("way", &way_with(self.direction, self.lean)),
+                        ("then", &self.how)
+                    ]
                 )
             );
         }
@@ -254,7 +257,10 @@ impl fmt::Display for Leg {
             "{}",
             own(
                 "steps",
-                &[("count", &self.steps), ("way", &way_with(self.direction, self.lean))]
+                &[
+                    ("count", &self.steps),
+                    ("way", &way_with(self.direction, self.lean))
+                ]
             )
         )
     }
@@ -1426,7 +1432,7 @@ fn back(came: &HashMap<Node, Node>, node: &Node) -> Vec<Step> {
             steps.push(Step {
                 cell: (py::floordiv(x + x0, 2), py::floordiv(z + z0, 2)),
                 state: node.2.clone(),
-            moved: None,
+                moved: None,
             });
         }
         node = was;

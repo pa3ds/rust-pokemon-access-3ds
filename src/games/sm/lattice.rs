@@ -222,8 +222,7 @@ impl Walls {
         let (north, south) = (less(p.1, q.1) - keep, more(p.1, q.1) + keep);
         let mut out = Vec::new();
         for gx in py::floor(less(p.0, q.0) / BUCKET)?..py::floor(more(p.0, q.0) / BUCKET)? + 1 {
-            for gz in py::floor(less(p.1, q.1) / BUCKET)?..py::floor(more(p.1, q.1) / BUCKET)? + 1
-            {
+            for gz in py::floor(less(p.1, q.1) / BUCKET)?..py::floor(more(p.1, q.1) / BUCKET)? + 1 {
                 let Some(numbers) = self.buckets.get(&(gx, gz)) else {
                     continue;
                 };
@@ -407,8 +406,8 @@ impl Lattice {
         let mut nearby: HashMap<(i64, i64), Vec<&Body>> = HashMap::new();
         for body in bodies {
             let margin = body.reach() + RADIUS + PITCH * std::f64::consts::SQRT_2;
-            for gx in py::floor((body.x - margin) / BUCKET)?
-                ..py::floor((body.x + margin) / BUCKET)? + 1
+            for gx in
+                py::floor((body.x - margin) / BUCKET)?..py::floor((body.x + margin) / BUCKET)? + 1
             {
                 for gz in py::floor((body.z - margin) / BUCKET)?
                     ..py::floor((body.z + margin) / BUCKET)? + 1
@@ -432,69 +431,72 @@ impl Lattice {
 
         // The floor of the node the move from (i, j), at `here`, by `way` walks to, from the
         // floor `was`, or None where it is not walked.
-        let walks = |i: i64, j: i64, here: Point, way: usize, was: Level| -> Result<Option<Level>> {
-            let node = (i + KEYS[way].0, j + KEYS[way].1);
-            let there = (here.0 + steps[way].0, here.1 + steps[way].1);
-            let known = open.borrow().get(&node).copied();
-            let walked = match known {
-                Some(walked) => walked,
-                None => {
-                    let walked = walkable(there)?;
-                    open.borrow_mut().insert(node, walked);
-                    walked
-                }
-            };
-            if !walked {
-                return Ok(None);
-            }
-            let known = self.floors.borrow().get(&node).copied();
-            let level = match known {
-                Some(level) => level,
-                None => {
-                    let level = floor((self.under)(there)?, was);
-                    self.floors.borrow_mut().insert(node, level);
-                    level
-                }
-            };
-            let Some(level) = level else {
-                return Ok(None);
-            };
-            if near(level, was) > STEP {
-                return Ok(None);
-            }
-            let first = stood.borrow().get(&(i, j)).cloned();
-            if let Some(first) = first {
-                return Ok(if self.clear(here, there, was, level, bodies, Some(&first))? {
-                    Some(level)
-                } else {
-                    None
-                });
-            }
-            let known = self.walled.borrow().get(&(i, j, way as i64)).copied();
-            let walled = match known {
-                Some(walled) => walled,
-                None => {
-                    let walled = self.clear(here, there, was, level, &[], None)?;
-                    self.walled.borrow_mut().insert((i, j, way as i64), walled);
-                    if !stood.borrow().contains_key(&node) {
-                        // The same move back, but off the start or where a crossing puts the
-                        // player, which one nearer a wall than their radius walks off and not
-                        // onto.
-                        let back = py::modulo(way as i64 + 4, KEYS.len() as i64);
-                        self.walled
-                            .borrow_mut()
-                            .insert((node.0, node.1, back), walled);
+        let walks =
+            |i: i64, j: i64, here: Point, way: usize, was: Level| -> Result<Option<Level>> {
+                let node = (i + KEYS[way].0, j + KEYS[way].1);
+                let there = (here.0 + steps[way].0, here.1 + steps[way].1);
+                let known = open.borrow().get(&node).copied();
+                let walked = match known {
+                    Some(walked) => walked,
+                    None => {
+                        let walked = walkable(there)?;
+                        open.borrow_mut().insert(node, walked);
+                        walked
                     }
-                    walled
+                };
+                if !walked {
+                    return Ok(None);
                 }
+                let known = self.floors.borrow().get(&node).copied();
+                let level = match known {
+                    Some(level) => level,
+                    None => {
+                        let level = floor((self.under)(there)?, was);
+                        self.floors.borrow_mut().insert(node, level);
+                        level
+                    }
+                };
+                let Some(level) = level else {
+                    return Ok(None);
+                };
+                if near(level, was) > STEP {
+                    return Ok(None);
+                }
+                let first = stood.borrow().get(&(i, j)).cloned();
+                if let Some(first) = first {
+                    return Ok(
+                        if self.clear(here, there, was, level, bodies, Some(&first))? {
+                            Some(level)
+                        } else {
+                            None
+                        },
+                    );
+                }
+                let known = self.walled.borrow().get(&(i, j, way as i64)).copied();
+                let walled = match known {
+                    Some(walled) => walled,
+                    None => {
+                        let walled = self.clear(here, there, was, level, &[], None)?;
+                        self.walled.borrow_mut().insert((i, j, way as i64), walled);
+                        if !stood.borrow().contains_key(&node) {
+                            // The same move back, but off the start or where a crossing puts the
+                            // player, which one nearer a wall than their radius walks off and not
+                            // onto.
+                            let back = py::modulo(way as i64 + 4, KEYS.len() as i64);
+                            self.walled
+                                .borrow_mut()
+                                .insert((node.0, node.1, back), walled);
+                        }
+                        walled
+                    }
+                };
+                let bucket = (py::floor(here.0 / BUCKET)?, py::floor(here.1 / BUCKET)?);
+                let close: &[&Body] = nearby.get(&bucket).map_or(&[], |close| close.as_slice());
+                if !walled || !close.iter().all(|body| body.apart(here, there) >= RADIUS) {
+                    return Ok(None);
+                }
+                Ok(Some(level))
             };
-            let bucket = (py::floor(here.0 / BUCKET)?, py::floor(here.1 / BUCKET)?);
-            let close: &[&Body] = nearby.get(&bucket).map_or(&[], |close| close.as_slice());
-            if !walled || !close.iter().all(|body| body.apart(here, there) >= RADIUS) {
-                return Ok(None);
-            }
-            Ok(Some(level))
-        };
 
         // Whether every node the goals' own join is known, `SEAL` or fewer, and no move
         // from one of them comes to the start or where a crossing puts the player: none would
@@ -584,13 +586,13 @@ impl Lattice {
             let mut looked: i64 = 0;
             let mut found: Option<State> = None;
             let push = |frontier: &mut BinaryHeap<Entry>,
-                            spent: &mut HashMap<State, f64>,
-                            came: &mut HashMap<State, (State, i64)>,
-                            state: State,
-                            to: State,
-                            price: f64,
-                            way: i64,
-                            there: Point| {
+                        spent: &mut HashMap<State, f64>,
+                        came: &mut HashMap<State, (State, i64)>,
+                        state: State,
+                        to: State,
+                        price: f64,
+                        way: i64,
+                        there: Point| {
                 if price < spent.get(&to).copied().unwrap_or(f64::INFINITY) {
                     spent.insert(to, price);
                     came.insert(to, (state, way));
@@ -713,13 +715,12 @@ impl Lattice {
                     let there = (here.0 + steps[way].0, here.1 + steps[way].1);
                     let way = way as i64;
                     let to = into(node, there, way)?;
-                    let price = cost
-                        + if way % 2 != 0 {
+                    let price =
+                        cost + if way % 2 != 0 {
                             std::f64::consts::SQRT_2
                         } else {
                             1.0
-                        }
-                        + if key != -1 && key != way { TURN } else { 0.0 };
+                        } + if key != -1 && key != way { TURN } else { 0.0 };
                     push(
                         &mut frontier,
                         &mut spent,
@@ -970,8 +971,8 @@ impl Search {
             // The way walked last is the way faced: within an eighth of the way to face, the
             // person is before the player as the game counts it (80 degrees either side).
             let facing = py::modulo(self.turn * 90 + 45 * index as i64, 360);
-            let off = (py::modulo_f(lattice.bearing(key) - facing as f64 + 180.0, 360.0) - 180.0)
-                .abs();
+            let off =
+                (py::modulo_f(lattice.bearing(key) - facing as f64 + 180.0, 360.0) - 180.0).abs();
             Ok(off <= 45.0 + 1e-6)
         };
 
@@ -1010,7 +1011,11 @@ impl Search {
             // Walked off by the key nearest the way from the ledge's cell before it to after it.
             let cell = (self.cell_of)(point)?;
             let mut out: Vec<(Point, i64)> = Vec::new();
-            for &after in self.ledges.get(&cell).map_or(&[][..], |afters| afters.as_slice()) {
+            for &after in self
+                .ledges
+                .get(&cell)
+                .map_or(&[][..], |afters| afters.as_slice())
+            {
                 let ((ax, az), (bx, bz)) = ((self.centre_of)(cell), (self.centre_of)(after));
                 let bearing = (bx - ax).atan2(az - bz).to_degrees() - lattice.bearing(0);
                 out.push((
@@ -1024,7 +1029,11 @@ impl Search {
         let landed: HashSet<Cell> = hops
             .values()
             .flat_map(|hopped| hopped.iter().map(|&(lands, _thing, _height)| lands))
-            .chain(self.ledges.values().flat_map(|afters| afters.iter().copied()))
+            .chain(
+                self.ledges
+                    .values()
+                    .flat_map(|afters| afters.iter().copied()),
+            )
             .collect();
         let nodes = lattice.search(
             &bodies,
@@ -1045,7 +1054,12 @@ impl Search {
             let last = cells[cells.len() - 1];
             let near: Vec<Cell> = hops
                 .get(&last)
-                .map(|hopped| hopped.iter().map(|&(lands, _thing, _height)| lands).collect())
+                .map(|hopped| {
+                    hopped
+                        .iter()
+                        .map(|&(lands, _thing, _height)| lands)
+                        .collect()
+                })
                 .unwrap_or_default();
             // Where a crossing puts the player is its own cell, which says the crossing taken.
             let cell = if r#move.key == CROSS && !near.is_empty() {
@@ -1141,16 +1155,7 @@ impl ground::Search for Search {
         closest: bool,
         hops: &Hops,
     ) -> Result<Option<Vec<Step>>> {
-        Search::find(
-            self,
-            standing,
-            stepped,
-            r#box,
-            start,
-            goals,
-            closest,
-            hops,
-        )
+        Search::find(self, standing, stepped, r#box, start, goals, closest, hops)
     }
 
     fn legs(&self, way: &[Step], legs: &[Leg]) -> Result<Option<Vec<Leg>>> {

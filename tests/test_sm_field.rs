@@ -22,6 +22,7 @@ use crate::games::common::field::pad;
 use crate::games::common::field::things::{FURNITURE_SOURCE, Field, Interactable, WARP_SOURCE};
 use crate::games::common::scenes::{Beat, Scene};
 use crate::games::common::session::Profile;
+use crate::games::sm::camera_regions::{CameraSource, Circle, FOLLOW, Regions, View};
 use crate::games::sm::field::{self, SunFieldReader, Walls};
 use crate::games::sm::gametext::SunGameText;
 use crate::games::sm::heaps::{self, Heaps};
@@ -29,7 +30,6 @@ use crate::games::sm::profile::{Options, SunProfile};
 use crate::games::sm::text::SunText;
 use crate::games::sm::walls::{AreaWalls, Block};
 use crate::games::sm::zones::{self, Area, Record, Shape, SunZones};
-use crate::games::sm::camera_regions::{CameraSource, Circle, FOLLOW, Regions, View};
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, camera};
 use crate::py::{self, PySet, Result};
 
@@ -1059,7 +1059,10 @@ fn test_a_photo_spot_s_actor_is_a_photo_spot_walked_onto() {
     };
     assert_eq!(spot.cell, (49, 62));
     assert_eq!(
-        Ground::of(&r#where, Of::default()).unwrap().goals(spot).unwrap(),
+        Ground::of(&r#where, Of::default())
+            .unwrap()
+            .goals(spot)
+            .unwrap(),
         IndexMap::from([((49, 62), None)])
     );
 }
@@ -2106,10 +2109,7 @@ fn test_a_tone_as_the_way_up_walks_turns_an_eighth_but_not_as_the_field_arrives(
 #[test]
 fn test_the_facing_tone_of_an_eighth_is_halfway_between_its_quarters() {
     let tones: Vec<(f64, f64)> = [0, 1, 2, 7].into_iter().map(pad::facing_tone).collect();
-    assert_eq!(
-        tones,
-        [(0.5, 0.0), (0.75, 0.25), (1.0, 0.5), (0.25, 0.25)]
-    );
+    assert_eq!(tones, [(0.5, 0.0), (0.75, 0.25), (1.0, 0.5), (0.25, 0.25)]);
 }
 
 /// The chase after Kukui's call ends on the field, Route 1's zone 0x0, and the beats over its
