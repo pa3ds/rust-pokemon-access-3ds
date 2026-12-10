@@ -11,7 +11,7 @@ use indexmap::{IndexMap, IndexSet};
 use crate::core::binary::{f32, u16, u32};
 use crate::core::lock;
 use crate::core::pathfind::Cell;
-use crate::core::rom::{Rom, lz11};
+use crate::core::rom::{Rom, unpacked};
 use crate::games::common::field::chunk::Floor;
 use crate::games::common::garc::{garc_files, garc_spans};
 use crate::games::gen6::field::conveyors::{GymFloor, TurningStrip};
@@ -286,11 +286,7 @@ impl MapChunks {
             };
             rom.read_part(&self.archive, start + at, end - at)?
         };
-        let data = if py::slice(&packed, 0, 1) == [0x11] {
-            lz11(&packed)?
-        } else {
-            packed
-        };
+        let data = unpacked(&packed)?;
         Ok((
             mapblock::cells(&data)?,
             mapblock::floors(&data)?,
@@ -306,20 +302,16 @@ pub fn no_streets() -> rail::Network {
 
 /// One chunk file's streets, or none from a file that is not a chunk's.
 fn chunk_streets(packed: &[u8]) -> Result<rail::Network> {
-    let data = if py::slice(packed, 0, 1) == [0x11] {
-        match lz11(packed) {
-            Ok(data) => data,
-            Err(error)
-                if error.is(Kind::RomError)
-                    || error.is(Kind::ValueError)
-                    || error.is(Kind::IndexError) =>
-            {
-                return Ok(no_streets());
-            }
-            Err(error) => return Err(error),
+    let data = match unpacked(packed) {
+        Ok(data) => data,
+        Err(error)
+            if error.is(Kind::RomError)
+                || error.is(Kind::ValueError)
+                || error.is(Kind::IndexError) =>
+        {
+            return Ok(no_streets());
         }
-    } else {
-        packed.to_vec()
+        Err(error) => return Err(error),
     };
     if py::slice(&data, 0, 2) != b"GR" || data.len() < 8 {
         return Ok(no_streets());

@@ -61,7 +61,7 @@ use crate::core::binary::{f32, u32};
 use crate::core::discovery::{HEAP_SPAN, within};
 use crate::core::memory::Memory;
 use crate::core::pathfind::{AHEAD, BEHIND, LEFT, RIGHT, way};
-use crate::core::rom::lz11;
+use crate::core::rom::unpacked;
 use crate::core::rtti::ClassNames;
 use crate::core::speech::{Category, Speech};
 use crate::core::words::own;
@@ -292,11 +292,7 @@ pub fn places_of(text: &GameText) -> Result<Vec<Place>> {
 /// Every place on the sky's map, merged by what the game calls it, in the table's order; none from
 /// a file that is not the table.
 pub fn places(packed: &[u8], place: &dyn Fn(i64) -> Option<String>) -> Result<Vec<Place>> {
-    let data = if py::slice(packed, 0, 1) == [0x11] {
-        lz11(packed)?
-    } else {
-        packed.to_vec()
-    };
+    let data = unpacked(packed)?;
     if py::slice(&data, 0, 2) != b"TM" || data.len() < 12 {
         return Ok(Vec::new());
     }

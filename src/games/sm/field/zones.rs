@@ -89,7 +89,7 @@ use std::collections::{HashMap, HashSet};
 use indexmap::IndexMap;
 
 use crate::core::binary::{self, u16, u32};
-use crate::core::rom::{Rom, lz11};
+use crate::core::rom::{Rom, lz11, pack, unpacked};
 use crate::games::common::garc::{garc_files, garc_spans};
 use crate::games::sm::field::parts::AreaParts;
 use crate::games::sm::layout_of;
@@ -280,6 +280,42 @@ pub const HIDDEN_ITEM: i64 = 0;
 /// hold the record's own floats, equal to the bit in every one of the bedroom's ten.
 pub const SAME: f64 = 0.01;
 
+/// The event archive's files (`EVENTS`), `AREA_FILES` an area, each read from `rom` as it is
+/// asked for: the archive is 332 MB, and its readers want a few of its files.
+pub struct AreaFiles<'a> {
+    pub rom: &'a Rom,
+    pub start: i64,
+    pub spans: Vec<(i64, i64)>,
+}
+
+impl<'a> AreaFiles<'a> {
+    /// The archive's files. A RomError where it is not a GARC.
+    pub fn of(rom: &'a Rom) -> Result<AreaFiles<'a>> {
+        let (start, spans) = garc_spans(rom, EVENTS)?;
+        Ok(AreaFiles { rom, start, spans })
+    }
+
+    /// Areas the archive has files for.
+    pub fn areas(&self) -> i64 {
+        self.spans.len() as i64 / AREA_FILES
+    }
+
+    /// An area's file, counted from its events, unpacked; None where the archive has no such
+    /// file.
+    pub fn read(&self, area: i64, which: i64) -> Result<Option<Vec<u8>>> {
+        let at = area * AREA_FILES + which;
+        if !(0 <= at && at < self.spans.len() as i64) {
+            return Ok(None);
+        }
+        let (begin, end) = self.spans[at as usize];
+        Ok(Some(unpacked(&self.rom.read_part(
+            EVENTS,
+            self.start + begin,
+            end - begin,
+        )?)?))
+    }
+}
+
 /// Where a record reaches on the ground, as the world's x and z: west, north, east, south.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Shape {
@@ -349,7 +385,8 @@ pub struct Area {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SunZones {
     pub rows: Vec<u8>,
-    pub places: SunText,
+    /// The system text, whose `PLACE_NAMES` name the zones.
+    pub text: SunText,
     pub areas: IndexMap<i64, Area>,
     /// The zones named by `PLAZA` (`VersionLayout.plaza`).
     pub plaza: HashSet<i64>,
@@ -359,10 +396,10 @@ pub struct SunZones {
 }
 
 impl SunZones {
-    /// The zone table, the place names in `language`, every area's events, where each
-    /// crossing's script puts the player, and the outdoor areas' zone shapes (`parts`). A
-    /// RomError where any is not what Sun has.
-    pub fn load(rom: &Rom, language: &str) -> Result<SunZones> {
+    /// The zone table, named in `text`, every area's events, where each crossing's script
+    /// puts the player, and the outdoor areas' zone shapes (`parts`). A RomError where any is
+    /// not what Sun has.
+    pub fn load(rom: &Rom, text: &SunText) -> Result<SunZones> {
         let files = garc_files(&rom.read(ZONE_TABLE)?)?;
         let Some(table) = files.into_iter().next() else {
             return Err(Error::index("list index out of range"));
@@ -374,17 +411,21 @@ impl SunZones {
                 format!("{ZONE_TABLE} is not a zone table"),
             ));
         }
-        let places = SunText::load(rom, language, &[PLACE_NAMES, PLAZA.0])?;
+        if text.lines(PLACE_NAMES).is_empty() {
+            return Err(Error::new(
+                Kind::RomError,
+                "the system text has no place names",
+            ));
+        }
         // Each area's first file alone, a few KB: the whole archive is 332 MB, and reading it
         // all held 660 MB at every start.
-        let (start, spans) = garc_spans(rom, EVENTS)?;
+        let files = AreaFiles::of(rom)?;
         let mut areas: IndexMap<i64, Area> = IndexMap::new();
-        for number in 0..spans.len() as i64 / AREA_FILES {
-            let (begin, end) = spans[(number * AREA_FILES) as usize];
-            let data = unpacked(&rom.read_part(EVENTS, start + begin, end - begin)?)?;
-            if py::slice(&data, 0, 2) != ED {
+        for number in 0..files.areas() {
+            let data = files.read(number, 0)?;
+            let Some(data) = data.filter(|data| py::slice(data, 0, 2) == ED) else {
                 break;
-            }
+            };
             match area(&data) {
                 Ok(found) => {
                     areas.insert(number, found);
@@ -401,17 +442,14 @@ impl SunZones {
                 }
                 Err(error) => return Err(error),
             }
-            let at = number * AREA_FILES + SCRIPTS;
-            if at < spans.len() as i64
-                && areas[&number]
-                    .things
-                    .iter()
-                    .flatten()
-                    .any(|record| CROSSINGS.contains(&record.kind))
+            if areas[&number]
+                .things
+                .iter()
+                .flatten()
+                .any(|record| CROSSINGS.contains(&record.kind))
+                && let Some(scripts) = files.read(number, SCRIPTS)?
             {
-                let (begin, end) = spans[at as usize];
-                let pack = unpacked(&rom.read_part(EVENTS, start + begin, end - begin)?)?;
-                let found = crossed(&areas[&number], &script::scripts(&pack)?)?;
+                let found = crossed(&areas[&number], &script::scripts(&scripts)?)?;
                 areas.insert(number, found);
             }
         }
@@ -423,7 +461,7 @@ impl SunZones {
         }
         Ok(SunZones {
             rows,
-            places,
+            text: text.clone(),
             areas,
             plaza: layout_of(rom.title_id).plaza.iter().copied().collect(),
             parts: crate::games::sm::field::parts::load(rom)?,
@@ -436,17 +474,17 @@ impl SunZones {
 
     /// The zone's line of the place names, or None for a zone the table does not have.
     pub fn place_index(&self, zone: i64) -> Result<Option<i64>> {
-        self.row(zone, ROW_PLACE)
+        Ok(self.row(zone, ROW_PLACE, 2))
     }
 
     /// What the game calls where the zone is: "Route 1" for the player's house.
     pub fn place(&self, zone: i64) -> Result<Option<String>> {
         if self.plaza.contains(&zone) {
-            return Ok(self.places.line(PLAZA.0, PLAZA.1));
+            return Ok(self.text.line(PLAZA.0, PLAZA.1));
         }
         Ok(match self.place_index(zone)? {
             None => None,
-            Some(index) => self.places.line(PLACE_NAMES, index),
+            Some(index) => self.text.line(PLACE_NAMES, index),
         })
     }
 
@@ -460,13 +498,13 @@ impl SunZones {
         } else {
             self.place_index(zone)?
         };
-        Ok(index.and_then(|index| self.places.line(PLACE_NAMES, index + 1)))
+        Ok(index.and_then(|index| self.text.line(PLACE_NAMES, index + 1)))
     }
 
     /// `INDOORS`, `ENCLOSED`, `OUTDOORS` or another the table holds, or None for a zone it
     /// does not have.
     pub fn zone_kind(&self, zone: i64) -> Result<Option<i64>> {
-        let kind = self.row(zone, ROW_KIND)?;
+        let kind = self.row(zone, ROW_KIND, 2);
         Ok(kind.map(|kind| kind & KIND_BITS))
     }
 
@@ -499,11 +537,20 @@ impl SunZones {
         Ok(None)
     }
 
-    fn row(&self, zone: i64, offset: i64) -> Result<Option<i64>> {
+    /// The value `size` bytes long at `offset` in the zone's row, or None for a zone the
+    /// table does not have. Python's `size` defaults to 2.
+    pub fn row(&self, zone: i64, offset: i64, size: i64) -> Option<i64> {
         if !(0 <= zone && zone < self.zones()) {
-            return Ok(None);
+            return None;
         }
-        Ok(Some(u16(&self.rows, zone * ZONE_ROW + offset)?))
+        let at = zone * ZONE_ROW + offset;
+        // `int.from_bytes(..., "little")`.
+        Some(
+            py::slice(&self.rows, at, at + size)
+                .iter()
+                .rev()
+                .fold(0, |value, &byte| value << 8 | byte as i64),
+        )
     }
 }
 
@@ -670,85 +717,6 @@ fn parts(data: &[u8], section: i64) -> Result<Vec<Vec<u8>>> {
     }
 }
 
-/// `magic.decode()`, which Python does strictly: the text of a pack's magic, or a
-/// UnicodeDecodeError for a magic that is not UTF-8, as a section's own first two bytes may not
-/// be.
-fn decode_magic(magic: &[u8]) -> Result<String> {
-    match std::str::from_utf8(magic) {
-        Ok(text) => Ok(text.to_string()),
-        Err(error) => {
-            let at = error.valid_up_to();
-            let (end, reason) = match error.error_len() {
-                None => (magic.len(), "unexpected end of data"),
-                Some(len) => {
-                    let lead = magic[at];
-                    let reason = if (0xC2..=0xF4).contains(&lead) {
-                        "invalid continuation byte"
-                    } else {
-                        "invalid start byte"
-                    };
-                    (at + len, reason)
-                }
-            };
-            let bytes = if end - at == 1 {
-                format!("byte {:#04x} in position {at}", magic[at])
-            } else {
-                format!("bytes in position {at}-{}", end - 1)
-            };
-            Err(Error::new(
-                Kind::UnicodeDecodeError,
-                format!("'utf-8' codec can't decode {bytes}: {reason}"),
-            ))
-        }
-    }
-}
-
-/// The entries of a two-letter pack: the magic, u16 count, and u32 offsets, one an entry and
-/// one for the end. A RomError if it is not one.
-///
-/// `pack(data, magic)` is `pack(data, magic, least=0)`: `pack_with` takes `least`.
-pub fn pack(data: &[u8], magic: &[u8]) -> Result<Vec<Vec<u8>>> {
-    pack_with(data, magic, 0)
-}
-
-/// The entries of a two-letter pack: the magic, u16 count, and u32 offsets, one an entry and
-/// one for the end. A RomError if it is not one, or has fewer than `least` entries.
-pub fn pack_with(data: &[u8], magic: &[u8], least: i64) -> Result<Vec<Vec<u8>>> {
-    if py::slice(data, 0, 2) != magic || data.len() < 8 {
-        return Err(Error::new(
-            Kind::RomError,
-            format!("not a {} pack", decode_magic(magic)?),
-        ));
-    }
-    let count = u16(data, 2)?;
-    if count < least || 4 + (count + 1) * 4 > data.len() as i64 {
-        return Err(Error::new(
-            Kind::RomError,
-            format!(
-                "a {} pack of {count} entries, not {least}",
-                decode_magic(magic)?
-            ),
-        ));
-    }
-    let mut offsets: Vec<i64> = Vec::new();
-    for index in 0..count + 1 {
-        offsets.push(u32(data, 4 + index * 4)?);
-    }
-    let length = data.len() as i64;
-    if offsets
-        .windows(2)
-        .any(|pair| !(pair[0] <= pair[1] && pair[1] <= length))
-    {
-        return Err(Error::new(
-            Kind::RomError,
-            format!("a {} pack whose entries run past it", decode_magic(magic)?),
-        ));
-    }
-    Ok((0..count as usize)
-        .map(|index| py::slice(data, offsets[index], offsets[index + 1]).to_vec())
-        .collect())
-}
-
 /// `area` with each crossing's places on both records of its pair (`Record.crosses`), out of
 /// its zones' scripts, one a zone in the area's order.
 pub(crate) fn crossed(area: &Area, scripts: &[Option<ZoneScript>]) -> Result<Area> {
@@ -804,15 +772,6 @@ pub(crate) fn crossed(area: &Area, scripts: &[Option<ZoneScript>]) -> Result<Are
         things,
         ..area.clone()
     })
-}
-
-/// The data, LZ11-decoded where it is packed.
-pub fn unpacked(data: &[u8]) -> Result<Vec<u8>> {
-    if py::slice(data, 0, 1) == b"\x11" {
-        lz11(data)
-    } else {
-        Ok(data.to_vec())
-    }
 }
 
 /// A part's records, each read by `read` from the part, the record's offset and the part's

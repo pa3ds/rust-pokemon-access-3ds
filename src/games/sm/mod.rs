@@ -48,7 +48,7 @@ pub struct VersionLayout {
     /// Where the save keeps its trainer record, `Savedata::MyStatus` (`savedata`): 0xea0 in Sun
     /// and 0xee8 in Ultra Sun, as 68 and 73 of their functions reach it.
     pub my_status: i64,
-    /// Where the save keeps its event works, `Field::EventWork` (`savedata.EventWorks`): 0x1590 in
+    /// Where the save keeps its event works, `Field::EventWork` (`savedata.Save`): 0x1590 in
     /// Sun and 0x15d8 in Ultra Sun, as each camera's code asks for a region's work.
     pub event_works: i64,
     /// The archive whose first file is the field's resident 'FR' pack, the zones' default cameras

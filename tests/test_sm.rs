@@ -595,12 +595,10 @@ impl Choosing {
         let memory = FakeMemory::new();
         let draw_class = FakeClasses::new(memory.clone()).add(langselect::CLASS);
         memory.u32(DRAW, &[draw_class]);
-        let text = SunText {
-            files: IndexMap::from([(
-                langselect::TEXT_FILE,
-                FILE_51.iter().map(|line| line.to_string()).collect(),
-            )]),
-        };
+        let text = SunText::new(IndexMap::from([(
+            langselect::TEXT_FILE,
+            FILE_51.iter().map(|line| line.to_string()).collect(),
+        )]));
         let mut reader = LangSelectReader::new(
             memory.clone(),
             Arc::new(ClassNames::new(memory.clone(), CODE)),
@@ -719,9 +717,10 @@ fn test_a_mart_s_list_says_the_item_under_its_cursor_by_its_number() {
     let mut reader = ShopReader::new(
         memory.clone(),
         Arc::new(ClassNames::new(memory.clone(), CODE)),
-        Some(Rc::new(SunText {
-            files: IndexMap::from([(shop::ITEM_NAMES, items)]),
-        })),
+        Some(Rc::new(SunText::new(IndexMap::from([(
+            shop::ITEM_NAMES,
+            items,
+        )])))),
         ULTRA_LAYOUT.shop_item,
     );
     reader.track([DRAW], false);
@@ -762,9 +761,10 @@ fn test_a_mart_s_quit_is_said_by_the_word_on_its_row() {
     let mut reader = ShopReader::new(
         memory.clone(),
         Arc::new(ClassNames::new(memory.clone(), CODE)),
-        Some(Rc::new(SunText {
-            files: IndexMap::from([(shop::ITEM_NAMES, items)]),
-        })),
+        Some(Rc::new(SunText::new(IndexMap::from([(
+            shop::ITEM_NAMES,
+            items,
+        )])))),
         ULTRA_LAYOUT.shop_item,
     );
     reader.track([DRAW, frame], false);

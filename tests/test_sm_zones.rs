@@ -268,9 +268,7 @@ fn route_1() -> SunZones {
     let area = zones::area(&data).unwrap();
     SunZones {
         rows,
-        places: SunText {
-            files: IndexMap::new(),
-        },
+        text: SunText::new(IndexMap::new()),
         areas: IndexMap::from([(AREA, area)]),
         plaza: Default::default(),
         parts: IndexMap::new(),
@@ -372,9 +370,7 @@ fn test_the_flag_the_ultra_games_set_beside_a_zone_s_kind_is_not_its_kind() {
     rows[at..at + 2].copy_from_slice(&((0x08 | zones::OUTDOORS) as u16).to_le_bytes());
     let rom = SunZones {
         rows,
-        places: SunText {
-            files: IndexMap::new(),
-        },
+        text: SunText::new(IndexMap::new()),
         areas: IndexMap::new(),
         plaza: Default::default(),
         parts: IndexMap::new(),
@@ -446,9 +442,7 @@ fn test_a_photo_spot_is_read_in_its_part_s_zone() {
     .unwrap();
     let found = SunZones {
         rows: vec![],
-        places: SunText {
-            files: IndexMap::new(),
-        },
+        text: SunText::new(IndexMap::new()),
         areas: IndexMap::from([(AREA, area)]),
         plaza: Default::default(),
         parts: IndexMap::new(),
@@ -666,9 +660,7 @@ fn test_a_thing_keeps_the_kind_that_says_it_is_a_sign() {
 fn test_an_area_built_with_its_warps_and_things_alone_has_no_people() {
     let rom = SunZones {
         rows: vec![0; zones::ZONE_ROW as usize],
-        places: SunText {
-            files: IndexMap::new(),
-        },
+        text: SunText::new(IndexMap::new()),
         areas: IndexMap::from([(
             AREA,
             Area {
@@ -757,7 +749,7 @@ fn test_the_rom_s_areas_are_read_file_by_file_from_their_events() {
     .unwrap();
 
     let rom = Rom::new(&path).unwrap();
-    let loaded = SunZones::load(&rom, "en").unwrap();
+    let loaded = SunZones::load(&rom, &SunText::load(&rom, "en").unwrap()).unwrap();
     let mut numbers: Vec<i64> = loaded.areas.keys().copied().collect();
     numbers.sort();
     assert_eq!(numbers, vec![0, 1]);
@@ -782,9 +774,7 @@ fn test_a_zone_s_part_is_the_line_after_its_place_s() {
     places[23] = "Marina".to_string();
     let named = SunZones {
         rows,
-        places: SunText {
-            files: IndexMap::from([(zones::PLACE_NAMES, places)]),
-        },
+        text: SunText::new(IndexMap::from([(zones::PLACE_NAMES, places)])),
         areas: IndexMap::new(),
         plaza: HashSet::new(),
         parts: IndexMap::new(),
@@ -816,9 +806,10 @@ fn test_festival_plaza_is_named_by_the_x_menu_s_line_not_its_centre_s_place() {
     menu[zones::PLAZA.1 as usize] = "FESTIVAL PLAZA".to_string();
     let rom = SunZones {
         rows,
-        places: SunText {
-            files: IndexMap::from([(zones::PLACE_NAMES, places), (zones::PLAZA.0, menu)]),
-        },
+        text: SunText::new(IndexMap::from([
+            (zones::PLACE_NAMES, places),
+            (zones::PLAZA.0, menu),
+        ])),
         areas: IndexMap::new(),
         plaza: HashSet::from([0x119]),
         parts: IndexMap::new(),

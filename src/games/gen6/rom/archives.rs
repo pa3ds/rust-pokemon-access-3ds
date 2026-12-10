@@ -53,7 +53,7 @@ use unicode_general_category::{GeneralCategory, get_general_category};
 
 use crate::core::SyncRefCell;
 use crate::core::binary::{self, u16, u32};
-use crate::core::rom::{Rom, lz11};
+use crate::core::rom::{Rom, lz11, unpacked};
 use crate::games::common::field::ground::{CUT, ROCK_SMASH, STRENGTH, SURF, WATERFALL};
 use crate::games::common::garc::{garc_files, message_lines, plain, singular};
 use crate::games::common::species_tags::tagged_species;
@@ -1175,11 +1175,7 @@ fn map_places_of(
         let head = item(&map_files, *file)?.clone();
         let nav_files = garc_files(&rom.read(&towns.archive)?)?;
         let nav = item(&nav_files, towns.file)?.clone();
-        let head = if py::slice(&head, 0, 1) == [0x11] {
-            lz11(&head)?
-        } else {
-            head
-        };
+        let head = unpacked(&head)?;
         map_places(&head, &nav, towns, *pane_at, &place)
     })();
     match loaded {

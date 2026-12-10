@@ -28,8 +28,8 @@ use crate::games::sm::field::zones::SunZones;
 use crate::games::sm::profile::{Options, REQUIRED, SunProfile, heap_classes};
 use crate::games::sm::rom::gametext::SunGameText;
 use crate::games::sm::rom::text::SunText;
-use crate::games::sm::screens::{bag, langselect, shop, summary};
-use crate::games::sm::{SunMoon, apps, heaps, lyt, savedata};
+use crate::games::sm::screens::summary;
+use crate::games::sm::{SunMoon, apps, heaps, savedata};
 use crate::py::{PySet, Result};
 
 /// The RomFS file where the executable names what it exports (`pa3ds.core.cro`).
@@ -65,10 +65,9 @@ pub fn start(
     let exports = exports.unwrap_or_default();
     let raw: Arc<dyn Memory> = Arc::new(RpcMemory::new(rpc.clone()));
     let read_names = Arc::new(ClassNames::new(raw.clone(), CODE_SPAN));
-    let save = savedata::SaveLanguage::new(raw.clone(), read_names.clone(), &exports, game.layout);
-    // Read when P lays out a way, and only then: a replay presses no keys. The camera's regions
-    // count on some, and so do Hau'oli City's gates of wet paint.
-    let works = Arc::new(savedata::EventWorks::new(
+    // Its event works are read when P lays out a way, and only then: a replay presses no keys.
+    // The camera's regions count on some, and so do Hau'oli City's gates of wet paint.
+    let save = Arc::new(savedata::Save::new(
         raw.clone(),
         read_names,
         &exports,
@@ -79,34 +78,17 @@ pub fn start(
     // The whole span code can be in, not what the executable was at the start: an app's classes
     // are in a module it loads later, as the language choice's are (0x006b2700).
     let names = Arc::new(ClassNames::new(exact.clone(), CODE_SPAN));
-    let text = setup
-        .words(
-            |image, language| {
-                SunText::load(
-                    image,
-                    language,
-                    &[
-                        langselect::TEXT_FILE,
-                        lyt::LEVEL_WORDS.0,
-                        shop::ITEM_NAMES,
-                        summary::STAT_NAMES.0,
-                        summary::TYPE_NAMES,
-                        summary::MOVE_NAMES,
-                        summary::MOVE_DESCRIPTIONS,
-                        bag::POCKET_NAMES,
-                        bag::BATTLE_POCKET_NAMES,
-                    ],
-                )
-            },
-            "the menus' words are off",
-        )?
-        .map(Rc::new);
-    let zones = setup
-        .words(
-            SunZones::load,
-            "places go unsaid and exits lead nowhere named",
-        )?
-        .map(Arc::new);
+    let text = setup.words(SunText::load, "the menus' words are off")?;
+    let zones = match &text {
+        None => None,
+        Some(text) => setup
+            .words(
+                |image, _language| SunZones::load(image, text),
+                "places go unsaid and exits lead nowhere named",
+            )?
+            .map(Arc::new),
+    };
+    let text = text.map(Rc::new);
     let game_text = match &zones {
         None => None,
         Some(zones) => setup
@@ -125,8 +107,8 @@ pub fn start(
     let cameras = setup
         .words(
             |image, _language| {
-                let works = works.clone();
-                Cameras::from_rom(image, Arc::new(move |number| works.work(number)))
+                let save = save.clone();
+                Cameras::from_rom(image, Arc::new(move |number| save.work(number)))
             },
             "P says every leg of a way by the camera now",
         )?
@@ -249,7 +231,10 @@ pub fn start(
             game_manager: exports.get(savedata::INSTANCE).copied(),
             now: Some(raw),
             cameras,
-            works: Some(Rc::new(move |number| works.work(number))),
+            works: Some({
+                let save = save.clone();
+                Rc::new(move |number| save.work(number))
+            }),
             ways: setup.ways.clone(),
             played: setup.played,
         },

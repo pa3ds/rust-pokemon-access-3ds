@@ -85,15 +85,13 @@ fn names_as_it_turns(layout: &VersionLayout) {
         memory.u16(FRAME + item_at, item);
         memory.u32(FRAME + pocket_at, &[pocket]);
     };
-    let text = SunText {
-        files: IndexMap::from([
-            (shop::ITEM_NAMES, items()),
-            (
-                bag::POCKET_NAMES,
-                POCKETS.iter().map(|p| p.to_string()).collect(),
-            ),
-        ]),
-    };
+    let text = SunText::new(IndexMap::from([
+        (shop::ITEM_NAMES, items()),
+        (
+            bag::POCKET_NAMES,
+            POCKETS.iter().map(|p| p.to_string()).collect(),
+        ),
+    ]));
     let mut source = bag::BagSource::new(
         memory.clone(),
         Arc::new(ClassNames::new(memory.clone(), CODE)),
@@ -163,15 +161,13 @@ fn test_the_frame_s_choice_is_read_as_the_poll_comes_to_it() {
         memory.u16(FRAME + item_at, item);
         memory.u32(FRAME + pocket_at, &[pocket]);
     }
-    let text = SunText {
-        files: IndexMap::from([
-            (shop::ITEM_NAMES, items()),
-            (
-                bag::POCKET_NAMES,
-                POCKETS.iter().map(|p| p.to_string()).collect(),
-            ),
-        ]),
-    };
+    let text = SunText::new(IndexMap::from([
+        (shop::ITEM_NAMES, items()),
+        (
+            bag::POCKET_NAMES,
+            POCKETS.iter().map(|p| p.to_string()).collect(),
+        ),
+    ]));
     let mut source = bag::BagSource::new(
         fetched.clone(),
         Arc::new(ClassNames::new(fetched.clone(), CODE)),
@@ -327,15 +323,13 @@ fn test_the_plate_chosen_is_its_partys_while_the_keys_choose() {
         party,
         &(0..6).map(|i| params + 0x100 * i).collect::<Vec<_>>(),
     );
-    let text = SunText {
-        files: IndexMap::from([
-            (shop::ITEM_NAMES, items()),
-            (
-                bag::POCKET_NAMES,
-                POCKETS.iter().map(|p| p.to_string()).collect(),
-            ),
-        ]),
-    };
+    let text = SunText::new(IndexMap::from([
+        (shop::ITEM_NAMES, items()),
+        (
+            bag::POCKET_NAMES,
+            POCKETS.iter().map(|p| p.to_string()).collect(),
+        ),
+    ]));
     let mut source = bag::BagSource::new(
         memory.clone(),
         Arc::new(ClassNames::new(memory.clone(), CODE)),

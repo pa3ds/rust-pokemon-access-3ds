@@ -2,9 +2,12 @@
 
 use std::collections::HashMap;
 
+use indexmap::IndexMap;
+
 use crate::games::sm::field::camera_regions::{self, BLEND, FOLLOW, Regions, SINE, View};
 use crate::games::sm::field::walls;
-use crate::games::sm::field::zones::ZONE_ROW;
+use crate::games::sm::field::zones::{self, SunZones};
+use crate::games::sm::rom::text::SunText;
 use crate::py::{self, Kind, Result};
 
 fn f32s(values: &[f64]) -> Vec<u8> {
@@ -323,19 +326,30 @@ fn test_a_record_may_say_the_zone_s_default_instead_of_a_yaw_of_its_own() {
 
 #[test]
 fn test_a_zone_s_default_is_its_row_s_index_into_the_table() {
-    let mut rows = vec![0u8; (ZONE_ROW * 0x28) as usize];
-    rows[(0x27 * ZONE_ROW + camera_regions::ROW_DEFAULT) as usize] = 0;
-    rows[(8 * ZONE_ROW + camera_regions::ROW_DEFAULT) as usize] = 1;
+    let mut rows = vec![0u8; (zones::ZONE_ROW * 0x28) as usize];
+    rows[(0x27 * zones::ZONE_ROW + camera_regions::ROW_DEFAULT) as usize] = 0;
+    rows[(8 * zones::ZONE_ROW + camera_regions::ROW_DEFAULT) as usize] = 1;
+    rows[(9 * zones::ZONE_ROW + camera_regions::ROW_DEFAULT) as usize] = 2;
+    let table_of = SunZones {
+        rows,
+        text: SunText::new(IndexMap::new()),
+        areas: IndexMap::new(),
+        plaza: Default::default(),
+        parts: IndexMap::new(),
+    };
     let defaults = camera_regions::views(&table(&[follow(0.0), follow(5.0)], &[])).unwrap();
-    assert_eq!(
-        camera_regions::default_of(&rows, 8, &defaults),
-        Some(defaults[1].clone())
-    );
-    assert_eq!(
-        camera_regions::default_of(&rows, 0x27, &defaults),
-        Some(defaults[0].clone())
-    );
-    assert_eq!(camera_regions::default_of(&rows, 0x400, &defaults), None);
+
+    let default = |zone: i64| -> Option<View> {
+        camera_regions::default_of(
+            table_of.row(zone, camera_regions::ROW_DEFAULT, 1),
+            &defaults,
+        )
+    };
+
+    assert_eq!(default(8), Some(defaults[1].clone()));
+    assert_eq!(default(0x27), Some(defaults[0].clone()));
+    assert_eq!(default(9), None);
+    assert_eq!(default(0x400), None);
 }
 
 #[test]

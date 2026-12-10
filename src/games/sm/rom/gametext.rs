@@ -55,6 +55,7 @@
 use crate::core::SyncRefCell;
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -246,42 +247,30 @@ impl SunGameText {
     /// Every name, out of the ROM in `language`. A RomError where Sun has no text in it or a
     /// table is not what Sun has.
     pub fn load(rom: &Rom, language: &str, zones: &SunZones) -> Result<SunGameText> {
-        let system = TEXT_ARCHIVES
-            .iter()
-            .find(|(known, _)| *known == language)
-            .map(|&(_, archive)| archive);
-        let story = story_archives().get(language).cloned();
-        let (Some(system), Some(story)) = (system, story) else {
+        let Some(story) = story_archives().get(language).cloned() else {
             return Err(Error::new(
                 Kind::RomError,
                 format!("Sun has no text in {}", py::repr(language)),
             ));
         };
-        let texts = garc_files(&rom.read(system)?)?;
         let stories = garc_files(&rom.read(&story)?)?;
         let layout = layout_of(rom.title_id);
-        let mut read: Vec<Vec<String>> = Vec::new();
-        for number in [FACILITIES, TRAINER_NAMES, TRAINER_CLASSES, SPECIES, RIDES] {
-            let found = match texts.get(layout.system(number) as usize) {
-                None => Err(Error::index("list index out of range")),
-                Some(blob) => lines(blob),
-            };
-            match found {
-                Ok(found) => read.push(found),
-                Err(error) if error.is(Kind::IndexError) => {
-                    return Err(Error::new(
-                        Kind::RomError,
-                        format!("{system} has too few files"),
-                    ));
-                }
-                Err(error) => return Err(error),
-            }
+        let mut tables: Vec<Vec<String>> =
+            [FACILITIES, TRAINER_NAMES, TRAINER_CLASSES, SPECIES, RIDES]
+                .iter()
+                .map(|&number| zones.text.lines(number).to_vec())
+                .collect();
+        if !tables.iter().all(|table| !table.is_empty()) {
+            return Err(Error::new(
+                Kind::RomError,
+                "the system text has too few files",
+            ));
         }
-        let rides = read.pop().expect("five files read");
-        let species = read.pop().expect("five files read");
-        let classes = read.pop().expect("five files read");
-        let names = read.pop().expect("five files read");
-        let facilities = read.pop().expect("five files read");
+        let rides = tables.pop().expect("five files read");
+        let species = tables.pop().expect("five files read");
+        let classes = tables.pop().expect("five files read");
+        let names = tables.pop().expect("five files read");
+        let facilities = tables.pop().expect("five files read");
         let trainers: Vec<i64> = garc_files(&rom.read(layout.trainers)?)?
             .iter()
             .map(|data| {
@@ -304,7 +293,7 @@ impl SunGameText {
                 format!("{} is empty", layout.town_map),
             ));
         };
-        let mut text = Story::new(stories, zones);
+        let mut text = Story::new(Arc::new(stories), zones);
         let (mut sprites, own_names) = people(zones, &trainers, &classes, &names, &models);
         sprites.extend(pokemon(rom, &species)?);
         let (signs, things) = signs_and_things(rom, zones, &mut text)?;
@@ -320,7 +309,7 @@ impl SunGameText {
             places,
             door_signs,
             text: Some(text.text),
-            system: Some(Story::new(texts, zones).text),
+            system: Some(Story::new(zones.text.archive.clone(), zones).text),
             species,
             rides,
         })
@@ -339,7 +328,8 @@ pub(crate) struct Sign {
 /// loading as the Python keeps its `_Story`, whose zones it never asks of again.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct StoryText {
-    files: Vec<Vec<u8>>,
+    /// Python's `Sequence[bytes]`: the system text's are its archive's own (`SunText.archive`).
+    files: Arc<Vec<Vec<u8>>>,
     read: SyncRefCell<HashMap<i64, Vec<Vec<u8>>>>,
 }
 
@@ -375,7 +365,7 @@ struct Story<'a> {
 }
 
 impl<'a> Story<'a> {
-    fn new(files: Vec<Vec<u8>>, zones: &'a SunZones) -> Self {
+    fn new(files: Arc<Vec<Vec<u8>>>, zones: &'a SunZones) -> Self {
         Story {
             text: StoryText {
                 files,
@@ -397,10 +387,10 @@ impl<'a> Story<'a> {
     /// A line of a zone's own story file, or None where it holds a value the game fills in,
     /// a name or a number, which the words alone leave a gap for: "'s House", "の いえ".
     fn of_zone(&mut self, zone: Option<i64>, index: Option<i64>) -> Result<Option<String>> {
-        let Some(zone) = zone.filter(|&zone| 0 <= zone && zone < self.zones.zones()) else {
+        let number = zone.and_then(|zone| self.zones.row(zone, ROW_STORY, 2));
+        let Some(number) = number else {
             return Ok(None);
         };
-        let number = u16(&self.zones.rows, zone * sm_zones::ZONE_ROW + ROW_STORY)?;
         let Some(raw) = self.raw(number, index)? else {
             return Ok(None);
         };
@@ -419,13 +409,6 @@ impl<'a> Story<'a> {
         let said = plain(&raw);
         Ok(if said.is_empty() { None } else { Some(said) })
     }
-}
-
-fn lines(blob: &[u8]) -> Result<Vec<String>> {
-    Ok(message_lines(blob)?
-        .iter()
-        .map(|line| plain(line))
-        .collect())
 }
 
 /// Model -> the kind of trainer it is, and (zone, record) -> each trainer record's own.
@@ -615,18 +598,14 @@ fn signs_and_things(
     zones: &SunZones,
     text: &mut Story,
 ) -> Result<(Vec<Sign>, IndexMap<Slot, String>)> {
-    let (start, spans) = garc_spans(rom, sm_zones::EVENTS)?;
+    let files = sm_zones::AreaFiles::of(rom)?;
     let signs_file = layout_of(rom.title_id).sign_text;
     let mut signs: Vec<Sign> = Vec::new();
     let mut things: IndexMap<Slot, String> = IndexMap::new();
     for (&number, area) in &zones.areas {
-        let at = number * sm_zones::AREA_FILES + sm_zones::SCRIPTS;
-        if at >= spans.len() as i64 {
+        let Some(packed) = files.read(number, sm_zones::SCRIPTS)? else {
             continue;
-        }
-        let (begin, end) = spans[at as usize];
-        let packed =
-            sm_zones::unpacked(&rom.read_part(sm_zones::EVENTS, start + begin, end - begin)?)?;
+        };
         let zone_scripts = script::scripts(&packed)?;
         for (part, records) in area.things.iter().enumerate() {
             let found = zone_scripts.get(part).and_then(Option::as_ref);
@@ -923,18 +902,12 @@ pub(crate) fn doors(
         out.insert(slot, said.clone());
     }
     // Plates name what the Town Map leaves.
-    let place_names: HashSet<&str> = zones
-        .places
-        .files
-        .get(&sm_zones::PLACE_NAMES)
-        .map(|lines| {
-            lines
-                .iter()
-                .map(String::as_str)
-                .filter(|said| !said.is_empty())
-                .collect()
-        })
-        .unwrap_or_default();
+    let place_lines = zones.text.lines(sm_zones::PLACE_NAMES);
+    let place_names: HashSet<&str> = place_lines
+        .iter()
+        .map(String::as_str)
+        .filter(|said| !said.is_empty())
+        .collect();
     let mut door_signs: HashSet<Slot> = HashSet::new();
     for sign in signs {
         let lines: Vec<&str> = sign
@@ -984,10 +957,8 @@ fn into_building(zones: &SunZones, record: &Record) -> Result<bool> {
 }
 
 fn music(zones: &SunZones, zone: Option<i64>) -> Result<i64> {
-    let Some(zone) = zone.filter(|&zone| 0 <= zone && zone < zones.zones()) else {
-        return Ok(-1);
-    };
-    u16(&zones.rows, zone * sm_zones::ZONE_ROW + ROW_MUSIC)
+    let music = zone.and_then(|zone| zones.row(zone, ROW_MUSIC, 2));
+    Ok(music.unwrap_or(-1))
 }
 
 /// Whether a line of file 100 is a facility's name: one line of words, not a description.

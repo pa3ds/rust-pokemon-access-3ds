@@ -511,12 +511,10 @@ fn doors_rom() -> SunZones {
     let city = vec![door(2000.0, CITY, OTHER_CENTER)];
     SunZones {
         rows,
-        places: SunText {
-            files: IndexMap::from([(
-                zones::PLACE_NAMES,
-                PLACE_LINES.iter().map(|line| line.to_string()).collect(),
-            )]),
-        },
+        text: SunText::new(IndexMap::from([(
+            zones::PLACE_NAMES,
+            PLACE_LINES.iter().map(|line| line.to_string()).collect(),
+        )])),
         areas: IndexMap::from([
             (
                 0,
@@ -698,9 +696,7 @@ fn test_a_model_trainers_of_one_class_stand_as_is_that_class_and_each_trainer_th
 
     let rom = SunZones {
         rows: vec![0u8; zones::ZONE_ROW as usize],
-        places: SunText {
-            files: IndexMap::new(),
-        },
+        text: SunText::new(IndexMap::new()),
         areas: IndexMap::from([(
             0,
             Area {

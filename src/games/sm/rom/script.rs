@@ -149,38 +149,23 @@ impl ZoneScript {
     /// The line the case shows first, or None where it shows none read here. `count` keeps
     /// to a call of that many arguments: 1 for a sign's helper.
     pub fn line(&self, case: i64, count: Option<usize>) -> Result<Option<i64>> {
-        let start = self.cases.get(&case).copied();
-        let function = match start {
-            None => None,
-            Some(start) => self.first_call(start)?,
-        };
-        let Some(function) = function else {
+        for found in self.calls(case)? {
+            let ((address, op, args), pushed) = found?;
+            if *op != CALL {
+                continue;
+            }
+            let Some(arguments) = self::arguments(&pushed) else {
+                continue;
+            };
+            if !self.shows((address + signed(arg(args, 0)?)) & 0xFFFFFFFF, DEPTH)? {
+                continue;
+            }
+            if count.is_none_or(|count| arguments.len() == count)
+                && let Some(Some(first)) = arguments.first()
+            {
+                return Ok(Some(*first));
+            }
             return Ok(None);
-        };
-        let mut pushed: Vec<Option<i64>> = Vec::new();
-        for (address, op, args) in self.function(function) {
-            if *op == CALL {
-                let target = (address + signed(arg(args, 0)?)) & 0xFFFFFFFF;
-                let arguments = self::arguments(&pushed);
-                pushed = Vec::new();
-                let Some(arguments) = arguments else {
-                    continue;
-                };
-                if !self.shows(target, DEPTH)? {
-                    continue;
-                }
-                if count.is_none_or(|count| arguments.len() == count)
-                    && let Some(Some(first)) = arguments.first()
-                {
-                    return Ok(Some(*first));
-                }
-                return Ok(None);
-            }
-            if *op == SYSREQ_N {
-                pushed = Vec::new();
-            } else {
-                pushed.extend(pushes(*op, args)?);
-            }
         }
         Ok(None)
     }
@@ -199,20 +184,8 @@ impl ZoneScript {
         near: (f64, f64),
         reach: f64,
     ) -> Result<Option<(f64, f64, f64)>> {
-        let start = self.cases.get(&case).copied();
-        let function = match start {
-            None => None,
-            Some(start) => self.first_call(start)?,
-        };
-        let Some(function) = function else {
-            return Ok(None);
-        };
-        let mut pushed: Vec<Option<i64>> = Vec::new();
-        for (_address, op, args) in self.function(function) {
-            if *op != CALL && *op != SYSREQ_N {
-                pushed.extend(pushes(*op, args)?);
-                continue;
-            }
+        for found in self.calls(case)? {
+            let ((_address, op, args), pushed) = found?;
             let handed: Vec<Option<i64>> = if *op == CALL {
                 py::slice(&self::arguments(&pushed).unwrap_or_default(), 1, 4).to_vec()
             } else if arg(args, 0)? < self.natives.len() as i64
@@ -224,7 +197,6 @@ impl ZoneScript {
             } else {
                 Vec::new()
             };
-            pushed = Vec::new();
             if handed.len() == 3 && !handed.contains(&None) {
                 let [x, y, z] = [0, 1, 2].map(|i| float(handed[i].unwrap_or(0)));
                 // A number that is no float reads as NaN, which is within reach of nothing.
@@ -242,16 +214,8 @@ impl ZoneScript {
     /// helper reads a work and shows "Caution! Wet paint!" in place of moving the player while it
     /// holds less than a constant, work 0x4143 under 5 in Sun and Ultra Sun alike.
     pub fn opens(&self, case: i64) -> Result<Option<(i64, i64)>> {
-        let start = self.cases.get(&case).copied();
-        let function = match start {
-            None => None,
-            Some(start) => self.first_call(start)?,
-        };
-        let Some(function) = function else {
-            return Ok(None);
-        };
-        let mut pushed: Vec<Option<i64>> = Vec::new();
-        for (address, op, args) in self.function(function) {
+        for found in self.calls(case)? {
+            let ((address, op, args), pushed) = found?;
             if *op == CALL {
                 let arguments = self::arguments(&pushed).unwrap_or_default();
                 if arguments.len() < 5 || arguments[4].is_none_or(|fifth| fifth == 0) {
@@ -259,13 +223,41 @@ impl ZoneScript {
                 }
                 return self.tested((address + signed(arg(args, 0)?)) & 0xFFFFFFFF);
             }
-            if *op == SYSREQ_N {
-                pushed = Vec::new();
-            } else {
-                pushed.extend(pushes(*op, args)?);
-            }
         }
         Ok(None)
+    }
+
+    /// Each call and each call of a native in the function the case calls, with what was
+    /// pushed for it: what `line`, `moves_to` and `opens` read. Python's generator: an
+    /// instruction's pushes are read as the walk reaches it, and no further than its reader goes.
+    #[allow(clippy::type_complexity)]
+    fn calls(
+        &self,
+        case: i64,
+    ) -> Result<impl Iterator<Item = Result<(&Instruction, Vec<Option<i64>>)>> + '_> {
+        let start = self.cases.get(&case).copied();
+        let function = match start {
+            None => None,
+            Some(start) => self.first_call(start)?,
+        };
+        let mut walk = match function {
+            None => [].iter(),
+            Some(function) => self.function(function).iter(),
+        };
+        let mut pushed: Vec<Option<i64>> = Vec::new();
+        Ok(std::iter::from_fn(move || {
+            for instruction in walk.by_ref() {
+                let (_address, op, args) = instruction;
+                if *op == CALL || *op == SYSREQ_N {
+                    return Some(Ok((instruction, std::mem::take(&mut pushed))));
+                }
+                match pushes(*op, args) {
+                    Ok(found) => pushed.extend(found),
+                    Err(error) => return Some(Err(error)),
+                }
+            }
+            None
+        }))
     }
 
     /// The first work the function reads through a native and goes on past where it holds a

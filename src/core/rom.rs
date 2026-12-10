@@ -437,6 +437,102 @@ fn lz11_blocks(blob: &[u8], size: i64, at: &mut i64) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+/// `unpacked(blob)`: the whole of it.
+pub fn unpacked(blob: &[u8]) -> Result<Vec<u8>> {
+    unpacked_limit(blob, None)
+}
+
+/// The data, LZ11-decoded where it is packed (`lz11`); with `limit`, no more than its first
+/// `limit` bytes either way.
+pub fn unpacked_limit(blob: &[u8], limit: Option<i64>) -> Result<Vec<u8>> {
+    if py::slice(blob, 0, 1) == [LZ11 as u8] {
+        return lz11_limit(blob, limit);
+    }
+    Ok(match limit {
+        None => blob.to_vec(),
+        Some(limit) => py::slice(blob, 0, limit).to_vec(),
+    })
+}
+
+/// The entries of a two-letter pack: the magic, u16 count, and u32 offsets, one an entry and
+/// one for the end. A RomError if it is not one.
+///
+/// `pack(data, magic)` is `pack(data, magic, least=0)`: `pack_with` takes `least`.
+pub fn pack(data: &[u8], magic: &[u8]) -> Result<Vec<Vec<u8>>> {
+    pack_with(data, magic, 0)
+}
+
+/// The entries of a two-letter pack: the magic, u16 count, and u32 offsets, one an entry and
+/// one for the end. A RomError if it is not one, or has fewer than `least` entries.
+pub fn pack_with(data: &[u8], magic: &[u8], least: i64) -> Result<Vec<Vec<u8>>> {
+    if py::slice(data, 0, 2) != magic || data.len() < 8 {
+        return Err(Error::new(
+            Kind::RomError,
+            format!("not a {} pack", decode_magic(magic)?),
+        ));
+    }
+    let count = binary::u16(data, 2)?;
+    if count < least || 4 + (count + 1) * 4 > data.len() as i64 {
+        return Err(Error::new(
+            Kind::RomError,
+            format!(
+                "a {} pack of {count} entries, not {least}",
+                decode_magic(magic)?
+            ),
+        ));
+    }
+    let mut offsets: Vec<i64> = Vec::new();
+    for index in 0..count + 1 {
+        offsets.push(binary::u32(data, 4 + index * 4)?);
+    }
+    let length = data.len() as i64;
+    if offsets
+        .windows(2)
+        .any(|pair| !(pair[0] <= pair[1] && pair[1] <= length))
+    {
+        return Err(Error::new(
+            Kind::RomError,
+            format!("a {} pack whose entries run past it", decode_magic(magic)?),
+        ));
+    }
+    Ok((0..count as usize)
+        .map(|index| py::slice(data, offsets[index], offsets[index + 1]).to_vec())
+        .collect())
+}
+
+/// `magic.decode()`, which Python does strictly: the text of a pack's magic, or a
+/// UnicodeDecodeError for a magic that is not UTF-8, as a section's own first two bytes may not
+/// be.
+fn decode_magic(magic: &[u8]) -> Result<String> {
+    match std::str::from_utf8(magic) {
+        Ok(text) => Ok(text.to_string()),
+        Err(error) => {
+            let at = error.valid_up_to();
+            let (end, reason) = match error.error_len() {
+                None => (magic.len(), "unexpected end of data"),
+                Some(len) => {
+                    let lead = magic[at];
+                    let reason = if (0xC2..=0xF4).contains(&lead) {
+                        "invalid continuation byte"
+                    } else {
+                        "invalid start byte"
+                    };
+                    (at + len, reason)
+                }
+            };
+            let bytes = if end - at == 1 {
+                format!("byte {:#04x} in position {at}", magic[at])
+            } else {
+                format!("bytes in position {at}-{}", end - 1)
+            };
+            Err(Error::new(
+                Kind::UnicodeDecodeError,
+                format!("'utf-8' codec can't decode {bytes}: {reason}"),
+            ))
+        }
+    }
+}
+
 /// `blob[at]`: an IndexError past the end.
 #[track_caller]
 fn byte(blob: &[u8], at: i64) -> Result<i64> {

@@ -9,9 +9,9 @@ use std::sync::LazyLock;
 use indexmap::IndexMap;
 
 use crate::core::binary::u16;
-use crate::core::rom::{Rom, lz11_limit};
+use crate::core::rom::{Rom, unpacked_limit};
 use crate::games::common::garc::garc_spans;
-use crate::py::{self, Error, Kind, Result};
+use crate::py::{Error, Kind, Result};
 
 /// How a Pokémon's model names what it draws, by its national number: `pm0067` Machoke.
 ///
@@ -81,20 +81,16 @@ pub fn tagged_species_with(
 pub fn model_tags(rom: &Rom, archive: &str, start: i64, span: (i64, i64)) -> Result<HashSet<i64>> {
     let (at, end) = span;
     let data = rom.read_part(archive, start + at, end - at)?;
-    let data = if data.first() == Some(&0x11) {
-        match lz11_limit(&data, Some(MODEL_NAMES)) {
-            Ok(data) => data,
-            Err(error)
-                if error.is(Kind::RomError)
-                    || error.is(Kind::ValueError)
-                    || error.is(Kind::IndexError) =>
-            {
-                return Ok(HashSet::new());
-            }
-            Err(error) => return Err(error),
+    let data = match unpacked_limit(&data, Some(MODEL_NAMES)) {
+        Ok(data) => data,
+        Err(error)
+            if error.is(Kind::RomError)
+                || error.is(Kind::ValueError)
+                || error.is(Kind::IndexError) =>
+        {
+            return Ok(HashSet::new());
         }
-    } else {
-        py::slice(&data, 0, MODEL_NAMES).to_vec()
+        Err(error) => return Err(error),
     };
     Ok(SPECIES_TAG
         .captures_iter(&data)

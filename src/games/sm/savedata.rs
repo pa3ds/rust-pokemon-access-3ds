@@ -29,11 +29,11 @@
 //!   object its RTTI names.
 //! - ADR-0040: the language is the save's.
 
-use std::cell::Cell;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
 
+use crate::core::SyncCell;
 use crate::core::binary::{u16, u32};
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
@@ -55,47 +55,88 @@ pub const SAVE: i64 = 0x04;
 /// `ldrb r0, [r0, #imm12]`, the getter's first instruction, with its offset in the low 12 bits.
 pub const LDRB_R0_R0: i64 = 0xE5D00000;
 
-/// The language the save says, or None where the chain or the record is not there yet.
-pub struct SaveLanguage {
+/// The save, down the GameManager's chain: the language its trainer record says
+/// (`language`), and the story's event works, `Field::EventWork`, a work at a time as asked
+/// (`work`). None from either where the chain or the object is not there yet.
+pub struct Save {
     memory: Arc<dyn Memory>,
-    my_status: i64,
     names: Arc<ClassNames>,
     instance: Option<i64>,
     getter: Option<i64>,
-    offset: Cell<Option<i64>>,
+    my_status: i64,
+    works: i64,
+    /// A `SyncCell`: the camera's regions read the works on P's thread.
+    offset: SyncCell<Option<i64>>,
 }
 
-impl SaveLanguage {
+impl Save {
     /// `memory` reads exactly what it is asked for; `exports` is the CRS's (`cro.exports`);
-    /// `layout` says where the version's save keeps its record (`SUN_LAYOUT` in Python's
-    /// default).
+    /// `layout` says where the version's save keeps its record and its works (`SUN_LAYOUT` in
+    /// Python's default).
     pub fn new(
         memory: Arc<dyn Memory>,
         names: Arc<ClassNames>,
         exports: &IndexMap<String, i64>,
         layout: VersionLayout,
-    ) -> SaveLanguage {
-        SaveLanguage {
+    ) -> Save {
+        Save {
             memory,
-            my_status: layout.my_status,
             names,
             instance: exports.get(INSTANCE).copied(),
             getter: exports.get(LANGUAGE_GETTER).copied(),
-            offset: Cell::new(None),
+            my_status: layout.my_status,
+            works: layout.event_works,
+            offset: SyncCell::new(None),
         }
     }
 
     pub fn language(&self) -> Result<Option<String>> {
-        let (Some(instance), Some(getter)) = (self.instance, self.getter) else {
+        if self.instance.is_none() || self.getter.is_none() {
             return Ok(None);
-        };
-        match self.read(instance, getter) {
+        }
+        match self.read_language() {
             Err(error) if error.is(Kind::RpcError) => Ok(None),
             other => other,
         }
     }
 
-    fn read(&self, instance: i64, getter: i64) -> Result<Option<String>> {
+    /// The work's value, or None where `number` is no work: a camera region may count only
+    /// while one holds a value (`camera_regions`).
+    pub fn work(&self, number: i64) -> Result<Option<i64>> {
+        if self.instance.is_none()
+            || !(0 <= number - FIRST_WORK && number - FIRST_WORK < WORK_COUNT)
+        {
+            return Ok(None);
+        }
+        let read = || -> Result<Option<Vec<u8>>> {
+            let save = self.save()?;
+            let Some(save) = save else {
+                return Ok(None);
+            };
+            if self.names.of_object(save + self.works)?.as_deref() != Some(EVENT_WORK) {
+                return Ok(None);
+            }
+            Ok(Some(self.memory.read(
+                save + self.works + WORKS_FROM + (number - FIRST_WORK) * 2,
+                2,
+            )?))
+        };
+        let data = match read() {
+            Ok(Some(data)) => data,
+            Ok(None) => return Ok(None),
+            Err(error) if error.is(Kind::RpcError) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        Ok(if data.len() == 2 {
+            Some(u16(&data, 0)?)
+        } else {
+            None
+        })
+    }
+
+    /// Python's `_language`.
+    fn read_language(&self) -> Result<Option<String>> {
+        let getter = self.getter.expect("the getter is known");
         let offset = match self.offset.get() {
             Some(offset) => offset,
             None => {
@@ -107,7 +148,7 @@ impl SaveLanguage {
                 code & 0xFFF
             }
         };
-        let Some(at) = save(&*self.memory, instance)? else {
+        let Some(at) = self.save()? else {
             return Ok(None);
         };
         let record = at + self.my_status;
@@ -124,89 +165,25 @@ impl SaveLanguage {
         })
     }
 
-    fn word(&self, address: i64) -> Result<Option<i64>> {
-        word(&*self.memory, address)
-    }
-}
-
-/// The story's event works the save keeps, `Field::EventWork`, a work at a time as asked: a
-/// camera region may count only while one holds a value (`camera_regions`).
-pub struct EventWorks {
-    memory: Arc<dyn Memory>,
-    names: Arc<ClassNames>,
-    instance: Option<i64>,
-    at: i64,
-}
-
-impl EventWorks {
-    /// `layout` is `SUN_LAYOUT` in Python's default.
-    pub fn new(
-        memory: Arc<dyn Memory>,
-        names: Arc<ClassNames>,
-        exports: &IndexMap<String, i64>,
-        layout: VersionLayout,
-    ) -> EventWorks {
-        EventWorks {
-            memory,
-            names,
-            instance: exports.get(INSTANCE).copied(),
-            at: layout.event_works,
-        }
-    }
-
-    /// The work's value, or None where the chain or the object is not there, or `number` is
-    /// no work.
-    pub fn work(&self, number: i64) -> Result<Option<i64>> {
-        let Some(instance) = self.instance else {
-            return Ok(None);
-        };
-        if !(0 <= number - FIRST_WORK && number - FIRST_WORK < WORK_COUNT) {
-            return Ok(None);
-        }
-        let read = || -> Result<Option<Vec<u8>>> {
-            let save = save(&*self.memory, instance)?;
-            let Some(save) = save else {
-                return Ok(None);
+    /// The save, down the GameManager's chain, or None before it is there.
+    fn save(&self) -> Result<Option<i64>> {
+        let instance = self.instance.expect("the instance is known");
+        let mut at = self.word(instance)?;
+        for step in [GAME_DATA, SAVE] {
+            at = match at {
+                None | Some(0) => None,
+                Some(at) => self.word(at + step)?,
             };
-            if self.names.of_object(save + self.at)?.as_deref() != Some(EVENT_WORK) {
-                return Ok(None);
-            }
-            Ok(Some(self.memory.read(
-                save + self.at + WORKS_FROM + (number - FIRST_WORK) * 2,
-                2,
-            )?))
-        };
-        let data = match read() {
-            Ok(Some(data)) => data,
-            Ok(None) => return Ok(None),
-            Err(error) if error.is(Kind::RpcError) => return Ok(None),
-            Err(error) => return Err(error),
-        };
-        Ok(if data.len() == 2 {
-            Some(u16(&data, 0)?)
+        }
+        Ok(at.filter(|&at| at != 0))
+    }
+
+    fn word(&self, address: i64) -> Result<Option<i64>> {
+        let data = self.memory.read(address, 4)?;
+        Ok(if data.len() == 4 {
+            Some(u32(&data, 0)?)
         } else {
             None
         })
     }
-}
-
-/// The save, down the GameManager's chain, or None before it is there.
-fn save(memory: &dyn Memory, instance: i64) -> Result<Option<i64>> {
-    let mut at = word(memory, instance)?;
-    for step in [GAME_DATA, SAVE] {
-        at = match at {
-            None | Some(0) => None,
-            Some(at) => word(memory, at + step)?,
-        };
-    }
-    Ok(at.filter(|&at| at != 0))
-}
-
-fn word(memory: &dyn Memory, address: i64) -> Result<Option<i64>> {
-    let data = memory.read(address, 4)?;
-    Ok(if data.len() == 4 {
-        Some(u32(&data, 0)?)
-    } else {
-        None
-    })
 }

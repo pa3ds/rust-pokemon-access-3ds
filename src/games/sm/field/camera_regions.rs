@@ -48,10 +48,10 @@ use std::sync::Arc;
 use indexmap::IndexMap;
 
 use crate::core::binary::{f32, s32, u32};
-use crate::core::rom::Rom;
-use crate::games::common::garc::{garc_files, garc_spans};
+use crate::core::rom::{Rom, pack_with, unpacked};
+use crate::games::common::garc::garc_files;
 use crate::games::sm::field::walls::{TRIANGLE, mesh};
-use crate::games::sm::field::zones::{AREA_FILES, EVENTS, ZONE_ROW, pack_with, unpacked};
+use crate::games::sm::field::zones::{AreaFiles, EVENTS, SunZones};
 use crate::games::sm::layout_of;
 use crate::py::{self, Error, Kind, Result};
 
@@ -277,23 +277,16 @@ fn most(a: f64, b: f64) -> f64 {
 
 /// `area`'s camera regions. A RomError where the ROM has none for it.
 pub fn load(rom: &Rom, area: i64) -> Result<Regions> {
-    let (start, spans) = garc_spans(rom, EVENTS)?;
-    let at = area * AREA_FILES + CAMERA_FILE;
-    if !(0 <= at && at < spans.len() as i64) {
+    let Some(data) = AreaFiles::of(rom)?.read(area, CAMERA_FILE)? else {
         return Err(Error::new(
             Kind::RomError,
             format!("{EVENTS} has no camera file for area {area}"),
         ));
-    }
-    let (begin, end) = spans[at as usize];
-    Regions::parse(&unpacked(&rom.read_part(
-        EVENTS,
-        start + begin,
-        end - begin,
-    )?)?)
+    };
+    Regions::parse(&data)
 }
 
-/// The zones' default cameras, by the index a zone row gives (`default_of`).
+/// The zones' default cameras, by the index a zone's row gives (`Cameras.default`).
 pub fn defaults(rom: &Rom) -> Result<Vec<View>> {
     let files = garc_files(&rom.read(layout_of(rom.title_id).resident)?)?;
     let Some(first) = files.first() else {
@@ -310,8 +303,8 @@ pub trait CameraSource: Send + Sync {
     fn works(&self, number: i64) -> Result<Option<i64>>;
     /// `area`'s regions, or None where the ROM has none for it.
     fn regions(&self, area: i64) -> Result<Option<Arc<Regions>>>;
-    /// `zone`'s default camera, from the zone table's `rows`.
-    fn default(&self, rows: &[u8], zone: i64) -> Option<View>;
+    /// `zone`'s default camera, by its row in the zone table (`ROW_DEFAULT`).
+    fn default(&self, zones: &SunZones, zone: i64) -> Option<View>;
 }
 
 /// Every area's camera regions, read from the ROM by its path the first time the area is
@@ -363,18 +356,17 @@ impl CameraSource for Cameras {
         Ok(self.areas.borrow()[&area].clone())
     }
 
-    fn default(&self, rows: &[u8], zone: i64) -> Option<View> {
-        default_of(rows, zone, &self.table)
+    fn default(&self, zones: &SunZones, zone: i64) -> Option<View> {
+        default_of(zones.row(zone, ROW_DEFAULT, 1), &self.table)
     }
 }
 
-/// `zone`'s default camera, from the zone table's `rows`, or None.
-pub fn default_of(rows: &[u8], zone: i64, table: &[View]) -> Option<View> {
-    let at = zone * ZONE_ROW + ROW_DEFAULT;
-    if !(0 <= at && at < rows.len() as i64) || rows[at as usize] as usize >= table.len() {
-        return None;
+/// The default camera a zone's row gives by its index into `table`, or None.
+pub fn default_of(index: Option<i64>, table: &[View]) -> Option<View> {
+    match index {
+        Some(index) if index < table.len() as i64 => Some(table[index as usize].clone()),
+        _ => None,
     }
-    Some(table[rows[at as usize] as usize].clone())
 }
 
 /// A table of camera records, in the order their regions number them.

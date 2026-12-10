@@ -88,13 +88,11 @@ use indexmap::IndexMap;
 
 use crate::core::binary::{self, u16, u32};
 use crate::core::pathfind::Box;
-use crate::core::rom::Rom;
+use crate::core::rom::{Rom, pack, pack_with, unpacked};
 use crate::games::common::field::chunk::{BLOCKED, CHUNK, Chunk, KIND_SHIFT};
 use crate::games::common::garc::garc_spans;
 use crate::games::sm::field::camera::{turned, turned_box, unturned};
-use crate::games::sm::field::zones::{
-    AREA_FILES, EVENTS, LedgeLine, ledge_lines, pack, pack_with, unpacked,
-};
+use crate::games::sm::field::zones::{AREA_FILES, EVENTS, LedgeLine, ledge_lines};
 use crate::py::hypot;
 use crate::py::{self, Error, Kind, Result};
 

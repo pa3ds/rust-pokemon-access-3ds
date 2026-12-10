@@ -26,7 +26,7 @@ use std::collections::HashSet;
 use indexmap::IndexMap;
 
 use crate::core::binary::{f32, u16, u32};
-use crate::core::rom::{Rom, lz11};
+use crate::core::rom::{Rom, unpacked};
 use crate::games::common::garc::garc_files;
 use crate::py::{self, Error, Kind, Result};
 
@@ -120,11 +120,7 @@ impl AreaParts {
 pub fn load(rom: &Rom) -> Result<IndexMap<i64, AreaParts>> {
     let mut out: IndexMap<i64, AreaParts> = IndexMap::new();
     for (number, raw) in garc_files(&rom.read(SHAPES)?)?.into_iter().enumerate() {
-        let data = if py::slice(&raw, 0, 1) == b"\x11" {
-            lz11(&raw)?
-        } else {
-            raw
-        };
+        let data = unpacked(&raw)?;
         let areas = match file(&data) {
             Ok(areas) => areas,
             Err(error) if error.is(Kind::StructError) || error.is(Kind::IndexError) => {

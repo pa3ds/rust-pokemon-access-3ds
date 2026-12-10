@@ -168,9 +168,7 @@ fn place_names() -> SunText {
     let mut lines = vec![String::new(); 25];
     lines[6] = "Route 1".to_string();
     lines[24] = "Iki Town".to_string();
-    SunText {
-        files: IndexMap::from([(zones::PLACE_NAMES, lines)]),
-    }
+    SunText::new(IndexMap::from([(zones::PLACE_NAMES, lines)]))
 }
 
 /// `rom(people=())`.
@@ -250,7 +248,7 @@ fn rom_placing(people: Vec<Record>) -> SunZones {
     };
     SunZones {
         rows,
-        places: place_names(),
+        text: place_names(),
         areas: IndexMap::from([(
             AREA,
             Area {
@@ -782,7 +780,7 @@ fn test_an_area_s_warps_and_things_are_read_from_its_event_data() {
     let area = zones::area(&data).unwrap();
     let rom = SunZones {
         rows: vec![0; (zones::ZONE_ROW * 0x20) as usize],
-        places: place_names(),
+        text: place_names(),
         areas: IndexMap::from([(AREA, area)]),
         plaza: Default::default(),
         parts: IndexMap::new(),
@@ -2463,7 +2461,7 @@ impl CameraSource for TestCameras {
         })))
     }
 
-    fn default(&self, _rows: &[u8], _zone: i64) -> Option<View> {
+    fn default(&self, _zones: &SunZones, _zone: i64) -> Option<View> {
         None
     }
 }
@@ -2546,8 +2544,8 @@ impl CameraSource for Two {
         })))
     }
 
-    fn default(&self, rows: &[u8], zone: i64) -> Option<View> {
-        self.0.default(rows, zone)
+    fn default(&self, zones: &SunZones, zone: i64) -> Option<View> {
+        self.0.default(zones, zone)
     }
 }
 
@@ -2624,8 +2622,8 @@ impl CameraSource for Here {
         })))
     }
 
-    fn default(&self, rows: &[u8], zone: i64) -> Option<View> {
-        self.0.default(rows, zone)
+    fn default(&self, zones: &SunZones, zone: i64) -> Option<View> {
+        self.0.default(zones, zone)
     }
 }
 
@@ -3177,9 +3175,7 @@ fn parted(zones_rom: SunZones) -> SunZones {
     lines[24] = "Iki Town".to_string();
     SunZones {
         rows,
-        places: SunText {
-            files: IndexMap::from([(zones::PLACE_NAMES, lines)]),
-        },
+        text: SunText::new(IndexMap::from([(zones::PLACE_NAMES, lines)])),
         parts: IndexMap::from([(
             AREA,
             AreaParts::of(IndexMap::from([
@@ -3322,7 +3318,7 @@ fn test_indoors_only_the_player_s_own_zone_is_listed() {
     }
     let indoors = SunZones {
         rows,
-        places: place_names(),
+        text: place_names(),
         areas: rom().areas,
         plaza: Default::default(),
         parts: IndexMap::new(),
@@ -3357,9 +3353,7 @@ fn test_walking_between_two_zones_of_one_name_says_it_once() {
     lines[7] = "Route 1".to_string();
     let named = SunZones {
         rows,
-        places: SunText {
-            files: IndexMap::from([(zones::PLACE_NAMES, lines)]),
-        },
+        text: SunText::new(IndexMap::from([(zones::PLACE_NAMES, lines)])),
         areas: rom().areas,
         plaza: Default::default(),
         parts: IndexMap::new(),

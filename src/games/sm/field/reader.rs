@@ -296,7 +296,7 @@ pub type Held = Rc<dyn Fn() -> Result<bool>>;
 /// last read it, with no read of its own.
 pub type Holding = Rc<dyn Fn() -> bool>;
 
-/// `works: Callable[[int], int | None]`: the save's event works (`savedata.EventWorks.work`).
+/// `works: Callable[[int], int | None]`: the save's event works (`savedata.Save.work`).
 pub type Works = Rc<dyn Fn(i64) -> Result<Option<i64>>>;
 
 /// An area's walls with their sides in buckets, and their navigation mesh
@@ -421,7 +421,7 @@ impl SunFieldReader {
     /// player (`anchors.SunAnchors.held`), and `holding` the same as the chains last read it,
     /// with no read of its own (`anchors.SunAnchors.holding`); `cameras` the ROM's camera
     /// regions, without which each leg of a way is said by the camera now; `works` the save's
-    /// event works (`savedata.EventWorks.work`), read as P lays out a way, without which every
+    /// event works (`savedata.Save.work`), read as P lays out a way, without which every
     /// crossing is crossed; `clock` times the camera's turns and the player's steps
     /// (`Field.camera_settling`).
     ///
@@ -751,7 +751,7 @@ impl SunFieldReader {
                     z,
                     height,
                     &*works,
-                    cameras.default(&zones.rows, zone).as_ref(),
+                    cameras.default(&zones, zone).as_ref(),
                 )?;
                 Ok(match angle {
                     None => None,
