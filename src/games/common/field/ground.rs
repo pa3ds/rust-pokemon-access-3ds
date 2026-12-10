@@ -1827,17 +1827,38 @@ impl Ground {
     }
 
     /// Cells further out than the nearest ring `goals` found, on a side whose cells out to
-    /// them are all someone's body or a prop (`standing`): the game stops the player against
+    /// them are all the thing's own body or prop (`standing`): the game stops the player against
     /// it and talks across it. Sophocles in Festival Plaza's doorway is a record at (84, 101) and
     /// his body fills (84, 102); the nearest open cell was (84, 100), in the castle behind him,
     /// and P said "no path" to him from (84, 103), where the game had stopped the player and A
-    /// spoke to him. A wall ends a side: no way ends across one.
+    /// spoke to him. A wall ends a side: no way ends across one. So does another's body: a cell
+    /// of a body is the thing's while it is nearer it than anyone else stands. In Hau'oli City's
+    /// apparel shop the sightseer's Pyukumuku stands two cells south of him, their bodies
+    /// touching; P went past both, said the sightseer "3 north" through the Pyukumuku, and A
+    /// there spoke to the Pyukumuku (sun_boutique).
     fn past_bodies(
         &self,
         item: &Interactable,
         cells: &[Cell],
         found: &IndexMap<Cell, Option<&'static str>>,
     ) -> Result<IndexMap<Cell, Option<&'static str>>> {
+        let others: Vec<Cell> = self
+            .heights
+            .keys()
+            .filter(|cell| !cells.contains(cell))
+            .copied()
+            .collect();
+        // `math.dist`, which is `hypot` of the differences.
+        let dist = |a: Cell, b: Cell| py::hypot((a.0 - b.0) as f64, (a.1 - b.1) as f64);
+        let own = |near: Cell| -> bool {
+            // Asked only inside the loop over `cells`, never empty: Python's `min` never raises.
+            let mine = cells
+                .iter()
+                .map(|&cell| dist(near, cell))
+                .fold(f64::INFINITY, f64::min);
+            others.iter().all(|&other| dist(near, other) > mine)
+        };
+
         let mut past: IndexMap<Cell, Option<&'static str>> = IndexMap::new();
         for &cell in cells {
             for (direction, (dx, dz)) in pathfind::STEPS {
@@ -1855,7 +1876,7 @@ impl Ground {
                         }
                         break;
                     }
-                    if !self.standing.contains(&near) {
+                    if !self.standing.contains(&near) || !own(near) {
                         break;
                     }
                 }

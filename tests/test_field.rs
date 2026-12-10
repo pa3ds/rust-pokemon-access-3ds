@@ -3385,6 +3385,57 @@ fn test_a_person_is_walked_up_to_across_their_body_not_round_to_a_cell_behind_th
     Ok(())
 }
 
+/// Hau'oli City's apparel shop: the sightseer's Pyukumuku stands two cells south of him,
+/// their bodies touching. P went past both bodies to the cell south of the Pyukumuku and said
+/// the sightseer "3 north", through it, and A there spoke to the Pyukumuku (sun_boutique). A
+/// body's cell is the person's only while it is nearer them than anyone else.
+#[test]
+fn test_a_way_past_a_body_goes_past_the_person_s_own_body_alone() -> Result<()> {
+    let words: Vec<i64> = vec![0; (CHUNK * CHUNK) as usize];
+    let sightseer = Interactable {
+        move_model: true,
+        ..Interactable::new("people", "person", (19, 15))
+    };
+    let pyukumuku = Interactable {
+        move_model: true,
+        ..Interactable::new("people", "person", (19, 17))
+    };
+    let ground = Ground::of(
+        &Field {
+            interactables: vec![sightseer.clone(), pyukumuku.clone()],
+            ..Field::new(0x103, (19, 25))
+        },
+        Of {
+            chunks: vec![Rc::new(Chunk::new((0, 0), words))],
+            ..Of::default()
+        },
+    )?;
+    let mut standing = ground.standing.clone();
+    for x in [18, 19, 20] {
+        for z in [14, 15, 16, 17] {
+            standing.insert((x, z));
+        }
+    }
+    let ground = Ground {
+        standing,
+        reach: 3,
+        ..ground
+    };
+    assert_eq!(
+        ground.goals(&sightseer)?,
+        goals_of(&[
+            ((17, 15), Some(pathfind::EAST)),
+            ((21, 15), Some(pathfind::WEST)),
+            ((19, 13), Some(pathfind::SOUTH))
+        ])
+    );
+    assert_eq!(
+        ground.goals(&pyukumuku)?.get(&(19, 18)),
+        Some(&Some(pathfind::NORTH))
+    );
+    Ok(())
+}
+
 /// Spike 223: Santalune Gym's floor is a web whose open cells touch at corners, both
 /// neighbours walls, and the player walked them; they carry bit 3 of the cell word. A corner
 /// without the bit is a wall's corner.
