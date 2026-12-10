@@ -55,6 +55,8 @@ pub fn start(
         setup.log.clone(),
     )?)));
     pathfind::pausing(setup.tables.ui.pauses);
+    // Ways by the compass, as a Sun played before in the same run may have left them leaning.
+    pathfind::leaning(0, None);
     // The game's own words come from the game; these are for what it never names at all.
     let title = window::game_title(window::EMULATOR);
     let named = Rc::new(Names::load(

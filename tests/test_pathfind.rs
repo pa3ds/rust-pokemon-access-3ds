@@ -992,10 +992,10 @@ fn test_a_way_of_the_compass_is_said_as_the_key_that_walks_it() {
 /// without, as it ships.
 #[test]
 fn test_a_bearing_s_two_ways_are_a_comma_apart_under_pauses() {
-    use crate::core::pathfind::{facing, pausing};
+    use crate::core::pathfind::pausing;
     use crate::games::common::field::things::bearing;
 
-    assert_eq!(bearing((0, 0), (4, -1)), "4 east 1 north");
+    assert_eq!(bearing((0, 0), (4, -1)).unwrap(), "4 east 1 north");
     pausing(true);
     // Python's `finally`: the pauses are turned back off before anything is asserted.
     let said = (
@@ -1004,7 +1004,38 @@ fn test_a_bearing_s_two_ways_are_a_comma_apart_under_pauses() {
         bearing((0, 0), (0, 0)),
     );
     pausing(false);
-    assert_eq!(said.0, "4 east, 1 north");
+    assert_eq!(said.0.unwrap(), "4 east, 1 north");
     assert_eq!(said.1.unwrap(), "9 ahead, 1 right");
-    assert_eq!(said.2, "here");
+    assert_eq!(said.2.unwrap(), "here");
+}
+
+/// Route 1's camera: up walked 41 degrees west of north (spike 119), and a leg north on the
+/// map, said "north", walked the player into the boulders west (sun_pathfinding_glitch). Up and
+/// right together walk 4 degrees east of north.
+#[test]
+fn test_a_way_is_said_by_the_pad_s_eighth_walking_nearest_it() {
+    use crate::core::pathfind::leaning;
+
+    leaning(-1, Some(-41.4));
+    assert_eq!(
+        spoken(&[Leg::new("north", 9, 9), Leg::new("west", 3, 12)]),
+        "9 northeast, 3 northwest"
+    );
+    assert_eq!(way("south-east"), "south");
+}
+
+/// Under Route 1's camera a thing 6 north is walked 6 up and right, then 1 up: "6 northeast 1
+/// north", the longer first. Under a camera looking straight north a thing 4 east and 1 north is
+/// 3 east and 1 northeast, the pad's two ways either side of it.
+#[test]
+fn test_a_bearing_is_split_along_the_pad_s_two_ways_either_side_of_it() {
+    use crate::core::pathfind::leaning;
+    use crate::games::common::field::things::bearing;
+
+    leaning(-1, Some(-41.4));
+    assert_eq!(bearing((0, 0), (0, -6)).unwrap(), "6 northeast 1 north");
+    leaning(0, Some(0.0));
+    assert_eq!(bearing((0, 0), (4, -1)).unwrap(), "3 east 1 northeast");
+    assert_eq!(bearing((0, 0), (0, 5)).unwrap(), "5 south");
+    assert_eq!(bearing((0, 0), (0, 0)).unwrap(), "here");
 }

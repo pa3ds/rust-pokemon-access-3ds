@@ -14,6 +14,11 @@ above or below you says how far, in the game's units, 18 to a square: "item ball
 below"; Sun and Moon count 50 to a square, and Kukui's loft is "248 above" his lab's floor.
 North is the way up walks you: where the camera is turned, as in Parfum Palace's garden in
 X, round Prism Tower in Lumiose City or on the Battle Resort's beach, the directions turn with it.
+In Sun and Moon and the Ultra games the camera can rest at any angle, so every way is the circle
+pad's own: north is up and northeast up and right together, whichever walks you nearest the way.
+On Route 1, where up walks you well west of north, a way north is said "northeast". A thing in
+the list is said along the two of the pad's eight ways either side of it, the longer first: "old
+man, 5 northeast 1 north".
 Where the camera stays behind you and left, right and down turn you, as in X's Glittering Cave,
 things are said from the way you face, "9 ahead 8 left", and `P` says the turns, "turn left, 5
 forward". Each time the way up walks you turns a quarter, pa3ds plays a short tone: high for north,

@@ -885,7 +885,7 @@ impl Navigator {
                 ", {}",
                 own(
                     "out-at",
-                    &[("bearing", &things::bearing(r#where.cell, arrival))]
+                    &[("bearing", &things::bearing(r#where.cell, arrival)?)]
                 )
             );
             if let Some(rise) = rise(r#where, item.landing)? {
@@ -904,7 +904,7 @@ impl Navigator {
                 ", {}",
                 own(
                     "boulder-moved",
-                    &[("bearing", &things::bearing(start, item.cell))]
+                    &[("bearing", &things::bearing(start, item.cell)?)]
                 )
             );
         }

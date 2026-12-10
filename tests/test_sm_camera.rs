@@ -3,8 +3,9 @@
 use std::collections::HashSet;
 use std::f64::consts::PI;
 
-use crate::games::common::field::pad::quarter;
+use crate::games::common::field::pad::{lean, past, quarter};
 use crate::games::sm::camera::{turned, turned_box, unturned};
+use crate::py;
 
 /// The pad translator's angle over sun_5.ctm: pi in the living room, -1.934 on the porch,
 /// where up walked the player west-north-west to the door; about -2.9 on Route 1.
@@ -32,6 +33,22 @@ fn test_the_compass_keeps_its_quarter_until_the_camera_looks_well_past_the_edge(
     assert_eq!(quarter(looking(-50.0), Some(0)).unwrap(), 0);
     assert_eq!(quarter(looking(120.0), Some(0)).unwrap(), 1);
     assert_eq!(quarter(f64::NAN, Some(3)).unwrap(), 3);
+}
+
+/// Route 1's camera, -138.6 degrees on sun_pathfinding_glitch: up walks 41.4 degrees west of
+/// north, past north's middle by -41.4, nearer the eighth west of it. Hau'oli's -120: up walks
+/// 60 degrees west, past west's middle by 30, an eighth on.
+#[test]
+fn test_the_way_up_walks_leans_an_eighth_past_its_quarter_where_it_is_nearer() {
+    assert_eq!(py::round_to(past((-138.6_f64).to_radians(), 0), 1), -41.4);
+    assert_eq!(lean(-41.4, None).unwrap(), -1);
+    assert_eq!(py::round_to(past((-120.0_f64).to_radians(), 3), 1), 30.0);
+    assert_eq!(lean(30.0, None).unwrap(), 1);
+    assert_eq!(lean(20.0, None).unwrap(), 0);
+    assert_eq!(lean(25.0, Some(0)).unwrap(), 0);
+    assert_eq!(lean(28.0, Some(0)).unwrap(), 1);
+    assert_eq!(lean(-20.0, Some(1)).unwrap(), 0);
+    assert_eq!(past(f64::NAN, 0), 0.0);
 }
 
 /// Facing west, the cell west of the player is the one north of them on the pad.

@@ -623,7 +623,7 @@ fn dive_again(
         up,
         format!(
             ", {}",
-            own("p-surface", &[("bearing", &field::bearing(rise, down))])
+            own("p-surface", &[("bearing", &field::bearing(rise, down)?)])
         ),
     )))
 }
@@ -951,7 +951,7 @@ fn spoken(legs: &[Leg], r#where: &Field, crossings: &IndexMap<i64, String>) -> R
     for leg in legs.iter().map(Some).chain([None]) {
         if drift != (0, 0) && leg.is_none_or(|leg| leg.how != how) {
             let message = carried(how).ok_or_else(|| Error::key(py::repr(how)))?;
-            parts.push(own(message, &[("bearing", &field::bearing((0, 0), drift))]));
+            parts.push(own(message, &[("bearing", &field::bearing((0, 0), drift)?)]));
             drift = (0, 0);
         }
         if let Some(leg) = leg
@@ -2064,7 +2064,7 @@ impl Guide {
                 "p-current",
                 &[(
                     "bearing",
-                    &field::bearing(r#where.cell, drift[drift.len() - 1]),
+                    &field::bearing(r#where.cell, drift[drift.len() - 1])?,
                 )],
             );
             (self.tell)(&text);

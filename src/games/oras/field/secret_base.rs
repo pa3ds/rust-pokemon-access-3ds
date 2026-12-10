@@ -606,7 +606,7 @@ impl Decorations {
         let Some((cell, words)) = on else {
             return Ok(None);
         };
-        let said = format!("{words}, {}", bearing(r#where.cell, cell));
+        let said = format!("{words}, {}", bearing(r#where.cell, cell)?);
         Ok(Some(Said {
             words: said.clone(),
             category: Category::Menu,

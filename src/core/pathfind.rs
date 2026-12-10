@@ -1510,6 +1510,12 @@ thread_local! {
     /// thread's, as `core::words`' words are, so tests running side by side do not turn each
     /// other's compass. The runtime has one thread.
     static TURNED: Slot<i64> = const { Slot::new(0) };
+    /// Eighths clockwise past its quarter the way up walks, where a camera rests between two
+    /// (`leaning`).
+    static LEAN: Slot<i64> = const { Slot::new(0) };
+    /// Degrees clockwise past its quarter the way up walks, where a bearing is said along the pad's
+    /// own eight ways (`leaning`, `split`); None, along the compass.
+    static PAST: Slot<Option<f64>> = const { Slot::new(None) };
     /// What a bearing's two ways are said apart by (`pausing`).
     static APART: Slot<&'static str> = const { Slot::new(" ") };
 }
@@ -1533,17 +1539,79 @@ pub fn walked(turn: i64) {
     TURNED.with(|held| held.set(py::modulo(turn, 4)));
 }
 
+/// Say every way of the compass from here on as the one of the pad's eight ways walking
+/// nearest it, where up walks `eighths` eighths clockwise past its quarter; and a bearing along
+/// the pad's own ways, up walking `past` degrees past its quarter (`split`). Sun's camera rests
+/// anywhere: on Route 1 up walked 41 degrees west of north, -1 eighth, and a leg north is said
+/// "northeast", up and right together, 4 degrees off it. None for `past`: a bearing along the
+/// compass, as gen 6's.
+pub fn leaning(eighths: i64, past: Option<f64>) {
+    LEAN.with(|held| held.set(eighths));
+    PAST.with(|held| held.set(past));
+}
+
 /// A way of the compass, `north` or `north-east`, or of a player's own frame, `ahead`, as
-/// it is said: a way of the compass as the key that walks it (`walked`).
+/// it is said: a way of the compass as the key that walks it (`walked`, `leaning`).
 pub fn way(direction: &str) -> String {
-    let turn = TURNED.with(Slot::get);
+    let shift = 2 * TURNED.with(Slot::get) + LEAN.with(Slot::get);
     let mut direction = direction;
-    if turn != 0
+    if shift != 0
         && let Some(at) = EIGHTHS.iter().position(|&known| known == direction)
     {
-        direction = EIGHTHS[py::modulo(at as i64 - 2 * turn, EIGHTHS.len() as i64) as usize];
+        direction = EIGHTHS[py::modulo(at as i64 - shift, EIGHTHS.len() as i64) as usize];
     }
     own(&format!("way-{direction}"), &[])
+}
+
+/// How far a thing `dx` cells east and `dz` south is along the two of the pad's eight ways
+/// either side of it, as the keys walk them at the camera's angle (`leaning`), the longer first:
+/// "5 northeast", "1 north"; none where it is here. None where bearings are said along the
+/// compass (gen 6).
+pub fn split(dx: i64, dz: i64) -> Result<Option<Vec<String>>> {
+    let Some(past) = PAST.with(Slot::get) else {
+        return Ok(None);
+    };
+    let length = py::hypot(dx as f64, dz as f64);
+    if length == 0.0 {
+        return Ok(Some(Vec::new()));
+    }
+    // The bearing from the pad's up, clockwise, and the pad's way at or just before it.
+    // Python's `-dz` is an int, so a dz of 0 is 0.0 and never -0.0.
+    let bearing = (dx as f64).atan2((-dz) as f64).to_degrees() - past;
+    let first = py::floor(bearing / 45.0)?;
+    let beyond = (bearing - (first * 45) as f64).to_radians();
+    let eighth = 45.0f64.to_radians();
+    let counts = [
+        (
+            py::round(length * (eighth - beyond).sin() / eighth.sin())?,
+            first,
+        ),
+        (py::round(length * beyond.sin() / eighth.sin())?, first + 1),
+    ];
+    Ok(Some(
+        py::sorted_by_lt(counts.to_vec(), |a, b| -a.0 < -b.0)
+            .into_iter()
+            .filter(|&(steps, _)| steps != 0)
+            .map(|(steps, at)| {
+                own(
+                    "steps",
+                    &[
+                        ("count", &steps),
+                        (
+                            "way",
+                            &own(
+                                &format!(
+                                    "way-{}",
+                                    EIGHTHS[py::modulo(at, EIGHTHS.len() as i64) as usize]
+                                ),
+                                &[],
+                            ),
+                        ),
+                    ],
+                )
+            })
+            .collect(),
+    ))
 }
 
 /// Legs as they are said: "5 east, 2 north".

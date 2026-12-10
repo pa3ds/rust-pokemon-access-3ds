@@ -432,7 +432,7 @@ impl Interactable {
         if let Some(heading) = heading {
             return pathfind::facing(origin, self.nearest(origin), heading);
         }
-        Ok(bearing(origin, self.nearest(origin)))
+        bearing(origin, self.nearest(origin))
     }
 
     /// The cell of this that is closest to `origin`: an exit can be several cells wide.
@@ -634,7 +634,7 @@ pub fn describe<'a>(
                     let detail = detail(item, place.as_deref());
                     let name = called_name(item, called)?;
                     let bearing = item.bearing(r#where.cell, None)?;
-                    let out = out(item, r#where.cell);
+                    let out = out(item, r#where.cell)?;
                     said.push(format!("{}{detail}{name} {bearing}{out}", item.kind));
                 }
                 Ok(format!("{category}: {}", said.join("; ")))
@@ -660,11 +660,11 @@ fn called_name(
     })
 }
 
-fn out(item: &Interactable, origin: (i64, i64)) -> String {
-    match item.arrival {
-        Some(arrival) if !item.lands_apart => format!(" out at {}", bearing(origin, arrival)),
+fn out(item: &Interactable, origin: (i64, i64)) -> Result<String> {
+    Ok(match item.arrival {
+        Some(arrival) if !item.lands_apart => format!(" out at {}", bearing(origin, arrival)?),
         _ => String::new(),
-    }
+    })
 }
 
 fn detail(item: &Interactable, place: Option<&str>) -> String {
@@ -682,9 +682,17 @@ fn detail(item: &Interactable, place: Option<&str>) -> String {
 }
 
 /// Direction and distance from `origin` to `cell`, as "3 east 2 north", or "here"; a comma
-/// apart under `pauses` (`pathfind.pausing`).
-pub fn bearing(origin: (i64, i64), cell: (i64, i64)) -> String {
+/// apart under `pauses` (`pathfind.pausing`). Where the camera rests anywhere, as Sun's, along
+/// the pad's own eight ways either side of it, "5 northeast 1 north" (`pathfind.split`).
+pub fn bearing(origin: (i64, i64), cell: (i64, i64)) -> Result<String> {
     let (dx, dz) = (cell.0 - origin.0, cell.1 - origin.1);
+    if let Some(split) = pathfind::split(dx, dz)? {
+        return Ok(if split.is_empty() {
+            own("here", &[])
+        } else {
+            apart(&split)
+        });
+    }
     let mut parts: Vec<String> = Vec::new();
     if dx != 0 {
         parts.push(own(
@@ -704,11 +712,11 @@ pub fn bearing(origin: (i64, i64), cell: (i64, i64)) -> String {
             ],
         ));
     }
-    if parts.is_empty() {
+    Ok(if parts.is_empty() {
         own("here", &[])
     } else {
         apart(&parts)
-    }
+    })
 }
 
 /// What a thing is, as it is said: pa3ds's own word in the player's language,

@@ -21,7 +21,7 @@ pub fn quarter(angle: f64, current: Option<i64>) -> Result<i64> {
     if !angle.is_finite() {
         return Ok(current.unwrap_or(0));
     }
-    let bearing = angle.sin().atan2(-angle.cos()).to_degrees();
+    let bearing = bearing(angle);
     if let Some(current) = current {
         let off = py::modulo_f(bearing - (current * 90) as f64 + 180.0, 360.0) - 180.0;
         if off.abs() <= 45.0 + HYSTERESIS {
@@ -29,4 +29,37 @@ pub fn quarter(angle: f64, current: Option<i64>) -> Result<i64> {
         }
     }
     Ok(py::modulo(py::round(bearing / 90.0)?, QUARTERS))
+}
+
+/// Degrees past an eighth's edge (22.5 from its centre) the way up walks turns before the eighth it
+/// leans by does (`lean`).
+pub const LEAN_HYSTERESIS: f64 = 5.0;
+
+/// Degrees clockwise the way up walks is turned past quarter `turn`'s middle, -180 to 180: on
+/// Route 1, where up walked 41 degrees west of north, -41 past north. 0 for an angle that is not a
+/// number.
+pub fn past(angle: f64, turn: i64) -> f64 {
+    if !angle.is_finite() {
+        return 0.0;
+    }
+    py::modulo_f(bearing(angle) - (turn * 90) as f64 + 180.0, 360.0) - 180.0
+}
+
+/// The eighths clockwise past its quarter the way up walks is nearest, -1, 0 or 1, for `off`
+/// degrees past its middle (`past`); with `current`, the lean last taken, that one until the way
+/// looks `LEAN_HYSTERESIS` past its edge. Of the pad's eight ways the one walking nearest a way
+/// of the quarter's is the lean's eighth from it: on Route 1, -1, and north is walked by up and
+/// right together, 4 degrees off it.
+pub fn lean(off: f64, current: Option<i64>) -> Result<i64> {
+    if let Some(current) = current
+        && (off - (current * 45) as f64).abs() <= 22.5 + LEAN_HYSTERESIS
+    {
+        return Ok(current);
+    }
+    py::round(off / 45.0)
+}
+
+/// The way up walks, degrees clockwise from north, -180 to 180.
+fn bearing(angle: f64) -> f64 {
+    angle.sin().atan2(-angle.cos()).to_degrees()
 }

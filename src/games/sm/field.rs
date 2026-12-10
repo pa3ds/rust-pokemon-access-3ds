@@ -68,7 +68,7 @@ use crate::core::memory::Memory;
 use crate::core::pathfind;
 use crate::core::rtti::ClassNames;
 use crate::games::common::field::ground::{Ground, Of};
-use crate::games::common::field::pad::quarter;
+use crate::games::common::field::pad::{self, quarter};
 use crate::games::common::field::things::{
     FURNITURE_SOURCE, Field, Interactable, WARP_SOURCE, place_source,
 };
@@ -337,6 +337,10 @@ pub struct SunFieldReader {
     /// Whether a camera's angle has been read: until then no quarter is held, and the first is
     /// the nearest (`quarter`).
     angled: Cell<bool>,
+    /// The angle up was turned by at the last poll, None without a camera (`quarter`).
+    angle: Cell<Option<f64>>,
+    /// The eighths past its quarter up walked at the last poll (`pad.lean`).
+    lean: Cell<i64>,
     visit: Cell<Option<(i64, i64)>>,
     /// The area the player was last polled in, whose walls have been asked for.
     area: Cell<Option<i64>>,
@@ -444,6 +448,8 @@ impl SunFieldReader {
             stood: Cell::new(None),
             turn: Cell::new(0),
             angled: Cell::new(false),
+            angle: Cell::new(None),
+            lean: Cell::new(0),
             visit: Cell::new(None),
             area: Cell::new(None),
             unsure: Cell::new(false),
@@ -512,6 +518,14 @@ impl SunFieldReader {
         // they were turned otherwise than the player's cell, and a way found from it said
         // "831 north" after 224 s (us_meeting_hau).
         self.turn.set(self.quarter(self.turn.get())?);
+        // The camera rests anywhere, and the pad walks eight ways: every way is said by the one
+        // walking nearest it, and a bearing along the pad's own ways at the camera's angle.
+        let past = match self.angle.get() {
+            None => 0.0,
+            Some(angle) => pad::past(angle, self.turn.get()),
+        };
+        self.lean.set(pad::lean(past, Some(self.lean.get()))?);
+        pathfind::leaning(self.lean.get(), Some(past));
         // A warp is a new area, or the player's model built again: Route 1's two zones are one
         // area, and walking from one to the other left the way home as though through a door
         // (sun_6.ctm, 2026-09-26).
@@ -934,7 +948,7 @@ impl SunFieldReader {
     }
 
     /// The quarters from north the camera looks now (`camera`), north without one; `current`
-    /// while the camera has no angle yet.
+    /// while the camera has no angle yet. Its angle is kept (`angle`).
     fn quarter(&self, current: i64) -> Result<i64> {
         let cameras = self.tracked.borrow().cameras.clone();
         for translator in cameras {
@@ -956,8 +970,11 @@ impl SunFieldReader {
                 None
             };
             self.angled.set(true);
-            return quarter(f32(&head, camera::ANGLE)?, held);
+            let angle = f32(&head, camera::ANGLE)?;
+            self.angle.set(Some(angle));
+            return quarter(angle, held);
         }
+        self.angle.set(None);
         Ok(0)
     }
 
