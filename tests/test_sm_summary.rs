@@ -5,8 +5,10 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 
+use super::fake_layouts::FakeLayouts;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
+use crate::games::common::lyt;
 use crate::games::common::pokemon;
 use crate::games::sm::screens::summary::{self, SummaryTypes, Types};
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT};
@@ -201,4 +203,65 @@ fn test_a_move_panels_category_is_its_descriptions_moves() {
             ("Alike.".to_string(), 2),
         ])
     );
+}
+
+/// A battle's move button as the fight menu builds one: its name beside its type icon.
+fn button(first: i64, row: &'static str) -> Vec<(i64, (i64, &'static str))> {
+    vec![
+        (first, (1, row)),
+        (first + 1, (first, "Main")),
+        (first + 2, (first + 1, "Null_Passive")),
+        (first + 3, (first + 2, "TextBox_00")),
+        (first + 4, (first + 2, "Parts_Type")),
+        (first + 5, (first + 4, "Icon_SkillType")),
+    ]
+}
+
+/// A Z-Move's button is named no move's name, "Z-Growl", and its type icon was unsaid: it is
+/// the type of the move button of its number, drawn under it. A Z-Move button with no move
+/// button of its number has none.
+///
+/// Python's stands a class of its own in for `Layouts`; here the panes, numbered as there, are
+/// laid out in fake memory and tracked.
+#[test]
+fn test_a_z_moves_type_is_the_type_of_the_move_of_its_number() {
+    let memory = FakeMemory::new();
+    let classes = FakeClasses::new(memory.clone());
+    let fake = FakeLayouts::new(&memory, &classes);
+    let (_work, root) = fake.screen_with(0x30000000, false, false);
+    let at = |pane: i64| {
+        if pane == 1 {
+            root
+        } else {
+            0x30010000 + pane * 0x100
+        }
+    };
+    let mut panes: Vec<(i64, (i64, &str))> = vec![(1, (0, "RootPane"))];
+    panes.extend(button(10, "PartsSkill_01"));
+    panes.extend(button(20, "PartsZenryoku_01"));
+    panes.extend(button(30, "PartsZenryoku_02"));
+    for &(pane, (parent, name)) in &panes {
+        if pane != 1 {
+            fake.pane(at(pane), at(parent));
+        }
+        let mut bytes = name.as_bytes().to_vec();
+        bytes.resize(lyt::NAME_SIZE as usize, 0);
+        memory.write(at(pane) + fake.layouts.shape.name, &bytes);
+    }
+    fake.track().unwrap();
+    let pictures = summary::Pictures::new(
+        fake.layouts.clone(),
+        Rc::new(|r#box: i64| Ok(r#box.to_string())),
+        None,
+        None,
+        Rc::new(SummaryTypes::new(
+            memory.clone(),
+            Arc::new(ClassNames::new(memory.clone(), CODE)),
+            None,
+            IndexMap::new(),
+        )),
+    );
+    assert_eq!(pictures.move_name(at(15)).unwrap(), Some(at(13)));
+    assert_eq!(pictures.move_name(at(25)).unwrap(), Some(at(13)));
+    assert_eq!(pictures.move_name(at(35)).unwrap(), None);
 }

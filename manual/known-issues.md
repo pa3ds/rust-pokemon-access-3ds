@@ -246,8 +246,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   shows them.
 - **Leaving a summary says the whole party again.**
 - **A battle's party list says a Pokémon's level before its name**, "L6, Spark, 20/20".
-- **A Z-Move's button says its name without the type it shows.** Two Z-Moves of one name are
-  said alike, as the game shows them alike: each stands where the move it comes from stood,
+- **Two Z-Moves of one name are said alike**, name and type, as the game shows them alike: each
+  stands where the move it comes from stood,
   first to fourth, and a move with no Z-Move stays in its place, dimmed. `L` and `A` together
   open its details, which end with the move it comes from and that move's PP.
 - **A Z-Move's details say neither its type nor its category**: "Category Power 100".

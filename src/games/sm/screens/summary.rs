@@ -79,6 +79,11 @@ pub const OWN_ICON: &str = "PartsType_";
 /// were unsaid, "Tackle PP 35/35" where gen 6 says "Growl Normal PP 40/40" (us_battling_hau): each
 /// holds its icon's `Parts_Type` and its name in its `Main`.
 pub const MOVE_ROW: [&str; 2] = ["PartsSkillPlt_", "PartsSkill_"];
+/// A battle's Z-Move buttons, drawn over the move buttons of their number and built as theirs
+/// are, the Z-Move's name in their `TextBox_00`. A Z-Move's type is that of the move it is made
+/// from, the `MOVE_ROW` button of its number: "Z-Growl" is no move's name, and Breakneck Blitz's
+/// type was unsaid (sun_battle_and_z_moves).
+pub const Z_MOVE_ROW: &str = "PartsZenryoku_";
 /// The move's name, beside its type icon's `Parts_Type` in the row's `Null_Passive`.
 pub const ROW_NAME: &str = "TextBox_00";
 /// Panes climbed from a type icon to its row: Parts_Type, Null_Passive, Main, the row.
@@ -647,14 +652,21 @@ impl Pictures {
         Ok(out)
     }
 
-    /// The TextBox naming the move of the move row (`MOVE_ROW`) a pane hangs under, or
-    /// None.
+    /// The TextBox naming the move of the move row (`MOVE_ROW`) a pane hangs under, a Z-Move
+    /// button's the move it is made from (`Z_MOVE_ROW`), or None.
     pub fn move_name(&self, pane: i64) -> Result<Option<i64>> {
         let mut climbed = vec![pane];
         for at in self.layouts.parents(pane, ICON_DEPTH) {
             let at = at?;
             climbed.push(at);
             let held = self.layouts.pane_name(at)?;
+            if let Some(number) = held.strip_prefix(Z_MOVE_ROW) {
+                let icon = self.icon_of(pane, &format!("{}{number}", MOVE_ROW[1]))?;
+                return match icon {
+                    None => Ok(None),
+                    Some(icon) => self.move_name(icon),
+                };
+            }
             if MOVE_ROW.iter().any(|row| held.starts_with(row)) && climbed.len() > 3 {
                 let row = match self.layouts.placement(pane)? {
                     None => Vec::new(),
@@ -666,6 +678,41 @@ impl Pictures {
                     }
                 }
                 return Ok(None);
+            }
+        }
+        Ok(None)
+    }
+
+    /// The type icon of the one row named `row` in `pane`'s layout, or None.
+    fn icon_of(&self, pane: i64, row: &str) -> Result<Option<i64>> {
+        let r#where = self.layouts.placement(pane)?;
+        let named = match &r#where {
+            None => IndexMap::new(),
+            Some(r#where) => self.layouts.named(r#where.root),
+        };
+        let rows: Vec<i64> = named
+            .iter()
+            .filter(|(_at, name)| name.as_str() == row)
+            .map(|(&at, _name)| at)
+            .collect();
+        let Some(r#where) = r#where else {
+            return Ok(None);
+        };
+        if rows.len() != 1 {
+            return Ok(None);
+        }
+        let mut below = rows;
+        for _ in 0..ICON_DEPTH {
+            below = below
+                .iter()
+                .flat_map(|&at| self.layouts.children(r#where.root, at))
+                .collect();
+            if let Some(&icon) = below
+                .iter()
+                .find(|at| named.get(*at).is_some_and(|name| name.as_bytes() == ICON))
+                && icon != 0
+            {
+                return Ok(Some(icon));
             }
         }
         Ok(None)
