@@ -1450,7 +1450,8 @@ impl ScreenAnnouncer {
 
     /// Say the rest of a screen rewritten once it has settled, as a cursor's details are: every
     /// panel its rewrites have changed in the layouts this one changed, whole, as a screen
-    /// opening is read, as one line that never interrupts, its first row's layout first. Returns
+    /// opening is read, with the words beside them on their rows that stayed as they were
+    /// (`_row_mates`), as one line that never interrupts, its first row's layout first. Returns
     /// the TextBoxes said.
     ///
     /// Words two layouts draw alike are said once: the summary keeps its other pages on screen,
@@ -1484,6 +1485,8 @@ impl ScreenAnnouncer {
             })
             .cloned()
             .collect();
+        let kept: HashSet<i64> = cursored.union(&rewrite.said).copied().collect();
+        let pieces = row_mates(&pieces, on_screen, labels, &kept, &rewrite.said);
         let (lead, first) = &rewrite.lead;
         let mut parts: IndexMap<String, i64> = IndexMap::new();
         for group in panels_of(&pieces, on_screen, self.top_down) {
@@ -1569,6 +1572,94 @@ impl ScreenAnnouncer {
         let all: Vec<ScreenText> = shown.iter().chain(stayed).cloned().collect();
         py::sorted_by_lt(all, |a, b| (!a.top, a.r#box) < (!b.top, b.r#box))
     }
+}
+
+/// A screen rewritten, with the words beside its own on their rows that stayed as they were:
+/// each next to one of its words, or to one so taken, in a group it left alone. The summary
+/// turned to another Pokémon said "OT" without its name, the same Trainer's, a move without its
+/// type where the last Pokémon's move there had the same, and the level bare (us_party). Not
+/// words of a group the rewrite changed, which are its own, nor `kept`; and only in a panel it
+/// changed on more than one row, its `lead` row said first among them, a page rewritten: the
+/// AreaNav's bar, "View Details" written again as the area turned, took the tab beside it,
+/// "Secret Bases" (or_areanav_bases). Nor a word after a number.
+fn row_mates(
+    pieces: &[ScreenText],
+    on_screen: &[ScreenText],
+    labels: &HashSet<String>,
+    kept: &HashSet<i64>,
+    lead: &HashSet<i64>,
+) -> Vec<ScreenText> {
+    let mut said: HashSet<i64> = pieces.iter().map(|p| p.r#box).collect();
+    let changed: HashSet<(i64, i64)> = pieces.iter().map(|p| p.group()).collect();
+    let written: Vec<&ScreenText> = pieces
+        .iter()
+        .chain(on_screen.iter().filter(|p| lead.contains(&p.r#box)))
+        .collect();
+    let pages: HashSet<(i64, i64)> = written
+        .iter()
+        .filter(|p| {
+            written.iter().any(|o| {
+                o.root == p.root && o.panel == p.panel && o.glyph > 0.0 && !side_by_side(o, p)
+            })
+        })
+        .map(|p| (p.root, p.panel))
+        .collect();
+    let rest: Vec<&ScreenText> = on_screen
+        .iter()
+        .filter(|q| {
+            !said.contains(&q.r#box)
+                && !kept.contains(&q.r#box)
+                && !changed.contains(&q.group())
+                && pages.contains(&(q.root, q.panel))
+                && !labels.contains(&q.text)
+                && q.glyph > 0.0
+        })
+        .collect();
+    let mut grew = true;
+    while grew {
+        grew = false;
+        for q in &rest {
+            if said.contains(&q.r#box) {
+                continue;
+            }
+            let row: Vec<&ScreenText> = on_screen
+                .iter()
+                .filter(|r| r.r#box != q.r#box && r.root == q.root && side_by_side(r, q))
+                .collect();
+            let middle = (q.left + q.right) / 2.0;
+            // `max(left, key=right)` and `min(right, key=left)`: the first of the most.
+            let mut before: Option<&ScreenText> = None;
+            let mut after: Option<&ScreenText> = None;
+            for &r in &row {
+                let centre = (r.left + r.right) / 2.0;
+                if centre < middle && before.is_none_or(|b| r.right > b.right) {
+                    before = Some(r);
+                }
+                if centre > middle && after.is_none_or(|a| r.left < a.left) {
+                    after = Some(r);
+                }
+            }
+            // A word after a number is no part of it but a button or the next column's: the Bag
+            // took its sort button, "MONEY $36,312 SORT" (us_pokemart).
+            if after.is_some_and(|after| said.contains(&after.r#box))
+                || before.is_some_and(|before| {
+                    said.contains(&before.r#box) && (q.picture || !numbered(before) || numbered(q))
+                })
+            {
+                said.insert(q.r#box);
+                grew = true;
+            }
+        }
+    }
+    on_screen
+        .iter()
+        .filter(|p| said.contains(&p.r#box))
+        .cloned()
+        .collect()
+}
+
+fn numbered(piece: &ScreenText) -> bool {
+    piece.text.chars().any(py::is_digit)
 }
 
 /// The poll's words with the layouts `reread` heard as a screen coming back, every word on

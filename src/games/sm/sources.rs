@@ -618,11 +618,32 @@ impl CursorSources {
             let bottom: Vec<ScreenText> = on_screen.iter().filter(|p| !p.top).cloned().collect();
             self._move_card(&bottom)?
         };
+        // The move panel, shown as the moves page's cursor is on a move, is drawn over the stats
+        // page's ID No., Exp. Points and To Next Lv., left drawn under it: read with them, its
+        // rows came in among theirs, "ID No. Category Physical 905706" (us_party).
+        let mut under: HashSet<i64> = HashSet::new();
+        if app.as_deref() == Some(SUMMARY_APP) {
+            let mut described = false;
+            for p in &on_screen {
+                if self.layouts.pane_name(p.r#box)? == summary::DESCRIPTION {
+                    described = true;
+                    break;
+                }
+            }
+            if described {
+                for p in &on_screen {
+                    if self.layouts.pane_name(p.parent)? == summary::UNDER_MOVE_PANEL {
+                        under.insert(p.r#box);
+                    }
+                }
+            }
+        }
         let mut shown: Option<Rc<dyn Fn(&ScreenText) -> Result<bool>>> = None;
-        if !covered.is_empty() || card.is_some() {
+        if !covered.is_empty() || card.is_some() || !under.is_empty() {
             let layouts = self.layouts.clone();
             let uncovered = move |piece: &ScreenText| -> Result<bool> {
                 Ok(!covered.contains(&piece.root)
+                    && !under.contains(&piece.r#box)
                     && match card {
                         None => true,
                         Some(card) => !hangs_from(&layouts, piece.r#box, card)?,

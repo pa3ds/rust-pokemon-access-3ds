@@ -86,6 +86,9 @@ pub const CATEGORY_ICON: &[u8] = b"IconType_00";
 pub const CATEGORY_PARTS: &str = "Parts_SkillType";
 /// The move panel's description, the panel's only word that tells its move.
 pub const DESCRIPTION: &str = "Desc_01";
+/// The stats page's ID No., Exp. Points and To Next Lv. with their values, on the rows the move
+/// panel is drawn over, left drawn under it while it shows (us_party).
+pub const UNDER_MOVE_PANEL: &str = "TexVisible";
 /// Words of pa3ds's own for the categories, which Sun's text names nowhere (`words.ftl`).
 pub const CATEGORY_WORDS: [&str; 3] = [
     "move-category-status",

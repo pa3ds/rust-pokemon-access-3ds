@@ -1081,7 +1081,11 @@ impl SunProfile {
                 counted_rows(&texts)?
             } else if app.as_deref() == Some(BOX_APP) || app.as_deref() == Some(SUMMARY_APP) {
                 let texts = if app.as_deref() == Some(SUMMARY_APP) && !self.stat_names.is_empty() {
-                    chart_stats(&texts, &self.stat_names)
+                    // On screen too, for a page rewritten as the summary turns to another
+                    // Pokémon, which is read from what stands on screen.
+                    let texts = chart_stats(&texts, &self.stat_names, Some(&on_screen));
+                    on_screen = chart_stats(&on_screen, &self.stat_names, None);
+                    texts
                 } else {
                     texts
                 };
@@ -1465,11 +1469,18 @@ pub const NEAR: f64 = 3.5;
 /// pictures (`STAT_PANE`), two side by side read as one, "Sp. Atk/Attack", each a row above or
 /// below its number, and the numbers were said bare, "9/24 13 13 12 10 11" (Ultra Sun, spike 318).
 /// `names` are the game's names for the stats, HP to Speed; `texts` as they are where the chart
-/// is not all there.
-pub fn chart_stats(texts: &[ScreenText], names: &[String]) -> Vec<ScreenText> {
+/// is not all there. The chart is read from `on_screen` where given, and any of its pieces in
+/// `texts` brings the whole line: the summary turned to another Pokémon writes its numbers
+/// alone, said bare again, "24/24 16 12 22 12 20" (heard in play).
+pub fn chart_stats(
+    texts: &[ScreenText],
+    names: &[String],
+    on_screen: Option<&[ScreenText]>,
+) -> Vec<ScreenText> {
+    let chart = on_screen.unwrap_or(texts);
     // (its name, x, row, the picture)
     let mut placed: Vec<(String, f64, f64, &ScreenText)> = Vec::new();
-    for piece in texts {
+    for piece in chart {
         if !piece.picture {
             continue;
         }
@@ -1498,7 +1509,7 @@ pub fn chart_stats(texts: &[ScreenText], names: &[String]) -> Vec<ScreenText> {
         return texts.to_vec();
     }
     let root = placed[0].3.root;
-    let texts_here: Vec<&ScreenText> = texts.iter().filter(|piece| piece.root == root).collect();
+    let texts_here: Vec<&ScreenText> = chart.iter().filter(|piece| piece.root == root).collect();
     let numbers: Vec<&ScreenText> = texts_here
         .iter()
         .copied()
@@ -1506,6 +1517,7 @@ pub fn chart_stats(texts: &[ScreenText], names: &[String]) -> Vec<ScreenText> {
         .collect();
     let mut used: HashSet<i64> = HashSet::new();
     let mut said: Vec<String> = Vec::new();
+    let mut heads: Vec<&ScreenText> = Vec::new();
     for name in names {
         let (_name, x, row, _piece) = placed
             .iter()
@@ -1543,18 +1555,27 @@ pub fn chart_stats(texts: &[ScreenText], names: &[String]) -> Vec<ScreenText> {
             }
         }
         used.extend(value.iter().map(|p| p.r#box));
+        heads.push(head);
         let joined: String = value.iter().map(|p| p.text.as_str()).collect();
         said.push(format!("{name} {joined}"));
     }
     let pictures: HashSet<i64> = placed.iter().map(|p| p.3.r#box).collect();
-    let first = texts
+    let Some(first) = texts
         .iter()
         .find(|piece| pictures.contains(&piece.r#box))
-        .expect("a picture placed");
+        .or_else(|| texts.iter().find(|piece| used.contains(&piece.r#box)))
+    else {
+        return texts.to_vec();
+    };
+    // Said where HP's number stands, among the numbers, which a page rewritten says: where its
+    // label stands, it hung from the page's own pane with the move panel drawn over the stats,
+    // and was read in among that panel's rows (us_party).
     let line = ScreenText {
         text: said.join(", "),
-        picture: false,
-        ..first.clone()
+        changed: first.changed,
+        returned: first.returned,
+        with_layout: first.with_layout,
+        ..heads[0].clone()
     };
     texts
         .iter()

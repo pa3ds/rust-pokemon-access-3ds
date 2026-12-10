@@ -4219,6 +4219,55 @@ fn test_a_rewrite_reads_every_panel_its_rewrites_have_changed() {
     );
 }
 
+/// The summary turned to another Pokémon of the same Trainer said "OT" without its name, which
+/// stayed as it was (us_party); a bar's button written again alone took no tab beside it
+/// (or_areanav_bases), and the money no button after it (us_pokemart).
+#[test]
+fn test_a_page_rewritten_says_the_words_beside_its_own_that_stayed() {
+    let at = |r#box: i64, text: &str, x: f64, y: f64, parent: i64, panel: i64| {
+        piece_kw(
+            r#box,
+            text,
+            x,
+            y,
+            SUMMARY,
+            Kw {
+                parent,
+                panel,
+                ..PLAIN
+            },
+        )
+    };
+    let page = |name: &str| {
+        vec![
+            at(1, "Name", 20.0, 100.0, 1, 9),
+            at(2, name, 120.0, 100.0, 2, 9),
+            at(3, "OT", 20.0, 80.0, 3, 9),
+            at(4, "Brendan", 120.0, 80.0, 4, 9),
+            at(7, "$3,000", 20.0, 60.0, 7, 9),
+            at(8, "SORT", 120.0, 60.0, 8, 9),
+            at(5, "View Details", 20.0, 20.0, 5, 8),
+            at(6, "Secret Bases", 120.0, 20.0, 6, 8),
+        ]
+    };
+    let mut screen = Screen::new();
+    let shown = page("Zorua");
+    screen.say(args(&shown, vec![], &shown));
+    let now = page("Grim");
+    let texts: Vec<ScreenText> = [1, 2, 4, 6]
+        .iter()
+        .map(|&i| ScreenText {
+            changed: true,
+            ..now[i].clone()
+        })
+        .collect();
+    let mut said = screen.say(args(&texts, vec![], &now));
+    for _ in 0..DETAIL_POLLS {
+        said.extend(screen.on(&now));
+    }
+    assert_eq!(said, ["Name Grim", "OT Brendan $3,000, View Details"]);
+}
+
 #[test]
 fn test_two_cursors_over_one_item_say_it_once() {
     // A summary's battle page and contest page each keep a cursor, and both said the move

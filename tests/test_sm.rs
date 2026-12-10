@@ -1008,7 +1008,7 @@ fn test_the_summary_s_stats_round_their_chart_are_read_by_name_in_the_game_s_ord
         at(13, "Sp. Def/Defense", 30.0, 166.0, -32.0, true),
         at(14, "Speed", 66.0, 130.0, -72.0, true),
     ];
-    let read: Vec<String> = labelled_rows(&chart_stats(&texts, &names))
+    let read: Vec<String> = labelled_rows(&chart_stats(&texts, &names, None))
         .into_iter()
         .map(|piece| piece.text)
         .collect();
@@ -1018,10 +1018,13 @@ fn test_the_summary_s_stats_round_their_chart_are_read_by_name_in_the_game_s_ord
         )
     );
     assert!(
-        join(&in_rows(labelled_rows(&chart_stats(&texts, &names))), false)
-            .starts_with("Exp. Points 223")
+        join(
+            &in_rows(labelled_rows(&chart_stats(&texts, &names, None))),
+            false
+        )
+        .starts_with("Exp. Points 223")
     );
-    assert_eq!(chart_stats(&texts[..5], &names), texts[..5]);
+    assert_eq!(chart_stats(&texts[..5], &names, None), texts[..5]);
 }
 
 /// The PC Box's summary as Route 1's Center drew it (spike 318): labels built first, values
