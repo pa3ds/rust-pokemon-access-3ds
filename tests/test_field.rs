@@ -6927,7 +6927,7 @@ fn test_a_diagonal_street_is_one_leg_said_by_the_key_that_walks_it() -> Result<(
     let path = pathfind::cells(&path.expect("a way along the street"));
     assert_eq!(
         pathfind::spoken(&pathfind::legs(&path, None)?),
-        "4 north-west"
+        "4 northwest"
     );
     let key = |cell, step| ground.key(cell, step);
     assert_eq!(

@@ -88,7 +88,7 @@ fn test_where_steps_can_be_diagonal_the_way_is_still_the_cheapest() {
     .unwrap();
     assert_eq!(
         said(way).as_deref(),
-        Some("1 north-east, 1 north, 3 north-west")
+        Some("1 northeast, 1 north, 3 northwest")
     );
 }
 
@@ -427,7 +427,7 @@ fn test_a_diagonal_step_is_taken_only_where_slants_allows_it_and_said_by_its_cor
         way.as_deref().map(cells),
         Some(vec![(0, 3), (1, 2), (2, 1), (3, 0)])
     );
-    assert_eq!(said(way).as_deref(), Some("3 north-east"));
+    assert_eq!(said(way).as_deref(), Some("3 northeast"));
     let back = find(
         (3, 0),
         &goals(&[((0, 3), None)]),
@@ -436,7 +436,7 @@ fn test_a_diagonal_step_is_taken_only_where_slants_allows_it_and_said_by_its_cor
         &slanted,
     )
     .unwrap();
-    assert_eq!(said(back).as_deref(), Some("3 south-west"));
+    assert_eq!(said(back).as_deref(), Some("3 southwest"));
     let alone = reached((0, 3), &*walkable, box_, &Reach::default()).unwrap();
     assert_eq!(
         alone.keys().copied().collect::<HashSet<Cell>>(),
@@ -984,6 +984,6 @@ fn test_a_way_of_the_compass_is_said_as_the_key_that_walks_it() {
     );
     walked(0);
     assert_eq!(said.0, "39 east, 6 north");
-    assert_eq!(said.1, "north-west");
+    assert_eq!(said.1, "northwest");
     assert_eq!(way("north"), "north");
 }

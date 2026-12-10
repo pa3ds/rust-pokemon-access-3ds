@@ -322,7 +322,7 @@ landing. The way to someone on the ground goes back down it first, "down the ram
 Hold the way for a moment to push one a square. Push one into a hole and both leave the list.
 
 **Diagonal steps.** In Santalune Gym, in X and Y, `P` says a step along a diagonal thread of the
-web as "1 north-east": tilt the circle pad that way, or hold both keys.
+web as "1 northeast": tilt the circle pad that way, or hold both keys.
 
 ## Naming things
 
