@@ -880,3 +880,21 @@ fn test_an_area_read_ahead_is_read_once_when_p_asks_for_it_meanwhile() {
         ]
     );
 }
+
+#[test]
+fn test_an_upright_wall_s_sides_seen_from_above_are_its_line_and_not_its_ends() {
+    // Upright, from (0, 0) to (100, 0) and 200 high: seen from above a line, its side up the
+    // wall's end a point, which is no side.
+    let upright = walls::Triangle {
+        corners: [(0.0, 0.0, 0.0), (100.0, 0.0, 0.0), (100.0, 200.0, 0.0)],
+        normal: (0.0, 0.0, 1.0),
+        kind: 0,
+    };
+    assert_eq!(
+        walls::sides_of(&upright),
+        [
+            (0.0, 0.0, 100.0, 0.0, 0.0, 200.0),
+            (0.0, 0.0, 100.0, 0.0, 0.0, 200.0)
+        ]
+    );
+}

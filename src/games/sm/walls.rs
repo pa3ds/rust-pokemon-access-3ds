@@ -89,6 +89,9 @@ pub type Cell = (i64, i64);
 pub type Block = (i64, i64);
 /// One floor of a cell: the lowest and the highest of it, in world units.
 pub type Level = (i64, i64);
+/// One side of a wall's triangle seen from above, in world units: x and z of one end, x and z of
+/// the other, and the lowest and highest the triangle reaches (`AreaWalls.sides`).
+pub type Side = (f64, f64, f64, f64, f64, f64);
 
 pub const MAPS: &str = "a/0/8/6";
 /// The area's file in `EVENTS` that is its block table, counted from its events.
@@ -105,6 +108,9 @@ pub const WALLS: i64 = 7;
 pub const BARRIERS: usize = 2;
 /// Cells within which two of a barrier's triangles touch and are one box.
 pub const TOUCH: f64 = 0.01;
+/// World units within which a wall's side seen from above is a point: an upright triangle's side
+/// seen end on.
+pub const POINT: f64 = 0.5;
 pub const MESH: &[u8] = b"\x00\x05\x12\x14";
 pub const TRIANGLE: i64 = 0x48;
 pub const KIND: i64 = 0x40;
@@ -347,6 +353,9 @@ pub struct Floors {
     pub high: IndexMap<Block, Vec<i16>>,
     /// The open floors above the lowest, lowest first, of each cell that has more than one.
     pub more: IndexMap<Cell, Vec<Level>>,
+    /// Every floor, lowest first, of each cell a wall closes a floor of: what lies under a body
+    /// kept off the wall by its radius rather than by half a cell (`AreaWalls.under`).
+    pub walled: IndexMap<Cell, Vec<Level>>,
 }
 
 /// `functools.lru_cache(maxsize=size)`: the entries least recently used first, the one asked for
@@ -413,6 +422,8 @@ pub struct AreaWalls {
     /// Each closed cell a ledge is jumped over, with the cell it is jumped from and the one it
     /// lands on, a step either side of it.
     pub ledges: IndexMap<Cell, (Cell, Cell)>,
+    /// What a body is kept its radius off (`sm.lattice`).
+    pub sides: Vec<Side>,
 }
 
 impl AreaWalls {
@@ -431,6 +442,7 @@ impl AreaWalls {
         AreaWalls {
             barriers,
             ledges: IndexMap::new(),
+            sides: Vec::new(),
             floors,
             labels,
             more,
@@ -441,9 +453,10 @@ impl AreaWalls {
         }
     }
 
-    /// `AreaWalls(side, cells, floors, barriers, faces, cell)`: `faces` the floor's triangles
-    /// steep enough to be a ledge's face, in world units, `cell` of them to a cell (`ledges`).
-    /// Python's `cell` defaults to 1.0.
+    /// `AreaWalls(side, cells, floors, barriers, faces, cell, sides)`: `faces` the floor's
+    /// triangles steep enough to be a ledge's face, in world units, `cell` of them to a cell
+    /// (`ledges`); `sides` every side of the walls' triangles seen from above, the barriers' left
+    /// out. Python's `cell` defaults to 1.0, and `sides` to none.
     pub fn with_faces(
         side: i64,
         cells: IndexMap<Block, Vec<u8>>,
@@ -451,8 +464,10 @@ impl AreaWalls {
         barriers: Vec<HashSet<Cell>>,
         faces: &[Triangle],
         cell: f64,
+        sides: Vec<Side>,
     ) -> Result<AreaWalls> {
         let mut walls = AreaWalls::new(side, cells, floors, barriers);
+        walls.sides = sides;
         walls.ledges = walls.ledges_of(faces, cell)?;
         Ok(walls)
     }
@@ -571,6 +586,15 @@ impl AreaWalls {
             .into_iter()
             .map(|(level, _pocket)| level)
             .collect()
+    }
+
+    /// Every floor of the cell, lowest first, open or not: a wall within half a cell of its
+    /// centre closes it to the cells, while a body 37 across may still stand on it.
+    pub fn under(&self, cell: Cell) -> Vec<Level> {
+        match self.floors.walled.get(&cell) {
+            Some(walled) => walled.clone(),
+            None => self.floors(cell),
+        }
     }
 
     /// The pocket an open cell's floor is in, numbered from 1, or None for any other cell: the
@@ -955,6 +979,8 @@ pub fn rasterize(
         }
     }
     let mut faces: Vec<Triangle> = Vec::new();
+    // Python's `dict.fromkeys`: each side once, in the order first seen.
+    let mut sides: IndexMap<[u64; 6], Side> = IndexMap::new();
     for (floor, walls) in meshes.values() {
         for triangle in floor {
             let [a, b, c] = triangle.corners;
@@ -984,6 +1010,9 @@ pub fn rasterize(
                     triangle.normal,
                     (least_of(&ys), greatest_of(&ys)),
                 )?;
+                for side in sides_of(triangle) {
+                    sides.entry(side_key(side)).or_insert(side);
+                }
             }
         }
     }
@@ -995,7 +1024,41 @@ pub fn rasterize(
         barriers,
         if heights { &faces } else { &[] },
         cell,
+        sides.into_values().collect(),
     )
+}
+
+/// A wall triangle's sides seen from above, each with the heights it spans: a side seen end
+/// on, shorter than `POINT`, is none. Two triangles of a wall share a side, and an upright
+/// wall's triangles are lines seen from above, each side twice.
+pub fn sides_of(triangle: &Triangle) -> Vec<Side> {
+    let ys = [
+        triangle.corners[0].1,
+        triangle.corners[1].1,
+        triangle.corners[2].1,
+    ];
+    let (low, high) = (least_of(&ys), greatest_of(&ys));
+    let flat: Vec<(f64, f64)> = triangle.corners.iter().map(|&(x, _y, z)| (x, z)).collect();
+    let mut out = Vec::new();
+    for ((ax, az), (bx, bz)) in [(flat[0], flat[1]), (flat[1], flat[2]), (flat[2], flat[0])] {
+        if py::hypot(bx - ax, bz - az) >= POINT {
+            // Python's `(ax, az) <= (bx, bz)`, a tuple's order.
+            let first = if ax != bx { ax <= bx } else { az <= bz };
+            out.push(if first {
+                (ax, az, bx, bz, low, high)
+            } else {
+                (bx, bz, ax, az, low, high)
+            });
+        }
+    }
+    out
+}
+
+/// A side as a key of Python's dict, where 0.0 and -0.0 are one key.
+fn side_key(side: Side) -> [u64; 6] {
+    let bits = |value: f64| if value == 0.0 { 0 } else { value.to_bits() };
+    let (a, b, c, d, e, f) = side;
+    [bits(a), bits(b), bits(c), bits(d), bits(e), bits(f)]
 }
 
 /// The cells of each box a mesh's triangles make: triangles whose bounds touch are one box,
@@ -1379,6 +1442,7 @@ impl Raster {
         let mut low: IndexMap<Block, Vec<i16>> = IndexMap::new();
         let mut high: IndexMap<Block, Vec<i16>> = IndexMap::new();
         let mut more: IndexMap<Cell, Vec<Level>> = IndexMap::new();
+        let mut walled: IndexMap<Cell, Vec<Level>> = IndexMap::new();
         let nothing: HashSet<i64> = HashSet::new();
         for (&block, points) in &self.points {
             let mut opened = vec![0u8; (side * side) as usize];
@@ -1409,9 +1473,18 @@ impl Raster {
                 if let Some(spans) = walls.get(&index)
                     && !spans.is_empty()
                 {
+                    let every = levels.clone();
                     levels.retain(|&level| {
                         self.heights && !spans.iter().any(|&span| closes(span, level))
                     });
+                    if levels.len() < every.len() {
+                        let cell = (block.0 * side + index % side, block.1 * side + index / side);
+                        let mut whole_of: Vec<Level> = Vec::new();
+                        for &level in &every {
+                            whole_of.push(whole(level)?);
+                        }
+                        walled.insert(cell, whole_of);
+                    }
                 }
                 if levels.is_empty() {
                     continue;
@@ -1433,7 +1506,15 @@ impl Raster {
             low.insert(block, lows);
             high.insert(block, highs);
         }
-        Ok((cells, Floors { low, high, more }))
+        Ok((
+            cells,
+            Floors {
+                low,
+                high,
+                more,
+                walled,
+            },
+        ))
     }
 
     /// The heights of the floors under a cell's points that are not covered by another less
