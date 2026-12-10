@@ -28,7 +28,7 @@ use crate::core::memory::Memory;
 use crate::core::pathfind::{self, Cell};
 use crate::games::common::field::chunk::HOLE as BOULDER_HOLE;
 use crate::games::common::field::chunk::{
-    BIKE_RAILS, BUMPY_SLOPES, CHUNK, CURRENTS, Chunk, DIVE, FALLS, SHORE, SLOPES,
+    BIKE_RAILS, BUMPY_SLOPES, CHUNK, CURRENTS, Chunk, DIVE, FALLS, ICE, SHORE, SLOPES,
 };
 use crate::games::common::field::climb::Walls;
 use crate::games::common::field::grind::GrindRails;
@@ -910,9 +910,32 @@ impl Landform for Waterfalls {
 /// Shoal Cave's ice, which a player on foot slides across the way they stepped (`Ground.slide`,
 /// spike 246): read off the chunks by the search itself, and neither found nor listed.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct Ice;
+pub struct Ice {
+    /// Whether the player slides diagonally on it too (`Ground.glides`), where the map has any.
+    pub diagonal: bool,
+}
 
 impl Landform for Ice {
+    fn found(&self, matrix: &Matrix) -> Result<Found> {
+        let found = self.diagonal
+            && matrix
+                .chunks
+                .values()
+                .any(|chunk| chunk.kinds().any(|(_cell, kind)| kind == ICE));
+        Ok(Rc::new(found))
+    }
+
+    fn laid(&self, found: &Found, ground: Ground, _here: &Here) -> Result<Ground> {
+        Ok(if *found_as::<bool>(found) {
+            Ground {
+                glides: true,
+                ..ground
+            }
+        } else {
+            ground
+        })
+    }
+
     fn word(
         &self,
         ground: &Ground,
@@ -1502,6 +1525,6 @@ pub fn gen6() -> Vec<Arc<dyn Landform>> {
         Arc::new(Currents),
         Arc::new(Water),
         Arc::new(Waterfalls::default()),
-        Arc::new(Ice),
+        Arc::new(Ice::default()),
     ]
 }

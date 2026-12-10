@@ -56,6 +56,16 @@ pub const DIAGONALS: [(&str, Cell); 4] = [
     ("south-west", (-1, 1)),
     ("north-west", (-1, -1)),
 ];
+pub const WAYS: [(&str, Cell); 8] = [
+    STEPS[0],
+    STEPS[1],
+    STEPS[2],
+    STEPS[3],
+    DIAGONALS[0],
+    DIAGONALS[1],
+    DIAGONALS[2],
+    DIAGONALS[3],
+];
 /// Clockwise, a quarter turn apart.
 pub const COMPASS: [&str; 4] = [NORTH, EAST, SOUTH, WEST];
 pub const AHEAD: &str = "ahead";
@@ -376,6 +386,7 @@ pub struct Options<'a> {
     pub hop: Option<&'a dyn Fn(&[i64], Cell) -> Vec<Cell>>,
     pub straight: bool,
     pub diagonal: bool,
+    pub pressed: bool,
     pub part: Option<&'a dyn Fn(Cell) -> Result<i64>>,
 }
 
@@ -399,16 +410,15 @@ impl Default for Options<'_> {
             hop: None,
             straight: true,
             diagonal: false,
+            pressed: false,
             part: None,
         }
     }
 }
 
-/// The way of the compass `going` is, as `STEPS` holds it, or "" where it is none: a diagonal,
-/// or no way at all.
-fn compass_way(going: &str) -> &'static str {
-    STEPS
-        .iter()
+/// The way `going` is, as `WAYS` holds it, or "" where it is none of the eight: no way at all.
+fn any_way(going: &str) -> &'static str {
+    WAYS.iter()
         .find(|(way, _)| *way == going)
         .map(|&(way, _)| way)
         .unwrap_or("")
@@ -484,7 +494,8 @@ impl Ord for Entry<'_> {
 /// player does not turn there, so the turns it
 /// makes cost nothing. `slide` says which cells are ice: entered any way, and left only the way
 /// the player came in, unless the cell that way cannot be walked, where they stop and step off
-/// any way; a goal is reached only where a slide stops. `slants` says whether a step between
+/// any way; a goal is reached only where a slide stops. A slide entered diagonally goes on so
+/// where `slants` allows each step, X and Y's ice. `slants` says whether a step between
 /// two cells that touch only at a corner can be taken, where both can be walked: Santalune
 /// Gym's floor is a web whose strands run so, the cells beside them walls (`DIAGONALS`). A
 /// diagonal step costs a step, is a turn like any change of way, and is never taken off a
@@ -525,7 +536,10 @@ impl Ord for Entry<'_> {
 /// `diagonal` says a step can be diagonal (`slants`), closing one cell each way for a step's
 /// price, so the estimate counts the further of the two alone: counting both, it overstated, and
 /// a way across Santalune Gym's web or along Lumiose's slanted streets might not have been the
-/// cheapest.
+/// cheapest. `pressed` prices a slide by the press that starts it, the cells after its first
+/// free, and the search then goes by cost alone: on X and Y's ice, counted by its cells, a way
+/// to Frost Cavern's ball at (69, 69) of eleven slides, six of a cell, came cheaper than the
+/// walkthroughs' four.
 ///
 /// `part` says which zone a cell is in, where the map has several: of the cheapest ways, `_chosen`
 /// keeps the ones crossing into another fewest times (ADR-0042).
@@ -554,6 +568,7 @@ pub fn find(
         hop,
         straight,
         diagonal,
+        pressed,
         part,
     } = options;
     if goals.is_empty() {
@@ -628,7 +643,7 @@ pub fn find(
 
     let left = |cell: Cell| -> i64 {
         // The least the way on can cost: a step a cell, a diagonal closing one each way.
-        if !*straight {
+        if !*straight || *pressed {
             return 0;
         }
         if !*diagonal {
@@ -686,7 +701,7 @@ pub fn find(
         done.insert(node.clone());
         let (cell, going, now) = (node.0, node.1, &node.2);
         let cost = spent[&node];
-        let way = compass_way(going);
+        let way = any_way(going);
         let sliding = if !way.is_empty() && slide(cell)? {
             way
         } else {
@@ -694,10 +709,7 @@ pub fn find(
         };
         // A player sliding on ice is past a cell before they can stop on it, and one riding a
         // rail past each of its cells (`stops`).
-        let past = !sliding.is_empty() && {
-            let (dx, dz) = step_of(sliding)?;
-            can_walk((cell.0 + dx, cell.1 + dz))?
-        };
+        let past = ahead(cell, sliding, &can_walk, &slants)?.is_some();
         if !past
             && match stops {
                 None => true,
@@ -752,7 +764,8 @@ pub fn find(
                 } else {
                     0
                 };
-                let price = cost + STEP * steps + turn + toll(cell, step)?;
+                let slid = *pressed && !sliding.is_empty() && direction == sliding;
+                let price = cost + if slid { 0 } else { STEP * steps } + turn + toll(cell, step)?;
                 relax(
                     &mut spent,
                     &mut came,
@@ -1008,8 +1021,8 @@ fn fewest<'a>(
 /// Each move from `cell` as `find` takes them: its way, where it lands, and how many cells
 /// on, two for a jump over a ledge or the shore. On a current, the one cell it carries the
 /// player to, where that can be walked, and on ice the player is `sliding` on, the one cell on
-/// that way, where it can be walked. After the four straight moves, each diagonal one `slants`
-/// allows. Handed to `each` one at a time, as Python's generator yields them, so a move is taken
+/// that way, where they slide on (`_ahead`). After the four straight moves, each diagonal one
+/// `slants` allows. Handed to `each` one at a time, as Python's generator yields them, so a move is taken
 /// before the next is tried.
 #[allow(clippy::too_many_arguments)]
 fn moves(
@@ -1024,18 +1037,9 @@ fn moves(
     sliding: &'static str,
     each: &mut dyn FnMut(&'static str, Cell, i64) -> Result<()>,
 ) -> Result<()> {
-    // Python's `carry(cell) or sliding or None`.
-    let carried = match carry(cell)? {
-        Some(way) => Some(way),
-        None if !sliding.is_empty() => Some(sliding),
-        None => None,
-    };
-    if let Some(carried) = carried {
-        let (dx, dz) = step_of(carried)?;
-        let ahead = (cell.0 + dx, cell.1 + dz);
-        if can_walk(ahead)? {
-            return each(carried, ahead, 1);
-        }
+    let carried = carry(cell)?.unwrap_or(sliding);
+    if let Some(ahead) = ahead(cell, carried, can_walk, slants)? {
+        return each(carried, ahead, 1);
     }
     for (direction, (dx, dz)) in STEPS {
         let step = (cell.0 + dx, cell.1 + dz);
@@ -1060,6 +1064,31 @@ fn moves(
         }
     }
     Ok(())
+}
+
+/// The cell a player carried or sliding `way` on `cell` goes on onto, or None where they stop
+/// on it, as they do with no way: the next cell that way where it can be walked, and on a
+/// diagonal where `slants` allows the step too.
+fn ahead(
+    cell: Cell,
+    way: &str,
+    can_walk: &dyn Fn(Cell) -> Result<bool>,
+    slants: &dyn Fn(Cell, Cell) -> Result<bool>,
+) -> Result<Option<Cell>> {
+    if way.is_empty() {
+        return Ok(None);
+    }
+    let (dx, dz) = match WAYS.iter().find(|(known, _)| *known == way) {
+        Some(&(_, step)) => step,
+        None => return Err(Error::key(py::repr(way))),
+    };
+    let ahead = (cell.0 + dx, cell.1 + dz);
+    let straight = STEPS.iter().any(|(known, _)| *known == way);
+    Ok(if can_walk(ahead)? && (straight || slants(cell, ahead)?) {
+        Some(ahead)
+    } else {
+        None
+    })
 }
 
 /// Each move a search takes from `cell` in state `now`, `find`'s and `reached`'s alike: its
@@ -1245,7 +1274,7 @@ pub fn reached(
             options.leap,
             options.hop,
             &mut |direction, step, _, after| {
-                let way = compass_way(direction);
+                let way = any_way(direction);
                 let on = if !way.is_empty() && slide(step)? {
                     way
                 } else {
@@ -1259,10 +1288,7 @@ pub fn reached(
                 todo.push(node);
                 // A cell slid over is no end: the player is past it before they can stop. Nor is a
                 // rail's, ridden.
-                let past = !on.is_empty() && {
-                    let (dx, dz) = step_of(on)?;
-                    can_walk((step.0 + dx, step.1 + dz))?
-                };
+                let past = ahead(step, on, &can_walk, &slants)?.is_some();
                 if !past
                     && match options.stops {
                         None => true,

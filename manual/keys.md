@@ -256,9 +256,11 @@ Berries grow in, by what grows there: "soft soil" with nothing planted, then "pl
 front while its soil needs water, "dry berry sprout", and once a tree has Berries to pick, its
 Berry, "harvestable Nanab Berry tree".
 
-**Ice.** In Shoal Cave at low tide you slide across the ice until a wall or the floor stops you.
-`P` says each slide as one step of the way, "slide 4 north": step that way once and let it carry
-you.
+**Ice.** In Shoal Cave at low tide, and in Frost Cavern in X and Y, you slide across the ice until
+a wall or the floor stops you. `P` says each slide as one step of the way, "slide 4 north": step
+that way once and let it carry you. In Frost Cavern you can also slide diagonally, which `P` says
+as "slide 6 northwest": press two arrows of the D-pad together, here up and left. There `P` picks
+the way with the fewest slides, not the fewest squares.
 
 **The Acro Bike.** On Route 119 and in the Safari Zone the Acro Bike rides along narrow rails, and
 the bike category lists each end of one. Ride onto a rail in line with it from its end. `P` says a

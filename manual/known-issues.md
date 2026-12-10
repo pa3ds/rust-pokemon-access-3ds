@@ -106,6 +106,10 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **Slides** have been tried in Cyllage Gym, and on the drops down to the ball under the slope in
   Snowbelle City. `P` also slides down other short drops that look the same, in Cyllage City,
   Frost Cavern and on Routes 8 and 10 among them, which nobody has tried.
+- **Frost Cavern's ice**: `P`'s way to the ball past the ice room, with its diagonal slide, has
+  been tried on the emulator but not heard in play. Where a diagonal slide would run off the ice
+  onto floor with nothing beside it, nobody knows yet where it stops, so `P` never takes one there,
+  and may find no way where there is one.
 - **Shalour Gym's rails**: `P` takes the rail out of the Gym only from the centre down to the
   entrance, never back up it. Skating onto a rail with the D-pad has not been tried.
 - **The Tower of Mastery's ramp**: the camera turns as you climb, and `P` says the way in the

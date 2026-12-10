@@ -20,7 +20,7 @@ use crate::games::gen6::anchors::Chain;
 use crate::games::gen6::apps::FIELD;
 use crate::games::gen6::field::footsteps::{RUN, Steps, WALK};
 use crate::games::gen6::field::landform::{
-    ArrowTiles, Climbing, Conveyors, Grinding, Landform, Rides, Strands, TurningFloor, Vining,
+    ArrowTiles, Climbing, Conveyors, Grinding, Ice, Landform, Rides, Strands, TurningFloor, Vining,
     Waterfalls, as_form, gen6,
 };
 use crate::games::gen6::field::{camera, mapblock, mmodel};
@@ -451,6 +451,10 @@ pub const STRAND: i64 = 0x8;
 /// X and Y's waterfalls, gone down with Waterfall as well as up (`Ground.falls_both`), in place of
 /// gen 6's (`GEN6`).
 pub const WATERFALLS: Waterfalls = Waterfalls { both: true };
+
+/// Frost Cavern's ice, slid along diagonally too (`Ground.glides`), in place of gen 6's: X and Y
+/// have ice in its zones 0x13a to 0x13c alone.
+pub const ICE: Ice = Ice { diagonal: true };
 
 /// Route 9 crossed on a Rhyhorn, and Route 17 on a Mamoswine, the same way: each zone has the
 /// ground one Pokémon crosses and flat ground of its own, never the other's. Route 9 (zone 0x10b,
@@ -1050,6 +1054,8 @@ pub fn game() -> &'static Game {
                 .map(|form| {
                     if as_form::<Waterfalls>(&form).is_some() {
                         Arc::new(WATERFALLS) as Arc<dyn Landform>
+                    } else if as_form::<Ice>(&form).is_some() {
+                        Arc::new(ICE) as Arc<dyn Landform>
                     } else {
                         form
                     }

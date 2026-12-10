@@ -96,6 +96,8 @@ const SNOW: i64 = 0x34007825;
 const SNOW_FLAT: i64 = 0x33003820;
 /// The Mamoswine's character, waiting on flat ground to be ridden.
 const MAMOSWINE: i64 = 0x1007;
+/// Y's Frost Cavern's ice, slid on straight and diagonally (zone 0x13b).
+const ICY: i64 = 0x91000020;
 
 /// Lysandre Labs' arrow tiles by the way each pushes, open (`0x7N000020`, spike 265): Python's
 /// `ARROW_WORDS`.
@@ -149,6 +151,9 @@ struct FakeField {
     falls: RefCell<HashSet<Cell>>,
     /// Whether Waterfall goes down them too, as in X and Y.
     falls_both: Slot<bool>,
+    icy: RefCell<HashSet<Cell>>,
+    /// Whether the ice is slid on diagonally too, as in X and Y.
+    glides: Slot<bool>,
     /// Cells of a current carrying the player west.
     currents: RefCell<HashSet<Cell>>,
     /// Cells of a conveyor belt, each with the way it carries the player on foot.
@@ -212,6 +217,8 @@ impl FakeField {
             shore: RefCell::new(HashSet::new()),
             falls: RefCell::new(HashSet::new()),
             falls_both: Slot::new(false),
+            icy: RefCell::new(HashSet::new()),
+            glides: Slot::new(false),
             currents: RefCell::new(HashSet::new()),
             conveyors: RefCell::new(IndexMap::new()),
             arrows: RefCell::new(IndexMap::new()),
@@ -284,6 +291,7 @@ impl FieldSource for FakeField {
         let arrows = self.arrows.borrow();
         let currents = self.currents.borrow();
         let stones = self.stones.borrow();
+        let icy = self.icy.borrow();
         let launches = self.launches.borrow();
         let spiky = self.spiky.borrow();
         let flat = self.flat.borrow();
@@ -314,6 +322,8 @@ impl FieldSource for FakeField {
                     FALLS
                 } else if stones.contains(cell) {
                     STONE
+                } else if icy.contains(cell) {
+                    ICY
                 } else if launches.contains(cell) {
                     LAUNCH
                 } else if spiky.contains(cell) {
@@ -402,6 +412,7 @@ impl FieldSource for FakeField {
             .map(|&cell| (cell, pathfind::NORTH))
             .collect::<IndexMap<_, _>>();
         ground.falls_both = self.falls_both.get();
+        ground.glides = self.glides.get();
         ground.surfaces = self.surfaces.borrow().clone();
         ground.walls = self.walls.borrow().clone();
         ground.cliffs = self
@@ -4003,6 +4014,107 @@ fn test_shift_p_says_waterfall_going_down_one_where_the_move_goes_down_it_too() 
     assert_eq!(last(&rig.backend), "2 south, Waterfall 2 south, 7 south");
     rig.press(PATHFIND);
     assert!(last(&rig.backend).contains("requires Waterfall"));
+}
+
+/// Y's Frost Cavern, zone 0x13b, x 58 to 77 and z 58 to 70 as the ROM has them, moved 25 east and
+/// 110 south into the test's chunk: stairs down onto floor at the north-west, ice with rocks in it,
+/// and the floor round the ball at (69, 69) south of it, open only from the ice at (69, 66).
+const FROST_ROOM: [&str; 13] = [
+    "####################",
+    "####################",
+    "##...~~~~~~~~~~~~~##",
+    "##...#~~~~~~~~~~#~##",
+    "##...~~####~~~~~~~##",
+    "#####~~###~~~~~~~~##",
+    "#####~~###~~~~~~~~##",
+    "#####~#~~~~~~~~~~~##",
+    "#####~~~~~~~~~~~~~##",
+    "###########.########",
+    "##########...#######",
+    "##########..########",
+    "####################",
+];
+
+/// A navigator in the room, the player on the floor at (62, 60), the ball at (69, 69).
+fn frost_room(glides: bool) -> Rig {
+    let cells: Vec<(Cell, char)> = FROST_ROOM
+        .iter()
+        .enumerate()
+        .flat_map(|(z, row)| {
+            row.chars()
+                .enumerate()
+                .map(move |(x, one)| ((83 + x as i64, 168 + z as i64), one))
+        })
+        .collect();
+    let ball = Field {
+        interactables: vec![Interactable {
+            source: 0x08D1E9A8,
+            move_model: true,
+            ..Interactable::new("items", "item ball", (94, 179))
+        }],
+        ..Field::new(0x13B, (87, 170))
+    };
+    let rig = navigator(Want {
+        blocked: cells
+            .iter()
+            .filter(|(_, one)| *one == '#')
+            .map(|&(cell, _)| cell)
+            .collect(),
+        ..on(ball)
+    });
+    *rig.field.icy.borrow_mut() = cells
+        .iter()
+        .filter(|(_, one)| *one == '~')
+        .map(|&(cell, _)| cell)
+        .collect();
+    rig.field.glides.set(glides);
+    rig
+}
+
+/// Y: the ball in Frost Cavern holding the Frost Breath TM, which no straight slide from the
+/// stairs reaches. The walkthroughs' way slides east, south, then north-west from the corner
+/// and south into the ball's nook, and on the rig the player slid from (75, 66) to (69, 60).
+/// Priced by the cells, P had eleven slides, six of a cell; priced by the presses, the four.
+#[test]
+fn test_p_slides_diagonally_on_ice_that_takes_it() {
+    let mut rig = frost_room(true);
+    rig.press(PATHFIND);
+    assert!(
+        last(&rig.backend)
+            .starts_with("slide 13 east, slide 6 south, slide 6 northwest, slide 7 south, 1 south"),
+        "{}",
+        last(&rig.backend)
+    );
+    let mut rig = frost_room(false);
+    rig.press(PATHFIND);
+    assert!(last(&rig.backend).contains("can't continue"));
+}
+
+/// Y's Frost Cavern, on the rig: from (64, 64), rocks both sides of the corner to (65, 65),
+/// down and right moved nothing; a slide meeting a rock beside its corner stopped; and where a
+/// slide would run onto floor past a corner open both sides, where it stops is not known, so
+/// none is taken there.
+#[test]
+fn test_a_diagonal_slide_goes_only_where_the_game_is_seen_to_stop_it() {
+    let rig = frost_room(true);
+    let field = &rig.field;
+    let r#where = field.r#where.borrow().clone().expect("on the map");
+    let cell = |x: i64, z: i64| -> Cell { (x + 25, z + 110) };
+    let ground = field.ground(&r#where).unwrap();
+    assert!(!ground.slants(cell(64, 64), cell(65, 65)).unwrap());
+    assert!(!ground.slants(cell(68, 61), cell(69, 62)).unwrap());
+    assert!(ground.slants(cell(75, 66), cell(74, 65)).unwrap());
+    // From (67, 60) the slide stops on (68, 61), the rock at (68, 62) beside its next corner.
+    assert!(ground.slants(cell(67, 60), cell(68, 61)).unwrap());
+    // Floor at (70, 61), on the way north-west from (75, 66), its corner's sides both ice.
+    field.icy.borrow_mut().remove(&cell(70, 61));
+    assert!(
+        !field
+            .ground(&r#where)
+            .unwrap()
+            .slants(cell(75, 66), cell(74, 65))
+            .unwrap()
+    );
 }
 
 fn current_sea() -> HashSet<Cell> {

@@ -380,6 +380,10 @@ pub struct Ground {
     /// badge that lets Waterfall be used, and then went down it (y_hm_mixup); in Omega Ruby they go
     /// down with nothing (spike 170).
     pub falls_both: bool,
+    /// Whether a player on ice slides diagonally too, both of the pad's ways held: in Y's Frost
+    /// Cavern, zone 0x13b, they slid from (75, 66) north-west to (69, 60), the way the walkthroughs
+    /// give to the ball at (69, 69), which no straight slide reaches (`slants`).
+    pub glides: bool,
     /// Fortree Gym's rotating doors, as they stand now: walked through by turning them, a step
     /// into an arm turning its door (`rotating.Doors`, spike 161).
     pub doors: Vec<RotatingDoor>,
@@ -540,6 +544,7 @@ impl Default for Ground {
             rails: IndexMap::new(),
             falls: IndexMap::new(),
             falls_both: false,
+            glides: false,
             doors: Vec::new(),
             ice: Vec::new(),
             surfaces: IndexMap::new(),
@@ -1602,8 +1607,12 @@ impl Ground {
     /// both cells, and the 177 without it are the corners of ordinary walls (spike 223). And
     /// along or across a street that runs so, where both cells are its (`lanes`), and along a
     /// grind rail where it bends, as Shalour Gym's do a cell at a time (`grind_rails`), and from
-    /// a swing's spot onto its vine, which touch at a corner (`vines`).
+    /// a swing's spot onto its vine, which touch at a corner (`vines`). And on ice that `glides`,
+    /// where the slide it starts is known (`_glide`).
     pub fn slants(&self, cell: Cell, step: Cell) -> Result<bool> {
+        if self.glides && self.slide(cell)? && self.slide(step)? {
+            return self.glide(cell, step);
+        }
         if !self.grind_rails.steps.is_empty() && self.grind_rails.steps.contains(&(cell, step)) {
             return Ok(true);
         }
@@ -2080,6 +2089,7 @@ impl Ground {
                 },
                 straight: !self.traversals()?.iter().any(|way| way.far()),
                 diagonal: self.diagonal(),
+                pressed: self.glides,
                 part: if self.grid.is_some() {
                     Some(&part)
                 } else {
@@ -2089,13 +2099,39 @@ impl Ground {
         )
     }
 
+    /// Whether a player on ice at `cell` slides diagonally onto `step`, ice too, and on that
+    /// way to where the game is seen to stop them: each cell of the slide with both cells beside
+    /// its corner open, and the slide ending where the next is shut, or past a corner with a
+    /// side shut. From (64, 64) in zone 0x13b, rocks both sides of the corner to (65, 65), the
+    /// player did not move; from (68, 61), a rock one side of it, they slid on straight the open
+    /// way; and a slide north-west from (64, 63) stopped on (63, 62), the floor ahead past a
+    /// rock. A slide that would reach floor past a corner open both sides is not taken: where
+    /// it stops there is not measured.
+    fn glide(&self, cell: Cell, step: Cell) -> Result<bool> {
+        let (dx, dz) = (step.0 - cell.0, step.1 - cell.1);
+        let mut here = cell;
+        loop {
+            let ahead = (here.0 + dx, here.1 + dz);
+            let sides = self.passable((ahead.0, here.1))? && self.passable((here.0, ahead.1))?;
+            if !self.passable(ahead)? || !sides {
+                return Ok(here != cell);
+            }
+            if !self.slide(ahead)? {
+                return Ok(false);
+            }
+            here = ahead;
+        }
+    }
+
     /// Whether a step on this ground can be diagonal (`slants`): along Santalune Gym's strands,
-    /// Lumiose's slanted streets, a grind rail's bends and onto a swing's vine.
+    /// Lumiose's slanted streets, a grind rail's bends, onto a swing's vine and on ice
+    /// that `glides`.
     pub fn diagonal(&self) -> bool {
         self.strands != 0
             || !self.lanes.is_empty()
             || !self.grind_rails.steps.is_empty()
             || !self.vines.boards.is_empty()
+            || self.glides
     }
 
     /// Every cell a way from `start` across this ground can end on, in the box round it and
