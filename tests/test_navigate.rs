@@ -3080,7 +3080,7 @@ fn gym_wall(rig: &Rig, level: Option<f64>, wide: bool) {
         &table,
         climbing.face,
         &climbing.sideways,
-        climbing.slide,
+        &climbing.slides,
     ));
     let mut blocked = rig.field.blocked.borrow_mut();
     blocked.extend(
@@ -3126,7 +3126,7 @@ fn gym_slides(rig: &Rig) {
         &table,
         climbing.face,
         &climbing.sideways,
-        climbing.slide,
+        &climbing.slides,
     ));
     let mut blocked = rig.field.blocked.borrow_mut();
     blocked.extend(

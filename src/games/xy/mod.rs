@@ -513,6 +513,14 @@ pub fn rides() -> Rides {
 /// files 79, 886 and 1023 too, a row each with one or two blocked cells past it falling to lower
 /// floor, so taken for slides too; never seen.
 ///
+/// Kinds 0x82, 0x83, 0x85, 0x87 and 0x88, open, are the tops of such drops too, a blocked cell past
+/// each and the ground past that 23 to 27 lower: east, west, south, east and west in Y's ROM, 0x82
+/// in Frost Cavern and 0x83 and 0x85 in Snowbelle City among others. In Snowbelle City (zone 0xde)
+/// the player walking west from (37, 61) went over `0x83` at (35, 61), at 45, and was put down on
+/// (33, 61), at 18, 0.2 s later, past the blocked (34, 61); and walking south down that strip, over
+/// `0x85` at (32, 75) past (32, 76) onto (32, 77): the one way to the ball at (35, 74), at the strip's
+/// foot (y_snowbell_item_under_slope). 0x82, 0x87 and 0x88 never seen.
+///
 /// Python's `CLIMBING` constant: a function, since an `IndexMap` is no const.
 pub fn climbing() -> Climbing {
     Climbing {
@@ -523,7 +531,7 @@ pub fn climbing() -> Climbing {
             (0x53, pathfind::NORTH),
             (0x54, pathfind::SOUTH),
         ]),
-        slide: 0x8A,
+        slides: HashSet::from([0x82, 0x83, 0x85, 0x87, 0x88, 0x8A]),
     }
 }
 

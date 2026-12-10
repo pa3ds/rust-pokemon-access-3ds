@@ -5531,6 +5531,60 @@ fn test_a_slide_is_found_where_the_cells_past_its_top_fall_to_a_lower_landing() 
     Ok(())
 }
 
+/// Y's Snowbelle City: the player walking west over `0x83` at (35, 61), at 45, was put down
+/// past the blocked (34, 61), at 27, on (33, 61), at 18 (y_snowbell_item_under_slope).
+#[test]
+fn test_a_drop_of_another_kind_is_a_slide_of_one_blocked_cell() -> Result<()> {
+    let mut town = Town::with(false, 5, 7);
+    let mut files = vec![NO_CHUNK_FILE; 64];
+    files[4 * 8 + 2] = 7;
+    town.memory.write(MAP + MAP_CHUNK_FILES, &le16(&files));
+    let drop: IndexMap<(i64, i64), f64> =
+        IndexMap::from([((100, 170), 45.0), ((99, 170), 27.0), ((98, 170), 18.0)]);
+    let words = mapblock::cells(&chunk_file_with(
+        (80, 160),
+        &[(99, 170)],
+        &[((100, 170), 0x83000020)],
+        7,
+    ))?
+    .unwrap();
+    let heights: Vec<Option<f64>> = (0..CHUNK * CHUNK)
+        .map(|i| {
+            let cell = (80 + i % CHUNK, 160 + i / CHUNK);
+            Some(
+                drop.get(&cell)
+                    .copied()
+                    .unwrap_or(if cell.0 < 99 { 18.0 } else { 54.0 }),
+            )
+        })
+        .collect();
+    town.reader = field_reader(
+        town.memory.clone(),
+        Given {
+            far: Some(Arc::new(move |file| {
+                Ok(if file == 7 { Some(words.clone()) } else { None })
+            })),
+            far_heights: Some(Arc::new(move |file| {
+                Ok(if file == 7 {
+                    Some(heights.clone())
+                } else {
+                    None
+                })
+            })),
+            ..Given::default()
+        },
+        Game {
+            landforms: [gen6(), vec![Arc::new(xy::climbing()) as Arc<dyn Landform>]].concat(),
+            ..game()
+        },
+    );
+    let slides = town.reader.ground(&town.r#where()?)?.walls.slides.clone();
+    let want: IndexMap<(i64, i64), &str> =
+        IndexMap::from([((100, 170), pathfind::WEST), ((99, 170), pathfind::WEST)]);
+    assert_eq!(slides, want);
+    Ok(())
+}
+
 /// Spike 247: Shalour Gym's way out is a rail on its floor 1, skated onto from an end cell on
 /// floor 0 by the centre, landing on the floor by the entrance, which is no end cell: ridden that
 /// one way. On Route 5 the rail over the water runs through its notch, `0x90`, and is ridden

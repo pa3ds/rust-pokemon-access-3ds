@@ -103,8 +103,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   paused.
 - **Cyllage Gym's climbs** have been tried on one wall, the one nearest the entrance. On the walls
   facing east or west, "north" and "south" along the wall may not be the keys that climb it.
-- **Slides** have been tried in Cyllage Gym only. `P` also slides down a few short drops outside
-  it that look the same, in Cyllage City and on Routes 8 and 10 among them, which nobody has tried.
+- **Slides** have been tried in Cyllage Gym, and on the drops down to the ball under the slope in
+  Snowbelle City. `P` also slides down other short drops that look the same, in Cyllage City,
+  Frost Cavern and on Routes 8 and 10 among them, which nobody has tried.
 - **Shalour Gym's rails**: `P` takes the rail out of the Gym only from the centre down to the
   entrance, never back up it. Skating onto a rail with the D-pad has not been tried.
 - **The Tower of Mastery's ramp**: the camera turns as you climb, and `P` says the way in the

@@ -521,12 +521,14 @@ impl Terrain {
 
     /// Every climbing wall on the matrix (`Walls.found`), off the ROM's chunks with their
     /// ground heights, found once a matrix; none without the ROM's heights. Only chunks with a
-    /// `climbing.face` or `climbing.slide` cell are read whole: Cyllage Gym's one chunk holds
+    /// `climbing.face` or `climbing.slides` cell are read whole: Cyllage Gym's one chunk holds
     /// all 28 of X's faces and both its slides (spike 245).
     pub fn walls(&self, climbing: &Climbing) -> Result<Arc<Walls>> {
         let files = lock(&self.files).1.clone();
         if lock(&self.walls_of).0.as_ref() != Some(&files) {
-            let kinds = [climbing.face, climbing.slide];
+            // Python's is a set, only tested.
+            let mut kinds: HashSet<i64> = HashSet::from([climbing.face]);
+            kinds.extend(climbing.slides.iter().copied());
             let mut cells: IndexMap<Cell, (i64, Option<f64>)> = IndexMap::new();
             for ((column, row), (words, heights)) in self.tables()? {
                 if words
@@ -549,7 +551,7 @@ impl Terrain {
                 &cells,
                 climbing.face,
                 &climbing.sideways,
-                climbing.slide,
+                &climbing.slides,
             ));
             *lock(&self.walls_of) = (Some(files), walls);
         }

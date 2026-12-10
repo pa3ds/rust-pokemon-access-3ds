@@ -285,7 +285,8 @@ their foot. The climbing category lists the blue spots and each wall ledge, wher
 wall sideways. `P` climbs them: "climb 3 up, 6 east" is up the wall three handholds, then six east
 along it, and "climb 3 down" is back down to the floor. Some walls are slid down instead: step onto
 the top and the game carries you to the floor below, which `P` says as "slide 5 south". A slide
-only goes down, so `P` takes the way round to go back up.
+only goes down, so `P` takes the way round to go back up. Outside the Gym, short drops in the snow
+and rock work the same way: walk onto the edge and you hop down past it, "slide 2 west".
 
 **Grind rails.** In Shalour Gym, in X and Y, you skate along the rails on roller skates. `P` says
 the way to a rail's end, then the ride as one step of the way, "3 east, grind the rail 17 east":
