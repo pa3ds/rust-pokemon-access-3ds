@@ -2166,8 +2166,9 @@ fn test_p_past_a_rock_says_the_ride_it_needs_and_shift_and_p_the_steps_through_i
 /// call Lapras (sun_brooklet_hill_2). Here the bedroom's floor runs south to a shore wall at
 /// z 62 and water past it: one patch, its shore with it, listed under obstacles at its edge
 /// nearest the player, and P's way ends on the floor before the shore, its last leg walked
-/// toward the water and so facing it, as a way to a door ends. Listed in a cave not in parts
-/// too, as Seaward Cave and the totem's den are; never indoors, where no water is.
+/// toward the water and so facing it, as a way to a door ends; Shift and P's too, where Lapras
+/// is called, as gen 6's ends where Surf starts. Listed in a cave not in parts too, as Seaward
+/// Cave and the totem's den are; never indoors, where no water is.
 #[test]
 fn test_water_is_an_obstacle_walked_up_to_on_its_shore_and_faced() {
     let side = 84;
@@ -2197,10 +2198,21 @@ fn test_water_is_an_obstacle_walked_up_to_on_its_shore_and_faced() {
             .unwrap(),
         )))
     };
-    let spoken = Bedroom::new().keys(&["o", "o", "o", "k", "p"], walls(), None, None, None);
+    let spoken = Bedroom::new().keys(
+        &["o", "o", "o", "k", "p", "shift+p"],
+        walls(),
+        None,
+        None,
+        None,
+    );
     assert_eq!(
-        spoken[spoken.len() - 3..],
-        ["obstacles, 1", "water, 1 of 1, 2 south", "1 south"]
+        spoken[spoken.len() - 4..],
+        [
+            "obstacles, 1",
+            "water, 1 of 1, 2 south",
+            "1 south",
+            "1 south"
+        ]
     );
     let cave = Bedroom::new().keys(
         &["o", "o", "o", "k"],
@@ -2225,6 +2237,88 @@ fn test_water_is_an_obstacle_walked_up_to_on_its_shore_and_faced() {
             .iter()
             .any(|line| line.contains("water") || line.contains("obstacles")),
         "{indoors:?}"
+    );
+}
+
+/// Meowth west across water, a shore each side of it: P goes as far as the shore and says
+/// the ride it needs, and Shift and P calls Lapras there, rides over and lands on the far
+/// shore, the ride said by the game's own name as Surf is in gen 6 (`walls.AreaWalls.shores`).
+/// A player already on the water is not told the ride.
+#[test]
+fn test_p_across_water_says_lapras_paddle_and_shift_and_p_rides_it() {
+    let bedroom = Bedroom::new();
+    floats(
+        &bedroom.memory,
+        MEOWTH + SUN_LAYOUT.model_place,
+        &[41.5 * C, 1.0, 60.5 * C],
+    );
+    let side = 84;
+    let mut cells = vec![0u8; side * side];
+    for z in [59, 60, 61] {
+        cells[z * side + 38..z * side + 44].copy_from_slice(&[1u8; 6]);
+        cells[z * side + 45..z * side + 48].copy_from_slice(&[1u8; 3]);
+        cells[z * side + 49..z * side + 54].copy_from_slice(&[1u8; 5]);
+    }
+    let wet: IndexMap<(i64, i64), f64> = (44..49)
+        .flat_map(|x| [59, 60, 61].map(|z| ((x, z), 0.0)))
+        .collect();
+    let shore: HashSet<(i64, i64)> = [44, 48]
+        .into_iter()
+        .flat_map(|x| [59, 60, 61].map(|z| (x, z)))
+        .collect();
+    let walls = || -> Option<Rc<dyn Walls>> {
+        Some(Rc::new(TestWalls::new(
+            AreaWalls::with_faces(
+                side as i64,
+                IndexMap::from([((0, 0), cells.clone())]),
+                None,
+                Vec::new(),
+                &[],
+                1.0,
+                Vec::new(),
+                &wet,
+                shore.clone(),
+            )
+            .unwrap(),
+        )))
+    };
+    let lapras = || SunGameText {
+        rides: ["Tauros Charge", "", "", "", "", "", "Lapras Paddle"]
+            .map(String::from)
+            .to_vec(),
+        ..SunGameText::default()
+    };
+    let spoken = bedroom.keys(
+        &["l", "l", "l", "p", "shift+p"],
+        walls(),
+        None,
+        None,
+        Some(lapras()),
+    );
+    assert_eq!(
+        spoken[spoken.len() - 3..],
+        [
+            "person, 4 of 4, 9 west",
+            "1 west, then can't continue, requires Lapras Paddle",
+            "1 west, Lapras Paddle 4 west, 3 west"
+        ]
+    );
+    let afloat = Bedroom::new();
+    floats(
+        &afloat.memory,
+        MEOWTH + SUN_LAYOUT.model_place,
+        &[41.5 * C, 1.0, 60.5 * C],
+    );
+    floats(
+        &afloat.memory,
+        PLAYER + SUN_LAYOUT.model_place,
+        &[46.5 * C, 5.0, 60.5 * C],
+    );
+    afloat.memory.u32(PLAYER + field::MODEL_RIDE, &[15]);
+    let spoken = afloat.keys(&["l", "l", "l", "p"], walls(), None, None, Some(lapras()));
+    assert_eq!(
+        spoken[spoken.len() - 2..],
+        ["person, 1 of 3, 5 west", "4 west"]
     );
 }
 

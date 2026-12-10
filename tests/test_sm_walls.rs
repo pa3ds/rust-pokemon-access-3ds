@@ -421,6 +421,21 @@ fn test_water_is_a_patch_with_its_shore_round_a_rock_and_not_under_a_deck() {
         ground.open((19, 3)) == Some(false) && !water.inside.contains(&(19, 3)),
         "water walled in"
     );
+    // Lapras is called from the path across the shore's row, and ridden back the same way; the
+    // rock has no land by it, and the shore with no water nothing to jump to. It lands where its
+    // body fits: the water's first row is 50 off the shore's wall, the next 100.
+    assert!(ground.shores.contains(&((5, 9), (5, 12))));
+    let lands: HashSet<i64> = ground.shores.iter().map(|(land, _water)| land.1).collect();
+    assert_eq!(lands, HashSet::from([9]));
+    let lands: HashSet<i64> = ground.shores.iter().map(|(_land, water)| water.1).collect();
+    assert_eq!(lands, HashSet::from([12]));
+    let tile = &ground.chunks(None, 0, None, 0, None, None, &[]).unwrap()[0];
+    let any = crate::games::common::field::chunk::ANY_FLOOR;
+    assert!(
+        tile.water((5, 11), any).unwrap()
+            && tile.water((5, 12), any).unwrap()
+            && !tile.water((5, 9), any).unwrap()
+    );
 }
 
 /// Route 1's barrier beside the house was walked through once the story had moved on, and

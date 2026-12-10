@@ -85,7 +85,9 @@ use crate::games::sm::field::lattice::{self, cell_of, centre};
 use crate::games::sm::field::navmesh::Navmesh;
 use crate::games::sm::field::props;
 use crate::games::sm::field::walls::STEP as WALK_UP;
-use crate::games::sm::field::walls::{self, AreaWalls, Block, Point, RADIUS, SunWalls, nearest};
+use crate::games::sm::field::walls::{
+    self, AreaWalls, Block, LAPRAS, Point, RADIUS, SunWalls, nearest,
+};
 use crate::games::sm::field::zones::{
     self as sm_zones, BOULDERS, ENCLOSED, OUTDOORS, Record, SunZones,
 };
@@ -205,15 +207,17 @@ pub const MODEL_NODE: i64 = 0x20;
 /// Route 1 a Youngster's model held 13, a person's record, and another's 102, a trainer's, each
 /// standing on that record's place (sun_route_1_zone_line).
 pub const MODEL_NUMBER: i64 = 0x28;
-/// What the player's model walks as: 1 on foot and 5 on Tauros, from the ride being called to
-/// the player getting off (sun_tauros_charge, spike 339).
+/// What the player's model walks as: 1 on foot, 5 on Tauros and 15 on Lapras, from the ride
+/// being called to the player getting off (sun_tauros_charge, spike 339; sun_brooklet_hill_3,
+/// spike A).
 pub const MODEL_RIDE: i64 = 0x2C;
 /// A ride's body, in world units round, by what the player's model walks as on it
 /// (`MODEL_RIDE`): on Tauros all six of the player's collision shapes are 100 round, and the walls
 /// kept the player 100.1 units off them or more at 82 places of 82 (spikes 339 and 340). A ride not
 /// here is walked as on foot.
 /// ponytail: one ride measured; what the model holds on Mudsdale, Stoutland and Machamp, and how
-/// wide each is, is to be read off a save that has them.
+/// wide each is, is to be read off a save that has them. Lapras is not one: on it the player is
+/// only ever on water, whose ways keep its body off the walls (`walls.LAPRAS`).
 pub const RIDES: [(i64, f64); 1] = [(5, 100.0)];
 pub const MODEL_CODE: i64 = 0x6C;
 /// Sun's +0x308, the Ultra games' +0x310 (`sm.VersionLayout`): 1 while the model is drawn, 0
@@ -1076,11 +1080,22 @@ impl SunFieldReader {
             return Ok(None);
         };
         let mut ledges: IndexMap<(i64, i64), Vec<(i64, i64)>> = IndexMap::new();
+        let mut boards: IndexMap<(i64, i64), Vec<(i64, i64)>> = IndexMap::new();
         for &(before, after) in walls.ledges.values() {
             ledges
                 .entry(turned(before, turn))
                 .or_default()
                 .push(turned(after, turn));
+        }
+        for &(land, water) in &walls.shores {
+            boards
+                .entry(turned(land, turn))
+                .or_default()
+                .push(turned(water, turn));
+            ledges
+                .entry(turned(water, turn))
+                .or_default()
+                .push(turned(land, turn));
         }
         let mut rider = None;
         if let Some(ride) = self.ride.get() {
@@ -1120,6 +1135,7 @@ impl SunFieldReader {
             Some(navmesh),
             spots,
             rider,
+            boards,
         )))
     }
 
@@ -1149,7 +1165,14 @@ impl SunFieldReader {
             None => true,
         };
         if made {
-            let sides = Arc::new(walls::Walls::new(&walls.sides, RADIUS)?);
+            let afloat: Option<(walls::Afloat, f64)> = if walls.waters.is_empty() {
+                None
+            } else {
+                let held = walls.clone();
+                let wet: walls::Afloat = Arc::new(move |point| Ok(held.wet(cell_of(point)?)));
+                Some((wet, LAPRAS))
+            };
+            let sides = Arc::new(walls::Walls::afloat(&walls.sides, RADIUS, afloat)?);
             let mesh = Arc::new(Navmesh::new(walls.clone()));
             *self.sided.borrow_mut() = Some(Sided {
                 walls: walls.clone(),

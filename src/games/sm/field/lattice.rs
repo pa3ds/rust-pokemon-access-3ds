@@ -15,7 +15,10 @@
 //!
 //! On a ride the body is wider, Tauros's 100, and the way is the walker's still, ridden as far as
 //! the ride fits beside it and walked from there: "10 northeast, 3 north, dismount, 5 north"
-//! (`Search`, its `rider`; spike 340).
+//! (`Search`, its `rider`; spike 340). On water the body is Lapras's, 100 round too (`Walls.on`),
+//! and the shore is jumped as a ledge is, by the key toward it: onto the water, Lapras called, only
+//! by a way that surfs, with HMs or for a player already on it, and off it, ridden into, by any
+//! (`Search`, its `boards`; spike A).
 //!
 //! What the player stands in and walks round is still the field's cells (`Ground`): a node in a
 //! cell something stands in, a scene spot or a warp's, is not walked to, but a body the field keeps
@@ -27,7 +30,8 @@
 //! - ADR-0024: in Sun a way is found over the moves the pad makes, round walls and bodies by the
 //!   player's radius, a turn costing a step; a door is ended at before it, faced (`SPOT`); on a
 //!   ride the way is ridden as far as the ride fits and walked from there, "dismount" said where
-//!   it is left (`Search`, its `rider`).
+//!   it is left (`Search`, its `rider`); over water the body is Lapras's, and the shore is jumped,
+//!   onto the water only by a way that surfs (`Search`, its `boards`).
 
 use std::cell::{Cell as Slot, RefCell};
 use std::cmp::Ordering;
@@ -405,7 +409,7 @@ impl Lattice {
         // listing's searches walk round a score of people and props, and a move is near one or
         // two.
         let mut nearby: HashMap<(i64, i64), Vec<&Body>> = HashMap::new();
-        let radius = self.walls.radius;
+        let radius = self.walls.widest();
         for body in bodies {
             let margin = body.reach() + radius + PITCH * std::f64::consts::SQRT_2;
             for gx in
@@ -425,7 +429,7 @@ impl Lattice {
 
         let stand = |node: Node, level: Level| -> Result<()> {
             let at = self.point(node);
-            let near = self.walls.apart(at, at, level)?;
+            let near = self.walls.on(at, at)?.apart(at, at, level)?;
             let each: Vec<f64> = bodies.iter().map(|body| body.apart(at, at)).collect();
             stood.borrow_mut().insert(node, (near, each));
             Ok(())
@@ -492,10 +496,16 @@ impl Lattice {
                         walled
                     }
                 };
+                if !walled {
+                    return Ok(None);
+                }
                 let bucket = (py::floor(here.0 / BUCKET)?, py::floor(here.1 / BUCKET)?);
                 let close: &[&Body] = nearby.get(&bucket).map_or(&[], |close| close.as_slice());
-                if !walled || !close.iter().all(|body| body.apart(here, there) >= radius) {
-                    return Ok(None);
+                if !close.is_empty() {
+                    let off = self.walls.on(here, there)?.radius;
+                    if !close.iter().all(|body| body.apart(here, there) >= off) {
+                        return Ok(None);
+                    }
                 }
                 Ok(Some(level))
             };
@@ -837,7 +847,7 @@ impl Lattice {
             }
             let start = if first && k == 1 {
                 Some((
-                    self.walls.apart(here, here, was)?,
+                    self.walls.on(here, here)?.apart(here, here, was)?,
                     bodies.iter().map(|body| body.apart(here, here)).collect(),
                 ))
             } else {
@@ -852,9 +862,9 @@ impl Lattice {
     }
 
     /// Whether the body walks from `here` to `there`, from the floor `was` onto `level`:
-    /// its radius (`Walls.radius`) off every wall and off every body, or no nearer than it
-    /// stands, less `EDGE`, on the first move off where the player stands or a crossing puts
-    /// them (`start`).
+    /// its radius (`Walls.radius`) off every wall and off every body, Lapras's on water
+    /// (`Walls.on`), or no nearer than it stands, less `EDGE`, on the first move off where the
+    /// player stands or a crossing puts them (`start`).
     fn clear(
         &self,
         here: Point,
@@ -865,11 +875,9 @@ impl Lattice {
         start: Option<&(f64, Vec<f64>)>,
     ) -> Result<bool> {
         let both = (was.0.min(level.0), was.1.max(level.1));
-        let radius = self.walls.radius;
-        if !self
-            .walls
-            .clear(here, there, both, keep(start.map(|start| start.0), radius))?
-        {
+        let walls = self.walls.on(here, there)?;
+        let radius = walls.radius;
+        if !walls.clear(here, there, both, keep(start.map(|start| start.0), radius))? {
             return Ok(false);
         }
         Ok(bodies.iter().enumerate().all(|(n, body)| {
@@ -889,10 +897,12 @@ pub type CentreOf = Arc<dyn Fn(Cell) -> Point + Send + Sync>;
 /// `lean` eighths on from it, as `pathfind.way` says it back. `bodies` are each with the cell it
 /// stands in, walked round while that cell is in `Ground.standing`; `shaped` the cells the field
 /// closed for them, which the lattice walks round by their shapes instead. `ledges` are each
-/// cell a ledge is jumped from, with the cells it lands in (`AreaWalls.ledges`). A way is
-/// looked for over the area's `navmesh` first, where it has one, and over the lattice whole
-/// where that finds none; and where that reaches no goal from a player wedged, over the lattice
-/// laid half a node over (`aside`).
+/// cell a ledge is jumped from, with the cells it lands in (`AreaWalls.ledges`), and the
+/// water's cells Lapras is ridden into the shore from, with where the player lands; `boards`
+/// each cell Lapras is called from, with the water's cell it lands in, jumped only by a way
+/// that surfs (`AreaWalls.shores`). A way is looked for over the area's `navmesh` first, where
+/// it has one, and over the lattice whole where that finds none; and where that reaches no
+/// goal from a player wedged, over the lattice laid half a node over (`aside`).
 ///
 /// With `rider`, the player's lattice over walls that keep a ride's body off them, the way is
 /// for a player riding: the walker's, ridden as far along as the ride gets within `ASIDE` of
@@ -916,19 +926,17 @@ pub struct Search {
     /// Quarters clockwise from north the field's cells are turned.
     turn: i64,
     lean: i64,
-    ledges: IndexMap<Cell, Vec<Cell>>,
-    /// Each cell behind one a ledge is jumped from, on the side away from where it lands,
-    /// with that cell and where it lands: a node in it within `REACH` of the cell jumps the
-    /// ledge too (`find`). Not one beside it: past a ledge's end the face is rock.
-    brink: IndexMap<Cell, Vec<(Cell, Cell)>>,
+    /// The ledges and their brinks (`brinks`), and for a way that surfs the same with every
+    /// jump onto the water as well: Python's dict by `surf`, False first.
+    leaps: [Leaps; 2],
     /// For the cell a way to a door ends in, the place to stand there and the door's own,
     /// faced from it (`SPOT`): a goal there faced any way is the door's.
     spots: IndexMap<Cell, (Point, Point)>,
 }
 
 impl Search {
-    /// Python's `ledges` defaults to none, `navmesh` to None, `spots` to none and `rider` to
-    /// None.
+    /// Python's `ledges` defaults to none, `navmesh` to None, `spots` to none, `rider` to
+    /// None and `boards` to none.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         lattice: Lattice,
@@ -942,20 +950,23 @@ impl Search {
         navmesh: Option<Arc<dyn Ways>>,
         spots: IndexMap<Cell, (Point, Point)>,
         rider: Option<Lattice>,
+        boards: IndexMap<Cell, Vec<Cell>>,
     ) -> Search {
-        let mut brink: IndexMap<Cell, Vec<(Cell, Cell)>> = IndexMap::new();
-        for (&(x, z), afters) in &ledges {
-            for &(to_x, to_z) in afters {
-                let behind = (
-                    x - (to_x > x) as i64 + (to_x < x) as i64,
-                    z - (to_z > z) as i64 + (to_z < z) as i64,
-                );
-                brink
-                    .entry(behind)
-                    .or_default()
-                    .push(((x, z), (to_x, to_z)));
+        // Python's keys are the set `{*ledges, *boards}`, iterated in its hash order; here the
+        // ledges' then the boards'. The order reaches only each brink's list (`brinks`), whose
+        // jumps a node tries in turn, and a jump's state and price are its landing's and key's
+        // alone, whichever pair gives them: the lattice's heap pops the same.
+        let mut afloat: IndexMap<Cell, Vec<Cell>> = IndexMap::new();
+        for &cell in ledges.keys().chain(boards.keys()) {
+            if afloat.contains_key(&cell) {
+                continue;
             }
+            let mut afters: Vec<Cell> = ledges.get(&cell).cloned().unwrap_or_default();
+            afters.extend(boards.get(&cell).into_iter().flatten().copied());
+            afloat.insert(cell, afters);
         }
+        let (walked, surfed) = (brinks(&ledges), brinks(&afloat));
+        let leaps = [(ledges, walked), (afloat, surfed)];
         Search {
             lattice,
             rider,
@@ -967,8 +978,7 @@ impl Search {
             centre_of,
             turn,
             lean,
-            ledges,
-            brink,
+            leaps,
             spots,
         }
     }
@@ -1011,7 +1021,10 @@ impl Search {
     /// (us_iki_town_and_mahalo_trail). The way round ends in no cell they clear, which is
     /// somewhere to stand only once cleared: to a rock on Route 1 with another beside it, it
     /// ended a node off the other's body, in a cell of the other's, said "Tauros Charge 1
-    /// west" (sun_route_1_zone_line). Python's `hops` defaults to none, and `through` to None.
+    /// west" (sun_route_1_zone_line). With `surf`, the same for the way that calls Lapras
+    /// onto the water (`boards`) and the way that does not, as gen 6's charges going onto the
+    /// water (`chunk.BOARD`). Python's `hops` defaults to none, `through` to None and `surf` to
+    /// False.
     #[allow(clippy::too_many_arguments)]
     pub fn find(
         &self,
@@ -1023,21 +1036,25 @@ impl Search {
         closest: bool,
         hops: &Hops,
         through: Option<&IndexSet<Cell>>,
+        surf: bool,
     ) -> Result<Option<Vec<Step>>> {
-        let Some(through) = through.filter(|through| *through != standing) else {
-            return self.find_over(standing, stepped, r#box, start, goals, closest, hops);
-        };
-        let over = self.find_over(through, stepped, r#box, start, goals, closest, hops)?;
+        if through.is_none_or(|through| through == standing) && !surf {
+            return self.find_over(standing, stepped, r#box, start, goals, closest, hops, false);
+        }
+        let cleared = through.unwrap_or(standing);
+        let over = self.find_over(cleared, stepped, r#box, start, goals, closest, hops, surf)?;
         let over = match over {
             Some(over) if goals.contains_key(&over[over.len() - 1].cell) => over,
             other => return Ok(other),
         };
         let afoot: IndexMap<Cell, Option<&'static str>> = goals
             .iter()
-            .filter(|(cell, _face)| through.contains(*cell) || !standing.contains(*cell))
+            .filter(|(cell, _face)| cleared.contains(*cell) || !standing.contains(*cell))
             .map(|(&cell, &face)| (cell, face))
             .collect();
-        let on_foot = self.find_over(standing, stepped, r#box, start, &afoot, closest, hops)?;
+        let on_foot = self.find_over(
+            standing, stepped, r#box, start, &afoot, closest, hops, false,
+        )?;
         if let Some(on_foot) = on_foot
             && afoot.contains_key(&on_foot[on_foot.len() - 1].cell)
             && length(&on_foot) <= length(&over) + CLEAR
@@ -1058,6 +1075,7 @@ impl Search {
         goals: &IndexMap<Cell, Option<&'static str>>,
         closest: bool,
         hops: &Hops,
+        surf: bool,
     ) -> Result<Option<Vec<Step>>> {
         if goals.is_empty() {
             return Ok(closest.then(|| {
@@ -1150,6 +1168,8 @@ impl Search {
                 .unwrap_or_default())
         };
 
+        let (ledges, brink) = &self.leaps[usize::from(surf)];
+
         let jumped = |point: Point| -> Result<Vec<(Point, i64)>> {
             // Walked off by the key nearest the way from the ledge's cell before it to after it,
             // from a node in that cell or behind it within reach, as a way ends at a goal's
@@ -1157,18 +1177,13 @@ impl Search {
             // and from 5 of 25 places tried in Verdant Cavern no row of nodes fell in those of
             // the ledge down to its den (spike 334).
             let cell = (self.cell_of)(point)?;
-            let mut pairs: Vec<(Cell, Cell)> = self
-                .ledges
+            let mut pairs: Vec<(Cell, Cell)> = ledges
                 .get(&cell)
                 .map_or(&[][..], |afters| afters.as_slice())
                 .iter()
                 .map(|&after| (cell, after))
                 .collect();
-            for &(before, after) in self
-                .brink
-                .get(&cell)
-                .map_or(&[][..], |found| found.as_slice())
-            {
+            for &(before, after) in brink.get(&cell).map_or(&[][..], |found| found.as_slice()) {
                 if off(point, (self.centre_of)(before)) <= REACH {
                     pairs.push((before, after));
                 }
@@ -1188,11 +1203,7 @@ impl Search {
         let landed: HashSet<Cell> = hops
             .values()
             .flat_map(|hopped| hopped.iter().map(|&(lands, _thing, _height)| lands))
-            .chain(
-                self.ledges
-                    .values()
-                    .flat_map(|afters| afters.iter().copied()),
-            )
+            .chain(ledges.values().flat_map(|afters| afters.iter().copied()))
             .collect();
         let lands = |point: Point| -> Result<bool> { Ok(landed.contains(&(self.cell_of)(point)?)) };
 
@@ -1213,7 +1224,7 @@ impl Search {
                 if let Some(navmesh) = &self.navmesh {
                     let way = navmesh.way(
                         laid, &bodies, &walkable, &goal, &estimate, &centres, &crossings,
-                        &landings, &lands, &jumped,
+                        &landings, &lands, &jumped, surf,
                     )?;
                     nodes = way.map(|way| moves(&way));
                 }
@@ -1727,9 +1738,10 @@ impl ground::Search for Search {
         closest: bool,
         hops: &Hops,
         through: Option<&IndexSet<Cell>>,
+        surf: bool,
     ) -> Result<Option<Vec<Step>>> {
         Search::find(
-            self, standing, stepped, r#box, start, goals, closest, hops, through,
+            self, standing, stepped, r#box, start, goals, closest, hops, through, surf,
         )
     }
 
@@ -1784,6 +1796,29 @@ pub fn moves(way: &[(Point, i64)]) -> Vec<(Point, Move)> {
         ));
     }
     out
+}
+
+/// A cell's ledges, each cell with the cells it lands in, and their brinks (`brinks`).
+type Leaps = (IndexMap<Cell, Vec<Cell>>, IndexMap<Cell, Vec<(Cell, Cell)>>);
+
+/// Each cell behind one a ledge is jumped from, on the side away from where it lands, with
+/// that cell and where it lands: a node in it within `REACH` of the cell jumps the ledge too
+/// (`Search.find`). Not one beside it: past a ledge's end the face is rock.
+fn brinks(ledges: &IndexMap<Cell, Vec<Cell>>) -> IndexMap<Cell, Vec<(Cell, Cell)>> {
+    let mut brink: IndexMap<Cell, Vec<(Cell, Cell)>> = IndexMap::new();
+    for (&(x, z), afters) in ledges {
+        for &(to_x, to_z) in afters {
+            let behind = (
+                x - (to_x > x) as i64 + (to_x < x) as i64,
+                z - (to_z > z) as i64 + (to_z < z) as i64,
+            );
+            brink
+                .entry(behind)
+                .or_default()
+                .push(((x, z), (to_x, to_z)));
+        }
+    }
+    brink
 }
 
 /// A lattice laid half a node over from `laid`, along both the pad's up and its right

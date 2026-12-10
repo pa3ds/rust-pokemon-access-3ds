@@ -11,7 +11,7 @@ use crate::games::common::field::cross::Hops;
 use crate::games::common::field::ground::{Ground, ROCK_SMASH};
 use crate::games::common::field::things::{Interactable, OBSTACLES};
 use crate::games::sm::field::lattice::{self, Body, Lattice, Move, Search};
-use crate::games::sm::field::walls::{Level, Point, RADIUS, Side, Walls};
+use crate::games::sm::field::walls::{self, Level, Point, RADIUS, Side, Walls};
 use crate::py::{self, Result};
 
 const FLOOR: Level = (0, 0);
@@ -72,6 +72,7 @@ fn search(over: Lattice, bodies: Vec<(Body, Cell)>, lean: i64, turn: i64) -> Sea
         None,
         IndexMap::new(),
         None,
+        IndexMap::new(),
     )
 }
 
@@ -117,6 +118,7 @@ fn test_a_passage_wider_than_the_body_is_walked_and_a_narrower_one_is_not() {
                 false,
                 &Hops::new(),
                 None,
+                false,
             )
             .unwrap();
         assert_eq!(way.is_some(), through, "{apart}");
@@ -149,6 +151,7 @@ fn test_a_player_wedged_in_a_passage_walks_out_along_the_rows_half_a_node_over()
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -176,6 +179,7 @@ fn test_a_passage_the_player_s_rows_miss_from_outside_it_is_not_searched_again()
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     lattice::WEDGED_NOW.with(|wedged| wedged.set(lattice::WEDGED));
@@ -212,6 +216,7 @@ fn test_a_player_wedged_walks_out_whatever_a_wider_ground_s_search_looked_at() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     assert!(out.is_some());
@@ -227,6 +232,7 @@ fn test_a_player_wedged_walks_out_whatever_a_wider_ground_s_search_looked_at() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     lattice::WEDGED_NOW.with(|wedged| wedged.set(lattice::WEDGED));
@@ -295,6 +301,7 @@ fn test_a_player_pressed_against_a_wall_can_walk_off_it() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     assert!(way.is_some());
@@ -313,6 +320,7 @@ fn test_legs_are_counted_in_steps_rounded_up_and_said_by_the_key() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -342,6 +350,7 @@ fn test_a_fence_is_crossed_from_the_cell_before_it_to_where_it_puts_the_player()
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     assert!(blocked.is_none());
@@ -355,6 +364,7 @@ fn test_a_fence_is_crossed_from_the_cell_before_it_to_where_it_puts_the_player()
             false,
             &hops,
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -390,6 +400,7 @@ fn test_a_crossing_putting_the_player_above_the_floor_drops_them_onto_it() {
             false,
             &hops,
             None,
+            false,
         )
         .unwrap();
     assert!(way.is_some_and(|way| way[way.len() - 1].cell == (0, -7)));
@@ -410,6 +421,7 @@ fn test_a_goal_beside_a_wall_is_reached_from_a_node_just_outside_its_cell() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -440,6 +452,7 @@ fn test_a_cell_walked_onto_is_reached_where_the_body_comes_near_touching_it() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -454,6 +467,7 @@ fn test_a_cell_walked_onto_is_reached_where_the_body_comes_near_touching_it() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     assert!(unreached.is_none());
@@ -478,6 +492,7 @@ fn test_a_way_to_a_door_ends_at_the_place_before_it_walked_towards_the_door() {
             None,
             IndexMap::from([((4, 5), (stand, door))]),
             None,
+            IndexMap::new(),
         )
     };
     let wanted = goals(&[((4, 5), None)]);
@@ -492,6 +507,7 @@ fn test_a_way_to_a_door_ends_at_the_place_before_it_walked_towards_the_door() {
                 false,
                 &Hops::new(),
                 None,
+                false,
             )
             .unwrap()
     };
@@ -523,6 +539,7 @@ fn test_a_player_on_a_door_s_cell_walks_out_of_it() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     assert!(way.is_some());
@@ -563,6 +580,7 @@ fn test_a_ledge_is_jumped_down_from_the_cell_before_it_by_the_key_walking_off_it
         None,
         IndexMap::new(),
         None,
+        IndexMap::new(),
     );
     let unjumped = plain(over())
         .find(
@@ -574,6 +592,7 @@ fn test_a_ledge_is_jumped_down_from_the_cell_before_it_by_the_key_walking_off_it
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     let way = jumping
@@ -586,6 +605,7 @@ fn test_a_ledge_is_jumped_down_from_the_cell_before_it_by_the_key_walking_off_it
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     assert!(unjumped.is_none());
@@ -633,6 +653,7 @@ fn test_a_ledge_is_jumped_from_a_node_within_reach_of_the_cell_before_it() {
         None,
         IndexMap::new(),
         None,
+        IndexMap::new(),
     );
     let way = cells_of
         .find(
@@ -644,6 +665,7 @@ fn test_a_ledge_is_jumped_from_a_node_within_reach_of_the_cell_before_it() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     let way = way.expect("a way");
@@ -664,6 +686,7 @@ fn test_a_ledge_is_jumped_from_a_node_within_reach_of_the_cell_before_it() {
         None,
         IndexMap::new(),
         None,
+        IndexMap::new(),
     );
     let mut shut: Vec<Cell> = (-5..0).map(|z| (0, z)).collect();
     shut.extend((-5..0).map(|z| (1, z)));
@@ -677,6 +700,7 @@ fn test_a_ledge_is_jumped_from_a_node_within_reach_of_the_cell_before_it() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     lattice::WEDGED_NOW.with(|wedged| wedged.set(lattice::WEDGED));
@@ -749,6 +773,7 @@ fn test_ground_no_block_holds_runs_on_at_the_floor_walked_from() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     assert!(way.is_some());
@@ -766,6 +791,7 @@ fn test_a_goal_faced_is_reached_walking_towards_its_way() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -795,6 +821,7 @@ fn test_a_goal_faced_one_way_is_reached_that_way_though_walked_to_sooner_from_an
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -825,6 +852,7 @@ fn test_a_body_whose_cell_is_left_standing_in_is_walked_round_and_not_once_it_is
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     let walked = found
@@ -837,6 +865,7 @@ fn test_a_body_whose_cell_is_left_standing_in_is_walked_round_and_not_once_it_is
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     assert!(blocked.is_none());
@@ -1042,6 +1071,7 @@ fn riding(sides: &[Side], bodies: Vec<(Body, Cell)>, start: Point) -> Search {
             Arc::new(Walls::new(sides, TAUROS).unwrap()),
             under,
         )),
+        IndexMap::new(),
     )
 }
 
@@ -1079,6 +1109,7 @@ fn test_a_ride_is_left_where_its_body_no_longer_fits_and_the_way_walked_on() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -1116,6 +1147,7 @@ fn test_a_ride_is_left_where_its_body_no_longer_fits_and_the_way_walked_on() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -1145,6 +1177,7 @@ fn test_a_ride_reaches_a_thing_from_as_much_further_off_as_its_body_is_wider() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -1164,6 +1197,7 @@ fn test_a_ride_reaches_a_thing_from_as_much_further_off_as_its_body_is_wider() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -1194,6 +1228,7 @@ fn test_a_ride_rides_onto_what_is_walked_onto() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -1212,6 +1247,7 @@ fn test_a_ride_rides_onto_what_is_walked_onto() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -1226,6 +1262,7 @@ fn test_a_ride_rides_onto_what_is_walked_onto() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -1256,6 +1293,7 @@ fn test_a_ride_goes_round_a_gap_it_does_not_fit_where_one_beside_it_is_wider() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -1275,6 +1313,7 @@ fn test_a_ride_goes_round_a_gap_it_does_not_fit_where_one_beside_it_is_wider() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -1303,6 +1342,7 @@ fn test_a_ride_is_not_left_behind_a_wall_from_the_way_it_is_walked_on_by() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap()
         .expect("a way");
@@ -1317,4 +1357,102 @@ fn test_a_ride_is_not_left_behind_a_wall_from_the_way_it_is_walked_on_by() {
             .iter()
             .all(|step| step.cell.0 == 0)
     );
+}
+
+/// Lapras's body (`sm.field.reader.LAPRAS`).
+const LAPRAS: f64 = 100.0;
+
+/// A search from `start` beside water north of z -100, the cells of z -3 and on north, whose
+/// shore is the row of cells z -2, no floor under them: called onto from z -1 and ridden off
+/// back to it (`walls.AreaWalls.shores`). Python's `sides` and `start` default to none and
+/// (25.0, 25.0).
+fn ashore(sides: &[Side], start: Point) -> Search {
+    let under: lattice::Under = Arc::new(|point: Point| {
+        Ok(Some(if cell_of(point)?.1 == -2 {
+            Vec::new()
+        } else {
+            vec![FLOOR]
+        }))
+    });
+    let wet: walls::Afloat = Arc::new(|point: Point| Ok(point.1 < -100.0));
+    let walls = Walls::afloat(sides, RADIUS, Some((wet, LAPRAS))).unwrap();
+    let xs = -12..13;
+    Search::new(
+        Lattice::new(start, FLOOR, 0.0, Arc::new(walls), under),
+        Vec::new(),
+        HashSet::new(),
+        Arc::new(cell_of),
+        Arc::new(centre),
+        0,
+        0,
+        xs.clone().map(|x| ((x, -3), vec![(x, -1)])).collect(),
+        None,
+        IndexMap::new(),
+        None,
+        xs.map(|x| ((x, -1), vec![(x, -3)])).collect(),
+    )
+}
+
+#[test]
+fn test_the_shore_is_jumped_onto_the_water_by_a_way_that_surfs_and_off_it_by_any() {
+    let found = ashore(&[], (25.0, 25.0));
+    let find = |search: &Search, start: Cell, goal: Cell, surf: bool| {
+        search
+            .find(
+                &cells(&[]),
+                &cells(&[]),
+                r#box(-8, -12, 8, 3),
+                start,
+                &goals(&[(goal, None)]),
+                false,
+                &Hops::new(),
+                None,
+                surf,
+            )
+            .unwrap()
+    };
+    assert!(find(&found, (0, 0), (0, -6), false).is_none());
+    let way = find(&found, (0, 0), (0, -6), true).expect("a way");
+    assert_eq!(way[way.len() - 1].cell, (0, -6));
+    let walked: Vec<Cell> = way.iter().map(|step| step.cell).collect();
+    // Called from the land before the shore, landing past it, in one move.
+    let onto = walked.iter().position(|&cell| cell == (0, -3)).unwrap();
+    assert!(walked[onto - 1].1 >= -1);
+    // Ridden back off from the water, surfing or not.
+    let afloat = ashore(&[], (25.0, -275.0));
+    let back = find(&afloat, (0, -6), (0, 1), false).expect("a way back");
+    assert_eq!(back[back.len() - 1].cell, (0, 1));
+    let walked: Vec<Cell> = back.iter().map(|step| step.cell).collect();
+    let off = walked.iter().position(|&cell| cell == (0, -3)).unwrap();
+    assert!(walked[off + 1].1 >= -1);
+}
+
+#[test]
+fn test_on_water_the_way_keeps_lapras_s_body_off_the_walls() {
+    // The alley's mouth moved out onto the water, at z -200: 150 across, which a walker's 74
+    // fits and Lapras's 200 does not.
+    let sides = [
+        wall(-50.0, -500.0, -50.0, -200.0),
+        wall(100.0, -500.0, 100.0, -200.0),
+        wall(-400.0, -200.0, -50.0, -200.0),
+        wall(100.0, -200.0, 400.0, -200.0),
+    ];
+    let find = |search: Search| {
+        search
+            .find(
+                &cells(&[]),
+                &cells(&[]),
+                r#box(-8, -12, 8, 3),
+                (0, -3),
+                &goals(&[((0, -9), None)]),
+                false,
+                &Hops::new(),
+                None,
+                false,
+            )
+            .unwrap()
+    };
+    assert!(find(ashore(&sides, (25.0, -125.0))).is_none());
+    let walked = find(plain(laid(&sides, (25.0, -125.0), 0.0))).expect("a way");
+    assert_eq!(walked[walked.len() - 1].cell, (0, -9));
 }

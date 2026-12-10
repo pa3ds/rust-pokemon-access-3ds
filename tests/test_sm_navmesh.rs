@@ -44,10 +44,21 @@ fn area() -> (Arc<AreaWalls>, Vec<Side>) {
     (Arc::new(walls), sides)
 }
 
-/// A mesh that keeps what it last answered.
+/// A mesh that keeps what it last answered, and every answer.
 struct Spy {
     mesh: Navmesh,
     answered: SyncRefCell<Option<Option<Vec<(Point, i64)>>>>,
+    answers: SyncRefCell<Vec<Option<Vec<(Point, i64)>>>>,
+}
+
+impl Spy {
+    fn new(walls: Arc<AreaWalls>) -> Spy {
+        Spy {
+            mesh: Navmesh::new(walls),
+            answered: SyncRefCell::new(None),
+            answers: SyncRefCell::new(Vec::new()),
+        }
+    }
 }
 
 impl Ways for Spy {
@@ -63,11 +74,13 @@ impl Ways for Spy {
         hops: &dyn Fn(Point) -> Result<Vec<(Point, f64)>>,
         landed: &dyn Fn(Point) -> Result<bool>,
         jumps: &dyn Fn(Point) -> Result<Vec<(Point, i64)>>,
+        surf: bool,
     ) -> Result<Option<Vec<(Point, i64)>>> {
         let answered = self.mesh.way(
-            laid, bodies, walkable, goal, estimate, goals, crossings, hops, landed, jumps,
+            laid, bodies, walkable, goal, estimate, goals, crossings, hops, landed, jumps, surf,
         )?;
         *self.answered.borrow_mut() = Some(answered.clone());
+        self.answers.borrow_mut().push(answered.clone());
         Ok(answered)
     }
 }
@@ -131,10 +144,7 @@ fn searched(start: Cell) -> (Lattice, Arc<Spy>, Search, Vec<Side>) {
             under.clone(),
         )
     };
-    let spy = Arc::new(Spy {
-        mesh: Navmesh::new(walls.clone()),
-        answered: SyncRefCell::new(None),
-    });
+    let spy = Arc::new(Spy::new(walls.clone()));
     let search = Search::new(
         laid(),
         Vec::new(),
@@ -147,6 +157,7 @@ fn searched(start: Cell) -> (Lattice, Arc<Spy>, Search, Vec<Side>) {
         Some(spy.clone()),
         IndexMap::new(),
         None,
+        IndexMap::new(),
     );
     (laid(), spy, search, sides)
 }
@@ -169,6 +180,7 @@ fn test_a_way_round_a_wall_is_found_over_the_mesh_and_walked_as_the_lattice_walk
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     let way = way.expect("a way");
@@ -186,6 +198,100 @@ fn test_a_way_round_a_wall_is_found_over_the_mesh_and_walked_as_the_lattice_walk
     }
     // Round the wall's open end, east of x 750, and never through the closed row.
     assert!(points.iter().any(|&(x, _z)| x > 750.0 + RADIUS));
+}
+
+/// Land north of row 9 and south of row 14, each row a shore, closed, and water between:
+/// the mesh joins the land to the water by the jumps Lapras makes, onto it only for a way
+/// that surfs (`AreaWalls.shores`), so a way across is not left to the lattice whole.
+#[test]
+fn test_a_way_across_water_is_found_over_the_mesh_only_by_a_way_that_surfs() {
+    let mut cells = vec![1u8; (SIDE * SIDE) as usize];
+    for x in 0..SIDE {
+        cells[(9 * SIDE + x) as usize] = 0;
+        cells[(14 * SIDE + x) as usize] = 0;
+    }
+    let wet: IndexMap<Cell, f64> = (0..SIDE)
+        .flat_map(|x| (9..15).map(move |z| ((x, z), 0.0)))
+        .collect();
+    let shore: HashSet<Cell> = (0..SIDE).flat_map(|x| [9, 14].map(|z| (x, z))).collect();
+    let walls = Arc::new(
+        AreaWalls::with_faces(
+            SIDE,
+            IndexMap::from([((0, 0), cells)]),
+            None,
+            Vec::new(),
+            &[],
+            1.0,
+            Vec::new(),
+            &wet,
+            shore,
+        )
+        .unwrap(),
+    );
+    let under: lattice::Under = {
+        let walls = walls.clone();
+        Arc::new(move |point: Point| Ok(Some(walls.under(cell_of(point)?))))
+    };
+    let mut ledges: IndexMap<Cell, Vec<Cell>> = IndexMap::new();
+    let mut boards: IndexMap<Cell, Vec<Cell>> = IndexMap::new();
+    for &(land, water) in &walls.shores {
+        boards.entry(land).or_default().push(water);
+        ledges.entry(water).or_default().push(land);
+    }
+    let spy = Arc::new(Spy::new(walls.clone()));
+    let search = Search::new(
+        Lattice::new(
+            (125.0, 125.0),
+            FLOOR,
+            0.0,
+            Arc::new(Walls::new(&[], RADIUS).unwrap()),
+            under,
+        ),
+        Vec::new(),
+        HashSet::new(),
+        Arc::new(cell_of),
+        Arc::new(|cell: Cell| ((cell.0 as f64 + 0.5) * 50.0, (cell.1 as f64 + 0.5) * 50.0)),
+        0,
+        0,
+        ledges,
+        Some(spy.clone()),
+        IndexMap::new(),
+        None,
+        boards,
+    );
+    let r#box = Box {
+        west: 0,
+        north: 0,
+        east: SIDE - 1,
+        south: SIDE - 1,
+    };
+    let goals = IndexMap::from([((2, 17), None)]);
+    let find = |surf: bool| {
+        search
+            .find(
+                &IndexSet::new(),
+                &IndexSet::new(),
+                r#box,
+                (2, 2),
+                &goals,
+                false,
+                &Hops::new(),
+                None,
+                surf,
+            )
+            .unwrap()
+    };
+    assert!(find(false).is_none());
+    let way = find(true).expect("a way");
+    assert_eq!(way[way.len() - 1].cell, (2, 17));
+    // The way that surfs found over the mesh; the one that does not, to set beside it, none.
+    let answered: Vec<bool> = spy
+        .answers
+        .borrow()
+        .iter()
+        .map(|answer| answer.is_some())
+        .collect();
+    assert_eq!(answered, [false, true, false]);
 }
 
 /// Beside Hau'oli City's way out to Route 2 the player stands 10 cells north of the city's
@@ -210,6 +316,7 @@ fn test_a_way_from_off_the_area_s_blocks_starts_in_the_nearest_rectangles() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     let way = way.expect("a way");
@@ -231,6 +338,7 @@ fn test_a_way_from_off_the_area_s_blocks_starts_in_the_nearest_rectangles() {
             false,
             &Hops::new(),
             None,
+            false,
         )
         .unwrap();
     let way = way.expect("a way");

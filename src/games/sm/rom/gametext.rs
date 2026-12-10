@@ -103,6 +103,8 @@ pub const RIDES: i64 = 82;
 pub const TAUROS_CHARGE: i64 = 0;
 /// The line of `RIDES` that names the ride pushing a boulder (`zones.BOULDERS`).
 pub const MACHAMP_SHOVE: i64 = 3;
+/// The line of `RIDES` that names the ride over water (`walls.WATER`).
+pub const LAPRAS_PADDLE: i64 = 6;
 /// The Pokémon's battle models, nine files a model (`tagged_species`).
 pub const BATTLE_MODELS: &str = "a/0/9/4";
 pub const BATTLE_MODEL_FILES: i64 = 9;

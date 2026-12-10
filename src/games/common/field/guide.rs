@@ -933,11 +933,14 @@ fn lined(nudge: &str, place: (f64, f64), cell: Cell) -> bool {
 /// Whether `ground` takes the step from `cell` to `step`, a step of a way found on another: into
 /// a cell it walks, not up a slope it walks only down, or over a ledge or a mud pit's mud it jumps
 /// (`Ground.ledge`, `Ground.over`). A ground with a search of its own takes every step of such a
-/// way but one into what a move clears: Sun's ways go round a body by its shape, through cells
-/// closed for it, so P to a rock past another said "then can't continue" and not what it needed.
+/// way but one into what a move clears, or onto water where it does not surf: Sun's ways go
+/// round a body by its shape, through cells closed for it, so P to a rock past another said
+/// "then can't continue" and not what it needed.
 fn walks(ground: &Ground, cell: Cell, step: Cell) -> Result<bool> {
     if ground.search.is_some() {
-        return Ok(!ground.cleared.contains_key(&step));
+        return Ok(
+            !ground.cleared.contains_key(&step) && (ground.surf || !ground.water(step, None)?)
+        );
     }
     let way = pathfind::towards(cell, step);
     if ground.ledge(step)? == Some(way) || ground.over(step)? {

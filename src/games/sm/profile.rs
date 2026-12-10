@@ -41,7 +41,7 @@ use crate::games::common::battle::{MAX_ASKS, REASK};
 use crate::games::common::cursors::reader::CursorReader;
 use crate::games::common::cursors::shared::cursors_off;
 use crate::games::common::dialogue::DialogueReader;
-use crate::games::common::field::ground::{Ground, ROCK_SMASH, STRENGTH};
+use crate::games::common::field::ground::{Ground, ROCK_SMASH, STRENGTH, SURF};
 use crate::games::common::field::guide::FieldSource;
 use crate::games::common::field::keys::Bindings;
 use crate::games::common::field::navigate::{self, Navigator};
@@ -60,7 +60,7 @@ use crate::games::sm::field::camera_regions::CameraSource;
 use crate::games::sm::field::reader::{self as field, Fieldmap, SunFieldReader, Walls};
 use crate::games::sm::field::zones::SunZones;
 use crate::games::sm::heaps::InMemory;
-use crate::games::sm::rom::gametext::{MACHAMP_SHOVE, SunGameText, TAUROS_CHARGE};
+use crate::games::sm::rom::gametext::{LAPRAS_PADDLE, MACHAMP_SHOVE, SunGameText, TAUROS_CHARGE};
 use crate::games::sm::rom::text::SunText;
 use crate::games::sm::screens::bag;
 use crate::games::sm::screens::battle::{self, SunBattleReader, SunOpponentsParty};
@@ -581,15 +581,20 @@ impl SunProfile {
                 }),
             );
         }
-        // What breaks a rock is said where ORAS says Rock Smash, and what pushes a boulder
-        // where it says Strength, by the game's own name for the ride; without it, pa3ds's own
-        // word for the way through, "rock" or "boulder".
+        // What breaks a rock is said where ORAS says Rock Smash, what pushes a boulder where it
+        // says Strength, and what rides over water where it says Surf, by the game's own name
+        // for the ride; without it, pa3ds's own word for the way through, "rock", "boulder" or
+        // "water".
         let rides: IndexMap<i64, String> = match &game_text {
             None => IndexMap::new(),
-            Some(game_text) => [(ROCK_SMASH, TAUROS_CHARGE), (STRENGTH, MACHAMP_SHOVE)]
-                .into_iter()
-                .filter_map(|(r#move, line)| game_text.ride(line).map(|name| (r#move, name)))
-                .collect(),
+            Some(game_text) => [
+                (ROCK_SMASH, TAUROS_CHARGE),
+                (STRENGTH, MACHAMP_SHOVE),
+                (SURF, LAPRAS_PADDLE),
+            ]
+            .into_iter()
+            .filter_map(|(r#move, line)| game_text.ride(line).map(|name| (r#move, name)))
+            .collect(),
         };
         let navigator = Navigator::new(
             reader.clone(),

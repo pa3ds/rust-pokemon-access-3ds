@@ -185,8 +185,10 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   jump it on foot: pa3ds does not know yet whether Tauros jumps one.
 - **On Tauros, `P` can say "dismount" at a gap where a wider way goes round it**, when that
   way is more than six steps from the one you would walk.
-- **On the other rides, `P` gives a way for someone on foot.** A ride is wider than you are,
-  and the way may go through a gap it does not fit. If you are stopped there, get off.
+- **On Tauros, `Shift+P` across water says no "dismount" at the shore.** Get off there, and
+  call Lapras as it says.
+- **On the other rides on land, `P` gives a way for someone on foot.** A ride is wider than you
+  are, and the way may go through a gap it does not fit. If you are stopped there, get off.
 - **For the first few seconds after a save loads**, `P` can lead through things that stand in
   the way, a rock among them: pa3ds learns of them a moment after the ground. Press `P` again.
 - **Standing on the path from one part of a place into the next**, a way that cannot arrive
@@ -198,9 +200,6 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **A ladder is listed twice**, as in Professor Kukui's lab: "stairs up" is its foot and
   "stairs down" its top. `P` leads you to the end on your own floor, and says "no path" to the
   other.
-- **`P` does not cross water**: the water is listed, and `P` leads you to its shore, but it says
-  "no path" to anything across it, as in Kala'e Bay and round Brooklet Hill's pond, on Lapras or
-  not, and `Shift+P` does not ride Lapras Paddle over it.
 - **Most things are "object"**: the game names only its signs and boards, so books, diaries
   and the like are "object" until you face them and read what the game says, or name them
   yourself. A Pokémon Center's PC is "PC", every bed "bed", every house's TV "TV", the piles of

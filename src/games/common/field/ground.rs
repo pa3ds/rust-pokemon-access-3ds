@@ -48,7 +48,7 @@ pub trait Corridor: Send + Sync {
 /// Python's `isinstance` asks.
 pub trait Search: Any + Send + Sync {
     /// `standing` and `stepped` are frozensets in Python, only tested. Python's `through`
-    /// defaults to None.
+    /// defaults to None, and `surf` to False.
     #[allow(clippy::too_many_arguments)]
     fn find(
         &self,
@@ -60,6 +60,7 @@ pub trait Search: Any + Send + Sync {
         closest: bool,
         hops: &Hops,
         through: Option<&IndexSet<Cell>>,
+        surf: bool,
     ) -> Result<Option<Vec<Step>>>;
 
     fn legs(&self, way: &[Step], legs: &[Leg]) -> Result<Option<Vec<Leg>>>;
@@ -2220,6 +2221,7 @@ impl Ground {
                 closest,
                 &hops,
                 through.as_ref(),
+                self.surf,
             );
         }
         if goals.keys().any(|cell| self.mats.contains(cell)) {

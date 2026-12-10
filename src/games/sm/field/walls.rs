@@ -89,6 +89,7 @@ use indexmap::IndexMap;
 use crate::core::binary::{self, u16, u32};
 use crate::core::pathfind::Box;
 use crate::core::rom::{Rom, pack, pack_with, unpacked};
+use crate::games::common::field::chunk::WATER as WATER_BIT;
 use crate::games::common::field::chunk::{BLOCKED, CHUNK, Chunk, KIND_SHIFT};
 use crate::games::common::garc::garc_spans;
 use crate::games::sm::field::camera::{turned, turned_box, unturned};
@@ -132,6 +133,22 @@ pub const SHORE: usize = 1;
 ///
 /// A `frozenset`, only tested.
 pub const WATER: [i64; 2] = [8, 21];
+/// Closed cells of a shore, in a line, that a jump onto the water or off it crosses at the most
+/// (`AreaWalls.shores`). Brooklet Hill's and Kala'e Bay's close one; the jump lands about three
+/// past the shore's wall: the player calling Lapras from (84.93, 110.66), the wall at z 111.4,
+/// was next read on the water at (84.54, 114.38), and riding back into it landed at (83.71,
+/// 108.30) (spike A, sun_brooklet_hill_3).
+pub const LEAP: i64 = 3;
+/// Lapras's body, in world units round, which a way over water keeps off the walls (`Walls.on`):
+/// as Tauros's, the walls kept it 100.0 to 109.9 off at 114 of the 330 places it was read in
+/// Brooklet Hill, and none nearer (sun_brooklet_hill_3, spike A).
+pub const LAPRAS: f64 = 100.0;
+/// Open cells of the water past its first, in a jump's line, looked along for one Lapras's body
+/// fits in (`AreaWalls.shores`). The first was no place to ride on from: at Brooklet Hill's
+/// south pond, two closed cells deep, its centre at (89, 229) was 60 from the shore's wall, and
+/// from there six ways to things across it went one move and no further
+/// (sun_brooklet_hill_finale).
+pub const FIT: i64 = 2;
 /// Cells within which two of a barrier's triangles touch and are one box.
 pub const TOUCH: f64 = 0.01;
 /// World units within which a wall's side seen from above is a point: an upright triangle's side
@@ -478,6 +495,15 @@ pub struct AreaWalls {
     pub sides: Vec<Side>,
     /// Each patch of water with its shore (`_waters`).
     pub waters: Vec<Water>,
+    /// Every cell of a patch of water (`wet`). Python's `frozenset`, only tested.
+    wet: HashSet<Cell>,
+    /// Each open cell Lapras is called from, facing the water, with the cell of the water
+    /// it lands in; and riding back into the shore, landing in the first (`_shores`).
+    pub shores: Vec<(Cell, Cell)>,
+    /// The pockets each patch of water joins, its own and those of the land it is called
+    /// from: one to a player who rides Lapras (`joined`). Python's `frozenset`s, only tested and
+    /// joined into another.
+    afloat: Vec<HashSet<i64>>,
 }
 
 impl AreaWalls {
@@ -541,9 +567,32 @@ impl AreaWalls {
             sizes,
             tile_sets: Mutex::new(Lru::new(TILE_SETS)),
             waters: Vec::new(),
+            wet: HashSet::new(),
+            shores: Vec::new(),
+            afloat: Vec::new(),
         };
         walls.corners = walls.corner_pockets(&corners, cell)?;
         walls.waters = walls.waters_of(wet, shore);
+        walls.wet = walls
+            .waters
+            .iter()
+            .flat_map(|water| water.inside.iter().copied())
+            .collect();
+        walls.shores = walls.shores_of(cell)?;
+        let mut afloat: Vec<HashSet<i64>> = Vec::new();
+        for patch in &walls.waters {
+            let found: HashSet<i64> = walls
+                .shores
+                .iter()
+                .filter(|(_land, water)| patch.inside.contains(water))
+                .flat_map(|&(land, water)| [land, water])
+                .flat_map(|cell| walls.near(cell))
+                .collect();
+            if !found.is_empty() {
+                afloat.push(found);
+            }
+        }
+        walls.afloat = afloat;
         Ok(walls)
     }
 
@@ -630,6 +679,78 @@ impl AreaWalls {
         out
     }
 
+    /// The pocket of an open cell's highest floor, else those of the open cells nearest round
+    /// it (`_round`).
+    fn near(&self, cell: Cell) -> Vec<i64> {
+        match self.pocket(cell, None) {
+            None => self.round(cell, None, None, 3).into_iter().collect(),
+            Some(found) => vec![found],
+        }
+    }
+
+    /// Whether the cell is of a patch of water (`waters`).
+    pub fn wet(&self, cell: Cell) -> bool {
+        self.wet.contains(&cell)
+    }
+
+    /// Each jump over a shore (`shores`): from an open cell beside a patch of water, across
+    /// the patch's closed cells in a line, `LEAP` or fewer, the way the cell before them looks,
+    /// to the first open cell past them that Lapras's body fits in, `LAPRAS` off every wall,
+    /// `FIT` or fewer past the first; none where none fits. Lapras is called facing the water,
+    /// and lands past the shore's wall; it is ridden back into it and the player lands on its
+    /// far side. `cell` world units to a cell. Python's `_shores`.
+    fn shores_of(&self, cell: f64) -> Result<Vec<(Cell, Cell)>> {
+        let mut found: Vec<(Cell, Cell)> = Vec::new();
+        let walls = Walls::new(&self.sides, LAPRAS)?;
+
+        let fits = |at: Cell| -> Result<bool> {
+            let middle = ((at.0 as f64 + 0.5) * cell, (at.1 as f64 + 0.5) * cell);
+            for (level, _pocket) in self.pockets(at) {
+                if walls.apart(middle, middle, level)? >= LAPRAS {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        };
+
+        for water in &self.waters {
+            let mut inside: Vec<Cell> = water.inside.iter().copied().collect();
+            inside.sort();
+            for (x, z) in inside {
+                if self.open((x, z)) != Some(false) {
+                    continue;
+                }
+                for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    let land = (x - dx, z - dz);
+                    if water.inside.contains(&land) || self.open(land) != Some(true) {
+                        continue;
+                    }
+                    for out in 1..LEAP + 1 {
+                        let first = (x + dx * out, z + dz * out);
+                        if !water.inside.contains(&first) {
+                            break;
+                        }
+                        if self.open(first) != Some(true) {
+                            continue;
+                        }
+                        for past in 0..FIT + 1 {
+                            let at = (first.0 + dx * past, first.1 + dz * past);
+                            if !water.inside.contains(&at) || self.open(at) != Some(true) {
+                                break;
+                            }
+                            if fits(at)? {
+                                found.push((land, at));
+                                break;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        Ok(found)
+    }
+
     /// These pockets and every one their ledges drop into, and theirs in turn: a player who
     /// can walk to a ledge can be below it. And every pocket a corner joins to one of them
     /// (`_corner_pockets`).
@@ -714,20 +835,17 @@ impl AreaWalls {
     }
 
     /// These pockets and every pocket of `joined`'s cells where one of the same cells is in
-    /// them, and every one those drop into, and theirs in turn (`_below`). A cell that is not
-    /// open counts as the open cells nearest round it (`_round`): Verdant Cavern's tunnel puts
-    /// the player at its mouth, nearer the rock than half a cell.
+    /// them, and every one those drop into, and theirs in turn (`_below`); and the water and
+    /// the land round it, where Lapras is called from one of them (`shores`). A cell that is
+    /// not open counts as the open cells nearest round it (`_round`): Verdant Cavern's tunnel
+    /// puts the player at its mouth, nearer the rock than half a cell.
     pub fn joined(&self, pockets: HashSet<i64>, joined: &[Vec<Cell>]) -> HashSet<i64> {
-        let near = |cell: Cell| -> Vec<i64> {
-            match self.pocket(cell, None) {
-                None => self.round(cell, None, None, 3).into_iter().collect(),
-                Some(found) => vec![found],
-            }
-        };
-        let groups: Vec<HashSet<i64>> = joined
-            .iter()
-            .map(|cells| cells.iter().flat_map(|&cell| near(cell)).collect())
-            .collect();
+        let mut groups: Vec<HashSet<i64>> = self.afloat.clone();
+        groups.extend(
+            joined
+                .iter()
+                .map(|cells| cells.iter().flat_map(|&cell| self.near(cell)).collect()),
+        );
         let mut out = pockets;
         let mut grew = !groups.is_empty();
         while grew {
@@ -1185,7 +1303,13 @@ impl AreaWalls {
                     {
                         walkable = Some(self.kept(world, keep));
                     }
-                    words.push(if walkable == Some(false) { BLOCKED } else { 0 });
+                    words.push(if walkable == Some(false) {
+                        BLOCKED
+                    } else if self.wet.contains(&world) {
+                        WATER_BIT
+                    } else {
+                        0
+                    });
                 }
             }
             made.insert(
@@ -1246,10 +1370,16 @@ impl AreaWalls {
     }
 }
 
+/// `Callable[[Point], bool]`: whether a point is on water (`Walls.on`). A Python `cell_of`
+/// raises on a NaN, so this may too.
+pub type Afloat = Arc<dyn Fn(Point) -> Result<bool> + Send + Sync>;
+
 /// An area's wall sides seen from above (`AreaWalls.sides`), each in every bucket within the
 /// body's `radius` of it, so a move looks at only those in the buckets it crosses: the
-/// player's on foot, or a ride's.
+/// player's on foot, or a ride's. With `afloat`, whether a point is on water and Lapras's
+/// radius, a move to or from water keeps Lapras's body off them (`on`).
 pub struct Walls {
+    afloat: Option<(Afloat, std::boxed::Box<Walls>)>,
     buckets: HashMap<(i64, i64), Vec<usize>>,
     sides: Vec<Side>,
     /// How far off a wall, and off another's body, the body walked over these keeps: every
@@ -1258,8 +1388,17 @@ pub struct Walls {
 }
 
 impl Walls {
-    /// Python's `radius` defaults to `RADIUS`.
+    /// Python's `radius` defaults to `RADIUS`, and `afloat` to None.
     pub fn new(sides: &[Side], radius: f64) -> Result<Walls> {
+        Walls::afloat(sides, radius, None)
+    }
+
+    /// `Walls(sides, radius, afloat)`.
+    pub fn afloat(sides: &[Side], radius: f64, afloat: Option<(Afloat, f64)>) -> Result<Walls> {
+        let afloat = match afloat {
+            None => None,
+            Some((wet, lapras)) => Some((wet, std::boxed::Box::new(Walls::new(sides, lapras)?))),
+        };
         let mut buckets: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
         for (number, &(ax, az, bx, bz, _low, _high)) in sides.iter().enumerate() {
             for gx in py::floor((least(ax, bx) - radius) / BUCKET)?
@@ -1273,10 +1412,30 @@ impl Walls {
             }
         }
         Ok(Walls {
+            afloat,
             buckets,
             sides: sides.to_vec(),
             radius,
         })
+    }
+
+    /// The walls a move from `p` to `q` keeps its body off: Lapras's where either is on
+    /// water, which only a jump over the shore takes a walker onto (`AreaWalls.shores`).
+    pub fn on(&self, p: Point, q: Point) -> Result<&Walls> {
+        if let Some((wet, lapras)) = &self.afloat
+            && (wet(p)? || wet(q)?)
+        {
+            return Ok(lapras);
+        }
+        Ok(self)
+    }
+
+    /// The widest body a move over these keeps off them: Lapras's where there is water.
+    pub fn widest(&self) -> f64 {
+        match &self.afloat {
+            None => self.radius,
+            Some((_wet, lapras)) => greatest(self.radius, lapras.radius),
+        }
     }
 
     /// How near the segment from `p` to `q` comes to a wall standing in the way on `level`, a

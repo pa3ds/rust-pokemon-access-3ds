@@ -81,12 +81,16 @@ pub type Corner = (Point, i64);
 pub type Joins = Vec<PySet>;
 
 /// An area's rectangles, each one's neighbours, the ledges between two, each with the cell it
-/// is jumped from and the one it lands in, and the rectangles of each cell, a floor each.
+/// is jumped from and the one it lands in, the rectangles of each cell, a floor each, and the
+/// jumps onto the water, Lapras called, between two, which `near` leaves out: only a way that
+/// surfs takes them (`AreaWalls.shores`). The jumps back off it are ledges.
 pub(crate) struct Mesh {
     pub(crate) rects: Vec<Rect>,
     pub(crate) near: Joins,
     pub(crate) ledges: HashMap<(usize, usize), Vec<(Cell, Cell)>>,
     pub(crate) owner: HashMap<Cell, Vec<usize>>,
+    /// A dict in Python, iterated in the order its pairs were first added.
+    pub(crate) boards: IndexMap<(usize, usize), Vec<(Cell, Cell)>>,
 }
 
 /// What a fill walked: its points after the first, each with the key walked into it, and
@@ -103,8 +107,9 @@ pub trait Ways: Send + Sync {
     /// The way from where `laid` starts to a point `goal` says a way may end at, as
     /// `Lattice.search` finds it and with what it is given, each point with the key walked into
     /// it: `goals` the middles of the goals' cells, `crossings` each place a crossing is pressed
-    /// at with where it puts the player, in world units. None where the mesh leaves the way to
-    /// the lattice: no rectangle near the player or the goals, no corridor, or none walked.
+    /// at with where it puts the player, in world units; with `surf`, across the jumps onto the
+    /// water too. None where the mesh leaves the way to the lattice: no rectangle near the
+    /// player or the goals, no corridor, or none walked. Python's `surf` defaults to False.
     #[allow(clippy::too_many_arguments)]
     fn way(
         &self,
@@ -118,6 +123,7 @@ pub trait Ways: Send + Sync {
         hops: &dyn Fn(Point) -> Result<Vec<(Point, f64)>>,
         landed: &dyn Fn(Point) -> Result<bool>,
         jumps: &dyn Fn(Point) -> Result<Vec<(Point, i64)>>,
+        surf: bool,
     ) -> Result<Option<Vec<(Point, i64)>>>;
 }
 
@@ -150,6 +156,7 @@ impl Ways for Navmesh {
         hops: &dyn Fn(Point) -> Result<Vec<(Point, f64)>>,
         landed: &dyn Fn(Point) -> Result<bool>,
         jumps: &dyn Fn(Point) -> Result<Vec<(Point, i64)>>,
+        surf: bool,
     ) -> Result<Option<Vec<(Point, i64)>>> {
         // A goal outside the cells the search may walk, the box round the loaded ground, is
         // reached by no way the mesh walks.
@@ -175,6 +182,22 @@ impl Ways for Navmesh {
             }
         };
         let mut near: Joins = mesh.near.clone();
+        // Python's `{**mesh.ledges, **mesh.boards}`: a pair in both is the boards'.
+        let merged: HashMap<(usize, usize), Vec<(Cell, Cell)>>;
+        let mut leaps = &mesh.ledges;
+        if surf && !mesh.boards.is_empty() {
+            let mut all = mesh.ledges.clone();
+            all.extend(
+                mesh.boards
+                    .iter()
+                    .map(|(&pair, jumps)| (pair, jumps.clone())),
+            );
+            merged = all;
+            leaps = &merged;
+            for &(a, b) in mesh.boards.keys() {
+                near[a] = near[a].union(&PySet::of([b as i64]));
+            }
+        }
         let mut crossed: HashMap<(usize, usize), (Point, Point)> = HashMap::new();
         for &(off, lands) in crossings {
             for &i in owned(&mesh, cell_of(off)?) {
@@ -287,7 +310,7 @@ impl Ways for Navmesh {
             };
             let last = end(mesh.rects[path[path.len() - 1]], &goals);
             let nodes = walking.over(
-                &mesh, &path, &crossed, last, goal, estimate, hops, landed, jumps,
+                &mesh, &path, &crossed, leaps, last, goal, estimate, hops, landed, jumps,
             )?;
             if nodes.is_some() {
                 return Ok(nodes);
@@ -608,16 +631,18 @@ impl<'a> Way<'a> {
     }
 
     /// The way along the corridor `path`: pulled straight between stops, a crossing or a
-    /// ledge each, walked by a fill from where the stretch before it ends to where it puts the
-    /// player; each stretch's pieces cut into legs (`pad`) and the legs drawn together
-    /// (`tidy`); and the rest of it, from within `FINAL` of the goals (`_short`), walked by a
-    /// fill to where `goal` says. None at the first piece or stop no fill walks.
+    /// ledge each, or a jump onto the water (`leaps`), walked by a fill from where the stretch
+    /// before it ends to where it puts the player; each stretch's pieces cut into legs (`pad`)
+    /// and the legs drawn together (`tidy`); and the rest of it, from within `FINAL` of the
+    /// goals (`_short`), walked by a fill to where `goal` says. None at the first piece or stop
+    /// no fill walks.
     #[allow(clippy::too_many_arguments)]
     fn over(
         &mut self,
         mesh: &Mesh,
         path: &[usize],
         crossed: &HashMap<(usize, usize), (Point, Point)>,
+        leaps: &HashMap<(usize, usize), Vec<(Cell, Cell)>>,
         end: Point,
         goal: &dyn Fn(Point, i64) -> Result<bool>,
         estimate: &dyn Fn(Point) -> f64,
@@ -634,7 +659,7 @@ impl<'a> Way<'a> {
             let (a, b) = (pair[0], pair[1]);
             let (off, aim, toward) = if let Some(&(off, lands)) = crossed.get(&(a, b)) {
                 (off, HashSet::from([cell_of(lands)?]), lands)
-            } else if let Some(ledges) = mesh.ledges.get(&(a, b)) {
+            } else if let Some(ledges) = leaps.get(&(a, b)) {
                 // Python's `min` with a key, the first of the least.
                 let from = |ledge: &(Cell, Cell)| dist(centre(ledge.0), at);
                 let &(before, after) = ledges
@@ -745,7 +770,8 @@ impl<'a> Way<'a> {
 
 /// The area's open cells of each pocket drawn together into rectangles, east first, then
 /// south; each joined to those of its pocket it shares a side with, and to those a ledge from it
-/// drops into.
+/// drops into, or Lapras ridden into the shore lands on; and the jumps onto the water kept
+/// apart (`Mesh`).
 pub(crate) fn drawn(walls: &AreaWalls) -> Mesh {
     // Python's `defaultdict(set)`: its sets are only tested and sorted.
     let mut pockets: IndexMap<i64, HashSet<Cell>> = IndexMap::new();
@@ -816,11 +842,27 @@ pub(crate) fn drawn(walls: &AreaWalls) -> Mesh {
             }
         }
     }
+    let mut boards: IndexMap<(usize, usize), Vec<(Cell, Cell)>> = IndexMap::new();
+    for &(land, water) in &walls.shores {
+        for (_level, dry) in walls.pockets(land) {
+            for (_floor, wet) in walls.pockets(water) {
+                let (a, b) = (owner.get(&(dry, land)), owner.get(&(wet, water)));
+                if let (Some(&a), Some(&b)) = (a, b)
+                    && a != b
+                {
+                    boards.entry((a, b)).or_default().push((land, water));
+                    near[b].add(a as i64);
+                    ledges.entry((b, a)).or_default().push((water, land));
+                }
+            }
+        }
+    }
     Mesh {
         rects,
         near: near.iter().map(PySet::copy).collect(),
         ledges,
         owner: by_cell,
+        boards,
     }
 }
 

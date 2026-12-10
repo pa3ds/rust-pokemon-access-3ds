@@ -63,7 +63,14 @@ longer, `Shift+P` goes round it. A rock you break leaves the list. The boulders 
 pushes are obstacles too, each a "big heavy-looking boulder": `P` past one says "requires
 Machamp Shove". So is each patch of water Lapras Paddle rides over, "water" at the edge nearest
 you: `P` to it walks you up to the nearest of its shore you can get to, your last steps toward
-the water, so that you face it there. The water you are riding on is not listed.
+the water, so that you face it there. The water you are riding on is not listed. `P` to
+something across water says "then can't continue, requires Lapras Paddle", and `Shift+P` crosses
+it: it leads you to the shore and says the steps over the water with the ride, "1 west, Lapras
+Paddle 4 west, 3 west". At the shore face the water and interact to call Lapras, and ride on;
+riding into the far shore puts you down on it, and the way goes on on foot. `Shift+P` takes the
+water only where no way on land gets there or it saves more than five steps. A path out over the
+water, as Route 1's into Melemele Sea, is walked up to as water is, and `Shift+P` rides out to it.
+On Lapras, `P` rides you over the water and off it without naming the ride.
 
 On Tauros, `P` gives a way Tauros fits, which needs more room than you do on foot. Where the
 way goes on through somewhere too narrow for it, `P` says where to get off: "10 northeast, 3
@@ -99,7 +106,7 @@ The battle's keys work throughout.
 | `'` (apostrophe) | Next mode: list mode, direction mode, touch mode. |
 | `[` and `]` | Previous and next category. |
 | `P` | Find the way on foot to the chosen thing, and guide you along it turn by turn. Where only `Shift+P` reaches it, `P` takes you as far as the spot where a move is needed and says every move and bike the way needs, and anyone standing in it: "then can't continue, requires Acro Bike and Surf, Team Magma Grunt in the way". |
-| `Shift+P` | The same, but also using Surf, Cut, Rock Smash, Strength, Waterfall and the bikes, and in Sun and Moon Tauros Charge. It pushes a big boulder only where there is no way round it, and rides a bike over a bumpy slope, onto a rail or up a slope only where no way without one goes. |
+| `Shift+P` | The same, but also using Surf, Cut, Rock Smash, Strength, Waterfall and the bikes, and in Sun and Moon Tauros Charge, Machamp Shove and Lapras Paddle. It pushes a big boulder only where there is no way round it, and rides a bike over a bumpy slope, onto a rail or up a slope only where no way without one goes. |
 | `Alt+P` | Stop guiding. |
 | `Ctrl+P` | Leave out of the list everything `Shift+P` finds no way to from where you stand, or put it back. Everything is listed each time pa3ds starts. |
 | `,` and `.` (comma and period) | Previous and next way to the chosen thing, where there is more than one, such as which way to push a big boulder. |
