@@ -892,6 +892,17 @@ fn test_a_ledge_with_no_face_is_the_line_the_game_draws_along_its_top() {
             .contains(&drawn.pocket((6, 6), None).unwrap()),
         "never jumped up"
     );
+    // A line ending 0.4 of a cell into a column makes no ledge of it: its centre is past the end.
+    let short = area_with(
+        &places(vec![((0, 0), shelf(78.0))]),
+        true,
+        &[(EDGE.0, (420.0, 78.0, 510.0), EDGE.2)],
+    );
+    assert!(
+        short.ledges.contains_key(&(7, 10))
+            && !short.ledges.contains_key(&(8, 10))
+            && drawn.ledges.contains_key(&(8, 10))
+    );
 }
 
 /// Verdant Cavern's tunnel puts the player at its mouth, in a cell the rock closes: its

@@ -652,6 +652,11 @@ impl AreaWalls {
     /// drop, 50 to 90 for all but ten.
     /// ponytail: the cells' own search jumps one cell and takes no ledge two deep; Sun's ways
     /// are its lattice's, which lands where the ledge says.
+    ///
+    /// A face with no area is the game's own line along a ledge's top (`rasterize`), and makes
+    /// a ledge only of a cell whose centre is beside it, not past its end: Route 1's long ledge
+    /// ends 0.2 of a cell into the column west of its last, where a Little boy stands at its
+    /// top, and the way to Kukui's lab jumped down through him (sun_meeting_hau, spike A).
     fn ledges_of(&self, faces: &[Triangle], cell: f64) -> Result<IndexMap<Cell, (Cell, Cell)>> {
         let mut found: IndexMap<Cell, (Cell, Cell)> = IndexMap::new();
         for face in faces {
@@ -662,6 +667,8 @@ impl AreaWalls {
                 (0, if nz > 0.0 { 1 } else { -1 })
             };
             let corners = flat(face, cell);
+            let [(ax, az), (bx, bz), last] = corners;
+            let along = (last == (bx, bz)).then_some((bx - ax, bz - az));
             let xs = [corners[0].0, corners[1].0, corners[2].0];
             let zs = [corners[0].1, corners[1].1, corners[2].1];
             for row in py::floor(least_of(&zs) - REACH)?..py::floor(greatest_of(&zs) + REACH)? + 1 {
@@ -674,6 +681,13 @@ impl AreaWalls {
                     }
                     if distance((column as f64 + 0.5, row as f64 + 0.5), &corners) >= REACH {
                         continue;
+                    }
+                    if let Some(along) = along {
+                        let on = (column as f64 + 0.5 - ax) * along.0
+                            + (row as f64 + 0.5 - az) * along.1;
+                        if !(0.0 <= on && on <= along.0.powf(2.0) + along.1.powf(2.0)) {
+                            continue;
+                        }
                     }
                     let (before, mut after) = ((column - dx, row - dz), (column + dx, row + dz));
                     if self.open(after) == Some(false) {
