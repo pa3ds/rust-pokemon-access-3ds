@@ -402,6 +402,81 @@ fn test_a_photo_spot_is_read_in_its_part_s_zone() {
     assert!(found.is_some_and(|found| found.zone == Some(ROUTE)));
 }
 
+/// Verdant Cavern's last chamber as its events have it, cut down (spike E): a rock is a model
+/// and a `BREAK` action under one number. A rock in the sea is drawn as another model, and an
+/// action of another type stands at no model: neither is a rock.
+#[test]
+fn test_a_rock_on_land_is_its_action_with_the_model_under_its_number() {
+    let door = warp(1656.9, 3460.2, 0x19, 0x18, zones::WARP_OUT);
+
+    let model = |x: f64, z: f64, number: i64, drawn: i64| -> Vec<u8> {
+        record(
+            zones::MODEL_RECORD,
+            4,
+            x,
+            z,
+            number,
+            &[(zones::MODEL_MODEL, "<I", drawn)],
+        )
+    };
+    let action = |x: f64, z: f64, number: i64, kind: i64| -> Vec<u8> {
+        record(
+            zones::ACTION_RECORD,
+            5,
+            x,
+            z,
+            number,
+            &[(zones::ACTION_TYPE, "<I", kind)],
+        )
+    };
+
+    let area = zones::area(&event_data(&IndexMap::from([
+        (
+            zones::WARPS,
+            vec![part(vec![(
+                door,
+                Some(r#box(1656.9, 3460.2, 70.0, 200.0)),
+                Some(zones::WARP_SHAPE),
+            )])],
+        ),
+        (
+            zones::MODELS,
+            vec![part(vec![
+                (model(1650.0, 956.0, 0x259, 0x20), None, None),
+                (model(2287.0, 1941.0, 0x1F5, 0xB), None, None),
+                (model(2480.0, 1069.8, 0x1F6, 0xC), None, None),
+                (model(3102.0, 2659.2, 0x200, 0xD), None, None),
+            ])],
+        ),
+        (
+            zones::ACTIONS,
+            vec![part(vec![
+                (action(2287.0, 1941.0, 0x1F5, zones::BREAK), None, None),
+                (action(2480.0, 1069.8, 0x1F6, zones::BREAK), None, None),
+                (action(3102.0, 2659.2, 0x200, zones::BREAK), None, None),
+                (action(1063.0, 4298.0, 0x191, 0), None, None),
+            ])],
+        ),
+    ])))
+    .unwrap();
+    let rocks: Vec<(f64, f64, i64, Option<i64>)> = area.rocks[0]
+        .iter()
+        .map(|rock| (rock.x, rock.z, rock.code, rock.zone))
+        .collect();
+    // pytest.approx: within a millionth.
+    let approx = |value: f64, expected: f64| (value - expected).abs() <= 1e-6 * expected.abs();
+    let [first, second] = rocks.as_slice() else {
+        panic!("two rocks: {rocks:?}");
+    };
+    assert_eq!(*first, (2287.0, 1941.0, 0xB, Some(0x19)));
+    assert!(
+        approx(second.0, 2480.0)
+            && approx(second.1, 1069.8)
+            && (second.2, second.3) == (0xC, Some(0x19)),
+        "{second:?}"
+    );
+}
+
 #[test]
 fn test_a_thing_keeps_the_kind_that_says_it_is_a_sign() {
     let sign = route_1()

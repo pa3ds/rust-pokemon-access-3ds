@@ -93,6 +93,11 @@ pub const TRAINER_CLASS: i64 = 0x00;
 pub const CLASS_MODEL: i64 = 0x08;
 /// System text file 55, the species' names by national number.
 pub const SPECIES: i64 = 55;
+/// System text file 82, the rides' names, a line a ride: "Tauros Charge", "Stoutland Search",
+/// "Machamp Shove", "Mudsdale Gallop" and "Lapras Paddle" at lines 0, 2, 3, 5 and 6.
+pub const RIDES: i64 = 82;
+/// The line of `RIDES` that names the ride breaking a rock on land (`zones.ROCKS`).
+pub const TAUROS_CHARGE: i64 = 0;
 /// The Pokémon's battle models, nine files a model (`tagged_species`).
 pub const BATTLE_MODELS: &str = "a/0/9/4";
 pub const BATTLE_MODEL_FILES: i64 = 9;
@@ -178,6 +183,8 @@ pub struct SunGameText {
     pub system: Option<StoryText>,
     /// The species' names by national number (`SPECIES`).
     pub species: Vec<String>,
+    /// The rides' names by their line (`RIDES`).
+    pub rides: Vec<String>,
 }
 
 impl SunGameText {
@@ -185,6 +192,15 @@ impl SunGameText {
     pub fn species_name(&self, number: i64) -> Option<String> {
         if 0 < number && number < self.species.len() as i64 {
             Some(self.species[number as usize].clone()).filter(|name| !name.is_empty())
+        } else {
+            None
+        }
+    }
+
+    /// What the game calls a ride, by its line of `RIDES`, or None for none.
+    pub fn ride(&self, line: i64) -> Option<String> {
+        if 0 <= line && line < self.rides.len() as i64 {
+            Some(self.rides[line as usize].clone()).filter(|name| !name.is_empty())
         } else {
             None
         }
@@ -241,7 +257,7 @@ impl SunGameText {
         let stories = garc_files(&rom.read(&story)?)?;
         let layout = layout_of(rom.title_id);
         let mut read: Vec<Vec<String>> = Vec::new();
-        for number in [FACILITIES, TRAINER_NAMES, TRAINER_CLASSES, SPECIES] {
+        for number in [FACILITIES, TRAINER_NAMES, TRAINER_CLASSES, SPECIES, RIDES] {
             let found = match texts.get(layout.system(number) as usize) {
                 None => Err(Error::index("list index out of range")),
                 Some(blob) => lines(blob),
@@ -257,10 +273,11 @@ impl SunGameText {
                 Err(error) => return Err(error),
             }
         }
-        let species = read.pop().expect("four files read");
-        let classes = read.pop().expect("four files read");
-        let names = read.pop().expect("four files read");
-        let facilities = read.pop().expect("four files read");
+        let rides = read.pop().expect("five files read");
+        let species = read.pop().expect("five files read");
+        let classes = read.pop().expect("five files read");
+        let names = read.pop().expect("five files read");
+        let facilities = read.pop().expect("five files read");
         let trainers: Vec<i64> = garc_files(&rom.read(layout.trainers)?)?
             .iter()
             .map(|data| {
@@ -301,6 +318,7 @@ impl SunGameText {
             text: Some(text.text),
             system: Some(Story::new(texts, zones).text),
             species,
+            rides,
         })
     }
 }

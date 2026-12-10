@@ -20,9 +20,11 @@ use crate::core::rpc::{MAX_READ, Process, Rpc, UdpRpc};
 use crate::core::rtti::ClassNames;
 use crate::core::speech::Speech;
 use crate::core::words::{self, ENGLISH, Words};
-use crate::games::common::field::ground::{Ground, Of};
+use crate::games::common::field::ground::{Ground, Of, ROCK_SMASH};
 use crate::games::common::field::pad;
-use crate::games::common::field::things::{FURNITURE_SOURCE, Field, Interactable, WARP_SOURCE};
+use crate::games::common::field::things::{
+    FURNITURE_SOURCE, Field, Interactable, OBSTACLES, WARP_SOURCE,
+};
 use crate::games::common::scenes::{Beat, Scene};
 use crate::games::common::session::Profile;
 use crate::games::sm::camera_regions::{CameraSource, Circle, FOLLOW, Regions, View};
@@ -676,6 +678,7 @@ fn test_the_field_is_the_one_the_game_manager_holds_whatever_states_a_sweep_foun
             None,
             SUN_LAYOUT,
             "off",
+            IndexMap::new(),
             IndexMap::new(),
             Some(Rc::new(move || Ok(fieldmap))),
             None,
@@ -1369,6 +1372,7 @@ fn test_a_gate_whose_paint_is_still_wet_is_crossed_only_once_the_story_opens_it(
             bedroom.layout,
             "off",
             IndexMap::new(),
+            IndexMap::new(),
             None,
             None,
             None,
@@ -1621,6 +1625,154 @@ fn test_a_path_to_a_thing_ends_where_the_player_can_stand_outside_its_prop() {
     );
     assert_eq!(spoken[1], "object, 2 of 3, 3 north");
     assert_eq!(spoken.last().unwrap(), "1 north");
+}
+
+/// `rom()` with one rock in its area.
+fn rocky(rock: Record) -> SunZones {
+    let held = rom();
+    let area = held.areas[&AREA].clone();
+    SunZones {
+        areas: IndexMap::from([(
+            AREA,
+            Area {
+                rocks: vec![vec![rock]],
+                ..area
+            },
+        )]),
+        ..held
+    }
+}
+
+/// Verdant Cavern's last chamber has five rocks across the only way up to two items, and P
+/// said "then can't continue" with nothing listed to say why (spike E). A rock is the ROM's
+/// record of one with a solid prop still round its place, listed over the cells that prop
+/// closes, which the ground has as cleared by its ride; with the prop in no group it is
+/// neither listed nor cleared.
+#[test]
+fn test_a_rock_a_ride_breaks_is_an_obstacle_while_its_body_stands_and_its_cells_are_cleared() {
+    let bedroom = Bedroom::new();
+    let rock = Record {
+        x: 44.5 * C,
+        z: 58.5 * C,
+        shape: None,
+        zone: Some(BEDROOM),
+        kind: zones::BREAK,
+        code: 0xB,
+        ..Default::default()
+    };
+    let rocky = Arc::new(rocky(rock));
+    prop(
+        &bedroom,
+        BODY,
+        BODY_SHAPE,
+        BODIES,
+        (44.5, 58.5),
+        &[40.0, 150.0],
+    );
+    let found = with_heap(&bedroom, &[(BODY, field::PROP)]);
+
+    type Listed = Vec<(String, (i64, i64), Vec<(i64, i64)>)>;
+    let read = || -> (Listed, IndexMap<(i64, i64), i64>) {
+        let emu = FakeEmulator::new(served(&bedroom.memory));
+        let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
+        let reader = SunFieldReader::with_furniture(
+            memory.clone(),
+            names(&memory),
+            Some(rocky.clone()),
+            Some(TestWalls::walls()),
+            None,
+            SUN_LAYOUT,
+            "off",
+            IndexMap::new(),
+            IndexMap::from([(0xB, "sturdy-looking rock".to_string())]),
+            None,
+            None,
+            None,
+            None,
+            None,
+            Rc::new(py::time::monotonic),
+        );
+        reader.track(&found);
+        let r#where = reader.poll().unwrap().expect("the player placed");
+        let listed = reader.interactables(&r#where).unwrap();
+        let obstacles = listed
+            .interactables
+            .iter()
+            .filter(|item| item.category == OBSTACLES)
+            .map(|item| (item.kind.clone(), item.cell, item.cells()))
+            .collect();
+        (obstacles, reader.ground(&listed).unwrap().cleared)
+    };
+
+    // The cells within half a cell of its body, 40 round: its box but for the corners, which a
+    // way to it would otherwise end in.
+    let cells = vec![(43, 58), (44, 57), (44, 58), (44, 59), (45, 58)];
+    assert_eq!(
+        read(),
+        (
+            vec![("sturdy-looking rock".to_string(), (43, 57), cells.clone())],
+            cells.iter().map(|&cell| (cell, ROCK_SMASH)).collect()
+        )
+    );
+    bedroom.memory.u32(BODY + field::PROP_SCENE, &[0]);
+    assert_eq!(read(), (Vec::new(), IndexMap::new()));
+}
+
+/// A corridor three cells wide from the player west to Meowth, a rock filling it two cells
+/// on. P said "then can't continue" alone (spike E); the ride is the game's own name for it.
+#[test]
+fn test_p_past_a_rock_says_the_ride_it_needs_and_shift_and_p_the_steps_through_it() {
+    let bedroom = Bedroom::new();
+    let rock = Record {
+        x: 48.5 * C,
+        z: 60.5 * C,
+        shape: None,
+        zone: Some(BEDROOM),
+        kind: zones::BREAK,
+        code: 0xB,
+        ..Default::default()
+    };
+    let rocky = rocky(rock);
+    prop(
+        &bedroom,
+        BODY,
+        BODY_SHAPE,
+        BODIES,
+        (48.5, 60.5),
+        &[60.0, 150.0],
+    );
+    let found = with_heap(&bedroom, &[(BODY, field::PROP)]);
+    let side = 84;
+    let mut cells = vec![0u8; side * side];
+    for z in [59, 60, 61] {
+        cells[z * side + 44..z * side + 53].copy_from_slice(&[1u8; 9]);
+    }
+    let walls: Rc<dyn Walls> = Rc::new(TestWalls::new(AreaWalls::new(
+        side as i64,
+        IndexMap::from([((0, 0), cells)]),
+        None,
+        Vec::new(),
+    )));
+    let spoken = bedroom.keys(
+        &["l", "l", "l", "p", "shift+p"],
+        Some(walls),
+        Some(&found),
+        Some(rocky),
+        Some(SunGameText {
+            rides: vec!["Tauros Charge".to_string()],
+            ..SunGameText::default()
+        }),
+    );
+    // Meowth stands right behind the rock, so Shift and P's way ends in the rock's last cell,
+    // beside it: a cell short, it was talked to across the rock as across its own body.
+    assert_eq!(
+        spoken[spoken.len() - 3..],
+        [
+            "person, 4 of 4, 4 west",
+            "1 west, then can't continue, requires Tauros Charge",
+            "1 west, Tauros Charge 2 west"
+        ]
+    );
 }
 
 /// Kukui walks off after his catching lesson as the screen fades, and his model stays drawn
@@ -1945,6 +2097,7 @@ fn test_the_field_says_where_the_camera_regions_turn_up_at_a_cell() {
         SUN_LAYOUT,
         "off",
         IndexMap::new(),
+        IndexMap::new(),
         None,
         None,
         None,
@@ -2026,6 +2179,7 @@ fn test_the_main_loop_reads_every_work_the_camera_regions_ask_for_before_p_s_thr
         SUN_LAYOUT,
         "off",
         IndexMap::new(),
+        IndexMap::new(),
         None,
         None,
         None,
@@ -2102,6 +2256,7 @@ fn test_p_waits_for_a_camera_turning_against_its_regions_and_walking_says_where_
         None,
         SUN_LAYOUT,
         "off",
+        IndexMap::new(),
         IndexMap::new(),
         None,
         None,

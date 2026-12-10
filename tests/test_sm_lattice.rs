@@ -6,9 +6,10 @@ use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
-use crate::core::pathfind::{Box, Cell, EAST, Leg, NORTH};
+use crate::core::pathfind::{self, Box, Cell, EAST, Leg, NORTH};
 use crate::games::common::field::cross::Hops;
-use crate::games::common::field::ground::Ground;
+use crate::games::common::field::ground::{Ground, ROCK_SMASH};
+use crate::games::common::field::things::{Interactable, OBSTACLES};
 use crate::games::sm::lattice::{self, Body, Lattice, Move, Point, Search, Walls};
 use crate::games::sm::walls::{Level, Side};
 use crate::py::{self, Result};
@@ -117,6 +118,7 @@ fn test_a_passage_wider_than_the_body_is_walked_and_a_narrower_one_is_not() {
                 &goals(&[((0, -6), None)]),
                 false,
                 &Hops::new(),
+                None,
             )
             .unwrap();
         assert_eq!(way.is_some(), through, "{apart}");
@@ -148,6 +150,7 @@ fn test_a_player_wedged_in_a_passage_walks_out_along_the_rows_half_a_node_over()
             &goals(&[((0, -6), None)]),
             false,
             &Hops::new(),
+            None,
         )
         .unwrap()
         .expect("a way");
@@ -174,10 +177,62 @@ fn test_a_passage_the_player_s_rows_miss_from_outside_it_is_not_searched_again()
             &goals(&[((0, -6), None)]),
             false,
             &Hops::new(),
+            None,
         )
         .unwrap();
     lattice::WEDGED_NOW.with(|wedged| wedged.set(lattice::WEDGED));
     assert!(way.is_none());
+}
+
+#[test]
+fn test_a_player_wedged_walks_out_whatever_a_wider_ground_s_search_looked_at() {
+    // The passage with a gap in its west wall beside the player, onto open ground: with the
+    // gap's cells walked onto, a doorway's, their own rows go nowhere; with them crossed, as a
+    // way out of a door is looked for, they walk the open ground. After that search every way
+    // in the listing was found without the rows half a node over, and the way north was not
+    // (us_pokemon_center_pathfinding_glitch).
+    lattice::WEDGED_NOW.with(|wedged| wedged.set(50));
+    let (west, east) = (-2.5, 77.5);
+    let over = laid(
+        &[
+            wall(west, -400.0, west, -175.0),
+            wall(west, -75.0, west, 0.0),
+            wall(east, -400.0, east, 0.0),
+        ],
+        (25.0, -125.0),
+        0.0,
+    );
+    let found = plain(over);
+    let r#box = r#box(-10, -10, 10, 10);
+    let out = found
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            r#box,
+            (0, -3),
+            &goals(&[((-8, -3), None)]),
+            false,
+            &Hops::new(),
+            None,
+        )
+        .unwrap();
+    assert!(out.is_some());
+    assert!(found.lattice().looked() as i64 > 50);
+    let doorway: Vec<Cell> = (-10..11).map(|z| (-1, z)).collect();
+    let north = found
+        .find(
+            &cells(&[]),
+            &cells(&doorway),
+            r#box,
+            (0, -3),
+            &goals(&[((0, -6), None)]),
+            false,
+            &Hops::new(),
+            None,
+        )
+        .unwrap();
+    lattice::WEDGED_NOW.with(|wedged| wedged.set(lattice::WEDGED));
+    assert!(north.is_some());
 }
 
 #[test]
@@ -241,6 +296,7 @@ fn test_a_player_pressed_against_a_wall_can_walk_off_it() {
             &goals(&[((0, 3), None)]),
             false,
             &Hops::new(),
+            None,
         )
         .unwrap();
     assert!(way.is_some());
@@ -258,6 +314,7 @@ fn test_legs_are_counted_in_steps_rounded_up_and_said_by_the_key() {
             &goals(&[((3, 0), None)]),
             false,
             &Hops::new(),
+            None,
         )
         .unwrap()
         .expect("a way");
@@ -286,6 +343,7 @@ fn test_a_fence_is_crossed_from_the_cell_before_it_to_where_it_puts_the_player()
             &goals(&[((0, -7), None)]),
             false,
             &Hops::new(),
+            None,
         )
         .unwrap();
     assert!(blocked.is_none());
@@ -298,6 +356,7 @@ fn test_a_fence_is_crossed_from_the_cell_before_it_to_where_it_puts_the_player()
             &goals(&[((0, -7), None)]),
             false,
             &hops,
+            None,
         )
         .unwrap()
         .expect("a way");
@@ -332,6 +391,7 @@ fn test_a_crossing_putting_the_player_above_the_floor_drops_them_onto_it() {
             &goals(&[((0, -7), None)]),
             false,
             &hops,
+            None,
         )
         .unwrap();
     assert!(way.is_some_and(|way| way[way.len() - 1].cell == (0, -7)));
@@ -351,6 +411,7 @@ fn test_a_goal_beside_a_wall_is_reached_from_a_node_just_outside_its_cell() {
             &goals(&[((0, -2), Some(NORTH))]),
             false,
             &Hops::new(),
+            None,
         )
         .unwrap()
         .expect("a way");
@@ -380,6 +441,7 @@ fn test_a_cell_walked_onto_is_reached_where_the_body_comes_near_touching_it() {
             &wanted,
             false,
             &Hops::new(),
+            None,
         )
         .unwrap()
         .expect("a way");
@@ -393,6 +455,7 @@ fn test_a_cell_walked_onto_is_reached_where_the_body_comes_near_touching_it() {
             &wanted,
             false,
             &Hops::new(),
+            None,
         )
         .unwrap();
     assert!(unreached.is_none());
@@ -412,6 +475,7 @@ fn test_a_player_on_a_door_s_cell_walks_out_of_it() {
             &goals(&[((0, -3), None)]),
             false,
             &Hops::new(),
+            None,
         )
         .unwrap();
     assert!(way.is_some());
@@ -460,6 +524,7 @@ fn test_a_ledge_is_jumped_down_from_the_cell_before_it_by_the_key_walking_off_it
             &goals(&[((0, 3), None)]),
             false,
             &Hops::new(),
+            None,
         )
         .unwrap();
     let way = jumping
@@ -471,6 +536,7 @@ fn test_a_ledge_is_jumped_down_from_the_cell_before_it_by_the_key_walking_off_it
             &goals(&[((0, 3), None)]),
             false,
             &Hops::new(),
+            None,
         )
         .unwrap();
     assert!(unjumped.is_none());
@@ -526,6 +592,7 @@ fn test_a_ledge_is_jumped_from_a_node_within_reach_of_the_cell_before_it() {
             &goals(&[((0, 3), None)]),
             false,
             &Hops::new(),
+            None,
         )
         .unwrap();
     let way = way.expect("a way");
@@ -556,6 +623,7 @@ fn test_a_ledge_is_jumped_from_a_node_within_reach_of_the_cell_before_it() {
             &goals(&[((0, 3), None)]),
             false,
             &Hops::new(),
+            None,
         )
         .unwrap();
     lattice::WEDGED_NOW.with(|wedged| wedged.set(lattice::WEDGED));
@@ -580,6 +648,7 @@ fn test_ground_no_block_holds_runs_on_at_the_floor_walked_from() {
             &goals(&[((0, -5), None)]),
             false,
             &Hops::new(),
+            None,
         )
         .unwrap();
     assert!(way.is_some());
@@ -596,6 +665,7 @@ fn test_a_goal_faced_is_reached_walking_towards_its_way() {
             &goals(&[((0, -3), Some(NORTH))]),
             false,
             &Hops::new(),
+            None,
         )
         .unwrap()
         .expect("a way");
@@ -624,6 +694,7 @@ fn test_a_goal_faced_one_way_is_reached_that_way_though_walked_to_sooner_from_an
             &goals(&[((0, 3), Some(EAST))]),
             false,
             &Hops::new(),
+            None,
         )
         .unwrap()
         .expect("a way");
@@ -653,6 +724,7 @@ fn test_a_body_whose_cell_is_left_standing_in_is_walked_round_and_not_once_it_is
             &wanted,
             false,
             &Hops::new(),
+            None,
         )
         .unwrap();
     let walked = found
@@ -664,10 +736,162 @@ fn test_a_body_whose_cell_is_left_standing_in_is_walked_round_and_not_once_it_is
             &wanted,
             false,
             &Hops::new(),
+            None,
         )
         .unwrap();
     assert!(blocked.is_none());
     assert!(walked.is_some());
+}
+
+#[test]
+fn test_a_ground_s_way_with_hms_goes_through_what_a_move_clears() {
+    // A rock in a passage 160 wide, shut at both ends: its cell is stood in and a ride clears
+    // it, so the way with HMs alone is found (Verdant Cavern's last chamber, spike E).
+    let rock = Body::new(25.0, -125.0, 40.0);
+    let over = laid_at(&[
+        wall(-55.0, -400.0, -55.0, 100.0),
+        wall(105.0, -400.0, 105.0, 100.0),
+        wall(-55.0, -400.0, 105.0, -400.0),
+        wall(-55.0, 100.0, 105.0, 100.0),
+    ]);
+    let ground = Ground {
+        search: Some(Arc::new(search(over, vec![(rock, (0, -3))], 0, 0))),
+        standing: cells(&[(0, -3)]),
+        cleared: IndexMap::from([((0, -3), ROCK_SMASH)]),
+        ..Ground::default()
+    };
+    let goals = goals(&[((0, -6), None)]);
+    assert!(
+        ground
+            .find((0, 0), &goals, "", None, false, None)
+            .unwrap()
+            .is_none()
+    );
+    let with_hms = Ground {
+        hm: true,
+        ..ground.clone()
+    };
+    let way = with_hms
+        .find((0, 0), &goals, "", None, false, None)
+        .unwrap()
+        .expect("a way");
+    // Shift and P led into the rock unsaid: the run north is cut at the rock's cell, whose steps
+    // are said with what breaks it, as the cells' legs say them. From the middle of a cell the
+    // rock's begins two and a half steps on, said 3.
+    let cells = pathfind::cells(&way);
+    let placed: IndexMap<i64, String> = (1..cells.len())
+        .map(|at| {
+            let how = if ground.cleared.contains_key(&cells[at]) {
+                "Tauros Charge"
+            } else {
+                ""
+            };
+            (at as i64, how.to_string())
+        })
+        .collect();
+    let stepped = pathfind::legs_with(&cells, None, None, Some(&placed)).unwrap();
+    let said: Vec<(&str, i64, String)> = ground
+        .legs(&way, stepped)
+        .unwrap()
+        .into_iter()
+        .map(|leg| (leg.direction, leg.steps, leg.how))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            (NORTH, 3, String::new()),
+            (NORTH, 1, "Tauros Charge".to_string()),
+            (NORTH, 2, String::new())
+        ]
+    );
+    // The rock a way leads to is not gone through, with HMs either: it is walked up to and
+    // broken from there, where Shift and P to one ended on its far side.
+    let itself = Interactable::new(OBSTACLES, "rock", (0, -3));
+    assert!(
+        with_hms
+            .find((0, 0), &goals, "", Some(&itself), false, None)
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[test]
+fn test_with_hms_a_rock_is_gone_through_only_where_it_saves_more_than_five_steps() {
+    let rock = Body::new(25.0, -125.0, 40.0);
+    let goals = goals(&[((0, -6), None)]);
+
+    let ground = |sides: &[Side]| -> Ground {
+        Ground {
+            search: Some(Arc::new(search(
+                laid_at(sides),
+                vec![(rock.clone(), (0, -3))],
+                0,
+                0,
+            ))),
+            standing: cells(&[(0, -3)]),
+            cleared: IndexMap::from([((0, -3), ROCK_SMASH)]),
+            ..Ground::default()
+        }
+    };
+    let with_hms = |ground: &Ground| Ground {
+        hm: true,
+        ..ground.clone()
+    };
+
+    // In the open the way round it is a step or two longer, and is the way with HMs too: with
+    // HMs a way led through two rocks on Route 1 that was no shorter than P's round them.
+    let opened = ground(&[]);
+    let on_foot = opened
+        .find((0, 0), &goals, "", None, false, None)
+        .unwrap()
+        .expect("a way");
+    assert_eq!(
+        with_hms(&opened)
+            .find((0, 0), &goals, "", None, false, None)
+            .unwrap(),
+        Some(on_foot)
+    );
+    // In the one gap of a wall whose ends lie four steps off, it is gone through.
+    let walled = ground(&[
+        wall(-200.0, -125.0, -55.0, -125.0),
+        wall(105.0, -125.0, 200.0, -125.0),
+    ]);
+    let round_it = walled
+        .find((0, 0), &goals, "", None, false, None)
+        .unwrap()
+        .expect("a way round");
+    let through = with_hms(&walled)
+        .find((0, 0), &goals, "", None, false, None)
+        .unwrap()
+        .expect("a way through");
+    assert!(!pathfind::cells(&round_it).contains(&(0, -3)));
+    assert!(pathfind::cells(&through).contains(&(0, -3)));
+    // A cell a rock stands in is somewhere to stand once it is broken, and no end of the way
+    // round: to a rock on Route 1 with another beside it, Shift and P ended a node off the
+    // other's body, in a cell of the other's, "Tauros Charge 1 west", where P walked up to it.
+    let wide = Ground {
+        search: Some(Arc::new(search(
+            laid_at(&[]),
+            vec![(rock.clone(), (0, -3))],
+            0,
+            0,
+        ))),
+        standing: cells(&[(0, -3), (1, -3)]),
+        cleared: IndexMap::from([((0, -3), ROCK_SMASH), ((1, -3), ROCK_SMASH)]),
+        ..Ground::default()
+    };
+    let beside = with_hms(&wide)
+        .find(
+            (0, 0),
+            &self::goals(&[((1, -3), None), ((5, -3), None)]),
+            "",
+            None,
+            false,
+            None,
+        )
+        .unwrap()
+        .expect("a way");
+    assert_eq!(beside[beside.len() - 1].cell, (5, -3));
 }
 
 #[test]

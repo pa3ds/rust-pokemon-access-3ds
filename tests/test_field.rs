@@ -24,7 +24,7 @@ use crate::games::common::field::chunk::{
 };
 use crate::games::common::field::grind::GrindRail;
 use crate::games::common::field::ground::{
-    BLOCK, CRACKED, Ground, IceRoom, NO_ZONE, Of, WHOLE, pushes,
+    BLOCK, CRACKED, Ground, IceRoom, NO_ZONE, Of, ROCK_SMASH, WHOLE, pushes,
 };
 use crate::games::common::field::rotating::{Doors, RotatingDoor};
 use crate::games::common::field::things::{
@@ -3511,6 +3511,43 @@ fn test_a_way_past_a_body_goes_past_the_person_s_own_body_alone() -> Result<()> 
     assert_eq!(
         ground.goals(&pyukumuku)?.get(&(19, 18)),
         Some(&Some(pathfind::NORTH))
+    );
+    Ok(())
+}
+
+/// Route 1's three rocks stand touching: P's way to one ended across a corner of the next,
+/// two cells off it, where its way with HMs ended beside it
+/// (us_pokemon_center_pathfinding_glitch). What a move clears is another's body.
+#[test]
+fn test_a_way_past_a_body_does_not_go_past_a_rock_beside_the_thing() -> Result<()> {
+    let words: Vec<i64> = vec![0; (CHUNK * CHUNK) as usize];
+    let rock = Interactable::new("obstacles", "rock", (19, 15));
+    let other = Interactable::new("obstacles", "rock", (19, 16));
+    let ground = Ground::of(
+        &Field {
+            interactables: vec![rock.clone(), other],
+            ..Field::new(0x103, (19, 25))
+        },
+        Of {
+            chunks: vec![Arc::new(Chunk::new((0, 0), words))],
+            ..Of::default()
+        },
+    )?;
+    let mut standing = ground.standing.clone();
+    standing.extend([(19, 15), (19, 16)]);
+    let ground = Ground {
+        standing,
+        reach: 3,
+        cleared: IndexMap::from([((19, 15), ROCK_SMASH), ((19, 16), ROCK_SMASH)]),
+        ..ground
+    };
+    assert_eq!(
+        ground.goals(&rock)?,
+        goals_of(&[
+            ((18, 15), Some(pathfind::EAST)),
+            ((20, 15), Some(pathfind::WEST)),
+            ((19, 14), Some(pathfind::SOUTH))
+        ])
     );
     Ok(())
 }

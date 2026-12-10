@@ -55,6 +55,12 @@ to, facing it, where A starts Surf, and `Shift+P` takes you no further: onto it 
 Waterfall is the way there. Waterfall takes you down a waterfall as well as up it, and
 `Shift+P` says it both ways, "Waterfall 2 east". The water you are surfing on is not listed.
 
+In Sun and Moon and the Ultra games the obstacles are the rocks Tauros Charge breaks, each a
+"sturdy-looking rock", the game's words when you face one. `P` to something behind one says
+"then can't continue, requires Tauros Charge", and `Shift+P` goes through it, saying those steps
+with the ride: "Tauros Charge 3 east". Where a way round the rock is no more than five steps
+longer, `Shift+P` goes round it.
+
 While soaring, the mirage spots list the storm clouds where Tornadus, Thundurus and Landorus are
 met, and the dimensional rift where Dialga, Palkia and Giratina are, wherever the game puts them
 up: each said from you to where the game asks whether to fly in, and `P` says the turn and how
@@ -83,7 +89,7 @@ The battle's keys work throughout.
 | `'` (apostrophe) | Next mode: list mode, direction mode, touch mode. |
 | `[` and `]` | Previous and next category. |
 | `P` | Find the way on foot to the chosen thing, and guide you along it turn by turn. Where only `Shift+P` reaches it, `P` takes you as far as the spot where a move is needed and says every move and bike the way needs, and anyone standing in it: "then can't continue, requires Acro Bike and Surf, Team Magma Grunt in the way". |
-| `Shift+P` | The same, but also using Surf, Cut, Rock Smash, Strength, Waterfall and the bikes. It pushes a big boulder only where there is no way round it, and rides a bike over a bumpy slope, onto a rail or up a slope only where no way without one goes. |
+| `Shift+P` | The same, but also using Surf, Cut, Rock Smash, Strength, Waterfall and the bikes, and in Sun and Moon Tauros Charge. It pushes a big boulder only where there is no way round it, and rides a bike over a bumpy slope, onto a rail or up a slope only where no way without one goes. |
 | `Alt+P` | Stop guiding. |
 | `Ctrl+P` | Leave out of the list everything `Shift+P` finds no way to from where you stand, or put it back. Everything is listed each time pa3ds starts. |
 | `,` and `.` (comma and period) | Previous and next way to the chosen thing, where there is more than one, such as which way to push a big boulder. |

@@ -40,6 +40,14 @@
 //!             95 Zygarde Cells among them (`ZYGARDE`), +0x30 u32 the case it runs, of the
 //!             zone's script or a global one's (`NO_CASE`), +0x34 u32 its kind where the
 //!             script is 0 (`SIGNS`), +0x38 u32 its shape
+//! 4  models   0x38, what stands still and is drawn, the section tagged 'ES': +0x24 u32 the
+//!             flag that hides it, +0x30 u32 the model it is drawn as, +0x34 u32 a circle of
+//!             its own kind, u32 1, u32 0, its centre, f32 radius and height; read for a
+//!             rock's model alone (`ROCKS`)
+//! 5  actions  0x3c, the section tagged 'EA': +0x24 u32 the flag that hides it, +0x30 u32 its
+//!             type, `BREAK` a rock a ride breaks, which a model stands at under the same
+//!             number, the flag its own too; 0 and 2, each a line, and 3 are not read
+//!             (findings, spike E)
 //! 7  trainers 0x54: +0x30 u32 the model it is drawn as, +0x34 u32 `TRAINER_FLAGS` plus its
 //!             number in the trainer table (Route 1's Lass Madison is 1001), +0x3c to +0x48
 //!             four offsets, two of them to boxes of 80 and 40 by 150 around it
@@ -65,7 +73,7 @@
 //! Bound by:
 //! - ADR-0024: a crossing pressed A at is a move of P's way, to the place its case passes.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexMap;
 
@@ -111,6 +119,21 @@ pub const THINGS: i64 = 3;
 pub const TRAINERS: i64 = 7;
 pub const ITEMS: i64 = 10;
 pub const SPOTS: i64 = 13;
+pub const MODELS: i64 = 4;
+pub const ACTIONS: i64 = 5;
+pub const MODEL_RECORD: i64 = 0x38;
+pub const ACTION_RECORD: i64 = 0x3C;
+pub const MODEL_MODEL: i64 = 0x30;
+pub const ACTION_TYPE: i64 = 0x30;
+/// An action's type where a ride breaks what stands there: facing one without the ride, "It's a
+/// sturdy-looking rock. Maybe a powerful Pokémon could break it..." (findings, spike E).
+pub const BREAK: i64 = 1;
+/// The models a rock on land is drawn as, a big one and a smaller, which Tauros Charge breaks.
+/// Every `BREAK` is drawn as one of these or as 0xd or 0xe, which are not listed: no save has
+/// reached one, so what they are and what breaks them is not known.
+///
+/// A `frozenset`, only tested.
+pub const ROCKS: [i64; 2] = [0x0B, 0x0C];
 pub const PERSON_RECORD: i64 = 0x78;
 pub const SPOT_RECORD: i64 = 0x78;
 pub const WARP_RECORD: i64 = 0x58;
@@ -241,8 +264,8 @@ pub struct Record {
     /// For a warp its type (`WARP_*`), for a thing its kind (`SIGNS`), for an item how it lies
     /// (`ITEM_BALL`), for a trainer their number in the trainer table.
     pub kind: i64,
-    /// For a person or a trainer the model it is drawn as, for an item the item, for a thing its
-    /// +0x30.
+    /// For a person, a trainer or a rock the model it is drawn as, for an item the item, for a
+    /// thing its +0x30.
     pub code: i64,
     /// Its number within its area.
     pub number: i64,
@@ -267,6 +290,8 @@ pub struct Area {
     pub items: Vec<Vec<Record>>,
     pub trainers: Vec<Vec<Record>>,
     pub spots: Vec<Vec<Record>>,
+    /// The rocks on land a ride breaks: each `BREAK` action whose model is one of `ROCKS`.
+    pub rocks: Vec<Vec<Record>>,
 }
 
 /// Sun's zones as its ROM has them: their place names, and every area's records.
@@ -457,6 +482,30 @@ pub(crate) fn area(data: &[u8]) -> Result<Area> {
         Ok(out)
     };
 
+    // A rock is two records under one number, the area's own: what is drawn, and what breaks it.
+    let mut models: HashMap<i64, i64> = HashMap::new();
+    for part in section(MODELS, MODEL_RECORD, model)? {
+        for record in part {
+            models.insert(record.number, record.code);
+        }
+    }
+    let mut rocks: Vec<Vec<Record>> = Vec::new();
+    for part in section(ACTIONS, ACTION_RECORD, action)? {
+        rocks.push(
+            part.into_iter()
+                .filter(|record| {
+                    record.kind == BREAK
+                        && models
+                            .get(&record.number)
+                            .is_some_and(|code| ROCKS.contains(code))
+                })
+                .map(|record| Record {
+                    code: models[&record.number],
+                    ..record
+                })
+                .collect(),
+        );
+    }
     Ok(Area {
         warps,
         things: section(THINGS, THING_RECORD, thing)?,
@@ -464,6 +513,7 @@ pub(crate) fn area(data: &[u8]) -> Result<Area> {
         items: section(ITEMS, ITEM_RECORD, item)?,
         trainers: section(TRAINERS, TRAINER_RECORD, trainer)?,
         spots: section(SPOTS, SPOT_RECORD, spot)?,
+        rocks,
     })
 }
 
@@ -705,6 +755,32 @@ fn trainer(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
         zone,
         kind: u32(part, at + TRAINER_FLAG)? - TRAINER_FLAGS,
         code: u32(part, at + TRAINER_MODEL)?,
+        number: u32(part, at + NUMBER)?,
+        ..Default::default()
+    })
+}
+
+fn model(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
+    let (x, z) = place(part, at)?;
+    Ok(Record {
+        x,
+        z,
+        shape: None,
+        zone,
+        code: u32(part, at + MODEL_MODEL)?,
+        number: u32(part, at + NUMBER)?,
+        ..Default::default()
+    })
+}
+
+fn action(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
+    let (x, z) = place(part, at)?;
+    Ok(Record {
+        x,
+        z,
+        shape: None,
+        zone,
+        kind: u32(part, at + ACTION_TYPE)?,
         number: u32(part, at + NUMBER)?,
         ..Default::default()
     })

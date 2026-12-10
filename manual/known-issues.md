@@ -172,6 +172,12 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **Hau'oli City's Shopping Mall** is shuttered early in the game. It is listed all the same,
   and `P` leads to the shutter and says "then can't continue"; nothing says it is shut. From
   far off `P` may say the whole way, as the shutter is not known until the game loads it.
+- **Only the rocks Tauros Charge breaks are obstacles.** The water Lapras crosses, the rocks in
+  it, the boulders Machamp pushes and the rocky ground Mudsdale walks are not listed yet, and
+  `P` says only "then can't continue" where one stops it. Breaking a rock has not been tried
+  with pa3ds: a broken one should leave the list.
+- **For the first few seconds after a save loads**, `P` can lead through things that stand in
+  the way, a rock among them: pa3ds learns of them a moment after the ground. Press `P` again.
 - **Standing in a doorway**, as you do just out of a building, a way that cannot arrive says
   only its first step, such as "1 west, then can't continue", or "no path": step out of the
   doorway and press `P` again.

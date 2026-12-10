@@ -32,7 +32,7 @@ use crate::core::config::{HIDDEN_OFF, Navigation, PARTY_BEEPS, PARTY_OFF, Ui};
 use crate::core::discovery::Found;
 use crate::core::heaps::ReadEach;
 use crate::core::memory::{self, Cache, Memory};
-use crate::core::names::{FURNITURE, Names};
+use crate::core::names::{FURNITURE, MODELS, Names};
 use crate::core::pathfind::EIGHTHS;
 use crate::core::rtti::{ClassNames, demangle};
 use crate::core::speech::{Category, Speech};
@@ -42,7 +42,7 @@ use crate::games::common::announce::Announcements;
 use crate::games::common::battle::{MAX_ASKS, REASK};
 use crate::games::common::cursors::reader::CursorReader;
 use crate::games::common::dialogue::DialogueReader;
-use crate::games::common::field::ground::Ground;
+use crate::games::common::field::ground::{Ground, ROCK_SMASH};
 use crate::games::common::field::guide::FieldSource;
 use crate::games::common::field::keys::Bindings;
 use crate::games::common::field::navigate::{self, Navigator};
@@ -62,7 +62,7 @@ use crate::games::sm::battle::{self, SunBattleReader, SunOpponentsParty};
 use crate::games::sm::r#box;
 use crate::games::sm::camera_regions::CameraSource;
 use crate::games::sm::field::{self, Fieldmap, SunFieldReader, Walls};
-use crate::games::sm::gametext::SunGameText;
+use crate::games::sm::gametext::{SunGameText, TAUROS_CHARGE};
 use crate::games::sm::heaps::InMemory;
 use crate::games::sm::langselect::{self, LangSelectReader};
 use crate::games::sm::moved::CHASE;
@@ -734,6 +734,7 @@ impl SunProfile {
             layout.unwrap_or(SUN_LAYOUT),
             hidden_items.as_deref().unwrap_or(HIDDEN_OFF),
             named.words(FURNITURE),
+            named.words(MODELS),
             anchors.as_ref().map(|anchors| {
                 let anchors = anchors.clone();
                 Rc::new(move || anchors.borrow().fieldmap()) as Fieldmap
@@ -767,6 +768,11 @@ impl SunProfile {
                 }),
             );
         }
+        // What breaks a rock is said where ORAS says Rock Smash, by the game's own name for the
+        // ride; without it, pa3ds's own word for the way through, "rock".
+        let tauros = game_text
+            .as_ref()
+            .and_then(|game_text| game_text.ride(TAUROS_CHARGE));
         let navigator = Navigator::new(
             reader.clone(),
             speech.clone(),
@@ -785,6 +791,7 @@ impl SunProfile {
                 }),
                 routes,
                 slack: field::SLACK,
+                moves: tauros.map(|tauros| IndexMap::from([(ROCK_SMASH, tauros)])),
                 sides: Some({
                     let announcements = announcements.clone();
                     Rc::new(move |player| Ok(announcements.borrow().sides(player)))

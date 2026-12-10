@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use indexmap::IndexMap;
 
 use crate::core::folders::data_path;
-use crate::core::names::{FURNITURE, KINDS, Names, TILES};
+use crate::core::names::{FURNITURE, KINDS, MODELS, Names, TILES};
 use crate::core::words::{ENGLISH, Words};
 use crate::games::common::field::things;
 use crate::games::{oras, xy};
@@ -203,15 +203,16 @@ fn test_a_shipped_table_that_is_not_there_is_no_names_at_all() {
     assert_eq!(names.words(TILES), IndexMap::<i64, String>::new());
 }
 
-/// A use tile by its kind, a trash can wherever it stands, and furniture by the shared script
-/// it runs, a vending machine (spike 210); a key that is no number is a typo, left out, and the
-/// rest of the table read.
+/// A use tile by its kind, a trash can wherever it stands, furniture by the shared script
+/// it runs, a vending machine (spike 210), and what stands still by the model it is drawn as,
+/// Sun's rocks; a key that is no number is a typo, left out, and the rest of the table read.
 #[test]
 fn test_the_shipped_table_says_what_each_kind_of_use_tile_and_furniture_is() {
     let tmp_path = TmpPath::new();
     let data = shipped(
         &tmp_path,
-        "tile-0xdd = trash can\ntile-trash = bin\nfurniture-0x28f0 = vending machine\n",
+        "tile-0xdd = trash can\ntile-trash = bin\nfurniture-0x28f0 = vending machine\n\
+         model-0xb = sturdy-looking rock\n",
     );
     let names = Names::load("sango-1", None, "", Some(&data)).unwrap();
     assert_eq!(
@@ -221,6 +222,10 @@ fn test_the_shipped_table_says_what_each_kind_of_use_tile_and_furniture_is() {
     assert_eq!(
         names.words(FURNITURE),
         IndexMap::from([(0x28F0, "vending machine".to_string())])
+    );
+    assert_eq!(
+        names.words(MODELS),
+        IndexMap::from([(0xB, "sturdy-looking rock".to_string())])
     );
 }
 

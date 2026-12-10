@@ -44,7 +44,8 @@ pub trait Corridor: Send + Sync {
 /// A game's own search for a way, in place of one over the ground's cells (`Ground.search`):
 /// Sun's lattice of the pad's ways (`sm.lattice.Search`).
 pub trait Search: Send + Sync {
-    /// `standing` and `stepped` are frozensets in Python, only tested.
+    /// `standing` and `stepped` are frozensets in Python, only tested. Python's `through`
+    /// defaults to None.
     #[allow(clippy::too_many_arguments)]
     fn find(
         &self,
@@ -55,6 +56,7 @@ pub trait Search: Send + Sync {
         goals: &IndexMap<Cell, Option<&'static str>>,
         closest: bool,
         hops: &Hops,
+        through: Option<&IndexSet<Cell>>,
     ) -> Result<Option<Vec<Step>>>;
 
     fn legs(&self, way: &[Step], legs: &[Leg]) -> Result<Option<Vec<Leg>>>;
@@ -2032,7 +2034,9 @@ impl Ground {
     /// of a body is the thing's while it is nearer it than anyone else stands. In Hau'oli City's
     /// apparel shop the sightseer's Pyukumuku stands two cells south of him, their bodies
     /// touching; P went past both, said the sightseer "3 north" through the Pyukumuku, and A
-    /// there spoke to the Pyukumuku (sun_boutique).
+    /// there spoke to the Pyukumuku (sun_boutique). What a move clears is another's too: of
+    /// Route 1's three rocks, standing touching, P's way to one ended across a corner of the
+    /// next, two cells off it (us_pokemon_center_pathfinding_glitch).
     fn past_bodies(
         &self,
         item: &Interactable,
@@ -2042,6 +2046,7 @@ impl Ground {
         let others: Vec<Cell> = self
             .heights
             .keys()
+            .chain(self.cleared.keys())
             .filter(|cell| !cells.contains(cell))
             .copied()
             .collect();
@@ -2146,6 +2151,21 @@ impl Ground {
         if let Some(search) = &self.search
             && walkable.is_none()
         {
+            // With HMs, what a move clears stands in no cell, as `stands` has it: Sun's rocks.
+            // But for the one walked to, which is walked up to and cleared from there. The
+            // search takes the way through them only where it pays, as `toll` charges a rock.
+            let own: HashSet<Cell> = match item {
+                None => HashSet::new(),
+                Some(item) => item.cells().into_iter().collect(),
+            };
+            let through: Option<IndexSet<Cell>> = (self.hm && !self.cleared.is_empty()).then(|| {
+                self.standing
+                    .iter()
+                    .filter(|cell| !self.cleared.contains_key(*cell) || own.contains(*cell))
+                    .copied()
+                    .collect()
+            });
+            let r#box = self.r#box(start, goals.keys().copied())?;
             let hops = if self.crossings.is_empty() {
                 Hops::new()
             } else {
@@ -2154,11 +2174,12 @@ impl Ground {
             return search.find(
                 &self.standing,
                 &self.stepped,
-                self.r#box(start, goals.keys().copied())?,
+                r#box,
                 start,
                 goals,
                 closest,
                 &hops,
+                through.as_ref(),
             );
         }
         if goals.keys().any(|cell| self.mats.contains(cell)) {

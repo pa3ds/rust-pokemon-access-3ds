@@ -85,7 +85,13 @@ pub const SEAL: usize = 4_000;
 /// (`Search.aside`). In a Pokémon Center's doorway the player's own rows looked at 16 nodes or
 /// fewer, or a pocket of 5,024 by the door, and those half a node over walked out to the goal;
 /// over four of the census's tapes every search half a node over that found nothing came after
-/// 10,727 or more (2026-12-07).
+/// 10,727 or more (2026-12-07). Or the search itself looked at fewer than `SEAL`, and than this,
+/// whatever the lattice looked at before it: it ran out of nodes, where one over a wider ground,
+/// a doorway's cells walked out of, had looked at 70,881 from a Pokémon Center's door, and every
+/// way after it in the listing was found without the rows half a node over
+/// (us_pokemon_center_pathfinding_glitch).
+/// ponytail: a pocket of `SEAL` nodes or more is still known only by what the lattice has looked
+/// at; have `Lattice.search` say that it ran out if one is missed after a wider search.
 pub const WEDGED: i64 = 8_000;
 
 thread_local! {
@@ -93,6 +99,10 @@ thread_local! {
     /// module's constant, and threads side by side keep their own.
     pub(crate) static WEDGED_NOW: Slot<i64> = const { Slot::new(WEDGED) };
 }
+/// World units a way through what a move clears must save over the way round it to be the way
+/// with HMs (`Search.find`): five steps, as the cells' search charges a bush or a rock
+/// (`chunk.BOARD`). ponytail: once a way, however many rocks it breaks.
+pub const CLEAR: f64 = 5.0 * CELL;
 /// The move a crossing makes, pressed A at, in place of a key: to where it puts the player.
 pub const CROSS: i64 = KEYS.len() as i64;
 /// What a crossing costs, in nodes walked.
@@ -997,9 +1007,55 @@ impl Search {
     /// the crossings pressed at from a cell of `hops` (`Ground.crossed_from`), each step a
     /// crossing puts the player on in the cell it names, as `cross.Crossings` says them. With
     /// no goals, the start alone where `closest`, else None: the whole lattice was searched for
-    /// none, 48 times in sun_boutique. Python's `hops` defaults to none.
+    /// none, 48 times in sun_boutique.
+    ///
+    /// With `through`, what stands once the moves have cleared what they clear, with HMs, the
+    /// way over that is the way only where it reaches a goal and the way round what they clear
+    /// does not, or is more than `CLEAR` longer: neither the mesh nor the rows find the
+    /// shortest way, and with HMs a way led through two rocks on Route 1 that was no shorter
+    /// than the way round them, and another, longer than P's, past them
+    /// (us_iki_town_and_mahalo_trail). The way round ends in no cell they clear, which is
+    /// somewhere to stand only once cleared: to a rock on Route 1 with another beside it, it
+    /// ended a node off the other's body, in a cell of the other's, said "Tauros Charge 1
+    /// west" (sun_route_1_zone_line). Python's `hops` defaults to none, and `through` to None.
     #[allow(clippy::too_many_arguments)]
     pub fn find(
+        &self,
+        standing: &IndexSet<Cell>,
+        stepped: &IndexSet<Cell>,
+        r#box: Box,
+        start: Cell,
+        goals: &IndexMap<Cell, Option<&'static str>>,
+        closest: bool,
+        hops: &Hops,
+        through: Option<&IndexSet<Cell>>,
+    ) -> Result<Option<Vec<Step>>> {
+        let Some(through) = through.filter(|through| *through != standing) else {
+            return self.find_over(standing, stepped, r#box, start, goals, closest, hops);
+        };
+        let over = self.find_over(through, stepped, r#box, start, goals, closest, hops)?;
+        let over = match over {
+            Some(over) if goals.contains_key(&over[over.len() - 1].cell) => over,
+            other => return Ok(other),
+        };
+        let afoot: IndexMap<Cell, Option<&'static str>> = goals
+            .iter()
+            .filter(|(cell, _face)| through.contains(*cell) || !standing.contains(*cell))
+            .map(|(&cell, &face)| (cell, face))
+            .collect();
+        let on_foot = self.find_over(standing, stepped, r#box, start, &afoot, closest, hops)?;
+        if let Some(on_foot) = on_foot
+            && afoot.contains_key(&on_foot[on_foot.len() - 1].cell)
+            && length(&on_foot) <= length(&over) + CLEAR
+        {
+            return Ok(Some(on_foot));
+        }
+        Ok(Some(over))
+    }
+
+    /// Python's `_find`, renamed because `find` is the public one.
+    #[allow(clippy::too_many_arguments)]
+    fn find_over(
         &self,
         standing: &IndexSet<Cell>,
         stepped: &IndexSet<Cell>,
@@ -1211,10 +1267,19 @@ impl Search {
             )?;
             nodes = way.map(|way| moves(&way));
         }
+        // Nodes this search of the player's own rows was let walk to.
+        let looked: Slot<i64> = Slot::new(0);
+
+        let own = |point: Point| -> Result<bool> {
+            let open = walkable(point)?;
+            looked.set(looked.get() + open as i64);
+            Ok(open)
+        };
+
         if nodes.is_none() {
             nodes = lattice.search(
-                &bodies, &walkable, &goal, &estimate, closest, &landings, &centres, &lands,
-                &jumped, LIMIT,
+                &bodies, &own, &goal, &estimate, closest, &landings, &centres, &lands, &jumped,
+                LIMIT,
             )?;
         }
         let missed = match &nodes {
@@ -1224,7 +1289,9 @@ impl Search {
                 !goal(point, r#move.key)?
             }
         };
-        if missed && lattice.looked() as i64 <= WEDGED_NOW.with(Slot::get) {
+        let wedged = WEDGED_NOW.with(Slot::get);
+        if missed && (lattice.looked() as i64 <= wedged || looked.get() < (SEAL as i64).min(wedged))
+        {
             // A player wedged where their own rows go nowhere may walk out along the rows half
             // a node over. Its way is said from where the player stands, half a node aside of
             // the rows that found it: no leg says a quarter of a step.
@@ -1297,7 +1364,12 @@ impl Search {
     /// The legs of a way this search found, each a run along one key, counted in the game's
     /// steps rounded up and ending at the index of its last node, and a crossing a leg of its
     /// own, said as `legs`, the cells' legs, say it, for `cross.Crossings` to say faced; None
-    /// for a way it did not find.
+    /// for a way it did not find. A run is cut where what `legs` say its steps are walked with
+    /// changes, as theirs are: "2 north, Tauros Charge 3 north" into a rock a ride breaks,
+    /// where Shift and P led into it unsaid.
+    ///
+    /// ponytail: a rock's steps are those into its cells, which reach half a cell past it; say
+    /// them by the body's own shape if a way that only passes beside one is said to break it.
     pub fn legs(&self, way: &[Step], legs: &[Leg]) -> Result<Option<Vec<Leg>>> {
         let moves: Vec<Option<Move>> = way
             .iter()
@@ -1306,11 +1378,17 @@ impl Search {
         if moves.is_empty() || moves.iter().any(Option::is_none) {
             return Ok(None);
         }
-        let mut said: IndexMap<i64, &str> = IndexMap::new();
+        let mut hows: IndexMap<i64, &str> = IndexMap::new();
         for leg in legs {
-            said.insert(leg.end, &leg.how);
+            for at in leg.end - leg.steps + 1..leg.end + 1 {
+                hows.insert(at, &leg.how);
+            }
         }
         let mut out: Vec<Leg> = Vec::new();
+        // The run the last of `out` is of, and what it is walked with.
+        let mut run: Option<(i64, &str)> = None;
+        // How far along its run the last of `out` began, and the node before this one was.
+        let (mut began, mut was) = (0.0, 0.0);
         for (at, r#move) in moves.iter().enumerate() {
             let Some(r#move) = r#move else {
                 continue;
@@ -1319,22 +1397,39 @@ impl Search {
                 continue;
             }
             let at = at as i64;
+            let how = hows.get(&at).copied().unwrap_or("");
             if r#move.key == CROSS {
                 out.push(Leg {
-                    how: said.get(&at).copied().unwrap_or("").to_string(),
+                    how: how.to_string(),
                     ..Leg::new("", 1, at)
                 });
+                run = None;
                 continue;
             }
-            let direction =
-                EIGHTHS[py::modulo(r#move.key + self.lean, EIGHTHS.len() as i64) as usize];
-            let steps = py::ceil(r#move.along / CELL - 1e-6)?.max(1);
-            if !out.is_empty() && r#move.leg == out.len() as i64 - 1 {
-                let last = out.len() - 1;
-                out[last] = Leg::new(direction, steps, at);
-            } else {
-                out.push(Leg::new(direction, steps, at));
+            let new = run != Some((r#move.leg, how));
+            if new {
+                began = if run.is_some_and(|run| run.0 == r#move.leg) {
+                    was
+                } else {
+                    0.0
+                };
+                run = Some((r#move.leg, how));
             }
+            let leg = Leg {
+                how: how.to_string(),
+                ..Leg::new(
+                    EIGHTHS[py::modulo(r#move.key + self.lean, EIGHTHS.len() as i64) as usize],
+                    py::ceil((r#move.along - began) / CELL - 1e-6)?.max(1),
+                    at,
+                )
+            };
+            if new || out.is_empty() {
+                out.push(leg);
+            } else {
+                let last = out.len() - 1;
+                out[last] = leg;
+            }
+            was = r#move.along;
         }
         Ok(Some(out))
     }
@@ -1350,13 +1445,38 @@ impl ground::Search for Search {
         goals: &IndexMap<Cell, Option<&'static str>>,
         closest: bool,
         hops: &Hops,
+        through: Option<&IndexSet<Cell>>,
     ) -> Result<Option<Vec<Step>>> {
-        Search::find(self, standing, stepped, r#box, start, goals, closest, hops)
+        Search::find(
+            self, standing, stepped, r#box, start, goals, closest, hops, through,
+        )
     }
 
     fn legs(&self, way: &[Step], legs: &[Leg]) -> Result<Option<Vec<Leg>>> {
         Search::legs(self, way, legs)
     }
+}
+
+/// How long a way `Search.find` found is, in world units: its legs, a crossing none.
+fn length(way: &[Step]) -> f64 {
+    let found: Vec<Move> = way
+        .iter()
+        .map(|step| match step.moved {
+            Some((key, leg, along)) => Move { key, leg, along },
+            None => Move {
+                key: -1,
+                leg: -1,
+                along: 0.0,
+            },
+        })
+        .collect();
+    let mut sum = 0.0;
+    for (at, r#move) in found.iter().enumerate() {
+        if at + 1 == found.len() || found[at + 1].leg != r#move.leg {
+            sum += r#move.along;
+        }
+    }
+    sum
 }
 
 /// A way's points, each with the key walked into it, as `Lattice.search` gives them: each

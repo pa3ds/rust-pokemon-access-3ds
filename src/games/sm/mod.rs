@@ -157,6 +157,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
         (51, 55),
         (55, 60),
         (67, 72),
+        (82, 87),
         (100, 105),
         (105, 110),
         (106, 111),

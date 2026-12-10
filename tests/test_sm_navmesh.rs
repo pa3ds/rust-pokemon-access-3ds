@@ -156,6 +156,7 @@ fn test_a_way_round_a_wall_is_found_over_the_mesh_and_walked_as_the_lattice_walk
             &IndexMap::from([((2, 17), None)]),
             false,
             &Hops::new(),
+            None,
         )
         .unwrap();
     let way = way.expect("a way");
