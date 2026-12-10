@@ -50,17 +50,27 @@ fn settle_steady(polls: Vec<Vec<CursorItem>>, steady: bool) -> Vec<String> {
     settle_chased(polls, steady, &[])
 }
 
-/// What the polls say, those numbered in `chased` a chase's.
-///
-/// Python makes a `CursorSources` with nothing but its `_held` and `_pages` and asks its
-/// `_settled`: here the function it calls, given a `_held` and `_pages` of its own.
 fn settle_chased(polls: Vec<Vec<CursorItem>>, steady: bool, chased: &[usize]) -> Vec<String> {
+    settle_before(polls, steady, chased, IndexMap::new())
+}
+
+/// What the polls say, those numbered in `chased` a chase's, `before` the layouts cursors
+/// were said over before the Pokédex opened.
+///
+/// Python makes a `CursorSources` with nothing but its `_held`, `_pages` and `_before` and asks
+/// its `_settled`: here the function it calls, given a `_held`, `_pages` and `_before` of its own.
+fn settle_before(
+    polls: Vec<Vec<CursorItem>>,
+    steady: bool,
+    chased: &[usize],
+    before: IndexMap<i64, i64>,
+) -> Vec<String> {
     let mut held = Held::new();
     let mut pages: IndexMap<i64, i64> = IndexMap::new();
     let mut said: Vec<String> = Vec::new();
     for (index, items) in polls.into_iter().enumerate() {
         let chase = chased.contains(&index);
-        let found = settled(&mut held, &mut pages, items, None, steady, chase).unwrap();
+        let found = settled(&mut held, &mut pages, &before, items, None, steady, chase).unwrap();
         said.extend(found.iter().map(|found| {
             found
                 .pieces
@@ -78,6 +88,24 @@ fn test_an_entry_redrawn_a_poll_later_is_said_once_as_it_settles() {
     let mut polls = vec![vec![item(&["012"])], vec![item(&["?????", "012"])]];
     polls.extend((0..sources::SETTLE).map(|_| Vec::new()));
     assert_eq!(settle(polls), ["????? 012"]);
+}
+
+/// The X menu comes back while the Pokédex is still the app running: its cursor, said over
+/// its layout before the Pokédex opened, is not held, and a move at once loses nothing
+/// (sun_getting_starter). The Pokédex's own cursor, over another layout, still waits.
+#[test]
+fn test_the_x_menu_back_as_the_pokedex_closes_is_said_at_once() {
+    let (menu, dex) = (0x318C9880, 0x3148A814);
+    let polls = vec![
+        vec![item_on(&["POKÉDEX"], menu)],
+        vec![item_on(&["POKÉMON"], menu)],
+        vec![item_on(&["Alola Pokédex"], dex)],
+        vec![],
+    ];
+    assert_eq!(
+        settle_before(polls, false, &[], IndexMap::from([(CURSOR, menu)])),
+        ["POKÉDEX", "POKÉMON"]
+    );
 }
 
 /// The Habitat page's islands came three polls late; a page sliding in waits them still.

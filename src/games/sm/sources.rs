@@ -157,6 +157,9 @@ pub struct CursorSources {
     bag_words: BagWords,
     /// The layout, by its root, of each Pokédex cursor's item last said (`_settled`).
     pages: IndexMap<i64, i64>,
+    /// The layout, by its root, of each cursor's item last said since the Pokédex last
+    /// closed and before it opens: such a cursor is not the Pokédex's (`_settled`).
+    before: IndexMap<i64, i64>,
     /// Screen polls since a list's scroll last changed.
     since_scroll: i64,
     /// Each list's cursor, by the list's view, as its items were over its rows (`_rowed`).
@@ -318,6 +321,7 @@ impl CursorSources {
             held: Held::new(),
             bag_words: BagWords::new(),
             pages: IndexMap::new(),
+            before: IndexMap::new(),
             since_scroll: SCROLL_POLLS,
             row_cursors: IndexMap::new(),
             row_said: IndexMap::new(),
@@ -524,6 +528,7 @@ impl CursorSources {
             cursors.items = settled(
                 &mut self.held,
                 &mut self.pages,
+                &self.before,
                 items,
                 entry,
                 steady && places.is_empty(),
@@ -533,7 +538,17 @@ impl CursorSources {
                 under.len() <= WHOLE_LIST
                     || under.iter().filter(|p| py::isdigit(&p.text)).count() > 1
             });
-        } else if !self.held.is_empty() || !self.pages.is_empty() {
+        } else {
+            if app.as_deref() != Some(POKEDEX) {
+                if !self.held.is_empty() || !self.pages.is_empty() {
+                    self.before.clear();
+                }
+                for item in &cursors.items {
+                    if let Some(first) = item.pieces.first() {
+                        self.before.insert(item.cursor, first.root);
+                    }
+                }
+            }
             self.held.clear();
             self.pages.clear();
         }
@@ -1113,20 +1128,34 @@ pub type Held = IndexMap<i64, (CursorItem, i64)>;
 /// stood a poll: the first menu and the Habitat page's islands waited three, said 0.5 s after the
 /// X menu's would have been (sun_pokedex). A page coming or going waits them still: the cursor
 /// passes over its words as it slides, "There is no QR Code ..." again as it closed, "Pikipek010"
-/// (us_pokedex). `chased` is whether a chase polls the screen now. Python's `entry` defaults to
-/// None, `steady` and `chased` to False; `pages` is its `_pages`, the layout, by its root, of each
-/// Pokédex cursor's item last said.
+/// (us_pokedex). `chased` is whether a chase polls the screen now.
+///
+/// A cursor said over the same layout before the Pokédex opened is not the Pokédex's, and is
+/// said at once: the X menu comes back as the Pokédex closes, the Pokédex still the app
+/// running, and its "POKÉDEX" was held, and lost to a move within those polls in one
+/// recording of sun_getting_starter in three.
+///
+/// Python's `entry` defaults to None, `steady` and `chased` to False; `pages` is its `_pages`, the
+/// layout, by its root, of each Pokédex cursor's item last said, and `before` its `_before`.
 pub fn settled(
     held: &mut Held,
     pages: &mut IndexMap<i64, i64>,
+    before: &IndexMap<i64, i64>,
     items: Vec<CursorItem>,
     entry: Option<i64>,
     steady: bool,
     chased: bool,
 ) -> Result<Vec<CursorItem>> {
+    let back: Vec<CursorItem> = items
+        .iter()
+        .filter(|item| {
+            !item.pieces.is_empty() && before.get(&item.cursor) == Some(&item.pieces[0].root)
+        })
+        .cloned()
+        .collect();
     let new: HashSet<i64> = items.iter().map(|item| item.cursor).collect();
     for item in items {
-        if item.pieces.len() <= WHOLE_LIST {
+        if item.pieces.len() <= WHOLE_LIST && !back.contains(&item) {
             held.insert(item.cursor, (counted(item)?, 0));
         }
     }
@@ -1161,7 +1190,9 @@ pub fn settled(
             (cursor, (item, polls + i64::from(aged)))
         })
         .collect();
-    Ok(ready.into_values().collect())
+    let mut out = back;
+    out.extend(ready.into_values());
+    Ok(out)
 }
 
 /// A Bag cursor -> the words of its item last, whether they were cut from more, and the name of
