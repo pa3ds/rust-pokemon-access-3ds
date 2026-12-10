@@ -422,8 +422,9 @@ pub struct AreaWalls {
     /// The cells of each of the story's barriers. Python's are `frozenset`s, only tested and
     /// gathered into another set.
     pub barriers: Vec<HashSet<Cell>>,
-    /// Each closed cell a ledge is jumped over, with the cell it is jumped from and the one it
-    /// lands on, a step either side of it.
+    /// Each closed cell a ledge is jumped over, with the cell it is jumped from, a step
+    /// before it, and the one it lands on: a step past it, or two where the cell past it is
+    /// closed as well (`_ledges`).
     pub ledges: IndexMap<Cell, (Cell, Cell)>,
     /// What a body is kept its radius off (`sm.lattice`).
     pub sides: Vec<Side>,
@@ -533,6 +534,15 @@ impl AreaWalls {
     /// the cell below it by `STEP` or more. On Route 1 the yard by the Advanced Tips sign is
     /// walled all round, and jumped into east from (440, 336) and out of it south from (449,
     /// 344) (spike 318). A face that leaves no closed cell between its two floors is not one.
+    ///
+    /// A ledge has a wall along its top as well as its foot, and where they fall either side of
+    /// the line between two cells both are closed, and the floor below is the cell past the
+    /// second: Melemele Meadow's ledge by its Sightseer, walled at z 25.68 and 26.08, drops
+    /// from z 24 to z 27 (the save melemele_meadow_ledges). Taken as none, half the ledges'
+    /// cells were missed, 329 of Sun's 667 and 346 of Ultra Sun's 737, dropping what the rest
+    /// drop, 50 to 90 for all but ten.
+    /// ponytail: the cells' own search jumps one cell and takes no ledge two deep; Sun's ways
+    /// are its lattice's, which lands where the ledge says.
     fn ledges_of(&self, faces: &[Triangle], cell: f64) -> Result<IndexMap<Cell, (Cell, Cell)>> {
         let mut found: IndexMap<Cell, (Cell, Cell)> = IndexMap::new();
         for face in faces {
@@ -556,7 +566,10 @@ impl AreaWalls {
                     if distance((column as f64 + 0.5, row as f64 + 0.5), &corners) >= REACH {
                         continue;
                     }
-                    let (before, after) = ((column - dx, row - dz), (column + dx, row + dz));
+                    let (before, mut after) = ((column - dx, row - dz), (column + dx, row + dz));
+                    if self.open(after) == Some(false) {
+                        after = (after.0 + dx, after.1 + dz);
+                    }
                     let (above, below) = (self.floors(before), self.floors(after));
                     if let (Some(top), Some(bottom)) = (above.last(), below.last())
                         && top.0 - bottom.1 >= STEP
@@ -828,7 +841,8 @@ impl AreaWalls {
                 .push((py::modulo(z, side) * side + py::modulo(x, side), BLOCKED));
         }
         // A ledge is a blocked cell of the kind jumped down its way, as ORAS's are: the way
-        // steps from the cell before it to the cell after in one move (`pathfind`).
+        // steps from the cell before it to the cell after in one move (`pathfind`). Its way is
+        // the step onto it from the cell before, the cell it lands on being one past it or two.
         for (&ledge, &(before, after)) in &self.ledges {
             if let Some(keep) = &keep
                 && !(self.kept(before, keep) && self.kept(after, keep))
@@ -836,8 +850,8 @@ impl AreaWalls {
                 continue;
             }
             let (x, z) = turned(ledge, turn);
-            let (ax, az) = turned(after, turn);
-            let word = BLOCKED | ledge_kind((ax - x, az - z))? << KIND_SHIFT;
+            let (bx, bz) = turned(before, turn);
+            let word = BLOCKED | ledge_kind((x - bx, z - bz))? << KIND_SHIFT;
             cut.entry((py::floordiv(x, side), py::floordiv(z, side)))
                 .or_default()
                 .push((py::modulo(z, side) * side + py::modulo(x, side), word));

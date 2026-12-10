@@ -657,32 +657,33 @@ fn test_a_cliff_with_no_wall_is_walked_round_from_either_side() {
     );
 }
 
-/// A yard `rise` above the ground from x 200 to 600 and z 200 to 500, walled west, north and
-/// east, and on its south a ledge: a face falling to the ground by z 517, with a wall along its
-/// foot facing south, as Route 1's yard by the Advanced Tips sign has (spike 318). Python's
-/// `rise` defaults to 100.
-fn yard(rise: f64) -> Vec<u8> {
-    let face = (0.0, 0.17, 0.99);
+/// A yard `rise` above the ground from x 200 to 600 and z 200 to `edge`, walled west, north
+/// and east, and on its south a ledge: a face falling to the ground by 17 past `edge`, with a
+/// wall along its foot facing south, as Route 1's yard by the Advanced Tips sign has (spike
+/// 318). With `lip`, a wall along the ledge's top as well, at that z. Python's `rise`, `edge`
+/// and `lip` default to 100, 500 and None.
+fn yard(rise: f64, edge: f64, lip: Option<f64>) -> Vec<u8> {
+    let (face, foot) = ((0.0, 0.17, 0.99), edge + 17.0);
     let size = SIZE as f64;
     block(
         &[
             floor(0.0, 0.0, size, 200.0),
-            floor(0.0, 517.0, size, size),
-            floor(0.0, 200.0, 200.0, 517.0),
-            floor(600.0, 200.0, size, 517.0),
-            floor_at(200.0, 200.0, 600.0, 500.0, 1, rise),
+            floor(0.0, foot, size, size),
+            floor(0.0, 200.0, 200.0, foot),
+            floor(600.0, 200.0, size, foot),
+            floor_at(200.0, 200.0, 600.0, edge, 1, rise),
             vec![
                 (
-                    (200.0, rise, 500.0),
-                    (600.0, rise, 500.0),
-                    (200.0, 0.0, 517.0),
+                    (200.0, rise, edge),
+                    (600.0, rise, edge),
+                    (200.0, 0.0, foot),
                     face,
                     5,
                 ),
                 (
-                    (600.0, rise, 500.0),
-                    (600.0, 0.0, 517.0),
-                    (200.0, 0.0, 517.0),
+                    (600.0, rise, edge),
+                    (600.0, 0.0, foot),
+                    (200.0, 0.0, foot),
                     face,
                     5,
                 ),
@@ -691,9 +692,13 @@ fn yard(rise: f64) -> Vec<u8> {
         .concat(),
         &[
             wall_over((200.0, 200.0), (600.0, 200.0), SOUTH, -200.0, 600.0),
-            wall_over((200.0, 200.0), (200.0, 517.0), EAST, -200.0, 600.0),
-            wall_over((600.0, 200.0), (600.0, 517.0), WEST, -200.0, 600.0),
-            wall_over((200.0, 517.0), (600.0, 517.0), SOUTH, -200.0, 600.0),
+            wall_over((200.0, 200.0), (200.0, foot), EAST, -200.0, 600.0),
+            wall_over((600.0, 200.0), (600.0, foot), WEST, -200.0, 600.0),
+            wall_over((200.0, foot), (600.0, foot), SOUTH, -200.0, 600.0),
+            match lip {
+                None => Vec::new(),
+                Some(lip) => wall_over((200.0, lip), (600.0, lip), SOUTH, -200.0, 600.0),
+            },
         ]
         .concat(),
     )
@@ -710,7 +715,7 @@ fn test_a_ledge_is_jumped_down_and_never_up() {
 }
 
 fn a_ledge_is_jumped_down_and_never_up(rise: f64) {
-    let ground = area(&places(vec![((0, 0), yard(rise))]));
+    let ground = area(&places(vec![((0, 0), yard(rise, 500.0, None))]));
 
     let way_of = |start: (i64, i64), goal: (i64, i64), height: f64| -> Option<Vec<(i64, i64)>> {
         let land = ground_of(
@@ -747,11 +752,36 @@ fn a_ledge_is_jumped_down_and_never_up(rise: f64) {
     assert!(up.is_none(), "no way up into the yard, rise {rise}");
 }
 
+/// A ledge has a wall along its top and another along its foot. Melemele Meadow's by its
+/// Sightseer has them at z 25.68 and 26.08, either side of the line between two cells, and
+/// both cells are closed: taken as no ledge, it left a player beside Cosmog no path to Lillie
+/// below it (the save melemele_meadow_ledges). It is jumped from the cell before the first to
+/// the cell past the second, and what lies below is the player's.
+#[test]
+fn test_a_ledge_whose_walls_close_two_cells_lands_past_the_second() {
+    let ground = area(&places(vec![((0, 0), yard(100.0, 540.0, Some(535.0)))]));
+    assert!(ground.open((6, 10)) == Some(false) && ground.open((6, 11)) == Some(false));
+    assert_eq!(ground.ledges[&(6, 10)], ((6, 9), (6, 12)));
+    assert!(!ground.ledges.contains_key(&(6, 11)));
+    assert!(
+        ground
+            .reachable((6, 6), Some(100.0), None)
+            .contains(&ground.pocket((6, 14), None).unwrap())
+    );
+    assert!(
+        !ground
+            .chunks(None, 0, Some((6, 6)), 0, Some(100.0), None, &[])
+            .unwrap()
+            .is_empty(),
+        "its kind is the way from before it"
+    );
+}
+
 /// Verdant Cavern's tunnel puts the player at its mouth, in a cell the rock closes: its
 /// floor is the one the open cells round it are on.
 #[test]
 fn test_a_place_past_a_crossing_nearer_a_wall_than_half_a_cell_joins_the_floor_beside_it() {
-    let ground = area(&places(vec![((0, 0), yard(100.0))]));
+    let ground = area(&places(vec![((0, 0), yard(100.0, 500.0, None))]));
     let (inside, outside) = (ground.pocket((6, 6), None), ground.pocket((1, 1), None));
     let (Some(inside), Some(outside)) = (inside, outside) else {
         panic!("both pockets");
