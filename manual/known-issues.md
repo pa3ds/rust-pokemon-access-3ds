@@ -168,9 +168,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   buildings its map does not place, such as the Trainers' School and the Thrifty Megamart.
 - **Most things are "object"**: the game names only its signs and boards, so books, diaries
   and the like are "object" until you face them and read what the game says, or name them
-  yourself. A Pokémon Center's PC is "PC", every bed "bed", every house's TV "TV", the rock
-  shadows you can fish at on routes' water "fishing spot", and the places where R opens the
-  Poké Finder "photo spot".
+  yourself. A Pokémon Center's PC is "PC", every bed "bed", every house's TV "TV", the piles of
+  Berries under trees "Berry tree", and the places where R opens the Poké Finder "photo spot".
 - **The compass turns with the camera**: where the camera swings as you walk a bend, the list's
   ways turn with it an eighth at a time, and a thing said a few steps before can be said another
   way. `P` says each leg in the keys you will walk it with.
