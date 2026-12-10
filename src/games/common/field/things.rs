@@ -528,6 +528,14 @@ pub struct Field {
     /// The eighths past its quarter the pad's up will walk at a cell, as Sun's camera regions
     /// give it, or None where they cannot tell (`Leg.lean`); None in gen 6.
     pub lean_at: Option<LeanAt>,
+    /// The eighths past its quarter the first leg of a way is said by, where the player walks
+    /// into another of Sun's camera regions and the camera eases to it, which their held key does
+    /// not follow; None, by the camera now. Asked only as P is pressed.
+    pub lean_here: Option<LeanHere>,
+    /// Whether Sun's camera turns with the player standing still, other than its regions say, as
+    /// a scene's does: P waits for it to hold still (`Navigator.press_key`). Asked only as P is
+    /// pressed.
+    pub camera_settling: Option<CameraSettling>,
 }
 
 impl Default for Field {
@@ -551,6 +559,8 @@ impl Default for Field {
             height: None,
             climb: None,
             lean_at: None,
+            lean_here: None,
+            camera_settling: None,
         }
     }
 }
@@ -568,6 +578,38 @@ impl fmt::Debug for LeanAt {
 }
 
 impl PartialEq for LeanAt {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+/// `Callable[[], int | None]`, a `Field.lean_here`, compared as `LeanAt` is.
+#[derive(Clone)]
+pub struct LeanHere(pub Rc<dyn Fn() -> Result<Option<i64>>>);
+
+impl fmt::Debug for LeanHere {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("LeanHere(..)")
+    }
+}
+
+impl PartialEq for LeanHere {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+/// `Callable[[], bool]`, a `Field.camera_settling`, compared as `LeanAt` is.
+#[derive(Clone)]
+pub struct CameraSettling(pub Rc<dyn Fn() -> Result<bool>>);
+
+impl fmt::Debug for CameraSettling {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("CameraSettling(..)")
+    }
+}
+
+impl PartialEq for CameraSettling {
     fn eq(&self, other: &Self) -> bool {
         Rc::ptr_eq(&self.0, &other.0)
     }

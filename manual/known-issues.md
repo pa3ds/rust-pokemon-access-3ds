@@ -164,9 +164,12 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   them yourself. A Pokémon Center's PC is "PC", every house's TV "TV", the rock shadows you
   can fish at on routes' water "fishing spot", and the places where R opens the Poké Finder
   "photo spot".
-- **The compass turns with the camera**: where the camera swings as you walk a bend, the ways
-  turn with it an eighth at a time, and a way said a few steps before can point another way.
-  Press `P` again after a turn.
+- **The compass turns with the camera**: where the camera swings as you walk a bend, the list's
+  ways turn with it an eighth at a time, and a thing said a few steps before can be said another
+  way. `P` says each leg in the keys you will walk it with.
+- **`P` during a scene**: a scene moves the camera as the game's own map of its camera never
+  says. `P` waits up to a second for a scene's camera to hold still and says the way by it,
+  which can be wrong once the scene gives the camera back: press `P` again then.
 - **The PC Box** says each slot as the cursor comes to it, "row 1, column 6, Slowpoke" or "Party
   1, Rowlet" or "row 1, column 5, empty", and then the Pokémon's whole summary on the top screen
   at once, each value after its label, ending with its name and level. The summary comes a

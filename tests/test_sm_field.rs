@@ -1,7 +1,7 @@
 //! Sun's field: where the player is, what is around them, and the keys that walk it, in a fake laid
 //! out as spike 113 read the player's bedroom.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -30,7 +30,7 @@ use crate::games::sm::walls::{AreaWalls, Block};
 use crate::games::sm::zones::{self, Area, Record, Shape, SunZones};
 use crate::games::sm::camera_regions::{CameraSource, Circle, FOLLOW, Regions, View};
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, camera};
-use crate::py::{PySet, Result};
+use crate::py::{self, PySet, Result};
 
 const C: f64 = field::CELL;
 const BEDROOM: i64 = 0x1A;
@@ -674,6 +674,7 @@ fn test_the_field_is_the_one_the_game_manager_holds_whatever_states_a_sweep_foun
             Some(Rc::new(move || Ok(fieldmap))),
             None,
             None,
+            Rc::new(py::time::monotonic),
         );
         reader.track(&unswept);
         let at = reader.poll().unwrap();
@@ -1822,6 +1823,7 @@ fn test_the_field_says_where_the_camera_regions_turn_up_at_a_cell() {
         None,
         None,
         Some(cameras.clone() as Rc<dyn CameraSource>),
+        Rc::new(py::time::monotonic),
     );
     reader.track(&found);
     let r#where = reader.poll().unwrap().unwrap();
@@ -1835,6 +1837,105 @@ fn test_the_field_says_where_the_camera_regions_turn_up_at_a_cell() {
         [Some(-1), Some(-1), None]
     );
     assert_eq!(*cameras.asked.borrow(), [0x40A8]);
+}
+
+/// The region over the player's own cell, (50, 60): `_Here(_Cameras)`, the rest its base's.
+struct Here(TestCameras);
+
+impl CameraSource for Here {
+    fn works(&self, number: i64) -> Result<Option<i64>> {
+        self.0.works(number)
+    }
+
+    fn regions(&self, _area: i64) -> Result<Option<Rc<Regions>>> {
+        Ok(Some(Rc::new(Regions {
+            views: vec![View::new(FOLLOW, 0, 0, 0, Some(50.0))],
+            circles: vec![Circle {
+                x: 50.5 * field::CELL,
+                y: 0.0,
+                z: 60.5 * field::CELL,
+                radius: 30.0,
+                region: 0,
+                inner: 0.0,
+            }],
+            triangles: vec![],
+        })))
+    }
+
+    fn default(&self, rows: &[u8], zone: i64) -> Option<View> {
+        self.0.default(rows, zone)
+    }
+}
+
+/// Standing still, the pad follows the camera: turning away from what the region over the
+/// player says, as a scene's does, P waits for it; held still, it does not. Walking, the held
+/// key keeps its angle, and the first leg is said by where the region eases the camera to.
+#[test]
+fn test_p_waits_for_a_camera_turning_against_its_regions_and_walking_says_where_it_eases() {
+    let now = Rc::new(Cell::new(0.0));
+    let bedroom = Bedroom::new();
+    bedroom
+        .memory
+        .u32(TRANSLATOR, &[bedroom.vtables[camera::CLASS]]);
+    floats(
+        &bedroom.memory,
+        TRANSLATOR + camera::ANGLE,
+        &[std::f64::consts::PI],
+    );
+    bedroom.memory.u32(TRANSLATOR + camera::SET, &[1]);
+    let found = with_heap(&bedroom, &[(TRANSLATOR, camera::CLASS)]);
+    let emu = FakeEmulator::new(served(&bedroom.memory));
+    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let clock = now.clone();
+    let reader = SunFieldReader::with_furniture(
+        memory.clone(),
+        names(&memory),
+        Some(Rc::new(rom())),
+        None,
+        None,
+        SUN_LAYOUT,
+        "off",
+        IndexMap::new(),
+        None,
+        None,
+        Some(Rc::new(Here(TestCameras {
+            asked: RefCell::new(Vec::new()),
+        }))),
+        Rc::new(move || clock.get()),
+    );
+    reader.track(&found);
+
+    let poll = |at: f64| -> Field {
+        now.set(at);
+        update(&emu, &bedroom.memory);
+        let r#where = reader.poll().unwrap().expect("the field");
+        assert!(r#where.lean_here.is_some() && r#where.camera_settling.is_some());
+        r#where
+    };
+
+    poll(0.0);
+    let still = poll(1.0);
+    floats(
+        &bedroom.memory,
+        TRANSLATOR + camera::ANGLE,
+        &[std::f64::consts::PI - 0.2],
+    );
+    let swinging = poll(1.1);
+    let stopped = poll(1.5);
+    floats(
+        &bedroom.memory,
+        PLAYER + SUN_LAYOUT.model_place,
+        &[50.6 * field::CELL, 5.0, 60.5 * field::CELL],
+    );
+    let walking = poll(2.0);
+    let settling: Vec<bool> = [&still, &swinging, &stopped, &walking]
+        .into_iter()
+        .filter_map(|r#where| r#where.camera_settling.as_ref())
+        .map(|settling| (settling.0)().unwrap())
+        .collect();
+    assert_eq!(settling, [false, true, false, false]);
+    let here = |r#where: &Field| (r#where.lean_here.as_ref().unwrap().0)().unwrap();
+    assert_eq!((here(&still), here(&walking)), (None, Some(-1)));
 }
 
 /// Back from Kukui's catching tutorial the field builds its camera again, and until it has an

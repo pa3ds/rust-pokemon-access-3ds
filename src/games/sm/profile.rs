@@ -202,6 +202,10 @@ pub struct SunProfile {
     pub anchors: Option<Rc<RefCell<SunAnchors>>>,
     /// When the GameManager's chains were last followed.
     anchored: Cell<f64>,
+    /// When the last poll of the running app began, as `anchor` read the clock: the field
+    /// times the camera's turns by it, where a read of its own each poll would be one more than
+    /// a tape holds. Shared with the field reader's clock.
+    now: Rc<Cell<f64>>,
     /// Every screen's cursor source, the Mart's, the PC Box's, the Bag's, the lists', a
     /// battle's menus' and the summary's pages, asked in their order (`sources`, ADR-0044).
     pub sources: RefCell<CursorSources>,
@@ -696,6 +700,8 @@ impl SunProfile {
         // The field: the player's zone and cell and what is around them (spike 113), walked by
         // ORAS's navigator, and P's way found through the walls out of the ROM (spike 114).
         // Without them, P says where the thing is and that no way is known.
+        // The field times the camera's turns by when the running app's poll began (`now`).
+        let polled_at = Rc::new(Cell::new(0.0));
         let routes = walls.is_some();
         let named = named.unwrap_or_else(|| Rc::new(Names::default()));
         let reader = Rc::new(SunFieldReader::with_furniture(
@@ -716,6 +722,10 @@ impl SunProfile {
                 Rc::new(move || anchors.borrow().held()) as field::Held
             }),
             cameras,
+            {
+                let polled_at = polled_at.clone();
+                Rc::new(move || polled_at.get())
+            },
         ));
         // The game's own words for its people, signs, things and doors, behind the player's names
         // and ahead of the shipped (spike 291, ADR-0023).
@@ -789,6 +799,7 @@ impl SunProfile {
             apps: running,
             anchors,
             anchored: Cell::new(-ANCHOR_EVERY),
+            now: polled_at,
             sources: RefCell::new(sources),
             chasing: Cell::new(0),
             chased: Cell::new(false),
@@ -826,6 +837,7 @@ impl SunProfile {
     /// they lead to that is new (`anchors`).
     fn anchor(&self, at_once: bool) -> Result<()> {
         let now = py::time::monotonic();
+        self.now.set(now);
         let Some(anchors) = &self.anchors else {
             return Ok(());
         };

@@ -461,7 +461,7 @@ fn radians(yaw: f64) -> Result<f64> {
 ///
 /// `py` has no `remainder`; a private helper meanwhile, as `docs/porting.md` says, as
 /// `gen6::subscreen::super_training`'s is.
-fn remainder(x: f64, y: f64) -> Result<f64> {
+pub(crate) fn remainder(x: f64, y: f64) -> Result<f64> {
     if x.is_nan() {
         return Ok(x);
     }

@@ -21,7 +21,9 @@ the list is said along the two of the pad's eight ways either side of it, the lo
 man, 5 northeast 1 north". Where the camera will turn as you walk, `P` says each leg after the
 first in the keys you will walk it with once you get there, as the game knows where its camera
 turns: hold the key you are told for the whole leg, and the game keeps walking you the same way
-even if the camera turns as you go.
+even if the camera turns as you go. Pressed while you walk into a place where the camera turns,
+`P` says the first leg in the keys the camera is turning to; pressed while you stand and the
+camera swings, it waits up to a second for the camera to stop.
 Where the camera stays behind you and left, right and down turn you, as in X's Glittering Cave,
 things are said from the way you face, "9 ahead 8 left", and `P` says the turns, "turn left, 5
 forward". Each time the way up walks you turns a quarter, pa3ds plays a short tone: high for north,

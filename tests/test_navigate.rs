@@ -32,7 +32,8 @@ use crate::games::common::field::navigate::{
 };
 use crate::games::common::field::rotating::RotatingDoor;
 use crate::games::common::field::things::{
-    FURNITURE_SOURCE, Field, Interactable, LeanAt, TRIGGER_SOURCE, WARP_SOURCE, place_source,
+    CameraSettling, FURNITURE_SOURCE, Field, Interactable, LeanAt, TRIGGER_SOURCE, WARP_SOURCE,
+    place_source,
 };
 use crate::games::common::field::vines::{End, Vines};
 use crate::games::common::touch::{DRAG, ROW_NEXT, ROW_PREVIOUS, TAP};
@@ -918,6 +919,39 @@ fn test_a_key_pressed_before_the_zones_models_are_set_up_waits_for_them() {
     now.set(0.6);
     rig.press(CATEGORY_NEXT);
     assert_eq!(last(&rig.backend), "all, 5");
+    assert_eq!(rig.nav.held(), None);
+}
+
+/// A port player: "6 east 20 north, then I go 3 east and that swaps to 5 west and 19 north".
+/// P waits while the camera turns, and says the way once it stops, or after a second anyway;
+/// other keys do not wait.
+#[test]
+fn test_p_pressed_as_sun_s_camera_swings_waits_for_it_to_stop() {
+    let now = Rc::new(Slot::new(0.0));
+    let clock = now.clone();
+    let settling = CameraSettling(Rc::new(|| Ok(true)));
+    let swinging = move || Field {
+        camera_settling: Some(settling.clone()),
+        ..street()
+    };
+    let mut rig = navigator(Want {
+        blocked: house_front(),
+        clock: Rc::new(move || clock.get()),
+        ..on(swinging())
+    });
+    rig.press_key("p");
+    let held = rig.nav.held();
+    assert!(said(&rig.backend).is_empty());
+    let held = held.expect("P held");
+    *rig.field.r#where.borrow_mut() = Some(street());
+    rig.press(&held);
+    assert_eq!(said(&rig.backend), ["5 east, 2 north"]);
+    *rig.field.r#where.borrow_mut() = Some(swinging());
+    rig.press_key("p");
+    now.set(1.1);
+    rig.press(&held);
+    assert_eq!(last(&rig.backend), "5 east, 2 north");
+    rig.press(CATEGORY_NEXT);
     assert_eq!(rig.nav.held(), None);
 }
 

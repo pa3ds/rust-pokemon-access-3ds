@@ -887,7 +887,8 @@ fn left(guidance: &Guidance, at: i64, r#where: &Field) -> Result<String> {
 /// Each leg after the first said by where the camera's regions say up will walk where it
 /// starts (`Field.lean_at`), as the player turns onto it and the game reads the camera again; a
 /// held key keeps the angle it set off with, so a leg is never cut where the camera turns
-/// along it. The first is walked from where the player stands, by the camera now.
+/// along it. The first is walked from where the player stands, by the camera now, or where they
+/// walk into another region, by the one the camera eases to (`Field.lean_here`).
 fn leaned(legs: Vec<Leg>, cells: &[Cell], r#where: &Field) -> Result<Vec<Leg>> {
     let Some(lean_at) = &r#where.lean_at else {
         return Ok(legs);
@@ -895,7 +896,14 @@ fn leaned(legs: Vec<Leg>, cells: &[Cell], r#where: &Field) -> Result<Vec<Leg>> {
     if legs.is_empty() {
         return Ok(legs);
     }
-    let mut out = vec![legs[0].clone()];
+    let first = match &r#where.lean_here {
+        None => legs[0].clone(),
+        Some(lean_here) => Leg {
+            lean: (lean_here.0)()?,
+            ..legs[0].clone()
+        },
+    };
+    let mut out = vec![first];
     for pair in legs.windows(2) {
         let (before, leg) = (&pair[0], &pair[1]);
         out.push(Leg {

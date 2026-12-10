@@ -115,6 +115,9 @@ pub const ONLY: &str = "rename-only-this-one";
 /// How long a key waits, at most, for the game to set up the models of a zone the player has just
 /// arrived in (`Field.settling`): it took one poll, under a fifth of a second, on every tape.
 pub const SETTLING: f64 = 0.5;
+/// How long P waits, at most, for Sun's camera to stop turning (`Field.camera_settling`): a
+/// region's turn eases over 15 or 25 frames.
+pub const CAMERA_SETTLING: f64 = 1.0;
 /// How far direction mode looks, in cells each way: a box, so a thing 10 north and 10 east is
 /// in. The top screen shows about 13 cells across and 9 deep (measured from a rig screenshot,
 /// 2026-09-21), so this is a little over a screen sideways and two screens ahead; chosen
@@ -628,6 +631,17 @@ impl Navigator {
             _ => now,
         };
         if polled.as_ref().is_some_and(|r#where| r#where.settling) && now - since < SETTLING {
+            self.held = Some((action.to_string(), since));
+            return Ok(());
+        }
+        // Pressed as Sun's camera swings, P waits for it to stop: the way said by it before swung
+        // from "6 east 20 north" to "5 west 19 north" a few steps on.
+        if (action == PATHFIND || action == PATHFIND_HM)
+            && let Some(r#where) = &polled
+            && let Some(camera_settling) = &r#where.camera_settling
+            && now - since < CAMERA_SETTLING
+            && (camera_settling.0)()?
+        {
             self.held = Some((action.to_string(), since));
             return Ok(());
         }

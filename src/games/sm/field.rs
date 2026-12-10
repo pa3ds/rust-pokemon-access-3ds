@@ -56,6 +56,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::f64::consts::TAU;
 use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
@@ -70,10 +71,11 @@ use crate::core::rtti::ClassNames;
 use crate::games::common::field::ground::{Ground, Of};
 use crate::games::common::field::pad::{self, quarter};
 use crate::games::common::field::things::{
-    FURNITURE_SOURCE, Field, Interactable, LeanAt, WARP_SOURCE, place_source,
+    CameraSettling, FURNITURE_SOURCE, Field, Interactable, LeanAt, LeanHere, WARP_SOURCE,
+    place_source,
 };
 use crate::games::sm::camera::{self, turned, turned_box, unturned};
-use crate::games::sm::camera_regions::CameraSource;
+use crate::games::sm::camera_regions::{CameraSource, remainder};
 use crate::games::sm::heaps;
 use crate::games::sm::walls::STEP as WALK_UP;
 use crate::games::sm::walls::{AreaWalls, Block, SunWalls};
@@ -245,6 +247,17 @@ pub const AREAS: i64 = 0x400;
 
 /// World units a cell (the module's docstring says why this size).
 pub const CELL: f64 = 50.0;
+/// How far the angle up is turned by moves between two polls for the camera to be turning.
+/// Python's `math.radians(0.5)`, multiplied as it does.
+pub const TURNED: f64 = 0.5 * (std::f64::consts::PI / 180.0);
+/// Seconds the camera holds still, the player standing, for P to say a way by it.
+pub const STILL: f64 = 0.3;
+/// Seconds since the player's place last changed within which they are walking, a key held.
+pub const WALKING: f64 = 0.2;
+
+/// `Callable[[float, float], int | None]`: the lean the camera's regions give a place of the
+/// world's (`SunFieldReader.leaner`).
+type LeanOf = Rc<dyn Fn(f64, f64) -> Result<Option<i64>>>;
 
 /// What the reader asks of Sun's walls: `SunWalls`, or a stand-in in a test (Python's tests hand
 /// it any object with these two methods).
@@ -318,6 +331,7 @@ pub struct SunFieldReader {
     fieldmap: Option<Fieldmap>,
     held: Option<Held>,
     camera_regions: Option<Rc<dyn CameraSource>>,
+    clock: Rc<dyn Fn() -> f64>,
     zones: Option<Rc<SunZones>>,
     walls: Option<Rc<dyn Walls>>,
     /// Python looks for `read_each` on the memory it is given and uses it where it has one, as
@@ -343,6 +357,11 @@ pub struct SunFieldReader {
     angle: Cell<Option<f64>>,
     /// The eighths past its quarter up walked at the last poll (`pad.lean`).
     lean: Cell<i64>,
+    /// When the angle up is turned by last moved (`TURNED`).
+    turned_at: Cell<f64>,
+    stood_at: Cell<Option<(f64, f64)>>,
+    /// Where the player stood at the last poll, and when that last changed (`WALKING`).
+    moved_at: Cell<f64>,
     visit: Cell<Option<(i64, i64)>>,
     /// The area the player was last polled in, whose walls have been asked for.
     area: Cell<Option<i64>>,
@@ -370,7 +389,8 @@ impl SunFieldReader {
     /// field as the GameManager holds it, 0 while there is none (`anchors.SunAnchors.fieldmap`),
     /// tried before the states a sweep found; `held` whether an event of the game's holds the
     /// player (`anchors.SunAnchors.held`); `cameras` the ROM's camera regions, without which
-    /// each leg of a way is said by the camera now.
+    /// each leg of a way is said by the camera now; `clock` times the camera's turns and the
+    /// player's steps (`Field.camera_settling`).
     ///
     /// `read_each` is `memory`'s own where it has one (see the field). Hidden items off
     /// (`with_hidden` says otherwise).
@@ -408,11 +428,13 @@ impl SunFieldReader {
             None,
             None,
             None,
+            Rc::new(py::time::monotonic),
         )
     }
 
     /// `with_hidden`, and `furniture` the shipped table's names for a thing by the shared script
-    /// it runs, `fieldmap`, `held` and `cameras`.
+    /// it runs, `fieldmap`, `held`, `cameras` and `clock` (`py::time::monotonic` in Python's
+    /// default).
     #[allow(clippy::too_many_arguments)]
     pub fn with_furniture(
         memory: Rc<dyn Memory>,
@@ -426,6 +448,7 @@ impl SunFieldReader {
         fieldmap: Option<Fieldmap>,
         held: Option<Held>,
         cameras: Option<Rc<dyn CameraSource>>,
+        clock: Rc<dyn Fn() -> f64>,
     ) -> Self {
         // A move model's fields from +0x2f4 on are where its version keeps them
         // (`sm.VersionLayout`).
@@ -444,6 +467,7 @@ impl SunFieldReader {
             fieldmap,
             held,
             camera_regions: cameras,
+            clock,
             zones,
             walls,
             read_each,
@@ -456,6 +480,9 @@ impl SunFieldReader {
             angled: Cell::new(false),
             angle: Cell::new(None),
             lean: Cell::new(0),
+            turned_at: Cell::new(f64::NEG_INFINITY),
+            stood_at: Cell::new(None),
+            moved_at: Cell::new(f64::NEG_INFINITY),
             visit: Cell::new(None),
             area: Cell::new(None),
             unsure: Cell::new(false),
@@ -523,7 +550,17 @@ impl SunFieldReader {
         // again as they read the field, with the camera swinging round as Hau ran up on Route 1,
         // they were turned otherwise than the player's cell, and a way found from it said
         // "831 north" after 224 s (us_meeting_hau).
+        let now = (self.clock)();
+        let angle = self.angle.get();
         self.turn.set(self.quarter(self.turn.get())?);
+        if let Some(turned_to) = self.angle.get()
+            && match angle {
+                None => true,
+                Some(angle) => remainder(turned_to - angle, TAU)?.abs() > TURNED,
+            }
+        {
+            self.turned_at.set(now);
+        }
         // The camera rests anywhere, and the pad walks eight ways: every way is said by the one
         // walking nearest it, and a bearing along the pad's own ways at the camera's angle.
         let past = match self.angle.get() {
@@ -542,25 +579,64 @@ impl SunFieldReader {
             self.area.set(Some(area));
             walls.prefetch(area);
         }
+        let height = self.height(player)?;
+        if self.stood_at.get() != Some((x, z)) {
+            self.stood_at.set(Some((x, z)));
+            self.moved_at.set(now);
+        }
+        let walking = now - self.moved_at.get() < WALKING;
+        let turning = now - self.turned_at.get() < STILL;
+        let (turn, lean) = (self.turn.get(), self.lean.get());
+        let lean_of = self.leaner(zone, area, height);
+
+        let lean_at = lean_of.clone().map(|lean_of| {
+            LeanAt(Rc::new(move |cell| {
+                let (east, south) = unturned(cell, turn);
+                lean_of((east as f64 + 0.5) * CELL, (south as f64 + 0.5) * CELL)
+            }))
+        });
+
+        let lean_here = {
+            let lean_of = lean_of.clone();
+            // Held, the pad keeps the angle it set off with, whatever the camera does: the next
+            // key walks by where the regions have eased it to.
+            LeanHere(Rc::new(move || match &lean_of {
+                Some(lean_of) if walking => lean_of(x, z),
+                _ => Ok(None),
+            }))
+        };
+
+        let camera_settling = CameraSettling(Rc::new(move || {
+            // Standing still, the pad follows the camera: turning where the regions do not say it
+            // is easing to, a scene or the regions not known, P waits for it.
+            Ok(turning
+                && !walking
+                && match &lean_of {
+                    None => true,
+                    Some(lean_of) => lean_of(x, z)? != Some(lean),
+                })
+        }));
+
         // A key waits out the models the last listing could not yet tell drawn or hidden, as it
         // waits for gen 6's to be set up (`Field.settling`).
-        let height = self.height(player)?;
         let at = turned(cell(x, z)?, self.turn.get());
         Ok(Some(Field {
             height,
             climb: Some(WALK_UP as f64),
             settling: self.unsure.get(),
-            lean_at: self.leaner(zone, area, height),
+            lean_at,
+            lean_here: Some(lean_here),
+            camera_settling: Some(camera_settling),
             ..Field::new(zone, at)
         }))
     }
 
-    /// Where the camera's regions say the pad's up will walk at a cell said in this poll's
-    /// frame, in eighths past its quarter (`Field.lean_at`): kept to the lean now while the angle
-    /// is within its hysteresis, so a way under one camera says one key. Each work a region asks
-    /// for is read once a press. The player's height stands in for the cell's, choosing between
-    /// regions one above the other.
-    fn leaner(&self, zone: i64, area: i64, height: Option<f64>) -> Option<LeanAt> {
+    /// Where the camera's regions say the pad's up will walk at a place of the world's, in
+    /// eighths past the quarter of this poll (`Field.lean_at`): kept to the lean now while the
+    /// angle is within its hysteresis, so a way under one camera says one key. Each work a
+    /// region asks for is read once a press. The player's height stands in for the place's,
+    /// choosing between regions one above the other.
+    fn leaner(&self, zone: i64, area: i64, height: Option<f64>) -> Option<LeanOf> {
         let (Some(cameras), Some(zones)) = (&self.camera_regions, &self.zones) else {
             return None;
         };
@@ -569,7 +645,7 @@ impl SunFieldReader {
         // Python's `functools.cache(cameras.works)`.
         let read: RefCell<HashMap<i64, Option<i64>>> = RefCell::new(HashMap::new());
 
-        Some(LeanAt(Rc::new(move |cell| -> Result<Option<i64>> {
+        Some(Rc::new(move |x, z| -> Result<Option<i64>> {
             let Some(regions) = cameras.regions(area)? else {
                 return Ok(None);
             };
@@ -582,10 +658,9 @@ impl SunFieldReader {
                 read.borrow_mut().insert(number, held);
                 Ok(held)
             };
-            let (x, z) = unturned(cell, turn);
             let angle = regions.angle(
-                (x as f64 + 0.5) * CELL,
-                (z as f64 + 0.5) * CELL,
+                x,
+                z,
                 height,
                 &works,
                 cameras.default(&zones.rows, zone).as_ref(),
@@ -594,7 +669,7 @@ impl SunFieldReader {
                 None => None,
                 Some(angle) => Some(pad::lean(pad::past(angle, turn), Some(lean))?),
             })
-        })))
+        }))
     }
 
     /// Whether an event of the game's holds the player (`guide.FieldSource.held`).
