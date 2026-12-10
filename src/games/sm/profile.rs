@@ -26,7 +26,6 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 
-use crate::app::most_common;
 use crate::core::config::{HIDDEN_OFF, Navigation, PARTY_BEEPS, PARTY_OFF, Ui};
 use crate::core::discovery::Found;
 use crate::core::heaps::ReadEach;
@@ -35,7 +34,7 @@ use crate::core::names::{FURNITURE, MODELS, Names};
 use crate::core::pathfind::EIGHTHS;
 use crate::core::rtti::{ClassNames, demangle};
 use crate::core::speech::{Category, Speech};
-use crate::core::tones::{Tones, beeps, triangle, working};
+use crate::core::tones::{Tones, triangle, working};
 use crate::core::words::own;
 use crate::games::common::announce::Announcements;
 use crate::games::common::battle::{MAX_ASKS, REASK};
@@ -47,7 +46,7 @@ use crate::games::common::field::guide::FieldSource;
 use crate::games::common::field::keys::Bindings;
 use crate::games::common::field::navigate::{self, Navigator};
 use crate::games::common::field::pad::{ARRIVAL_QUIET, facing_tone};
-use crate::games::common::field::things::{Field, Interactable, Naming, describe};
+use crate::games::common::field::things::{Field, Interactable, Naming};
 use crate::games::common::layout::Layouts;
 use crate::games::common::lyt as common_lyt;
 use crate::games::common::scenes::{Scene, Scenes};
@@ -74,7 +73,7 @@ use crate::games::sm::screens::summary;
 use crate::games::sm::screens::{lists, party};
 use crate::games::sm::talk::{self, Speakers};
 use crate::games::sm::{SUN_LAYOUT, VersionLayout, lyt, msgwin};
-use crate::py::{self, Kind, Log, Result};
+use crate::py::{self, Log, Result};
 
 /// Message windows, the talk windows and utils that name their speakers, the script event that
 /// names whoever was spoken to with A and the field menu Rotom speaks in, the language choice, and
@@ -114,9 +113,6 @@ pub const REQUIRED: [&str; 2] = msgwin::CLASSES;
 /// Seconds between follows of the GameManager's chains (`anchors`), and at once as an app starts,
 /// as gen 6 follows its app's.
 pub const ANCHOR_EVERY: f64 = 0.2;
-
-/// The zone last listed and what was in it (people by kind alone, since they walk).
-type Listed = (i64, Vec<(String, String, Option<(i64, i64)>)>);
 
 /// Python's `SunProfile(...)` arguments after `memory`, `names`, `speech` and `log`, each as Python
 /// defaults it: set what differs with `..Options::default()`.
@@ -200,7 +196,6 @@ pub struct SunProfile {
     blank_asks: Cell<i64>,
     pub battle: RefCell<SunBattleReader>,
     pub opponents: Option<RefCell<SunOpponentsParty>>,
-    party_beeped: bool,
     tones: Option<Rc<Tones>>,
     /// Shared with the Bag's source, which asks it for the process running.
     pub apps: Rc<RefCell<RunningApp>>,
@@ -241,8 +236,6 @@ pub struct SunProfile {
     /// When the facing may next be toned, `ARRIVAL_QUIET` after the player arrives in a zone,
     /// an app starts or the field comes back.
     quiet: Cell<f64>,
-    /// The zone last listed and what was in it (people by kind alone, since they walk).
-    listed: RefCell<Option<Listed>>,
     /// Whether a sweep has been taken in since the last listing.
     relist: Cell<bool>,
     /// The people last listed, by their move model: whoever the player speaks to with A is
@@ -475,6 +468,8 @@ impl SunProfile {
                 let settling = battle.settling.clone();
                 Rc::new(move || settling.get())
             }),
+            ui.trainer_party == PARTY_BEEPS,
+            tones.clone(),
         )));
         // The scenes the game shows without words, described where the player asks and Sun has
         // descriptions in their language, each over the demo it plays as (ADR-0038).
@@ -500,7 +495,6 @@ impl SunProfile {
                 layouts.clone(),
             ))
         });
-        let party_beeped = ui.trainer_party == PARTY_BEEPS;
         let running = Rc::new(RefCell::new(RunningApp::new(memory.clone(), names.clone())));
         // What the readers read, followed from the GameManager as the game reaches it, where a
         // sweep found it seconds on: the X menu's util waited for the next whole sweep (spike 325).
@@ -658,7 +652,6 @@ impl SunProfile {
             blank_asks: Cell::new(0),
             battle: RefCell::new(battle),
             opponents,
-            party_beeped,
             tones,
             apps: running,
             anchors,
@@ -679,7 +672,6 @@ impl SunProfile {
             zone,
             facing: Cell::new(None),
             quiet: Cell::new(0.0),
-            listed: RefCell::new(None),
             relist: Cell::new(false),
             people,
             spoke,
@@ -720,12 +712,7 @@ impl SunProfile {
         })?;
         self.sources.borrow_mut().followed();
         if let Some(anchored) = anchored {
-            let names: Vec<&String> = anchored.heap.values().collect();
-            let counted: Vec<String> = most_common(&names)
-                .into_iter()
-                .map(|(name, count)| format!("{count} {}", demangle(&name)))
-                .collect();
-            (self.log)(&format!("anchors: {}", counted.join(", ")));
+            (self.log)(&format!("anchors: {}", anchored.counts()));
             self.track(&anchored)?;
         }
         Ok(())
@@ -1034,15 +1021,7 @@ impl SunProfile {
             None => None,
             Some(opponents) => opponents.borrow_mut().poll()?,
         };
-        if let Some(balls) = balls {
-            (self.log)(&format!("battle party: {balls}"));
-            if !self.party_beeped {
-                self.speech
-                    .say(&own("battle-party", &[("count", &balls)]), Category::Battle);
-            } else if let Some(tones) = &self.tones {
-                beeps(tones, balls);
-            }
-        }
+        self.announcements.borrow().party(balls);
         self.announcements.borrow_mut().battlers(&sides);
         // Text written over a message window is held for a screen poll before it is said.
         self.announcements.borrow_mut().screen_polled();
@@ -1384,12 +1363,7 @@ impl Profile for SunProfile {
                     scenes.borrow_mut().arrived(at.zone, &mut self.narrate())?;
                 }
             }
-            let same_zone = self
-                .listed
-                .borrow()
-                .as_ref()
-                .is_some_and(|listed| listed.0 == at.zone);
-            if !self.relist.get() && same_zone {
+            if !self.relist.get() && self.navigator.borrow().listed_zone() == Some(at.zone) {
                 return Ok(None);
             }
             let at = self.field.interactables(&at)?;
@@ -1407,74 +1381,18 @@ impl Profile for SunProfile {
         let Some(at) = listing else {
             return Ok(());
         };
-        let mut items: Vec<(String, String, Option<(i64, i64)>)> = at
-            .interactables
-            .iter()
-            .map(|item| {
-                (
-                    item.category.clone(),
-                    item.kind.clone(),
-                    if item.category == "people" {
-                        None
-                    } else {
-                        Some(item.cell)
-                    },
-                )
-            })
-            .collect();
-        // Strings and cells compare as Python's tuples do, and only a person's third is None, so
-        // two keys that tie on the first two never put a None against a cell.
-        items.sort();
-        let listed = (at.zone, items);
-        if self.listed.borrow().as_ref() == Some(&listed) {
-            return Ok(());
-        }
-        *self.listed.borrow_mut() = Some(listed);
-        (self.log)(&format!(
-            "field: zone {:#x} at ({}, {})",
-            at.zone, at.cell.0, at.cell.1
-        ));
-        let zone = at.zone;
-        let called = |item: &Interactable| -> Result<Option<String>> {
-            self.navigator.borrow().called(item, zone)
-        };
-        let destination = |item: &Interactable| self.navigator.borrow().destination(item, zone);
-        for line in describe(&at, Some(&called), Some(&destination)) {
-            (self.log)(&format!("field {}", line?));
-        }
-        if let Some(ways) = &self.ways {
-            // A replay presses no key of pa3ds's, so what P says is logged for its tape's diff to
-            // show (ADR-0041), outside any phase, which would read its pages every poll after.
-            ways(&mut || {
-                match self.navigator.borrow_mut().ways(&at) {
-                    Ok(lines) => {
-                        for line in lines {
-                            (self.log)(&format!("field {line}"));
-                        }
-                    }
-                    Err(error) if error.is(Kind::RpcError) => {
-                        (self.log)(&format!("field ways: not read, {error}"));
-                    }
-                    Err(error) => return Err(error),
-                }
-                Ok(())
-            })?;
-        }
-        Ok(())
+        self.navigator
+            .borrow_mut()
+            .log_listed(&at, self.ways.as_ref())
     }
 
-    /// Follow the player along a path they are walking, every poll while there is one, as in
-    /// ORAS: a turn said at the field's fifth of a second is a step the player has taken past
-    /// it. Nothing is read while there is none.
+    /// Follow the player along a path they are walking (`Navigator.poll_guidance`).
     fn poll_guidance(&self) -> Result<()> {
-        if !self.navigator.borrow().guiding() {
-            return Ok(());
-        }
-        let at = self.phase("guidance", || self.field.poll())?;
-        if let Some(at) = at {
-            self.navigator.borrow_mut().follow(&at)?;
-        }
-        Ok(())
+        self.navigator
+            .borrow_mut()
+            .poll_guidance(&|| self.field.poll(), &|name, body| {
+                self.phase(name, || body())
+            })
     }
 
     /// Sample where each named cursor stands, every tick while there is one, as in ORAS. Sun's
@@ -1493,17 +1411,12 @@ impl Profile for SunProfile {
         })
     }
 
-    /// Keep any name the player has just given, from a dialog on a thread of its own. And
-    /// press again a key that waited for the zone the player arrived in to be set up, as ORAS
-    /// does: out of Kukui's lab the keys went unanswered for seconds, each held while the
-    /// field was unsure who is drawn and never pressed again.
+    /// Keep any name the player has just given, and press again a key that waited for the
+    /// zone the player arrived in (`Navigator.poll`).
     fn poll_renames(&self) -> Result<()> {
-        self.navigator.borrow_mut().poll_renames()?;
-        let held = self.navigator.borrow().held();
-        if let Some(action) = held {
-            self.phase("keys", || self.navigator.borrow_mut().press(&action))?;
-        }
-        self.navigator.borrow_mut().poll_waits()
+        self.navigator
+            .borrow_mut()
+            .poll(&|name, body| self.phase(name, || body()))
     }
 
     /// Whether a reader needs something only a sweep finds: the gauge behind an HP box on

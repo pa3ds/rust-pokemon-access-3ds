@@ -78,6 +78,7 @@ use crate::games::common::field::things::Naming as Named;
 use crate::games::common::field::things::{
     self, ALL, Field, Interactable, SPRITE, category_said, kind_said,
 };
+use crate::games::common::session::Ways;
 use crate::games::common::touch::ACTIONS as TOUCH_ACTIONS;
 use crate::games::common::touch::NOTHING as TOUCH_NOTHING;
 use crate::games::common::touch::TouchMode;
@@ -165,6 +166,8 @@ pub type DoorSign = Rc<dyn Fn(i64, i64) -> bool>;
 /// `Callable[[Interactable, int], str | None]`: the part of the player's place in parts a thing
 /// stands in, from the player's zone. It reads the zone table, so it can raise.
 pub type Part = Rc<dyn Fn(&Interactable, i64) -> Result<Option<String>>>;
+/// The zone listed, and what was in it: each thing's category, kind and cell, a person's none.
+type Listed = (i64, Vec<(String, String, Option<(i64, i64)>)>);
 
 /// `Navigator.__init__`'s arguments after `field`, `speech` and `log`, each as the Python
 /// defaults it: set what differs with `..Options::default()`.
@@ -363,6 +366,9 @@ pub struct Navigator {
     /// A key's action, pressed before the game set up the models of the zone the player
     /// arrived in, and when (`held`).
     held: Option<(String, f64)>,
+    /// The zone last listed and what was in it (people by kind alone, since they walk), to log
+    /// again only when something comes or goes (`log_listed`).
+    listed: Option<Listed>,
     working: Option<Rc<dyn Fn()>>,
     /// When the working sound next sounds, while P waits, or None while it does not.
     sound_at: Option<f64>,
@@ -471,6 +477,7 @@ impl Navigator {
             guide,
             clock,
             held: None,
+            listed: None,
             working,
             sound_at: None,
         }
@@ -992,6 +999,90 @@ impl Navigator {
         self.guide.swept(r#where)
     }
 
+    /// Follow the player along a path they are walking, every poll while there is one: the
+    /// field's own poll is every fifth of a second, and a turn said that late is a step the
+    /// player has already taken past it. Nothing is read while there is none. `poll` reads the
+    /// field, in the game's `guidance` phase with what following it reads.
+    pub fn poll_guidance(
+        &mut self,
+        poll: &dyn Fn() -> Result<Option<Field>>,
+        phase: &dyn Fn(&str, &mut dyn FnMut() -> Result<()>) -> Result<()>,
+    ) -> Result<()> {
+        if !self.guiding() {
+            return Ok(());
+        }
+        phase("guidance", &mut || {
+            let r#where = poll()?;
+            if let Some(r#where) = r#where {
+                self.follow(&r#where)?;
+            }
+            Ok(())
+        })
+    }
+
+    /// The zone of the list last logged (`log_listed`), or None before one.
+    pub fn listed_zone(&self) -> Option<i64> {
+        self.listed.as_ref().map(|listed| listed.0)
+    }
+
+    /// Log the things the field lists, each time they change, and with `ways` what P says of
+    /// the way to each (`ways`). A replay presses no key of pa3ds's, so what P says is logged for
+    /// its tape's diff to show (ADR-0041): Route 120's bridges taken for the pond under them
+    /// went unheard for 23 days (801d7b8). Found in `ways`, outside any phase of the game's,
+    /// which would read their pages every poll after.
+    pub fn log_listed(&mut self, r#where: &Field, ways: Option<&Ways>) -> Result<()> {
+        let mut items: Vec<(String, String, Option<(i64, i64)>)> = r#where
+            .interactables
+            .iter()
+            .map(|item| {
+                (
+                    item.category.clone(),
+                    item.kind.clone(),
+                    if item.category == "people" {
+                        None
+                    } else {
+                        Some(item.cell)
+                    },
+                )
+            })
+            .collect();
+        // Strings and cells compare as Python's tuples do, and only a person's third is None, so
+        // two keys that tie on the first two never put a None against a cell.
+        items.sort();
+        let listed = (r#where.zone, items);
+        if self.listed.as_ref() == Some(&listed) {
+            return Ok(());
+        }
+        self.listed = Some(listed);
+        (self.log)(&format!(
+            "field: zone {:#x} at ({}, {})",
+            r#where.zone, r#where.cell.0, r#where.cell.1
+        ));
+        let zone = r#where.zone;
+        let called = |item: &Interactable| self.called(item, zone);
+        let destination = |item: &Interactable| self.destination(item, zone);
+        for line in things::describe(r#where, Some(&called), Some(&destination)) {
+            (self.log)(&format!("field {}", line?));
+        }
+        if let Some(ways) = ways {
+            ways(&mut || {
+                match self.ways(r#where) {
+                    Ok(lines) => {
+                        for line in lines {
+                            (self.log)(&format!("field {line}"));
+                        }
+                    }
+                    Err(error) if error.is(Kind::RpcError) => {
+                        (self.log)(&format!("field ways: not read, {error}"));
+                    }
+                    Err(error) => return Err(error),
+                }
+                Ok(())
+            })?;
+        }
+        Ok(())
+    }
+
     /// What P and Shift and P say of the way to each thing listed, from where the player
     /// stands, a line a thing, Shift and P's only where it differs: a tape replay's census, as no
     /// key of pa3ds's is pressed in one (ADR-0041). Nothing where P has nothing to say, the
@@ -1228,6 +1319,22 @@ impl Navigator {
     /// again on the next poll, or None.
     pub fn held(&self) -> Option<String> {
         self.held.as_ref().map(|(action, _)| action.clone())
+    }
+
+    /// Keep any name given since the last poll (`poll_renames`); press again, in the game's
+    /// `keys` phase as a key is, one that waited for the zone the player arrived in to be set up
+    /// (`held`): out of Sun's Kukui's lab the keys went unanswered for seconds, each held while
+    /// the field was unsure who is drawn and never pressed again; and sound while one of P's
+    /// searches works (`poll_waits`).
+    pub fn poll(
+        &mut self,
+        phase: &dyn Fn(&str, &mut dyn FnMut() -> Result<()>) -> Result<()>,
+    ) -> Result<()> {
+        self.poll_renames()?;
+        if let Some(action) = self.held() {
+            phase("keys", &mut || self.press(&action))?;
+        }
+        self.poll_waits()
     }
 
     /// Keep any name given since the last poll, and say it back.

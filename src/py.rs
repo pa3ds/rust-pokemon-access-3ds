@@ -2019,6 +2019,18 @@ fn timsort_order<T>(items: &[T], mut lt: impl FnMut(&T, &T) -> bool) -> Vec<usiz
     sorter.a
 }
 
+/// `Counter(names).most_common()`: each name with how often it came, most first, a tie in the
+/// order the names first came.
+pub fn most_common(names: &[&String]) -> Vec<(String, i64)> {
+    let mut counts: indexmap::IndexMap<String, i64> = indexmap::IndexMap::new();
+    for &name in names {
+        *counts.entry(name.clone()).or_insert(0) += 1;
+    }
+    let mut counted: Vec<(String, i64)> = counts.into_iter().collect();
+    sort_by_lt(&mut counted, |a, b| a.1 > b.1);
+    counted
+}
+
 /// `items.sort(key=...)` where `lt(a, b)` means `key(a) < key(b)`: stable and in place, in the
 /// order CPython 3.14 gives, comparing the same pairs in the same sequence.
 ///

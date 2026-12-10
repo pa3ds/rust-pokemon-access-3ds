@@ -1018,7 +1018,7 @@ fn session(
                     if !missed.is_empty() {
                         log(&format!(
                             "sweep: found as the heaps did not, {}",
-                            most_common(&missed)
+                            crate::py::most_common(&missed)
                                 .iter()
                                 .map(|(name, count)| format!("{count} {}", demangle(name)))
                                 .collect::<Vec<_>>()
@@ -1115,18 +1115,6 @@ fn session(
         time::sleep_ending_tick(if left > 0.0 { left } else { 0.0 });
     }
     Ok(Ended::Gone(false))
-}
-
-/// `Counter(names).most_common()`: each name with how often it came, most first, a tie in the
-/// order the names first came.
-pub(crate) fn most_common(names: &[&String]) -> Vec<(String, i64)> {
-    let mut counts: IndexMap<String, i64> = IndexMap::new();
-    for &name in names {
-        *counts.entry(name.clone()).or_insert(0) += 1;
-    }
-    let mut counted: Vec<(String, i64)> = counts.into_iter().collect();
-    crate::py::sort_by_lt(&mut counted, |a, b| a.1 > b.1);
-    counted
 }
 
 /// Whether the game is still the one the emulator has selected, or None while it does not

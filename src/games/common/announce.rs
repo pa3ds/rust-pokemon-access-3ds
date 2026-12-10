@@ -17,6 +17,7 @@ use std::rc::Rc;
 use indexmap::IndexMap;
 
 use crate::core::speech::{Category, Speech};
+use crate::core::tones::{Tones, beeps};
 use crate::core::words::own;
 use crate::games::common::battle::Battler;
 use crate::games::common::dialogue::{PageShown, Shown, TextWritten};
@@ -62,6 +63,8 @@ pub struct Announcements {
     hold: bool,
     nameless: Rc<dyn Fn() -> bool>,
     settling: Rc<dyn Fn() -> bool>,
+    party_beeps: bool,
+    tones: Option<Rc<Tones>>,
     /// Who was named on the last page said, so a conversation names each speaker as it takes over
     /// rather than before every line.
     said_speaker: Option<String>,
@@ -88,7 +91,7 @@ pub struct Announcements {
 impl Announcements {
     /// `Announcements(speech, log)`: no speaker, and no holding for one.
     pub fn new(speech: Rc<Speech>, log: Log) -> Self {
-        Announcements::with(speech, log, None, false, None, None)
+        Announcements::with(speech, log, None, false, None, None, false, None)
     }
 
     /// `speaker` names who is showing a window's page; with `hold_for_speaker`, a first page
@@ -96,8 +99,9 @@ impl Announcements {
     /// named, as no battle's is: there it waits, as long, only while `settling` says what it
     /// follows is still to be said, a gauge counting. Sun's game names its speakers a moment
     /// after the page begins; ORAS's names are pa3ds's own, from a talk object a sweep finds,
-    /// and a page there is said as it comes. `nameless` and `settling` None are Python's
-    /// `lambda: False`.
+    /// and a page there is said as it comes. `party_beeps` sounds a trainer's party in `tones`
+    /// (`party`). `nameless` and `settling` None are Python's `lambda: False`.
+    #[allow(clippy::too_many_arguments)]
     pub fn with(
         speech: Rc<Speech>,
         log: Log,
@@ -105,11 +109,15 @@ impl Announcements {
         hold_for_speaker: bool,
         nameless: Option<Rc<dyn Fn() -> bool>>,
         settling: Option<Rc<dyn Fn() -> bool>>,
+        party_beeps: bool,
+        tones: Option<Rc<Tones>>,
     ) -> Self {
         let hold = hold_for_speaker && speaker.is_some();
         Announcements {
             speech,
             log,
+            party_beeps,
+            tones,
             speaker,
             hold,
             nameless: nameless.unwrap_or_else(|| Rc::new(|| false)),
@@ -273,6 +281,21 @@ impl Announcements {
             ));
             self.speech.say(&side.text, Category::Battle);
             self.sides.insert(side.panel, side.clone());
+        }
+    }
+
+    /// Say how many Pokémon the trainer faced has, as their tray shows them, or sound as many
+    /// beeps with `[pa3ds.ui] trainer_party = "beeps"`; nothing for None, no tray read.
+    pub fn party(&self, count: Option<i64>) {
+        let Some(count) = count else {
+            return;
+        };
+        (self.log)(&format!("battle party: {count}"));
+        if !self.party_beeps {
+            self.speech
+                .say(&own("battle-party", &[("count", &count)]), Category::Battle);
+        } else if let Some(tones) = &self.tones {
+            beeps(tones, count);
         }
     }
 

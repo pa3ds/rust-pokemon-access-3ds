@@ -31,7 +31,9 @@ use indexmap::{IndexMap, IndexSet};
 use crate::core::memory::Memory;
 use crate::core::modules::{Module, Modules};
 use crate::core::rpc::{Rpc, joined, reads_of};
-use crate::core::rtti::{built_on, find_derived, find_objects, find_vtables, typeinfo_of};
+use crate::core::rtti::{
+    built_on, demangle, find_derived, find_objects, find_vtables, typeinfo_of,
+};
 use crate::core::snapshot::{DEFAULT_GAP, PAGE, PROBE_STEP, merge, probe, range_of, sweep};
 use crate::py::PySet;
 use crate::py::{self, Result};
@@ -71,6 +73,17 @@ pub struct Found {
 }
 
 impl Found {
+    /// How many objects of each class were found, the most first, as a log line gives them:
+    /// "3 app::tool::MenuWindow, 1 App::Box::Frame".
+    pub fn counts(&self) -> String {
+        let names: Vec<&String> = self.heap.values().collect();
+        py::most_common(&names)
+            .into_iter()
+            .map(|(name, count)| format!("{count} {}", demangle(&name)))
+            .collect::<Vec<String>>()
+            .join(", ")
+    }
+
     /// The objects of these classes found.
     pub fn of(&self, classes: &[&str]) -> Vec<i64> {
         self.heap

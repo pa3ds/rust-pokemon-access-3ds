@@ -191,6 +191,8 @@ fn announcing(
         false,
         None,
         None,
+        false,
+        None,
     );
     (announcements, heard)
 }

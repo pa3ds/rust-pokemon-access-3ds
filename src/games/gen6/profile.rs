@@ -26,7 +26,6 @@ use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
-use crate::app::most_common;
 use crate::core::SyncRefCell;
 use crate::core::binary::u32;
 use crate::core::clips::Clips;
@@ -38,7 +37,7 @@ use crate::core::names::{FURNITURE, GamePlace, GameSprite, Names, TILES};
 use crate::core::pathfind::{COMPASS, walked};
 use crate::core::rtti::{ClassNames, demangle};
 use crate::core::speech::{Category, Speech};
-use crate::core::tones::{Tones, beeps, sine, ticking, triangle, working};
+use crate::core::tones::{Tones, sine, ticking, triangle, working};
 use crate::core::touch::TouchScreen;
 use crate::core::words::own;
 use crate::games::common::announce::{Announcements, Speaker};
@@ -52,7 +51,7 @@ use crate::games::common::field::guide::FieldSource;
 use crate::games::common::field::keys::{Bindings, Contexts, DEFAULT_CONTEXTS};
 use crate::games::common::field::navigate::{Navigator, Options as NavigatorOptions, Sides};
 use crate::games::common::field::pad::{ARRIVAL_QUIET, FACING_TONES};
-use crate::games::common::field::things::{Field, Interactable, describe};
+use crate::games::common::field::things::{Field, Interactable};
 use crate::games::common::layout::{Cached, Layouts};
 use crate::games::common::layout_file::{LayoutFile, LayoutFiles};
 use crate::games::common::pictures::named as named_picture;
@@ -250,8 +249,6 @@ pub struct Gen6Profile {
     /// How many Pokémon a trainer has, from the tray of balls its battle opens with (spike 285),
     /// said or beeped as the player chose.
     pub opponents: Option<RefCell<OpponentsParty>>,
-    party_beeped: bool,
-    tones: Option<Rc<Tones>>,
     /// The field says which model is showing a message; what to call it is pa3ds's own, since
     /// the game keeps no name for anyone on its maps (spikes 73 to 77).
     pub speaker: Rc<SpeakerReader>,
@@ -303,9 +300,6 @@ pub struct Gen6Profile {
     /// Gen 6's own field voices: the Dowsing Machine's lights, in a game where they have been
     /// measured.
     voices: Vec<Voice>,
-    /// The zone last listed and what was in it (people by kind alone, since they walk), to
-    /// list again only when something comes or goes.
-    listed: RefCell<Option<(i64, Vec<(String, String, Option<(i64, i64)>)>)>>,
     /// Whether a sweep has been taken in since the last listing.
     relist: Cell<bool>,
     /// The chunks the last listing was narrowed by, as logged.
@@ -425,7 +419,6 @@ impl Gen6Profile {
         let (ui, touch_settings) = (tables.ui.clone(), tables.touch.clone());
         let contexts = contexts.unwrap_or_else(|| DEFAULT_CONTEXTS.clone());
         let tone = tones.clone();
-        let beeping = tones.clone();
         let cache = memory;
         let memory: Arc<dyn Memory> = cache.clone();
         let named = named.unwrap_or_else(|| Arc::new(Names::empty()));
@@ -586,7 +579,6 @@ impl Gen6Profile {
         // said or beeped as the player chose.
         let opponents = (ui.trainer_party != PARTY_OFF)
             .then(|| RefCell::new(OpponentsParty::new(layouts.clone(), image_of.clone())));
-        let party_beeped = ui.trainer_party == PARTY_BEEPS;
         let speaker = Rc::new(SpeakerReader::new(
             memory.clone(),
             named.clone(),
@@ -614,6 +606,8 @@ impl Gen6Profile {
             false,
             None,
             None,
+            ui.trainer_party == PARTY_BEEPS,
+            tones.clone(),
         )));
         let zones = Arc::new(SyncRefCell::new(field.zones.clone()));
         let field = Rc::new(RefCell::new(field));
@@ -1318,8 +1312,6 @@ impl Gen6Profile {
             gauges,
             battle,
             opponents,
-            party_beeped,
-            tones: beeping,
             speaker,
             field,
             zones,
@@ -1343,7 +1335,6 @@ impl Gen6Profile {
             log,
             speech,
             voices,
-            listed: RefCell::new(None),
             relist: Cell::new(false),
             chunks: RefCell::new(Vec::new()),
             seen: RefCell::new(Vec::new()),
@@ -1609,12 +1600,7 @@ impl Gen6Profile {
             Ok(anchored)
         })?;
         if let Some(anchored) = anchored {
-            let names: Vec<&String> = anchored.heap.values().collect();
-            let counted: Vec<String> = most_common(&names)
-                .into_iter()
-                .map(|(name, count)| format!("{count} {}", demangle(&name)))
-                .collect();
-            (self.log)(&format!("anchors: {}", counted.join(", ")));
+            (self.log)(&format!("anchors: {}", anchored.counts()));
             self.track(&anchored)?;
         }
         Ok(())
@@ -1922,15 +1908,7 @@ impl Gen6Profile {
         let waiting = self.screen_announcer.borrow().gathering();
         self.own
             .last(&under, &heard.heard, &screen.settling, waiting)?;
-        if let Some(party) = party {
-            (self.log)(&format!("battle party: {party}"));
-            if !self.party_beeped {
-                self.speech
-                    .say(&own("battle-party", &[("count", &party)]), Category::Battle);
-            } else if let Some(tones) = &self.tones {
-                beeps(tones, party);
-            }
-        }
+        self.announcements.borrow().party(party);
         self.announcements.borrow_mut().battlers(&sides);
         self.announcements.borrow_mut().screen_polled();
         self.read_archives()?;
@@ -2016,20 +1994,13 @@ impl Gen6Profile {
         })
     }
 
-    /// Follow the player along a path they are walking, every poll while there is one: the
-    /// field's own poll is every fifth of a second, and a turn said that late is a step the
-    /// player has already taken past it. Nothing is read while there is none.
+    /// Follow the player along a path they are walking (`Navigator.poll_guidance`).
     pub fn poll_guidance(&self) -> Result<()> {
-        if !self.navigator.borrow().guiding() {
-            return Ok(());
-        }
-        phase(&*self.memory, "guidance", || {
-            let at = self.field().poll()?;
-            if let Some(at) = at {
-                self.navigator.borrow_mut().follow(&at)?;
-            }
-            Ok(())
-        })
+        self.navigator
+            .borrow_mut()
+            .poll_guidance(&|| self.field().poll(), &|name, body| {
+                phase(&*self.memory, name, || body())
+            })
     }
 
     /// Sample where each named cursor on screen stands, every tick while there is one, so the
@@ -2047,18 +2018,12 @@ impl Gen6Profile {
         Ok(())
     }
 
-    /// Keep any name the player has just given. Costs one empty queue read a poll, and the
-    /// dialog it answers has been up on a thread of its own while the game kept running. And
-    /// press again a key that waited for the zone the player arrived in to be set up.
+    /// Keep any name the player has just given, and press again a key that waited for the
+    /// zone the player arrived in (`Navigator.poll`).
     pub fn poll_renames(&self) -> Result<()> {
-        self.navigator.borrow_mut().poll_renames()?;
-        let held = self.navigator.borrow().held();
-        if let Some(action) = held {
-            phase(&*self.memory, "keys", || {
-                self.navigator.borrow_mut().press(&action)
-            })?;
-        }
-        self.navigator.borrow_mut().poll_waits()
+        self.navigator
+            .borrow_mut()
+            .poll(&|name, body| phase(&*self.memory, name, || body()))
     }
 
     /// Poll where the player is, and log what is around them when it changes.
@@ -2181,10 +2146,7 @@ impl Gen6Profile {
                 self.relist.set(true);
             }
             *self.seen.borrow_mut() = seen;
-            if !self.relist.get()
-                && let Some(listed) = &*self.listed.borrow()
-                && listed.0 == at.zone
-            {
+            if !self.relist.get() && self.navigator.borrow().listed_zone() == Some(at.zone) {
                 return Ok(None);
             }
             at = field.interactables(&at)?;
@@ -2221,61 +2183,9 @@ impl Gen6Profile {
             return Ok(());
         };
         self.relist.set(false);
-        let mut items: Vec<(String, String, Option<(i64, i64)>)> = at
-            .interactables
-            .iter()
-            .map(|item| {
-                (
-                    item.category.clone(),
-                    item.kind.clone(),
-                    if item.category == "people" {
-                        None
-                    } else {
-                        Some(item.cell)
-                    },
-                )
-            })
-            .collect();
-        items.sort();
-        let listed = (at.zone, items);
-        if *self.listed.borrow() == Some(listed.clone()) {
-            return Ok(());
-        }
-        *self.listed.borrow_mut() = Some(listed);
-        (self.log)(&format!(
-            "field: zone {:#x} at ({}, {})",
-            at.zone, at.cell.0, at.cell.1
-        ));
-        let zone = at.zone;
-        let called = |item: &Interactable| -> Result<Option<String>> {
-            self.navigator.borrow().called(item, zone)
-        };
-        let leads = |item: &Interactable| -> Result<Option<String>> {
-            self.navigator.borrow().destination(item, zone)
-        };
-        for line in describe(&at, Some(&called), Some(&leads)) {
-            (self.log)(&format!("field {}", line?));
-        }
-        if let Some(ways) = &self.ways {
-            // A replay presses no key of pa3ds's, so what P says is logged for its tape's diff to
-            // show (ADR-0041): Route 120's bridges taken for the pond under them went unheard for
-            // 23 days (801d7b8). Outside any phase, which would read its pages every poll after.
-            ways(&mut || {
-                match self.navigator.borrow_mut().ways(&at) {
-                    Ok(lines) => {
-                        for line in lines {
-                            (self.log)(&format!("field {line}"));
-                        }
-                    }
-                    Err(error) if error.is(Kind::RpcError) => {
-                        (self.log)(&format!("field ways: not read, {error}"));
-                    }
-                    Err(error) => return Err(error),
-                }
-                Ok(())
-            })?;
-        }
-        Ok(())
+        self.navigator
+            .borrow_mut()
+            .log_listed(&at, self.ways.as_ref())
     }
 
     /// The layout handles of the message windows read, where they lead out of the heap.

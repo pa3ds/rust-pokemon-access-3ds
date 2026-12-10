@@ -4537,6 +4537,8 @@ fn test_a_first_page_waits_a_moment_for_the_name_on_its_plate() {
         true,
         None,
         None,
+        false,
+        None,
     );
     let page = |window, index, text: &str| Shown::Page(PageShown::new(window, index, text));
     assert!(!told.pages(&[page(1, 0, "Hello")]).unwrap());
@@ -4575,6 +4577,8 @@ fn test_a_first_page_waits_for_no_name_in_a_battle() {
             Rc::new(move || battling.get())
         }),
         None,
+        false,
+        None,
     );
     let page = |window, index, text: &str| Shown::Page(PageShown::new(window, index, text));
     assert!(told.pages(&[page(1, 0, "What will Dart do?")]).unwrap());
@@ -4599,6 +4603,8 @@ fn test_a_battle_s_page_waits_for_the_hp_a_gauge_is_counting_to() {
             let settling = settling.clone();
             Rc::new(move || settling.get())
         }),
+        false,
+        None,
     );
     let page = |window, index, text: &str| Shown::Page(PageShown::new(window, index, text));
     assert!(
@@ -4622,6 +4628,8 @@ fn test_the_speaker_is_who_the_last_page_was_said_as() {
         Some(Rc::new(move |window| Ok(names.get(&window).cloned()))),
         false,
         None,
+        None,
+        false,
         None,
     );
     let page = |window, index, text: &str| Shown::Page(PageShown::new(window, index, text));
