@@ -2227,10 +2227,15 @@ impl Guide {
             Some(pushing) => own("p-to-push", &[("way", &pathfind::way(pushing))]) + " ",
         };
         if path.len() == 1 {
-            let text = format!(
+            // Before an exit A takes the player through already, the way's last words still:
+            // without them a step from a door said less than three steps from it did.
+            let mut text = format!(
                 "{to_push}{name}, {}",
                 item.bearing(r#where.cell, r#where.heading)?
             );
+            if !item.pressed_from.is_empty() {
+                text += &format!(", {}", own("p-then-interact", &[]));
+            }
             say(&text);
             return Ok(());
         }
@@ -2471,7 +2476,7 @@ impl Guide {
             let listed = self.field.interactables(r#where)?;
             let item = self.find(&listed, &guidance.borrow());
             if let Some(item) = item {
-                let text = format!(
+                let mut text = format!(
                     "{}{}{}, {}",
                     if guidance.borrow().short {
                         format!(
@@ -2490,6 +2495,9 @@ impl Guide {
                     guidance.borrow().name,
                     item.bearing(r#where.cell, r#where.heading)?
                 );
+                if !item.pressed_from.is_empty() && !guidance.borrow().short {
+                    text += &format!(", {}", own("p-then-interact", &[]));
+                }
                 (self.tell)(&text);
             }
             return Ok(());

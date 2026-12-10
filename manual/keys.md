@@ -378,8 +378,8 @@ through the tunnel": walk there and press A facing it.
 walk into it: you face it and press A, as you would talk to someone. `P` leads you to the spot
 before the door, the last step towards it, and its way ends "then interact", as in "4 north, 2
 east, then interact". Arriving, it says where the door is from you, such as "Pokémon Center, 2
-north": press A. If nothing happens you have turned away from it: push the way it says and
-press A again. A hole you crawl through, such as Melemele Meadow's into Seaward Cave, is
+north, then interact": press A. If nothing happens you have turned away from it: push the way
+it says and press A again. A hole you crawl through, such as Melemele Meadow's into Seaward Cave, is
 entered the same way and is a "hole" in the list; so is a ladder, "stairs up" at its foot and
 "stairs down" at its top, as in Professor Kukui's lab.
 

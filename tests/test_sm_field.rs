@@ -1281,6 +1281,21 @@ fn test_the_way_to_a_hole_crawled_through_ends_before_it_and_says_to_interact() 
             "2 east, then interact"
         ]
     );
+    // Standing before it already, the same last words: a step from a door P said its bearing
+    // alone, and "then interact" a few cells off.
+    let beside = Record {
+        x: 51.5 * C,
+        front: Some((50.5 * C, 60.5 * C)),
+        ..hole.clone()
+    };
+    let stood = with_warp(beside);
+    assert_eq!(
+        Bedroom::new()
+            .keys(&["k", "p"], Some(TestWalls::walls()), None, Some(stood), None)
+            .last()
+            .unwrap(),
+        "hole, 1 east, then interact"
+    );
     let across = Record {
         kind: zones::WARP_OPENING,
         front: None,

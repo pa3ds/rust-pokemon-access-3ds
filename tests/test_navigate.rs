@@ -1880,6 +1880,43 @@ fn test_a_crossing_putting_the_player_against_a_wall_goes_on_from_the_open_cell_
     );
 }
 
+/// ADR-0024: a way to an exit A takes the player through ends "then interact", and so do
+/// the words on arriving and P's from the place before it. They said the exit by its bearing
+/// alone, "Pokémon Center, 1 north", and a player a step from a door heard less than they had
+/// a few cells off.
+#[test]
+fn test_before_an_exit_pressed_at_p_says_then_interact_arriving_and_asked_there() {
+    let door = Interactable {
+        source: 1,
+        pressed_from: vec![(95, 174)],
+        ..Interactable::new("exits", "door", (95, 172))
+    };
+    let r#where = Field {
+        interactables: vec![door.clone()],
+        ..Field::new(0x6, (92, 174))
+    };
+    let mut rig = navigator(on(r#where.clone()));
+    let heard: RefCell<Vec<String>> = RefCell::new(Vec::new());
+    let push = |line: &str| heard.borrow_mut().push(line.to_string());
+    rig.nav
+        .guide
+        .to(&r#where, &door, &push, "", false, None, false, true, None)
+        .unwrap();
+    assert_eq!(*heard.borrow(), ["3 east, then interact"]);
+    step(&mut rig, &[(93, 174), (94, 174), (95, 174)]);
+    assert_eq!(last(&rig.backend), "door, 2 north, then interact");
+    let there = rig.field.r#where.borrow().clone();
+    let there = there.expect("the player placed");
+    rig.nav
+        .guide
+        .to(&there, &door, &push, "", false, None, false, true, None)
+        .unwrap();
+    assert_eq!(
+        heard.borrow().last().unwrap(),
+        "door, 2 north, then interact"
+    );
+}
+
 #[test]
 fn test_without_turn_by_turn_the_way_is_said_once_and_p_says_it_again() {
     let mut rig = navigator(Want {
