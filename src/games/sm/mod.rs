@@ -261,3 +261,5 @@ pub mod camera_regions;
 pub mod lattice;
 
 pub mod navmesh;
+
+pub mod parts;

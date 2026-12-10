@@ -233,6 +233,14 @@ in another quarter says which after the way to it: "item ball, 12 west 30 north,
 Northwest". `P` keeps leading you to it from one quarter into the next. Of two ways as short, `P`
 takes the one through fewer parts.
 
+In Sun and Moon and the Ultra games the game names the parts itself, and its sign shows the name
+each time you cross: Route 1's Hau'oli Outskirts, Hau'oli City's Beachfront, Shopping District and
+Marina, and Malie City's Outer Cape. Outdoors, each part of a map has a list of its own. Who and
+what stands in the next part is left out, and the way over the line into it is one exit, "path to
+Hau'oli City Marina", where `P` takes you to the nearest point you can reach. A step of a way that
+crosses into another part says so, "5 north into Route 1 Hau'oli Outskirts", and `P` keeps leading
+you to a thing in your part even where the way steps over the line and back.
+
 **Lining up.** The circle pad can leave you between two squares, and the game then refuses some
 steps past the corner of a wall. Where that would stop you, `P` first says which way to step,
 "a little west, then 2 north". Tilt the circle pad gently that way, and pa3ds says "lined up".

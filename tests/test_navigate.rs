@@ -18,7 +18,8 @@ use crate::games::common::field::chunk::{ANY_FLOOR, BLOCKED, CHUNK, Chunk, Floor
 use crate::games::common::field::climb::Walls;
 use crate::games::common::field::grind::GrindRails;
 use crate::games::common::field::ground::{
-    CUT, Grid, Ground, IceRoom, NO_ZONE, Of, ROCK_SMASH, STRENGTH, SURF, StepWords, WATERFALL, Word,
+    CUT, Grid, Ground, IceRoom, NO_ZONE, Of, ROCK_SMASH, STRENGTH, SURF, StepWords, WATERFALL,
+    Word, ZoneOf,
 };
 use crate::games::common::field::guide::{FieldSource, Guidance, Place};
 use crate::games::common::field::keys::{
@@ -193,6 +194,8 @@ struct FakeField {
     edit: RefCell<Option<Edit>>,
     /// The matrix's zones, a block at a time, or none.
     grid: RefCell<Option<Grid>>,
+    /// The zone a cell is in where there is no grid, as Sun's ground says it.
+    zone_of: RefCell<Option<ZoneOf>>,
 }
 
 impl FakeField {
@@ -242,6 +245,7 @@ impl FakeField {
             visit: Slot::new(Some((0x08D209B8, 0x6))),
             edit: RefCell::new(None),
             grid: RefCell::new(None),
+            zone_of: RefCell::new(None),
         }
     }
 }
@@ -258,6 +262,7 @@ impl FieldSource for FakeField {
         };
         Ok(Some(Field {
             interactables: Vec::new(),
+            beyond: Vec::new(),
             ..r#where.clone()
         }))
     }
@@ -267,6 +272,7 @@ impl FieldSource for FakeField {
         let here = here.as_ref().unwrap();
         Ok(Field {
             interactables: here.interactables.clone(),
+            beyond: here.beyond.clone(),
             ..r#where.clone()
         })
     }
@@ -436,6 +442,7 @@ impl FieldSource for FakeField {
             IndexMap::from(xy::ARROWS)
         };
         ground.words = landform_words();
+        ground.zone_of = self.zone_of.borrow().clone();
         if !spiky.is_empty() {
             let rides = xy::rides();
             ground = ground.mounted(
@@ -650,6 +657,7 @@ fn walk_to(rig: &Rig, cell: Cell) {
     let was = slot.as_ref().unwrap();
     *slot = Some(Field {
         interactables: was.interactables.clone(),
+        beyond: was.beyond.clone(),
         ..Field::new(was.zone, cell)
     });
 }
@@ -6438,6 +6446,58 @@ fn test_a_thing_gone_while_the_player_was_off_the_path_is_said_gone() {
     step(&mut rig, &[(90, 174)]);
     assert_eq!(last(&rig.backend), "person gone");
     assert!(!rig.nav.guiding());
+}
+
+/// Listed a part at a time, Sun's Hau'oli City has who stands in its Marina beyond the
+/// Shopping District's list (`Field.beyond`): a way that crosses the line keeps to them
+/// (ADR-0042).
+#[test]
+fn test_a_thing_in_another_part_of_the_place_is_not_gone() {
+    let mut rig = navigator(Want {
+        blocked: house_front(),
+        ..on(street())
+    });
+    rig.press(CATEGORY_PREVIOUS);
+    rig.press(PATHFIND);
+    let here = street();
+    *rig.field.r#where.borrow_mut() = Some(Field {
+        interactables: here.interactables[..1].to_vec(),
+        beyond: here.interactables[1..].to_vec(),
+        ..Field::new(here.zone, here.cell)
+    });
+    step(&mut rig, &[(90, 174)]);
+    assert!(!said(&rig.backend).contains(&"person gone".to_string()));
+    assert!(rig.nav.guiding());
+}
+
+/// Sun's zones are no grid of blocks: its ground says which zone a cell is in
+/// (`Ground.zone_of`), and a leg into Hau'oli City's Marina says so (ADR-0042).
+#[test]
+fn test_a_leg_into_another_part_says_it_by_the_ground_s_own_zones() {
+    let places: IndexMap<i64, &str> = IndexMap::from([
+        (0x8, "Hau'oli City Shopping District"),
+        (0x9, "Hau'oli City Marina"),
+    ]);
+    let door = street().interactables[0].clone();
+    let mut rig = navigator(Want {
+        blocked: house_front(),
+        place: Some(Arc::new(move |zone| {
+            Ok(places.get(&zone).map(|place| place.to_string()))
+        })),
+        ..on(Field {
+            cell: (102, 175),
+            interactables: vec![door],
+            ..street()
+        })
+    });
+    *rig.field.zone_of.borrow_mut() = Some(Arc::new(|cell: Cell| {
+        Some(if cell.0 < 100 { 0x9 } else { 0x8 })
+    }));
+    rig.press(PATHFIND);
+    assert_eq!(
+        said(&rig.backend),
+        ["7 west into Hau'oli City Marina, 2 north"]
+    );
 }
 
 /// `DEFAULT_BINDINGS[mode][key]`.

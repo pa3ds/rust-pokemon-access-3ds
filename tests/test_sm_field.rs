@@ -14,10 +14,12 @@ use super::fake_speech::Recorder;
 use crate::core::SyncRefCell;
 use crate::core::config::Ui;
 use crate::core::discovery::Found;
+use crate::core::folders::data_path;
 use crate::core::memory::{self, Cache, ExactCache, Memory, RpcMemory};
 use crate::core::rpc::{MAX_READ, Process, Rpc, UdpRpc};
 use crate::core::rtti::ClassNames;
 use crate::core::speech::Speech;
+use crate::core::words::{self, ENGLISH, Words};
 use crate::games::common::field::ground::{Ground, Of};
 use crate::games::common::field::pad;
 use crate::games::common::field::things::{FURNITURE_SOURCE, Field, Interactable, WARP_SOURCE};
@@ -27,6 +29,7 @@ use crate::games::sm::camera_regions::{CameraSource, Circle, FOLLOW, Regions, Vi
 use crate::games::sm::field::{self, SunFieldReader, Walls};
 use crate::games::sm::gametext::SunGameText;
 use crate::games::sm::heaps::{self, Heaps};
+use crate::games::sm::parts::{self, AreaParts};
 use crate::games::sm::profile::{Options, SunProfile};
 use crate::games::sm::text::SunText;
 use crate::games::sm::walls::{AreaWalls, Block};
@@ -253,6 +256,7 @@ fn rom_placing(people: Vec<Record>) -> SunZones {
             },
         )]),
         plaza: Default::default(),
+        parts: IndexMap::new(),
     }
 }
 
@@ -773,6 +777,7 @@ fn test_an_area_s_warps_and_things_are_read_from_its_event_data() {
         places: place_names(),
         areas: IndexMap::from([(AREA, area)]),
         plaza: Default::default(),
+        parts: IndexMap::new(),
     };
     let door = rom
         .record(AREA, zones::WARPS, 2075.0, 2565.0)
@@ -2573,6 +2578,98 @@ fn test_an_exit_of_a_zone_the_player_has_not_been_in_is_listed_from_the_rom() {
     assert_eq!(exits, [("door".to_string(), (52, 60), Some(OUTSIDE))]);
 }
 
+/// `zones_rom` with the bedroom's area in two parts side by side, as Route 1's two zones
+/// are: the living room's zone west of x 47, where Meowth stands, "Route 1 Hau'oli Outskirts",
+/// and the bedroom's east of it, "Route 1".
+fn parted(zones_rom: SunZones) -> SunZones {
+    let rect = |west: f64, east: f64| -> Vec<parts::Triangle> {
+        let (north, south) = (0.0, 100.0 * C);
+        vec![
+            ((west, north), (east, north), (east, south)),
+            ((west, north), (east, south), (west, south)),
+        ]
+    };
+    let mut rows = zones_rom.rows.clone();
+    put(
+        &mut rows,
+        LIVING_ROOM * zones::ZONE_ROW + zones::ROW_PLACE,
+        &le16(8),
+    );
+    let mut lines = vec![String::new(); 25];
+    lines[6] = "Route 1".to_string();
+    lines[8] = "Route 1".to_string();
+    lines[9] = "Hau'oli Outskirts".to_string();
+    lines[24] = "Iki Town".to_string();
+    SunZones {
+        rows,
+        places: SunText {
+            files: IndexMap::from([(zones::PLACE_NAMES, lines)]),
+        },
+        parts: IndexMap::from([(
+            AREA,
+            AreaParts::of(IndexMap::from([
+                (LIVING_ROOM, rect(0.0, 47.0 * C)),
+                (BEDROOM, rect(47.0 * C, 100.0 * C)),
+            ])),
+        )]),
+        ..zones_rom
+    }
+}
+
+/// Hau'oli City's Shopping District listed a worker standing in the Marina (2026-12-06):
+/// outdoors each zone of an area is a part, listed alone, and the zone beside it one exit over
+/// the line, walked to at its nearest cell; who stands in the other is the guide's to find,
+/// not listed (ADR-0042).
+#[test]
+fn test_outdoors_a_zone_of_an_area_in_parts_is_listed_alone_with_a_path_into_the_next() {
+    let r#where = Bedroom::new()
+        .listed(Some(parted(rom())), None)
+        .expect("listed");
+    assert!(r#where.of("people").is_empty());
+    let mut beyond: Vec<(String, Option<i64>)> = r#where
+        .beyond
+        .iter()
+        .map(|item| (item.kind.clone(), item.home))
+        .collect();
+    beyond.sort();
+    assert_eq!(
+        beyond,
+        [
+            ("path".to_string(), Some(LIVING_ROOM)),
+            ("person".to_string(), None)
+        ]
+    );
+    let paths: Vec<_> = r#where
+        .of("exits")
+        .iter()
+        .filter(|item| item.kind == "path")
+        .map(|item| (item.zone, item.home, item.nearest((50, 60))))
+        .collect();
+    assert_eq!(paths, [(Some(LIVING_ROOM), Some(BEDROOM), (46, 60))]);
+}
+
+/// "path to Route 1 Hau'oli Outskirts": the place names' line after a place's is its part,
+/// which the sign shows walking in (ADR-0042).
+#[test]
+fn test_a_path_into_a_part_says_the_part_as_the_game_s_sign_does() {
+    words::r#use(Some(Rc::new(
+        Words::new(
+            ENGLISH,
+            Some(&data_path().unwrap().join("sm")),
+            IndexMap::new(),
+            Rc::new(|_line: &str| {}),
+        )
+        .unwrap(),
+    )));
+    let spoken = Bedroom::new().keys(&["l", "l", "l"], None, None, Some(parted(rom())), None);
+    assert!(
+        spoken
+            .iter()
+            .any(|text| text.starts_with("path to Route 1 Hau'oli Outskirts, ")),
+        "{spoken:?}"
+    );
+}
+
 /// The player's house is one area whose rooms are zones laid out far apart, and from the
 /// porch the other rooms' mats were listed hundreds of cells away (2026-09-27).
 #[test]
@@ -2594,6 +2691,7 @@ fn test_indoors_only_the_player_s_own_zone_is_listed() {
         places: place_names(),
         areas: rom().areas,
         plaza: Default::default(),
+        parts: IndexMap::new(),
     };
     let found = found_of(
         &bedroom.found.pages,
@@ -2630,6 +2728,7 @@ fn test_walking_between_two_zones_of_one_name_says_it_once() {
         },
         areas: rom().areas,
         plaza: Default::default(),
+        parts: IndexMap::new(),
     };
     let emu = FakeEmulator::new(served(&bedroom.memory));
     let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));

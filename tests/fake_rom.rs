@@ -405,6 +405,62 @@ pub fn lz11_literals(data: &[u8]) -> Vec<u8> {
     out
 }
 
+/// A file of Sun's zone shapes, 'WD' (`sm.parts`): each zone's (zone, area, rectangles), a
+/// rectangle its west, north, east and south in world units, two triangles each.
+pub fn zone_shapes(zones: &[(i64, i64, &[(f64, f64, f64, f64)])]) -> Vec<u8> {
+    let word = |value: usize| (value as u32).to_le_bytes();
+    let mut pairs: Vec<u8> = Vec::new();
+    for &(zone, area, _rects) in zones {
+        pairs.extend((zone as u16).to_le_bytes());
+        pairs.extend((area as u16).to_le_bytes());
+    }
+    let mut table: Vec<u8> = [0x10, 0x10, 0x10, 0x10 + pairs.len()]
+        .into_iter()
+        .flat_map(word)
+        .collect();
+    table.extend(&pairs);
+    let mut points: Vec<(f64, f64)> = Vec::new();
+    let mut shapes: Vec<Vec<usize>> = Vec::new();
+    for &(_zone, _area, rects) in zones {
+        let mut corners: Vec<usize> = Vec::new();
+        for &(west, north, east, south) in rects {
+            let first = points.len();
+            points.extend([(west, north), (east, north), (east, south), (west, south)]);
+            corners.extend([first, first + 1, first + 2, first, first + 2, first + 3]);
+        }
+        shapes.push(corners);
+    }
+    let head = 0x10 + 4 * shapes.len();
+    let mut vertices: Vec<u8> = Vec::new();
+    for &(x, z) in &points {
+        for value in [x, 0.0, z] {
+            vertices.extend((value as f32).to_le_bytes());
+        }
+    }
+    let indices: Vec<u8> = shapes.iter().flatten().copied().flat_map(word).collect();
+    let mut offsets: Vec<usize> = Vec::new();
+    let mut at = head + vertices.len();
+    for corners in &shapes {
+        offsets.push(at);
+        at += 4 * corners.len();
+    }
+    let mut meshes: Vec<u8> = [shapes.len(), points.len(), head, at]
+        .into_iter()
+        .chain(offsets)
+        .flat_map(word)
+        .collect();
+    meshes.extend(vertices);
+    meshes.extend(indices);
+    let mut out = b"WD".to_vec();
+    out.extend(2_u16.to_le_bytes());
+    for value in [0x10, 0x10 + table.len(), 0x10 + table.len() + meshes.len()] {
+        out.extend(word(value));
+    }
+    out.extend(table);
+    out.extend(meshes);
+    out
+}
+
 /// pytest's `tmp_path`: a folder of its own that is removed when the test is done with it.
 pub struct TmpDir {
     path: PathBuf,

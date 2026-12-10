@@ -473,6 +473,10 @@ pub struct Field {
     pub zone: i64,
     pub cell: (i64, i64),
     pub interactables: Vec<Interactable>,
+    /// What the other parts of the player's place in parts hold, never listed: the guide finds
+    /// the thing it walks to among them where a way crosses a part and back, or ends on the line
+    /// into another, as Sun's do (ADR-0042).
+    pub beyond: Vec<Interactable>,
     /// Whether the player is on a rail, as on Lumiose's boulevards, where the game keeps the
     /// streets' walls in a map of the rail's own and the chunks mark every cell a wall, the
     /// player's own included (spike 102). With the rails loaded, `cell` and every cell listed are
@@ -550,6 +554,7 @@ impl Default for Field {
             zone: 0,
             cell: (0, 0),
             interactables: Vec::new(),
+            beyond: Vec::new(),
             on_rail: false,
             heading: None,
             bearing: None,

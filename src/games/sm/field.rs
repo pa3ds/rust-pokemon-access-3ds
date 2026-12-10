@@ -22,7 +22,8 @@
 //!                  event data, 21 for the player's house (+0x04 in the Ultra games, 29), the
 //!                  two bytes after it never written (the decompile)
 //!         +0x7c u16 the zone the player is in: 0x1d in the living room, 0x1a in the bedroom;
-//!               +0x7e is 1 on Route 1's second zone and 0 elsewhere so far, not known
+//!               copied from +0x7e, the zone the area's zone shapes put the player's place in
+//!               (`parts`), set first as they cross a line (spike 330)
 //! Field::FieldBgEventActor, FieldMapJumpActor, FieldItemActor  (heap 0x45)
 //!     +0x14 f32 x, +0x18 y, +0x1c z: where the record it was built from places it, the
 //!     record's own floats; +0x20 -> the record, in the area's event data, a block of 8 KB
@@ -51,6 +52,8 @@
 //! Bound by:
 //! - ADR-0035: every read is to the byte; a pointer out of Sun's memory is not followed; a prop is
 //!   solid only in a scene the player's model is walked against (`PUSHED_BACK`).
+//! - ADR-0042: outdoors, an area of more than one zone is listed a zone at a time, each zone it
+//!   meets one exit, "path", and a leg into another zone says it (`SunFieldReader.interactables`).
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -72,8 +75,8 @@ use crate::core::rtti::ClassNames;
 use crate::games::common::field::ground::{Ground, Of};
 use crate::games::common::field::pad::{self, quarter};
 use crate::games::common::field::things::{
-    CameraSettling, FURNITURE_SOURCE, Field, Interactable, LeanAt, LeanHere, LeanRead, WARP_SOURCE,
-    place_source,
+    CameraSettling, EDGE_SOURCE, FURNITURE_SOURCE, Field, Interactable, LeanAt, LeanHere, LeanRead,
+    WARP_SOURCE, place_source,
 };
 use crate::games::sm::camera::{self, turned, turned_box, unturned};
 use crate::games::sm::camera_regions::{CameraSource, remainder};
@@ -301,6 +304,10 @@ type Where = (i64, i64, i64, (f64, f64));
 /// An item's `key`: (category, kind, source, home).
 type Key = (String, String, i64, Option<i64>);
 
+/// Where a zone meets each other zone of its area: the cells either side of the line, by the
+/// other zone (`line_cells`).
+type Lines = IndexMap<i64, Vec<((i64, i64), (i64, i64))>>;
+
 /// A model's head and where it stands, (x, z).
 type Standing = (Vec<u8>, (f64, f64));
 
@@ -355,11 +362,15 @@ pub struct SunFieldReader {
     read_each: Option<ReadEach>,
     tracked: RefCell<Tracked>,
     kept: RefCell<Kept>,
+    /// Where each zone of an area meets the others, by (area, zone), once each (`line_cells`).
+    lines: RefCell<HashMap<(i64, i64), Lines>>,
     /// Where the props in no collision group stand, as `shapes` last read them.
     loose: RefCell<Vec<(f64, f64)>>,
     /// The groups of the scenes the player is pushed back by, as `shapes` last read them
     /// (`PUSHED_BACK`). A set only tested.
     solid: RefCell<HashSet<i64>>,
+    /// The player's y as `where` last read it, None where it is not a number.
+    standing_height: Cell<Option<f64>>,
     /// The area and the player's place when last read, to tell a model not yet placed in
     /// an area just loaded (`r#where`).
     stood: Cell<Option<(i64, (f64, f64))>>,
@@ -502,8 +513,10 @@ impl SunFieldReader {
             read_each,
             tracked: RefCell::new(Tracked::default()),
             kept: RefCell::new(Kept::default()),
+            lines: RefCell::new(HashMap::new()),
             loose: RefCell::new(Vec::new()),
             solid: RefCell::new(HashSet::new()),
+            standing_height: Cell::new(None),
             stood: Cell::new(None),
             turn: Cell::new(0),
             angled: Cell::new(false),
@@ -772,6 +785,19 @@ impl SunFieldReader {
         };
         let turn = self.turn.get();
         let standing = unturned(r#where.cell, turn);
+        // The whole area is the ground, its other parts' people, doors and gates too: a way may
+        // cross into another part and back (ADR-0042).
+        let whole = Field {
+            interactables: r#where
+                .interactables
+                .iter()
+                .chain(&r#where.beyond)
+                .cloned()
+                .collect(),
+            beyond: Vec::new(),
+            ..r#where.clone()
+        };
+        let r#where = &whole;
         // A gate whose paint is still wet moves nobody: it is pressed A at for its sign alone.
         let wet = self.shut(found.1)?;
         let dried;
@@ -851,11 +877,21 @@ impl SunFieldReader {
         let mut closed = ground.standing.clone();
         closed.extend(props.iter().copied());
         closed.extend(held);
-        let ground = Ground {
+        let mut ground = Ground {
             standing: closed,
             reach: REACH,
             ..ground
         };
+        if let Some(zones) = &self.zones
+            && zones.parts.contains_key(&found.1)
+        {
+            // A leg into another part says it, "5 north into Hau'oli City Marina" (ADR-0042).
+            let (zones, area) = (zones.clone(), found.1);
+            ground.zone_of = Some(Arc::new(move |cell| {
+                let (x, z) = unturned(cell, turn);
+                zones.parts[&area].zone_at((x as f64 + 0.5) * CELL, (z as f64 + 0.5) * CELL)
+            }));
+        }
         let search = self.search(
             &walls,
             found.3,
@@ -1205,17 +1241,157 @@ impl SunFieldReader {
     }
 
     /// `where` with the people, the things read by facing them and the exits of the field
-    /// listed.
+    /// listed. Outdoors, where the area is more than one zone, those of the player's zone, its
+    /// part of the place, alone (ADR-0042): in Hau'oli City's Shopping District a worker in the
+    /// Marina was listed (2026-12-06). Each zone it meets is one exit, "path to Hau'oli City
+    /// Marina", over the cells of the line between them the player can walk to
+    /// (`part_exits`); the rest of the area is `Field.beyond`, for the guide to find.
     pub fn interactables(&self, r#where: &Field) -> Result<Field> {
-        let Some((_zone, area, player, _at)) = self.r#where()? else {
+        let Some((_zone, area, player, at)) = self.r#where()? else {
             return Ok(r#where.clone());
         };
         let mut items = self.people(player, area, r#where.zone)?;
         items.extend(self.things(area, r#where.zone)?);
+        let parted = match &self.zones {
+            Some(zones) if zones.outdoors(r#where.zone)? => zones.parts.get(&area),
+            _ => None,
+        };
+        let Some(parted) = parted else {
+            return Ok(Field {
+                interactables: items,
+                ..r#where.clone()
+            });
+        };
+        let reach = self.reach(area, r#where.cell, at)?;
+        for &zone in parted.zones.keys() {
+            items.extend(self.part_exits(area, zone, &reach)?);
+        }
+        let mut listed: Vec<Interactable> = Vec::new();
+        let mut beyond: Vec<Interactable> = Vec::new();
+        for item in items {
+            let home = match item.home {
+                Some(home) => Some(home),
+                None => {
+                    let (x, z) = unturned(item.cell, self.turn.get());
+                    parted.zone_at((x as f64 + 0.5) * CELL, (z as f64 + 0.5) * CELL)
+                }
+            };
+            if home.is_none() || home == Some(r#where.zone) {
+                listed.push(item);
+            } else {
+                beyond.push(item);
+            }
+        }
         Ok(Field {
-            interactables: items,
+            interactables: listed,
+            beyond,
             ..r#where.clone()
         })
+    }
+
+    /// Whether the player, standing in `cell` (turned) at `at`, can walk to a world's cell,
+    /// by the area's walls (`AreaWalls.reachable`); every cell where they are not read. No
+    /// read of its own: the walls are the area's as `prefetch` read them, every block in its
+    /// first variant, and the height the one `where` read.
+    /// ponytail: a block the story has changed (Mahalo Trail's Plank Bridge) counts as it first
+    /// was; read the variants (`variants`) if a part's line ever crosses one.
+    fn reach(
+        &self,
+        area: i64,
+        cell: (i64, i64),
+        at: (f64, f64),
+    ) -> Result<Box<dyn Fn((i64, i64)) -> bool>> {
+        let walls = match &self.walls {
+            None => None,
+            Some(walls) => walls.area(area, None)?,
+        };
+        let Some(walls) = walls else {
+            return Ok(Box::new(|_cell| true));
+        };
+        let pockets = walls.reachable(
+            unturned(cell, self.turn.get()),
+            self.standing_height.get(),
+            Some((at.0 / CELL, at.1 / CELL)),
+        );
+        Ok(Box::new(move |cell| {
+            walls
+                .pockets(cell)
+                .iter()
+                .any(|(_level, pocket)| pockets.contains(pocket))
+        }))
+    }
+
+    /// The ways from `zone` into each other zone of the area it meets, one exit each, "path"
+    /// as an edge is (ADR-0042): the cells just over the line, in the other zone, where both
+    /// sides `reach`. Route 1's line runs from the hill over the road and onto the beach, 294
+    /// cells, of which the player on the road reaches 163 (spike 330). None where it reaches
+    /// none: the Haina Desert's quarters meet only where walls close both sides.
+    fn part_exits(
+        &self,
+        area: i64,
+        zone: i64,
+        reach: &dyn Fn((i64, i64)) -> bool,
+    ) -> Result<Vec<Interactable>> {
+        let known = self.lines.borrow().get(&(area, zone)).cloned();
+        let lines = match known {
+            Some(lines) => lines,
+            None => {
+                let lines = self.line_cells(area, zone)?;
+                self.lines.borrow_mut().insert((area, zone), lines.clone());
+                lines
+            }
+        };
+        let mut others: Vec<(&i64, &Vec<((i64, i64), (i64, i64))>)> = lines.iter().collect();
+        others.sort();
+        let mut out: Vec<Interactable> = Vec::new();
+        for (&other, pairs) in others {
+            let mut cells: Vec<(i64, i64)> = pairs
+                .iter()
+                .filter(|&&(mine, theirs)| reach(mine) && reach(theirs))
+                .map(|&(_mine, theirs)| theirs)
+                .collect::<HashSet<(i64, i64)>>()
+                .into_iter()
+                .collect();
+            cells.sort_by_key(|cell| (cell.1, cell.0));
+            if !cells.is_empty() {
+                let shape: Vec<(i64, i64)> = cells
+                    .iter()
+                    .map(|&cell| turned(cell, self.turn.get()))
+                    .collect();
+                out.push(Interactable {
+                    zone: Some(other),
+                    shape: shape.clone(),
+                    home: Some(zone),
+                    source: place_source(EDGE_SOURCE, other << 16)?,
+                    ..Interactable::new("exits", "path", shape[0])
+                });
+            }
+        }
+        Ok(out)
+    }
+
+    /// Where `zone` meets each other zone of the area (`AreaParts.lines`), each pair's second
+    /// cell one whose centre is in the other zone, the first one whose centre is in `zone`.
+    fn line_cells(&self, area: i64, zone: i64) -> Result<Lines> {
+        let Some(parted) = self.zones.as_ref().and_then(|zones| zones.parts.get(&area)) else {
+            return Ok(IndexMap::new());
+        };
+        let zone_of = |cell: (i64, i64)| {
+            parted.zone_at((cell.0 as f64 + 0.5) * CELL, (cell.1 as f64 + 0.5) * CELL)
+        };
+        let mut out: Lines = IndexMap::new();
+        for (other, pairs) in parted.lines(zone, CELL)? {
+            let kept: Vec<((i64, i64), (i64, i64))> = pairs
+                .into_iter()
+                .filter(|&(mine, theirs)| {
+                    zone_of(mine) == Some(zone) && zone_of(theirs) == Some(other)
+                })
+                .collect();
+            if !kept.is_empty() {
+                out.insert(other, kept);
+            }
+        }
+        Ok(out)
     }
 
     /// The things, exits and item balls of the area, turned as the pad walks them: those
@@ -1319,6 +1495,12 @@ impl SunFieldReader {
             return Ok(None);
         }
         self.stood.set(Some((area, place)));
+        let height = f32(&standing.0, self.place + 4)?;
+        self.standing_height.set(if height.is_finite() {
+            Some(height)
+        } else {
+            None
+        });
         Ok(Some((zone_area.0, area, player, place)))
     }
 

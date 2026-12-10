@@ -779,6 +779,10 @@ impl SunProfile {
                     let zones = zones.clone();
                     Arc::new(move |here, there| leads_to(zones.as_deref(), here, there))
                 }),
+                place: Some({
+                    let zones = zones.clone();
+                    Arc::new(move |zone| self::named(zones.as_deref(), zone))
+                }),
                 routes,
                 slack: field::SLACK,
                 sides: Some({
@@ -1337,7 +1341,8 @@ fn move_name(layouts: &Layouts, pane: i64) -> Result<Option<i64>> {
 }
 
 /// What the game calls the place an exit from `here` into `there` arrives in, or None when
-/// it is the place the player is in already.
+/// it is the place the player is in already. Into a part of a place outdoors, the part,
+/// from anywhere but that part, "path to Hau'oli City Marina" (ADR-0042).
 fn leads_to(zones: Option<&SunZones>, here: i64, there: i64) -> Result<Option<String>> {
     let Some(zones) = zones else {
         return Ok(None);
@@ -1345,10 +1350,29 @@ fn leads_to(zones: Option<&SunZones>, here: i64, there: i64) -> Result<Option<St
     // By name: from Route 1's second zone the house's door was "door to Route 1", its
     // zone's place line not the second zone's, though both are "Route 1" (sun_7.ctm).
     let (ours, theirs) = (zones.place(here)?, zones.place(there)?);
-    if ours.is_none() || theirs.is_none() || ours == theirs {
+    if ours.is_none() || theirs.is_none() {
         return Ok(None);
     }
-    Ok(theirs)
+    if zones.outdoors(there)? {
+        let named_there = named(Some(zones), there)?;
+        if named_there != named(Some(zones), here)? {
+            return Ok(named_there);
+        }
+    }
+    Ok(if ours == theirs { None } else { theirs })
+}
+
+/// What the game's sign calls where `zone` is as the player walks in: the place, and its
+/// part where it has one, "Hau'oli City Marina"; a leg of P's way into another says it.
+fn named(zones: Option<&SunZones>, zone: i64) -> Result<Option<String>> {
+    let Some(zones) = zones else {
+        return Ok(None);
+    };
+    let (place, part) = (zones.place(zone)?, zones.part(zone)?);
+    Ok(match (place, part) {
+        (Some(place), Some(part)) => Some(own("place-part", &[("place", &place), ("part", &part)])),
+        (place, _) => place,
+    })
 }
 
 /// `name.rstrip(b"\0")`.

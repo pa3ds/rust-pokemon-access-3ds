@@ -260,6 +260,9 @@ impl Grid {
 /// once it was (omega_ruby_surf_2.ctm, spike 136). None without the ROM's chunks to read.
 pub type Far = Arc<dyn Fn(i64, i64) -> Result<Option<Arc<Chunk>>> + Send + Sync>;
 
+/// `Callable[[Cell], int | None]`: the zone a cell is in (`Ground.zone_of`).
+pub type ZoneOf = Arc<dyn Fn(Cell) -> Option<i64> + Send + Sync>;
+
 /// `Callable[[Cell], float | None]`: a cell's height as the ROM's chunks say it
 /// (`Ground.ground_height`).
 pub type GroundHeight = Arc<dyn Fn(Cell) -> Result<Option<f64>> + Send + Sync>;
@@ -290,6 +293,9 @@ pub struct Ground {
     /// The rails' corridor the player is in, whose own walls are the only ones there: a cell
     /// no line of it holds is not somewhere on these streets.
     pub corridor: Option<Arc<dyn Corridor>>,
+    /// The zone a cell is in where no `grid` of blocks says it, None off every zone: Sun's, out
+    /// of its zones' shapes (`sm.parts`).
+    pub zone_of: Option<ZoneOf>,
     /// The cells of `stepped` that are a mat out, which takes the player out walked onto going
     /// south: a way to anything else steps onto one only going north, and off one any way but south
     /// (`joined`). The Elite Four's rooms in X have one across the steps north of where the player
@@ -521,6 +527,7 @@ impl Default for Ground {
             standing: IndexSet::new(),
             stepped: IndexSet::new(),
             corridor: None,
+            zone_of: None,
             mats: HashSet::new(),
             reach: 1,
             belts: IndexMap::new(),
@@ -582,6 +589,7 @@ impl fmt::Debug for Ground {
             .field("standing", &self.standing)
             .field("stepped", &self.stepped)
             .field("corridor", &self.corridor.is_some())
+            .field("zone_of", &self.zone_of.is_some())
             .field("reach", &self.reach)
             .field("belts", &self.belts)
             .field("conveyors", &self.conveyors)

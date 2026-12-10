@@ -73,6 +73,7 @@ use crate::core::binary::{self, u16, u32};
 use crate::core::rom::{Rom, lz11};
 use crate::games::common::garc::{garc_files, garc_spans};
 use crate::games::sm::layout_of;
+use crate::games::sm::parts::AreaParts;
 use crate::games::sm::script::{self, ZoneScript};
 use crate::games::sm::text::SunText;
 use crate::py::{self, Error, Kind, Result};
@@ -272,6 +273,9 @@ pub struct SunZones {
     pub areas: IndexMap<i64, Area>,
     /// The zones named by `PLAZA` (`VersionLayout.plaza`).
     pub plaza: HashSet<i64>,
+    /// The areas of more than one zone, by number, their zones laid on the ground
+    /// (`sm.parts`).
+    pub parts: IndexMap<i64, AreaParts>,
 }
 
 impl SunZones {
@@ -341,6 +345,7 @@ impl SunZones {
             places,
             areas,
             plaza: layout_of(rom.title_id).plaza.iter().copied().collect(),
+            parts: crate::games::sm::parts::load(rom)?,
         })
     }
 
@@ -362,6 +367,19 @@ impl SunZones {
             None => None,
             Some(index) => self.places.line(PLACE_NAMES, index),
         })
+    }
+
+    /// What the game calls the part of its place the zone is, the line after its place's:
+    /// "Marina" for one of Hau'oli City's. The place names are in pairs, the second empty for
+    /// a place in no parts: 12 have parts in Sun and 13 in Ultra Sun (spike 330). None for any
+    /// other zone.
+    pub fn part(&self, zone: i64) -> Result<Option<String>> {
+        let index = if self.plaza.contains(&zone) {
+            None
+        } else {
+            self.place_index(zone)?
+        };
+        Ok(index.and_then(|index| self.places.line(PLACE_NAMES, index + 1)))
     }
 
     /// `INDOORS`, `ENCLOSED`, `OUTDOORS` or another the table holds, or None for a zone it

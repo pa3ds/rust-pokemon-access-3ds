@@ -22,8 +22,8 @@ use crate::games::common::field::chunk::ANY_FLOOR;
 use crate::games::common::field::climb;
 use crate::games::common::field::grind::GRIND;
 use crate::games::common::field::ground::{
-    BLOCK, CUT, Ground, IceRoom, NO_ZONE, Of, ROCK_SMASH, SOLID, STRENGTH, SURF, StepWords,
-    WATERFALL, WHOLE,
+    CUT, Ground, IceRoom, NO_ZONE, Of, ROCK_SMASH, SOLID, STRENGTH, SURF, StepWords, WATERFALL,
+    WHOLE,
 };
 use crate::games::common::field::ride;
 use crate::games::common::field::things::{self as field, Field, Interactable};
@@ -1096,16 +1096,20 @@ fn leaned(legs: Vec<Leg>, cells: &[Cell], r#where: &Field) -> Result<Vec<Leg>> {
 /// onto Route 117 and back, and said bare, "10 east" led the player out of the town with no
 /// word of why (or_pathfinding_through_multiple_entrances); asked for instead: "10
 /// east into Route 117, ..., 23 west into Verdanturf Town"). Two zones of one place, as Route
-/// 119's, are one place.
+/// 119's, are one place. The zone is the grid's block's, or where there is none the ground's
+/// own (`Ground.zone_of`), Sun's.
 fn crossings(
     ground: &Ground,
     path: &[Cell],
     legs: &[Leg],
     place: &Place,
 ) -> Result<IndexMap<i64, String>> {
-    let Some(grid) = &ground.grid else {
-        return Ok(IndexMap::new());
-    };
+    let zone_of: Box<dyn Fn(Cell) -> Result<Option<i64>> + '_> =
+        match (&ground.zone_of, &ground.grid) {
+            (Some(zone_of), _) => Box::new(|cell| Ok(zone_of(cell))),
+            (None, Some(grid)) => Box::new(|cell| grid.of(cell).map(Some)),
+            (None, None) => return Ok(IndexMap::new()),
+        };
     let mut out: IndexMap<i64, String> = IndexMap::new();
     let mut start = 0;
     for leg in legs {
@@ -1116,10 +1120,13 @@ fn crossings(
                 .copied()
                 .ok_or_else(|| Error::index("tuple index out of range"))
         };
-        let ((x0, z0), (x1, z1)) = (cell(start)?, cell(leg.end)?);
-        let here = grid.at(py::floordiv(x0, BLOCK), py::floordiv(z0, BLOCK))?;
-        let there = grid.at(py::floordiv(x1, BLOCK), py::floordiv(z1, BLOCK))?;
-        if here != there && here != NO_ZONE && there != NO_ZONE {
+        let here = zone_of(cell(start)?)?;
+        let there = zone_of(cell(leg.end)?)?;
+        if here != there
+            && let (Some(here), Some(there)) = (here, there)
+            && here != NO_ZONE
+            && there != NO_ZONE
+        {
             let into = place(there)?;
             if let Some(into) = into
                 && Some(&into) != place(here)?.as_ref()
@@ -2937,11 +2944,14 @@ impl Guide {
     }
 
     /// What the path leads to, where it is now, or None, said, when it has gone: a person
-    /// walks, and a ball is picked up.
+    /// walks, and a ball is picked up. Found in another part of the player's place too
+    /// (`Field.beyond`): a way in Sun's Hau'oli City may cross into the Marina and back, and the
+    /// way to a path into the Marina ends in it.
     fn find(&self, listed: &Field, guidance: &Guidance) -> Option<Interactable> {
         let item = listed
             .interactables
             .iter()
+            .chain(&listed.beyond)
             .find(|item| item.key() == guidance.key)
             .cloned();
         if item.is_none() {

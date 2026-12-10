@@ -6,9 +6,10 @@ use std::collections::HashSet;
 use indexmap::IndexMap;
 
 use super::fake_rom::{
-    GarcFile, MessageLine, TmpDir, garc_with, lz11_literals, message_file, rom_image,
+    GarcFile, MessageLine, TmpDir, garc_with, lz11_literals, message_file, rom_image, zone_shapes,
 };
 use crate::core::rom::Rom;
+use crate::games::sm::parts;
 use crate::games::sm::text::{SunText, TEXT_ARCHIVES};
 use crate::games::sm::zones::{self, Area, Shape, SunZones};
 
@@ -265,6 +266,7 @@ fn route_1() -> SunZones {
         },
         areas: IndexMap::from([(AREA, area)]),
         plaza: Default::default(),
+        parts: IndexMap::new(),
     }
 }
 
@@ -319,6 +321,7 @@ fn test_the_flag_the_ultra_games_set_beside_a_zone_s_kind_is_not_its_kind() {
         },
         areas: IndexMap::new(),
         plaza: Default::default(),
+        parts: IndexMap::new(),
     };
     assert!(rom.outdoors(1).unwrap());
 }
@@ -392,6 +395,7 @@ fn test_a_photo_spot_is_read_in_its_part_s_zone() {
         },
         areas: IndexMap::from([(AREA, area)]),
         plaza: Default::default(),
+        parts: IndexMap::new(),
     }
     .record(AREA, zones::SPOTS, 15845.8, 18274.4)
     .unwrap();
@@ -424,6 +428,7 @@ fn test_an_area_built_with_its_warps_and_things_alone_has_no_people() {
             },
         )]),
         plaza: Default::default(),
+        parts: IndexMap::new(),
     };
     assert_eq!(
         rom.record(AREA, zones::PEOPLE, 22197.0, 15793.0).unwrap(),
@@ -481,7 +486,12 @@ fn test_the_rom_s_areas_are_read_file_by_file_from_their_events() {
         .unwrap();
     let tmp_path = TmpDir::new();
     let path = tmp_path.path().join("sun.3ds");
+    let shapes = zone_shapes(&[
+        (ROUTE, 0, &[(0.0, 0.0, 100.0, 100.0)]),
+        (6, 0, &[(100.0, 0.0, 200.0, 100.0)]),
+    ]);
     let zone_table = garc_with(&[lz11_literals(&rows).into()], 0x0600);
+    let shapes = garc_with(&[shapes.into()], 0x0600);
     std::fs::write(
         &path,
         rom_image(
@@ -489,6 +499,7 @@ fn test_the_rom_s_areas_are_read_file_by_file_from_their_events() {
                 (zones::ZONE_TABLE, &zone_table),
                 (english, &text),
                 (zones::EVENTS, &archive),
+                (parts::SHAPES, &shapes),
             ],
             0x1,
         ),
@@ -506,6 +517,40 @@ fn test_the_rom_s_areas_are_read_file_by_file_from_their_events() {
         .unwrap();
     assert_eq!((door.zone, door.leads_to), (Some(TOWN), Some(0x25)));
     assert_eq!(loaded.place(TOWN).unwrap(), Some("Iki Town".to_string()));
+    assert_eq!(loaded.parts.keys().copied().collect::<Vec<i64>>(), vec![0]);
+}
+
+/// Hau'oli City's Marina: the place names are in pairs, a place and its part, the part's
+/// line empty for a place in no parts (spike 330).
+#[test]
+fn test_a_zone_s_part_is_the_line_after_its_place_s() {
+    let mut rows = vec![0u8; (zones::ZONE_ROW * 0x10) as usize];
+    let at = (9 * zones::ZONE_ROW + zones::ROW_PLACE) as usize;
+    rows[at..at + 2].copy_from_slice(&22u16.to_le_bytes());
+    let mut places = vec![String::new(); 24];
+    places[22] = "Hau'oli City".to_string();
+    places[23] = "Marina".to_string();
+    let named = SunZones {
+        rows,
+        places: SunText {
+            files: IndexMap::from([(zones::PLACE_NAMES, places)]),
+        },
+        areas: IndexMap::new(),
+        plaza: HashSet::new(),
+        parts: IndexMap::new(),
+    };
+    assert_eq!(
+        (
+            named.place(9).unwrap(),
+            named.part(9).unwrap(),
+            named.part(0).unwrap()
+        ),
+        (
+            Some("Hau'oli City".to_string()),
+            Some("Marina".to_string()),
+            None
+        )
+    );
 }
 
 #[test]
@@ -526,6 +571,7 @@ fn test_festival_plaza_is_named_by_the_x_menu_s_line_not_its_centre_s_place() {
         },
         areas: IndexMap::new(),
         plaza: HashSet::from([0x119]),
+        parts: IndexMap::new(),
     };
     assert_eq!(
         (rom.place(0x41).unwrap(), rom.place(0x119).unwrap()),
