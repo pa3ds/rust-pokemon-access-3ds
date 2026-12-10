@@ -464,7 +464,7 @@ fn test_a_cell_walked_onto_is_reached_where_the_body_comes_near_touching_it() {
 
 #[test]
 fn test_a_way_to_a_door_ends_at_the_place_before_it_walked_towards_the_door() {
-    // A opens a door faced from near it, and walking into it does nothing (spike A): the door
+    // A opens a door faced from near it, and walking into it does nothing (spike 337): the door
     // west of the place the game stands a player come out of it, reached from the north-west.
     let (stand, door) = ((200.0, 260.0), (130.0, 260.0));
     // Python's one `over`, which each `Search` owns here: one laid alike for each.

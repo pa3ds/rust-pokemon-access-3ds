@@ -301,7 +301,7 @@ fn test_a_warp_keeps_its_type_and_says_where_it_leads() {
 }
 
 /// Route 1's Pokémon Center in Ultra Sun: the door's record holds a second place, 70 units
-/// before it the way it faces, where the game stands a player come out of it (spike A).
+/// before it the way it faces, where the game stands a player come out of it (spike 337).
 #[test]
 fn test_a_door_keeps_the_place_before_it_and_no_other_warp_does() {
     let front = zones::WARP_FRONT as usize;

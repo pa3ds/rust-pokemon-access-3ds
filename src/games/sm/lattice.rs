@@ -126,7 +126,7 @@ pub const REACH: f64 = PITCH * std::f64::consts::SQRT_2 / 2.0;
 pub const ONTO: f64 = RADIUS + PITCH / 2.0;
 /// World units from the place before a door a node may lie and end a way to it (`Search.find`),
 /// walked there within an eighth of the way to the door: A opens a door faced, from near it, and
-/// walking into it does nothing (spike A). A node apart, so one is always that near; the place is
+/// walking into it does nothing (spike 337). A node apart, so one is always that near; the place is
 /// 60 units off the door's wall, and a node 25 aside of it sees the door 20 degrees off.
 pub const SPOT: f64 = PITCH;
 

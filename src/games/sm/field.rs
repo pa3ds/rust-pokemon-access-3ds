@@ -2190,7 +2190,7 @@ pub(crate) fn made(
     };
     if name == WARP {
         // A door is where it stands, not its box: walking into it does nothing, and A opens it
-        // from before it, faced (spike A).
+        // from before it, faced (spike 337).
         let front = record.and_then(|record| record.front);
         let (first, size) = match front {
             Some(_) => (at, (1, 1)),

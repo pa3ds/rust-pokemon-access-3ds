@@ -150,7 +150,7 @@ pub const WARP_TO: i64 = 0x36;
 pub const WARP_TYPE: i64 = 0x38;
 pub const WARP_SHAPE: i64 = 0x54;
 /// Three floats: for a door, a place 70 units before it, the way it faces, in all but a few:
-/// where the game stands a player come out of it (spike A).
+/// where the game stands a player come out of it (spike 337).
 pub const WARP_FRONT: i64 = 0x3C;
 pub const THING_SCRIPT: i64 = 0x24;
 pub const THING_CODE: i64 = 0x30;

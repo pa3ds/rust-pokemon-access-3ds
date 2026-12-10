@@ -1136,7 +1136,7 @@ fn test_a_thing_that_runs_nothing_or_a_zygarde_cell_is_unlisted_and_hides_none_t
 /// ADR-0024: in Sun a door is pressed A at, from the place before it. Route 1's Pokémon
 /// Center in Ultra Sun: P said "here" over the fifteen cells of the door's box while the player
 /// pushed up at its wall for half a minute, and A opened it only faced
-/// (us_pokemon_center_pathfinding_glitch, spike A). The door is its own cell, and a way to it
+/// (us_pokemon_center_pathfinding_glitch, spike 337). The door is its own cell, and a way to it
 /// ends in the cell of the place its record gives before it.
 #[test]
 fn test_a_door_is_listed_where_it_stands_and_reached_at_the_place_before_it() {
