@@ -213,8 +213,9 @@ pub const PROP_SCENE: i64 = 0x0C;
 /// Whether the game's collision takes the prop: 1 as it is made, 0 once the game puts it out
 /// without taking it from its group. A rock a ride breaks keeps its body in the bodies' group, put
 /// out, until the field is next loaded, and Tauros had run through four of them still listed
-/// (sun_tauros_charge, spike A); props of another group round two things on Route 1 are put out
-/// and back as the player walks. A prop put out is as one in no group.
+/// (sun_tauros_charge, spike A). Read of a rock's body alone (`_shapes`): props of a group the
+/// player is not pushed back by, in the cells Route 1's two trainers stand in, are put out and back
+/// as the player walks, and what the game means by it there is not measured.
 pub const PROP_ACTIVE: i64 = 0x20;
 /// Where a move model keeps the collision scenes it is pushed back by, each walked against with
 /// an actor of the model's own, as `FieldMoveModel::GetHitCntFromOshikaeshiScene` asks them (both
@@ -879,7 +880,7 @@ impl SunFieldReader {
             .and_then(|zones| zones.areas.get(&found.1));
         let rocks: Vec<&Record> = match area {
             None => Vec::new(),
-            Some(area) => area.rocks.iter().flatten().collect(),
+            Some(area) => each(&area.rocks),
         };
         // A pushing puzzle's boulder where it stands now, and its gaps (`zones.BOULDERS`).
         let mut pushed: Vec<(f64, f64)> = match area {
@@ -1256,7 +1257,7 @@ impl SunFieldReader {
         IndexSet<(i64, i64)>,
         IndexSet<(i64, i64)>,
     )> {
-        let shapes = self.shapes(player)?;
+        let shapes = self.shapes(player, rocks)?;
         let mut closed: IndexSet<(i64, i64)> = IndexSet::new();
         let mut bodies: Vec<(lattice::Body, (i64, i64))> = Vec::new();
         for (group, x, z, kind, data) in &shapes {
@@ -1301,8 +1302,10 @@ impl SunFieldReader {
     }
 
     /// Every prop's shape in a group, as (group, x, z, its class, its data), and the groups
-    /// `player`'s model is pushed back by (`solid`).
-    fn shapes(&self, player: i64) -> Result<Vec<Shaped>> {
+    /// `player`'s model is pushed back by (`solid`). But for the body of one of `rocks` the
+    /// game has put out (`PROP_ACTIVE`), a rock broken: read all the same, so that what is
+    /// read of the field is the same whether one is. Python's `rocks` defaults to none.
+    fn shapes(&self, player: i64, rocks: &[&Record]) -> Result<Vec<Shaped>> {
         let head = self.read(player, self.head)?;
         let mut scenes: Vec<i64> = Vec::new();
         if let Some(head) = &head {
@@ -1331,11 +1334,10 @@ impl SunFieldReader {
             let Some(head) = self.read(prop, PROP_HEAD)? else {
                 continue;
             };
+            let (x, z) = (f32(&head, PROP_X)?, f32(&head, PROP_Z)?);
             let group = u32(&head, PROP_SCENE)?;
-            if group == 0 || head[PROP_ACTIVE as usize] == 0 {
-                self.loose
-                    .borrow_mut()
-                    .push((f32(&head, PROP_X)?, f32(&head, PROP_Z)?));
+            if group == 0 {
+                self.loose.borrow_mut().push((x, z));
                 continue;
             }
             let shape = u32(&head, PROP_SHAPE)?;
@@ -1352,8 +1354,15 @@ impl SunFieldReader {
                 None => None,
                 Some(size) => self.read(shape, size)?,
             };
+            if head[PROP_ACTIVE as usize] == 0
+                && rocks
+                    .iter()
+                    .any(|rock| (rock.x - x).abs() < SAME_PLACE && (rock.z - z).abs() < SAME_PLACE)
+            {
+                continue;
+            }
             if let (Some(kind), Some(data)) = (kind, data) {
-                shapes.push((group, f32(&head, PROP_X)?, f32(&head, PROP_Z)?, kind, data));
+                shapes.push((group, x, z, kind, data));
             }
         }
         Ok(shapes)
@@ -1861,7 +1870,11 @@ impl SunFieldReader {
         };
         let mut out: Vec<Interactable> = Vec::new();
         let drawn = self.drawn(player, area, zone)?;
-        let shapes = self.shapes(player)?;
+        let rocks = match found {
+            None => Vec::new(),
+            Some(found) => each(&found.rocks),
+        };
+        let shapes = self.shapes(player, &rocks)?;
         *self.shaped.borrow_mut() = shapes.clone();
         for (model, head, (x, z)) in drawn {
             if self.left(x, z, &shapes) {
@@ -2062,7 +2075,7 @@ impl SunFieldReader {
                 self.persons_placed(area, zone)?
             };
             if !placed.is_empty() {
-                let shapes = self.shapes(player)?;
+                let shapes = self.shapes(player, &[])?;
                 for (model, head, (x, z)) in unloaded {
                     let code = u32(&head, MODEL_CODE)?;
                     if placed.iter().any(|&(placed_code, px, pz)| {
@@ -2579,6 +2592,11 @@ fn cylinder_cells(
         }
     }
     Ok(Some(out))
+}
+
+/// Every record of an area's parts, one list each zone's (`zones.Area.rocks`).
+fn each(parts: &[Vec<Record>]) -> Vec<&Record> {
+    parts.iter().flatten().collect()
 }
 
 /// A prop's shape round (x, z) as the lattice walks round it: its box or its cylinder, whose

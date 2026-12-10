@@ -1899,10 +1899,12 @@ fn rocky(rock: Record) -> SunZones {
 /// record of one with a solid prop still round its place, listed over the cells that prop
 /// closes, which the ground has as cleared by its ride; with the prop in no group it is
 /// neither listed nor cleared, nor with the prop put out in its group, as a rock just broken
-/// is until the field is next loaded (sun_tauros_charge).
+/// is until the field is next loaded (sun_tauros_charge). A prop put out where the ROM has no
+/// rock closes its cells still: what the game means by it is measured of a rock alone.
 #[test]
 fn test_a_rock_a_ride_breaks_is_an_obstacle_while_its_body_stands_and_its_cells_are_cleared() {
     let bedroom = Bedroom::new();
+    let held = Arc::new(rom());
     let rock = Record {
         x: 44.5 * C,
         z: 58.5 * C,
@@ -1923,14 +1925,19 @@ fn test_a_rock_a_ride_breaks_is_an_obstacle_while_its_body_stands_and_its_cells_
     );
     let found = with_heap(&bedroom, &[(BODY, field::PROP)]);
 
+    // The cells within half a cell of its body, 40 round: its box but for the corners, which a
+    // way to it would otherwise end in.
+    let cells = vec![(43, 58), (44, 57), (44, 58), (44, 59), (45, 58)];
+
     type Listed = Vec<(String, (i64, i64), Vec<(i64, i64)>)>;
-    let read = || -> (Listed, IndexMap<(i64, i64), i64>) {
+    // Python's `has` defaults to `rocky`.
+    let read = |has: &Arc<SunZones>| -> (Listed, IndexMap<(i64, i64), i64>, bool) {
         let emu = FakeEmulator::new(served(&bedroom.memory));
         let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
         let reader = SunFieldReader::with_furniture(
             memory.clone(),
             names(&memory),
-            Some(rocky.clone()),
+            Some(has.clone()),
             Some(TestWalls::walls()),
             None,
             SUN_LAYOUT,
@@ -1947,30 +1954,31 @@ fn test_a_rock_a_ride_breaks_is_an_obstacle_while_its_body_stands_and_its_cells_
         reader.track(&found);
         let r#where = reader.poll().unwrap().expect("the player placed");
         let listed = reader.interactables(&r#where).unwrap();
+        let ground = reader.ground(&listed).unwrap();
         let obstacles = listed
             .interactables
             .iter()
             .filter(|item| item.category == OBSTACLES)
             .map(|item| (item.kind.clone(), item.cell, item.cells()))
             .collect();
-        (obstacles, reader.ground(&listed).unwrap().cleared)
+        let stood = cells.iter().all(|cell| ground.standing.contains(cell));
+        (obstacles, ground.cleared, stood)
     };
 
-    // The cells within half a cell of its body, 40 round: its box but for the corners, which a
-    // way to it would otherwise end in.
-    let cells = vec![(43, 58), (44, 57), (44, 58), (44, 59), (45, 58)];
     assert_eq!(
-        read(),
+        read(&rocky),
         (
             vec![("sturdy-looking rock".to_string(), (43, 57), cells.clone())],
-            cells.iter().map(|&cell| (cell, ROCK_SMASH)).collect()
+            cells.iter().map(|&cell| (cell, ROCK_SMASH)).collect(),
+            true
         )
     );
     bedroom.memory.u32(BODY + field::PROP_ACTIVE, &[0]);
-    assert_eq!(read(), (Vec::new(), IndexMap::new()));
+    assert_eq!(read(&rocky), (Vec::new(), IndexMap::new(), false));
+    assert_eq!(read(&held), (Vec::new(), IndexMap::new(), true));
     bedroom.memory.u32(BODY + field::PROP_ACTIVE, &[1]);
     bedroom.memory.u32(BODY + field::PROP_SCENE, &[0]);
-    assert_eq!(read(), (Vec::new(), IndexMap::new()));
+    assert_eq!(read(&rocky), (Vec::new(), IndexMap::new(), false));
 }
 
 /// A corridor three cells wide from the player west to Meowth, a rock filling it two cells
