@@ -61,6 +61,7 @@ fn test_adr_0045_a_release_before_2127_is_too_old_and_a_build_of_no_release_neve
         assert!(window::older(build), "{build}");
     }
     for build in [
+        "2127",
         "2127.0",
         "2127.0.1",
         "2127.1-rc1",

@@ -373,10 +373,12 @@ pub fn older(build: &str) -> bool {
         return false;
     };
     // Each part is digits, which `int` reads.
-    let parts: Vec<i64> = release[1]
+    let mut parts: Vec<i64> = release[1]
         .split('.')
         .map(|part| py::int_base10(part).unwrap_or_default())
         .collect();
+    // A 0 after the last number, so "2127" is 2127.0, not a shorter tuple that sorts first.
+    parts.push(0);
     parts < vec![MINIMUM.0, MINIMUM.1]
 }
 
