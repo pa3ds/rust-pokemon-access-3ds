@@ -51,3 +51,5 @@ pub mod species_tags;
 pub mod touch_targets;
 
 pub mod screen_order;
+
+pub mod pawn;

@@ -1027,7 +1027,7 @@ fn script_of(data: &[u8]) -> Result<Option<script::Script>> {
         zone.offsets[crate::games::gen6::field::zonedata::ZONE_SCRIPT as usize],
         zone.offsets[crate::games::gen6::field::zonedata::ZONE_SCRIPT as usize + 1],
     );
-    script::read(py::slice(data, start, end))
+    Ok(script::read(py::slice(data, start, end)))
 }
 
 fn row(table: &[u8], zone: i64, at: i64) -> Result<i64> {

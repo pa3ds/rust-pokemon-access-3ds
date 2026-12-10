@@ -2,6 +2,7 @@
 
 use indexmap::IndexMap;
 
+use crate::games::common::pawn;
 use crate::games::gen6::rom::script;
 
 /// A zone's script as the game compiles one: the entry point switches on a sign's number to
@@ -9,13 +10,13 @@ use crate::games::gen6::rom::script;
 /// style), by pushing the style, the line and their size, and calling the helper.
 pub(crate) fn sign_script(signs: &IndexMap<i64, Vec<(i64, i64)>>, compact: bool) -> Vec<u8> {
     fn push(value: i64) -> i64 {
-        (value & 0xFFFF) << 16 | script::PUSH_CONSTANT
+        (value & 0xFFFF) << 16 | pawn::PUSH_P_C
     }
 
     let count = signs.len() as i64;
     let cases = 5 + 2 * count;
     let functions = cases + 2 * count;
-    let mut code = vec![script::SWITCH, 8, script::CASETBL, count, 0];
+    let mut code = vec![pawn::SWITCH, 8, pawn::CASETBL, count, 0];
     let mut bodies: Vec<Vec<i64>> = Vec::new();
     let mut at = functions;
     let mut starts: Vec<i64> = Vec::new();
@@ -23,9 +24,9 @@ pub(crate) fn sign_script(signs: &IndexMap<i64, Vec<(i64, i64)>>, compact: bool)
         starts.push(at);
         let mut body: Vec<i64> = Vec::new();
         for &(line, style) in messages {
-            body.extend([push(style), push(line), push(8), script::CALL, 0]);
+            body.extend([push(style), push(line), push(8), pawn::CALL, 0]);
         }
-        body.push(script::RETN);
+        body.push(pawn::RETN);
         at += body.len() as i64;
         bodies.push(body);
     }
@@ -35,7 +36,7 @@ pub(crate) fn sign_script(signs: &IndexMap<i64, Vec<(i64, i64)>>, compact: bool)
         code.extend([number, (cases + 2 * j - (5 + 2 * j)) * 4]);
     }
     for (j, &start) in starts.iter().enumerate() {
-        code.extend([script::CALL, (start - (cases + 2 * j as i64)) * 4]);
+        code.extend([pawn::CALL, (start - (cases + 2 * j as i64)) * 4]);
     }
     for (&start, body) in starts.iter().zip(bodies.iter_mut()) {
         for i in (3..body.len()).step_by(5) {
@@ -43,7 +44,7 @@ pub(crate) fn sign_script(signs: &IndexMap<i64, Vec<(i64, i64)>>, compact: bool)
         }
         code.extend_from_slice(body);
     }
-    code.push(script::RETN);
+    code.push(pawn::RETN);
     let body_bytes: Vec<u8> = if compact {
         compact_cells(&code)
     } else {
@@ -55,20 +56,23 @@ pub(crate) fn sign_script(signs: &IndexMap<i64, Vec<(i64, i64)>>, compact: bool)
             })
             .collect()
     };
-    let size = script::HEADER.size() + body_bytes.len() as i64;
-    let mut head = script::HEADER
+    let size = pawn::HEADER.size() + body_bytes.len() as i64;
+    let mut head = pawn::HEADER
         .pack([
             size,
-            script::MAGIC,
+            pawn::MAGIC,
             10,
             10,
-            if compact { script::COMPACT } else { 0 },
+            if compact { pawn::COMPACT } else { 0 },
             8,
-            script::HEADER.size(),
-            script::HEADER.size() + 4 * code.len() as i64,
+            pawn::HEADER.size(),
+            pawn::HEADER.size() + 4 * code.len() as i64,
             0,
             0,
             0,
+            0,
+            pawn::HEADER.size(),
+            pawn::HEADER.size(),
         ])
         .unwrap();
     head.extend(body_bytes);
@@ -107,7 +111,7 @@ fn test_a_sign_shows_the_line_and_style_its_case_calls_the_helper_with() {
         &IndexMap::from([(7, vec![(12, script::PLATE)]), (9, vec![(3, 5), (4, 7)])]),
         false,
     );
-    let code = script::read(&blob).unwrap();
+    let code = script::read(&blob);
     let code = code.expect("a script");
     assert_eq!(script::sign_lines(&code, 7).unwrap(), [(12, script::PLATE)]);
     assert_eq!(script::sign_lines(&code, 9).unwrap(), [(3, 5), (4, 7)]);
@@ -120,7 +124,7 @@ pub(crate) fn case_script(bodies: &IndexMap<i64, Vec<i64>>) -> Vec<u8> {
     let count = bodies.len() as i64;
     let cases = 5 + 2 * count;
     let mut at = cases + 2 * count;
-    let mut code = vec![script::SWITCH, 8, script::CASETBL, count, 0];
+    let mut code = vec![pawn::SWITCH, 8, pawn::CASETBL, count, 0];
     let mut starts: Vec<i64> = Vec::new();
     for body in bodies.values() {
         starts.push(at);
@@ -131,25 +135,28 @@ pub(crate) fn case_script(bodies: &IndexMap<i64, Vec<i64>>) -> Vec<u8> {
         code.extend([number, (cases + 2 * j - (5 + 2 * j)) * 4]);
     }
     for (j, &start) in starts.iter().enumerate() {
-        code.extend([script::CALL, (start - (cases + 2 * j as i64)) * 4]);
+        code.extend([pawn::CALL, (start - (cases + 2 * j as i64)) * 4]);
     }
     for body in bodies.values() {
         code.extend_from_slice(body);
     }
-    let size = script::HEADER.size() + 4 * code.len() as i64;
-    let mut head = script::HEADER
+    let size = pawn::HEADER.size() + 4 * code.len() as i64;
+    let mut head = pawn::HEADER
         .pack([
             size,
-            script::MAGIC,
+            pawn::MAGIC,
             10,
             10,
             0,
             8,
-            script::HEADER.size(),
+            pawn::HEADER.size(),
             size,
             0,
             0,
             0,
+            0,
+            pawn::HEADER.size(),
+            pawn::HEADER.size(),
         ])
         .unwrap();
     head.extend(code.iter().flat_map(|&cell| {
@@ -162,7 +169,7 @@ pub(crate) fn case_script(bodies: &IndexMap<i64, Vec<i64>>) -> Vec<u8> {
 
 /// `push(value)`: Pawn's packed push of a constant.
 pub(crate) fn push(value: i64) -> i64 {
-    (value & 0xFFFF) << 16 | script::PUSH_CONSTANT
+    (value & 0xFFFF) << 16 | pawn::PUSH_P_C
 }
 
 /// Every vending machine's case calls a function that pushes the shared script, 0x28f0 to
@@ -173,40 +180,25 @@ fn test_a_case_that_hands_a_shared_scripts_number_to_a_native_runs_it() {
     let code = script::read(&case_script(&IndexMap::from([
         (
             5,
-            vec![
-                script::PROC,
-                push(0x28F0),
-                script::NATIVE,
-                29,
-                4,
-                script::RETN,
-            ],
+            vec![pawn::PROC, push(0x28F0), pawn::SYSREQ_N, 29, 4, pawn::RETN],
         ),
         (
             6,
-            vec![
-                script::PROC,
-                push(0x12),
-                script::NATIVE,
-                29,
-                4,
-                script::RETN,
-            ],
+            vec![pawn::PROC, push(0x12), pawn::SYSREQ_N, 29, 4, pawn::RETN],
         ),
         (
             7,
             vec![
-                script::PROC,
+                pawn::PROC,
                 push(0x28F4),
                 push(1),
-                script::NATIVE,
+                pawn::SYSREQ_N,
                 29,
                 8,
-                script::RETN,
+                pawn::RETN,
             ],
         ),
     ])))
-    .unwrap()
     .expect("a script");
     let runs: Vec<Option<i64>> = [5, 6, 7, 8]
         .iter()
@@ -224,22 +216,21 @@ fn test_a_case_handing_a_native_constants_gives_them_first_argument_first() {
         (
             3,
             vec![
-                script::PROC,
+                pawn::PROC,
                 push(9),
                 push(5),
                 push(19),
-                script::NATIVE,
+                pawn::SYSREQ_N,
                 56,
                 12,
-                script::RETN,
+                pawn::RETN,
             ],
         ),
         (
             4,
-            vec![script::PROC, push(9), script::NATIVE, 56, 8, script::RETN],
+            vec![pawn::PROC, push(9), pawn::SYSREQ_N, 56, 8, pawn::RETN],
         ),
     ])))
-    .unwrap()
     .expect("a script");
     assert_eq!(code.call(3).unwrap(), Some((56, vec![19, 5, 9])));
     assert_eq!(code.call(4).unwrap(), None);
@@ -255,31 +246,24 @@ pub(crate) fn switched_sign(zero: i64, other: i64) -> Vec<i64> {
             push(script::PLATE),
             push(line),
             push(8),
-            script::CALL,
+            pawn::CALL,
             0,
-            script::JUMP,
+            pawn::JUMP,
             0,
         ]
     };
     // Cells: 0 PROC, 1 the native, 4 the switch, 6 the zero block, 13 the other, 20 the table.
     let mut cells = vec![
-        script::PROC,
-        script::NATIVE,
+        pawn::PROC,
+        pawn::SYSREQ_N,
         10,
         0,
-        script::SWITCH,
+        pawn::SWITCH,
         (20 - 4) * 4,
     ];
     cells.extend(plate(zero));
     cells.extend(plate(other));
-    cells.extend([
-        script::CASETBL,
-        1,
-        (13 - 21) * 4,
-        0,
-        (6 - 23) * 4,
-        script::RETN,
-    ]);
+    cells.extend([pawn::CASETBL, 1, (13 - 21) * 4, 0, (6 - 23) * 4, pawn::RETN]);
     cells
 }
 
@@ -290,9 +274,8 @@ fn test_a_sign_switching_on_a_native_shows_one_line_for_0_and_another_otherwise(
     let code = script::read(&case_script(&IndexMap::from([
         (18, switched_sign(16, 17)),
         (19, switched_sign(17, 16)),
-        (20, vec![script::PROC, script::RETN]),
+        (20, vec![pawn::PROC, pawn::RETN]),
     ])))
-    .unwrap()
     .expect("a script");
     assert_eq!(
         code.switched(18).unwrap(),
@@ -310,12 +293,12 @@ fn test_a_sign_switching_on_a_native_shows_one_line_for_0_and_another_otherwise(
 #[test]
 fn test_a_compact_script_reads_as_the_same_code() {
     let signs = IndexMap::from([(2001, vec![(40, script::PLATE)]), (5, vec![(0x1234, 9)])]);
-    let code = script::read(&sign_script(&signs, true)).unwrap();
+    let code = script::read(&sign_script(&signs, true));
     let code = code.expect("a script");
     assert_eq!(
         script::sign_lines(&code, 2001).unwrap(),
         [(40, script::PLATE)]
     );
     assert_eq!(script::sign_lines(&code, 5).unwrap(), [(0x1234, 9)]);
-    assert_eq!(script::read(b"not a script").unwrap(), None);
+    assert_eq!(script::read(b"not a script"), None);
 }

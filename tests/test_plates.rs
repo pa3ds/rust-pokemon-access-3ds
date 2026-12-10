@@ -9,6 +9,7 @@ use super::fake_rom::{MessageLine, message_file};
 use super::test_field::{ZoneSpec, zone_file};
 use super::test_script::{case_script, push, sign_script, switched_sign};
 use crate::games::common::garc::message_lines;
+use crate::games::common::pawn;
 use crate::games::common::text;
 use crate::games::gen6::rom::archives::GameText;
 use crate::games::{gen6::rom::plates, gen6::rom::script};
@@ -898,16 +899,9 @@ fn test_furniture_whose_case_runs_a_shared_script_is_that_script() -> Result<()>
     let code = case_script(&IndexMap::from([
         (
             9,
-            vec![
-                script::PROC,
-                push(0x28F4),
-                script::NATIVE,
-                90,
-                4,
-                script::RETN,
-            ],
+            vec![pawn::PROC, push(0x28F4), pawn::SYSREQ_N, 90, 4, pawn::RETN],
         ),
-        (3, vec![script::PROC, script::RETN]),
+        (3, vec![pawn::PROC, pawn::RETN]),
     ]));
     let data = zone_file(&ZoneSpec {
         furniture: &[(9, 90, 160), (3, 92, 160), (0x27E3, 98, 159)],
@@ -942,14 +936,14 @@ fn test_a_teleporter_of_a_listed_zone_puts_the_player_where_its_native_says() ->
     let code = case_script(&IndexMap::from([(
         3,
         vec![
-            script::PROC,
+            pawn::PROC,
             push(9),
             push(5),
             push(19),
-            script::NATIVE,
+            pawn::SYSREQ_N,
             56,
             12,
-            script::RETN,
+            pawn::RETN,
         ],
     )]));
     let data = zone_file(&ZoneSpec {

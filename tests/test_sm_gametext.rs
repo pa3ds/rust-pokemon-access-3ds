@@ -6,6 +6,7 @@ use std::collections::HashSet;
 use indexmap::IndexMap;
 
 use crate::games::common::field::things::{FURNITURE_SOURCE, WARP_SOURCE};
+use crate::games::common::pawn::{self, CALL, CASETBL, PROC, PUSH_C, RETN, SWITCH, SYSREQ_N};
 use crate::games::sm::field::reader::place_of;
 use crate::games::sm::field::zones::{self, Area, Record, SunZones};
 use crate::games::sm::rom::gametext::{self, Sign};
@@ -13,16 +14,9 @@ use crate::games::sm::rom::script;
 use crate::games::sm::rom::text::SunText;
 use crate::py;
 
-const PROC: i64 = 46;
-const RETN: i64 = 48;
-const CALL: i64 = 49;
-const SWITCH: i64 = 129;
-const CASETBL: i64 = 130;
-const SYSREQ_N: i64 = 135;
-
 /// A packed push of a constant: the opcode low, the value high.
 fn push(value: i64) -> i64 {
-    (value & 0xFFFF) << 16 | script::PUSH_P_C
+    (value & 0xFFFF) << 16 | pawn::PUSH_P_C
 }
 
 /// One cell in Pawn's compact encoding, 7 bits a byte, the first byte's 0x40 its sign.
@@ -86,7 +80,7 @@ fn zone_script() -> Vec<u8> {
     // struct.pack("<IHBBHHIIIIIIIIII", ...)
     let mut head: Vec<u8> = Vec::new();
     head.extend((cod + body.len() as u32).to_le_bytes());
-    head.extend((script::MAGIC as u16).to_le_bytes());
+    head.extend((pawn::MAGIC as u16).to_le_bytes());
     head.extend([10u8, 10u8]);
     head.extend(0x1Cu16.to_le_bytes());
     head.extend(8u16.to_le_bytes());
@@ -156,7 +150,7 @@ fn chained_script() -> Vec<u8> {
     // struct.pack("<IHBBHHIIIIIIIIII", ...)
     let mut head: Vec<u8> = Vec::new();
     head.extend((cod + body.len() as u32).to_le_bytes());
-    head.extend((script::MAGIC as u16).to_le_bytes());
+    head.extend((pawn::MAGIC as u16).to_le_bytes());
     head.extend([10u8, 10u8]);
     head.extend(0x1Cu16.to_le_bytes());
     head.extend(8u16.to_le_bytes());
@@ -234,13 +228,13 @@ fn crossing_script(
             numbers
         };
         for &number in first.iter().rev() {
-            code.extend([script::PUSH_C, bits(number)]);
+            code.extend([PUSH_C, bits(number)]);
         }
         code.extend([push(4 * first.len() as i64), CALL]);
         code.push(rel(4 * (code.len() as i64 - 1), 0));
         if native.contains(case) {
             for &number in numbers.iter().rev() {
-                code.extend([script::PUSH_C, bits(number)]);
+                code.extend([PUSH_C, bits(number)]);
             }
             code.extend([SYSREQ_N, 0, 4 * numbers.len() as i64]);
         }
@@ -266,7 +260,7 @@ fn crossing_script(
     // struct.pack("<IHBBHHIIIIIIIIII", ...)
     let mut head: Vec<u8> = Vec::new();
     head.extend((cod + body.len() as u32).to_le_bytes());
-    head.extend((script::MAGIC as u16).to_le_bytes());
+    head.extend((pawn::MAGIC as u16).to_le_bytes());
     head.extend([10u8, 10u8]);
     head.extend(0x1Cu16.to_le_bytes());
     head.extend(8u16.to_le_bytes());
@@ -399,8 +393,8 @@ fn test_a_gate_handing_its_helper_a_fifth_number_opens_once_the_work_the_helper_
         SYSREQ_N,
         0,
         4,
-        (5 << 16) | script::CONST_P_ALT,
-        script::JSGEQ,
+        (5 << 16) | pawn::CONST_P_ALT,
+        pawn::JSGEQ,
         8,
     ];
     let school = school();

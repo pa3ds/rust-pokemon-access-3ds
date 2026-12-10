@@ -1,147 +1,23 @@
-//! A zone's script: the compiled Pawn in section 2 of its zone file, read only as far as what a
-//! sign shows (spike 107).
-//!
-//! ```text
-//! header  +0x00 u32 size, +0x04 u16 magic 0xf1e0, +0x08 u16 flags (0x04 the code compact),
-//!         +0x0c u32 where the code starts, +0x10 u32 where the data starts, +0x1c u32 the
-//!         entry point, in bytes from the code's start
-//! code    32-bit cells, compact-encoded as groups of seven bits, the most significant first, a
-//!         set top bit where another group follows and bit 6 of a cell's first group its sign
-//! ```
+//! A zone's script: the compiled Pawn in section 2 of its zone file (`common.pawn`), read only
+//! as far as what a sign shows (spike 107).
 //!
 //! The entry point switches on the number of what the player spoke to or read, a furniture
 //! record's +0x00 among them. A sign's case calls a function of its own, which shows the sign's
 //! message by one call with two constants: the message's line in the zone's text file, and its
 //! style, 5 a town's or a street's sign, 6 a building's plate, 7 and 8 tips, 9 a route's name. A
 //! number from 2000 up is one of the game's shared scripts, not the zone's.
-//!
-//! Jumps and calls give their target in bytes from the instruction; opcodes from 160 up are packed,
-//! their one operand in the cell's top half.
-
-use std::collections::HashSet;
-use std::sync::OnceLock;
 
 use indexmap::IndexMap;
 
-use crate::core::binary;
+use crate::games::common::pawn::{
+    self, CALL, CASETBL, JUMP, PROC, PUSH_P_C, RET, RETN, SWITCH, SYSREQ_N,
+};
 use crate::py::{self, Error, Result};
 
-pub const MAGIC: i64 = 0xF1E0;
-
-/// `struct.Struct("<IHBBHHIIIII")`: the header's eleven fields, little-endian, unpadded.
-pub struct Header;
-
-pub const HEADER: Header = Header;
-
-impl Header {
-    /// `HEADER.size`.
-    pub fn size(&self) -> i64 {
-        32
-    }
-
-    /// `HEADER.unpack_from(blob)`.
-    pub fn unpack_from(&self, blob: &[u8]) -> Result<[i64; 11]> {
-        if (blob.len() as i64) < self.size() {
-            return Err(Error::unpack(format!(
-                "unpack_from requires a buffer of at least {} bytes for unpacking {} bytes at \
-                 offset 0 (actual buffer size is {})",
-                self.size(),
-                self.size(),
-                blob.len()
-            )));
-        }
-        Ok([
-            binary::u32(blob, 0)?,
-            binary::u16(blob, 4)?,
-            i64::from(blob[6]),
-            i64::from(blob[7]),
-            binary::u16(blob, 8)?,
-            binary::u16(blob, 10)?,
-            binary::u32(blob, 12)?,
-            binary::u32(blob, 16)?,
-            binary::u32(blob, 20)?,
-            binary::u32(blob, 24)?,
-            binary::u32(blob, 28)?,
-        ])
-    }
-
-    /// `HEADER.pack(*values)`: a value out of its field's range is `struct.error`.
-    pub fn pack(&self, values: [i64; 11]) -> Result<Vec<u8>> {
-        const FIELDS: [(char, usize, i64); 11] = [
-            ('I', 4, 0xFFFF_FFFF),
-            ('H', 2, 0xFFFF),
-            ('B', 1, 0xFF),
-            ('B', 1, 0xFF),
-            ('H', 2, 0xFFFF),
-            ('H', 2, 0xFFFF),
-            ('I', 4, 0xFFFF_FFFF),
-            ('I', 4, 0xFFFF_FFFF),
-            ('I', 4, 0xFFFF_FFFF),
-            ('I', 4, 0xFFFF_FFFF),
-            ('I', 4, 0xFFFF_FFFF),
-        ];
-        let mut out = Vec::new();
-        for (value, (code, width, max)) in values.into_iter().zip(FIELDS) {
-            if !(0..=max).contains(&value) {
-                return Err(Error::unpack(format!(
-                    "'{code}' format requires 0 <= number <= {max}"
-                )));
-            }
-            out.extend_from_slice(&value.to_le_bytes()[..width]);
-        }
-        Ok(out)
-    }
-}
-
-pub const COMPACT: i64 = 0x04;
-pub const RET: i64 = 47;
-pub const RETN: i64 = 48;
-pub const CALL: i64 = 49;
-pub const JUMP: i64 = 51;
-pub const SWITCH: i64 = 129;
-pub const CASETBL: i64 = 130;
-/// Packed: push the constant in the top half. A call's arguments are pushed so, the last first,
-/// and then their size in bytes.
-pub const PUSH_CONSTANT: i64 = 0xBC;
-/// A function's first instruction, and a call to one of the game's natives: the native's number
-/// and its arguments' size in bytes.
-pub const PROC: i64 = 46;
-pub const NATIVE: i64 = 135;
 /// The first number of the game's shared scripts (`Script.runs`).
 pub const SHARED: i64 = 2000;
-pub const PACKED: i64 = 160;
 /// The style a building's plate is shown in (`sign_lines`).
 pub const PLATE: i64 = 6;
-
-fn one() -> &'static HashSet<i64> {
-    static ONE: OnceLock<HashSet<i64>> = OnceLock::new();
-    ONE.get_or_init(|| {
-        (1..9)
-            .chain(10..23)
-            .chain([24, 26, 28, 29, 30, 31, 32, 38, 39, 40, 41, 44, 45, 49])
-            .chain(51..65)
-            .chain([68, 69, 70, 71, 87, 88, 91, 92, 105, 106, 109, 110, 114, 115])
-            .chain(117..122)
-            .chain([123, 129, 133, 136, 158])
-            .collect()
-    })
-}
-
-fn two() -> &'static HashSet<i64> {
-    static TWO: OnceLock<HashSet<i64>> = OnceLock::new();
-    TWO.get_or_init(|| HashSet::from([125, 127, 135, 154, 155, 156, 157, 159]))
-}
-
-/// Pawn's push of two to five values at once, each value a cell.
-fn many() -> &'static IndexMap<i64, i64> {
-    static MANY: OnceLock<IndexMap<i64, i64>> = OnceLock::new();
-    MANY.get_or_init(|| {
-        (138..154)
-            .map(|op| (op, 2 + py::floordiv(op - 138, 4)))
-            .collect()
-    })
-}
-
 /// How far into the entry point its switch is looked for, and a case's first call.
 pub const SEARCH: i64 = 20;
 
@@ -243,7 +119,7 @@ impl Script {
         let Some(switch) = ops.iter().position(|&op| op == SWITCH) else {
             return Ok(None);
         };
-        if !ops[..switch].contains(&NATIVE) {
+        if !ops[..switch].contains(&SYSREQ_N) {
             return Ok(None);
         }
         let table = self.target(body[switch])?;
@@ -283,7 +159,7 @@ impl Script {
                 continue;
             }
             let (op, size) = &self.instructions[&body[n - 1]];
-            if *op != PUSH_CONSTANT {
+            if *op != PUSH_P_C {
                 continue;
             }
             let Some(size) = size.first() else {
@@ -294,7 +170,7 @@ impl Script {
                 .filter(|m| n as i64 - 2 - m >= 0)
                 .map(|m| &self.instructions[&body[(n as i64 - 2 - m) as usize]])
                 .collect();
-            if pushed.len() as i64 == count && pushed.iter().all(|(op, _)| *op == PUSH_CONSTANT) {
+            if pushed.len() as i64 == count && pushed.iter().all(|(op, _)| *op == PUSH_P_C) {
                 let mut constants = Vec::new();
                 for (_, operands) in pushed {
                     let Some(constant) = operands.first() else {
@@ -352,11 +228,11 @@ impl Script {
         let pushed: Vec<&(i64, Vec<i64>)> = ops[1..]
             .iter()
             .copied()
-            .take_while(|one| one.0 == PUSH_CONSTANT)
+            .take_while(|one| one.0 == PUSH_P_C)
             .collect();
         let native = ops.get(1 + pushed.len()).copied();
         let Some(native) = native.filter(|native| {
-            native.0 == NATIVE && py::slice_from(&native.1, 1) == [4 * pushed.len() as i64]
+            native.0 == SYSREQ_N && py::slice_from(&native.1, 1) == [4 * pushed.len() as i64]
         }) else {
             return Ok(None);
         };
@@ -413,52 +289,14 @@ impl Script {
 }
 
 /// A zone's script from its zone file's section 2, or None for one that is not a script.
-///
-/// Raises `IndexError` for a script whose case table's count walks the decoder backwards out of
-/// the code, where Python's list index raised it (a negative index first wraps round the list).
-pub fn read(blob: &[u8]) -> Result<Option<Script>> {
-    if (blob.len() as i64) < HEADER.size() {
-        return Ok(None);
-    }
-    let [
-        size,
-        magic,
-        _file,
-        _version,
-        flags,
-        _entry_size,
-        code,
-        data,
-        _heap,
-        _stack,
-        entry,
-    ] = HEADER
-        .unpack_from(blob)
-        .expect("a blob of at least HEADER.size bytes unpacks");
-    // The data's offset is into the code as it expands, so past the end of a compact one.
-    if magic != MAGIC || !(code <= size && size <= blob.len() as i64) || data < code {
-        return Ok(None);
-    }
-    let body = py::slice(blob, code, size);
-    let cells = if flags & COMPACT != 0 {
-        expand(body)
-    } else {
-        body.as_chunks::<4>()
-            .0
-            .iter()
-            .map(|cell| i64::from(i32::from_le_bytes(*cell)))
-            .collect()
-    };
-    let instructions: IndexMap<i64, (i64, Vec<i64>)> =
-        decode(py::slice(&cells, 0, py::floordiv(data - code, 4)))?
-            .into_iter()
-            .collect();
-    let order = instructions.keys().copied().collect();
-    Ok(Some(Script {
-        entry: py::floordiv(entry, 4),
-        instructions,
+pub fn read(blob: &[u8]) -> Option<Script> {
+    let program = pawn::read(blob)?;
+    let order = program.instructions.keys().copied().collect();
+    Some(Script {
+        entry: py::floordiv(program.entry, 4),
+        instructions: program.instructions,
         order,
-    }))
+    })
 }
 
 /// (line, style) of each message the sign `number` shows by the two constants a sign's are
@@ -479,90 +317,4 @@ pub fn sign_lines(script: &Script, number: i64) -> Result<Vec<(i64, i64)>> {
         .filter(|pair| pair.len() == 2)
         .map(|pair| (pair[0], pair[1]))
         .collect())
-}
-
-fn expand(body: &[u8]) -> Vec<i64> {
-    let mut cells = Vec::new();
-    let (mut value, mut first) = (0_i64, true);
-    for &byte in body {
-        if first {
-            (value, first) = (if byte & 0x40 != 0 { -1 } else { 0 }, false);
-        }
-        // Bits shifted out of the top are lost, where Python's int grows; only the low 32 bits
-        // are kept below, and shifting left never changes those.
-        value = value << 7 | i64::from(byte & 0x7F);
-        if byte & 0x80 == 0 {
-            value &= 0xFFFF_FFFF;
-            cells.push(if value & 0x8000_0000 != 0 {
-                value - (1 << 32)
-            } else {
-                value
-            });
-            (value, first) = (0, true);
-        }
-    }
-    cells
-}
-
-/// `code[index]`: a negative index counts from the end, and one out of range is `IndexError`.
-#[track_caller]
-fn item(code: &[i64], index: i64) -> Result<i64> {
-    let at = if index < 0 {
-        index + code.len() as i64
-    } else {
-        index
-    };
-    match usize::try_from(at).ok().and_then(|at| code.get(at)) {
-        Some(&cell) => Ok(cell),
-        None => Err(Error::index("list index out of range")),
-    }
-}
-
-/// (cell, (opcode, operands)) for every instruction, a case table's count, default and pairs
-/// as its operands.
-fn decode(code: &[i64]) -> Result<Vec<(i64, (i64, Vec<i64>))>> {
-    let mut out = Vec::new();
-    let mut cell = 0_i64;
-    while cell < code.len() as i64 {
-        let word = item(code, cell)? & 0xFFFF_FFFF;
-        let op = word & 0xFFFF;
-        if op == CASETBL && cell + 1 < code.len() as i64 {
-            let count = item(code, cell + 1)?;
-            out.push((
-                cell,
-                (op, py::slice(code, cell + 1, cell + 3 + 2 * count).to_vec()),
-            ));
-            cell += 3 + 2 * count;
-            continue;
-        }
-        if op >= PACKED {
-            let top = word >> 16;
-            out.push((
-                cell,
-                (
-                    op,
-                    vec![if top & 0x8000 != 0 {
-                        top - 0x10000
-                    } else {
-                        top
-                    }],
-                ),
-            ));
-            cell += 1;
-            continue;
-        }
-        let count = if one().contains(&op) {
-            1
-        } else if two().contains(&op) {
-            2
-        } else {
-            many().get(&op).copied().unwrap_or(0)
-        };
-        out.push((
-            cell,
-            (op, py::slice(code, cell + 1, cell + 1 + count).to_vec()),
-        ));
-        cell += 1 + count;
-    }
-    Ok(out)
 }
