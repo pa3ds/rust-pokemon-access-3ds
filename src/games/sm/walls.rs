@@ -562,7 +562,7 @@ impl AreaWalls {
     /// In Ten Carat Hill's cave the ramp up to a shelf 78 over the floor starts at such a gap,
     /// (130, 34) to (129, 33) to (128, 32), every wall 37 or more from the line through their
     /// centres: the shelf was a pocket of its own, and P said "no path" to its two item balls
-    /// (the save ten_carat_hill_pathfinding_glitch_maybe, spike A). Sun has 19,711 corners
+    /// (the save ten_carat_hill_pathfinding_glitch_maybe, spike 339). Sun has 19,711 corners
     /// between two pockets and Ultra Sun 23,362, and a body walks through those of 751 pairs of
     /// pockets and of 873, most of them a cell or two along a wall that runs across the cells.
     ///
@@ -656,7 +656,7 @@ impl AreaWalls {
     /// A face with no area is the game's own line along a ledge's top (`rasterize`), and makes
     /// a ledge only of a cell whose centre is beside it, not past its end: Route 1's long ledge
     /// ends 0.2 of a cell into the column west of its last, where a Little boy stands at its
-    /// top, and the way to Kukui's lab jumped down through him (sun_meeting_hau, spike A).
+    /// top, and the way to Kukui's lab jumped down through him (sun_meeting_hau, spike 339).
     fn ledges_of(&self, faces: &[Triangle], cell: f64) -> Result<IndexMap<Cell, (Cell, Cell)>> {
         let mut found: IndexMap<Cell, (Cell, Cell)> = IndexMap::new();
         for face in faces {

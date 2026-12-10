@@ -47,7 +47,7 @@
 //! 5  actions  0x3c, the section tagged 'EA': +0x24 u32 the flag that hides it, +0x30 u32 its
 //!             type, `BREAK` a rock a ride breaks, which a model stands at under the same
 //!             number, the flag its own too (findings, spike 335); `LEDGE` a line along a
-//!             ledge's top (`ledge_lines`, spike A): +0x10 a quaternion turned about the
+//!             ledge's top (`ledge_lines`, spike 339): +0x10 a quaternion turned about the
 //!             upright towards the higher floor, +0x38 u32 the offset of its shape, a `LINE`
 //!             with f32 how tall it stands after its two ends; 2 and 3, lines as well, are
 //!             not read
@@ -66,7 +66,7 @@
 //!             f32 x, y, z, the middle of its first square; +0x14 and +0x18 u32 its squares
 //!             across and down, +0x1c u32 a square's side, 300; +0x20 u32 its boulders and
 //!             +0x28 the offset of their list, +0x24 u32 its gaps and +0x2c the offset of
-//!             theirs, an entry three u32s, the square's column and row first (spike A)
+//!             theirs, an entry three u32s, the square's column and row first (spike 339)
 //! shape      u32 1, u32 kind: 0 a box, its centre and f32 width (x) and depth (z); 1 a
 //!             circle, its centre, a quaternion and f32 radius; 2 a line, two ends and f32 a
 //!             height
@@ -140,7 +140,7 @@ pub const ACTION_TYPE: i64 = 0x30;
 /// sturdy-looking rock. Maybe a powerful Pokémon could break it..." (findings, spike 335).
 pub const BREAK: i64 = 1;
 /// An action's type where the player jumps down a ledge: all 78 of Sun's and all of Ultra Sun's
-/// are lines with a floor 50 to 93 higher on the side they are turned towards (spike A).
+/// are lines with a floor 50 to 93 higher on the side they are turned towards (spike 339).
 pub const LEDGE: i64 = 0;
 pub const ACTION_TURNED: i64 = 0x10;
 pub const ACTION_SHAPE: i64 = 0x38;
@@ -154,8 +154,8 @@ pub const PUSH_GAP_LIST: i64 = 0x2C;
 pub const PUSH_ENTRY: i64 = 12;
 /// The model a pushing puzzle's boulder is drawn as, which Machamp Shove moves: facing one
 /// without the ride, "It's a big heavy-looking boulder. Maybe a powerful Pokémon could move it..."
-/// (spike A). Six of Sun's nine puzzles and seven of Ultra Sun's twelve are of these; the rest are
-/// drawn as 0xcc and, in Ultra Sun, 0x16c and 0x16d, which are not listed: no save has reached
+/// (spike 339). Six of Sun's nine puzzles and seven of Ultra Sun's twelve are of these; the rest
+/// are drawn as 0xcc and, in Ultra Sun, 0x16c and 0x16d, which are not listed: no save has reached
 /// one, so what they are is not known.
 ///
 /// A `frozenset`, only tested.
@@ -572,7 +572,7 @@ pub(crate) fn area(data: &[u8]) -> Result<Area> {
 /// Where each pushing puzzle of `BOULDERS` has a gap, the second list of its record: the
 /// game stands a solid box there, across the way its boulder is pushed along. Ten Carat Hill's
 /// puzzle is two squares, its boulder in the east one and its gap in the west, the box across
-/// the corridor to the cave's west (sun/big_boulder, spike A). What opens a gap is not
+/// the corridor to the cave's west (sun/big_boulder, spike 339). What opens a gap is not
 /// measured: no save has Machamp Shove.
 fn gaps(data: &[u8]) -> Result<Vec<Record>> {
     let sections = pack(data, ED)?;
@@ -620,7 +620,7 @@ fn gaps(data: &[u8]) -> Result<Vec<Record>> {
 ///
 /// The way down is away from where the record is turned: about the upright by twice the angle
 /// its quaternion's y and w make, 0 looking south and a quarter turn east, which is towards
-/// the higher floor on every one (spike A).
+/// the higher floor on every one (spike 339).
 pub fn ledge_lines(data: &[u8]) -> Result<Vec<LedgeLine>> {
     let mut found: Vec<LedgeLine> = Vec::new();
     let parts = if py::slice(data, 0, 2) == ED {

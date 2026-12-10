@@ -15,7 +15,7 @@
 //!
 //! On a ride the body is wider, Tauros's 100, and the way is the walker's still, ridden as far as
 //! the ride fits beside it and walked from there: "10 northeast, 3 north, dismount, 5 north"
-//! (`Search`, its `rider`; spike B).
+//! (`Search`, its `rider`; spike 340).
 //!
 //! What the player stands in and walks round is still the field's cells (`Ground`): a node in a
 //! cell something stands in, a scene spot or a warp's, is not walked to, but a body the field keeps
@@ -965,7 +965,7 @@ pub type CentreOf = Arc<dyn Fn(Cell) -> Point + Send + Sync>;
 /// for a player riding: the walker's, ridden as far along as the ride gets within `ASIDE` of
 /// it, and walked from where it is left, got off in place (`ridden`). On Tauros the player
 /// slid along Ten Carat Hill's walls 100.1 to 110 units off them at 56 of 82 places, where a
-/// walker stands 37 off, and got off where they stood (sun_tauros_charge, spike B). A ride
+/// walker stands 37 off, and got off where they stood (sun_tauros_charge, spike 340). A ride
 /// reaches a thing from as much further off as its body is wider, the game giving the shape
 /// it talks with the body's radius (docs/findings/sun-objects.md); what is walked onto it
 /// rides onto, as a walker does.

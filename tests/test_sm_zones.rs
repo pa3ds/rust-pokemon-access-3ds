@@ -536,7 +536,7 @@ fn test_a_rock_on_land_is_its_action_with_the_model_under_its_number() {
     );
 }
 
-/// Ten Carat Hill's puzzle as its events have it, with a second gap (spike A): squares 300
+/// Ten Carat Hill's puzzle as its events have it, with a second gap (spike 339): squares 300
 /// a side from the record's place, its boulder in the second across and its gaps in the first
 /// and two down from the boulder's. The section is found by its tag, Sun's fourteenth and not
 /// Ultra Sun's; a puzzle of a model no save has reached is not read.
@@ -600,7 +600,7 @@ fn test_a_pushing_puzzle_s_gaps_are_the_squares_of_its_second_list_found_by_its_
     assert_eq!(gaps_of(0xCC), []);
 }
 
-/// Ten Carat Hill's cave as its events have it, cut down (spike A): the line along its
+/// Ten Carat Hill's cave as its events have it, cut down (spike 339): the line along its
 /// shelf's edge, turned towards the shelf, and so down to the south-east. A line of another
 /// type, up the edge of a slope, and a rock are no ledge, and neither is a file that is no
 /// events.

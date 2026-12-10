@@ -171,11 +171,11 @@ pub const MODEL_NODE: i64 = 0x20;
 /// standing on that record's place (sun_route_1_zone_line).
 pub const MODEL_NUMBER: i64 = 0x28;
 /// What the player's model walks as: 1 on foot and 5 on Tauros, from the ride being called to
-/// the player getting off (sun_tauros_charge, spike A).
+/// the player getting off (sun_tauros_charge, spike 339).
 pub const MODEL_RIDE: i64 = 0x2C;
 /// A ride's body, in world units round, by what the player's model walks as on it
 /// (`MODEL_RIDE`): on Tauros all six of the player's collision shapes are 100 round, and the walls
-/// kept the player 100.1 units off them or more at 82 places of 82 (spikes A and B). A ride not
+/// kept the player 100.1 units off them or more at 82 places of 82 (spikes 339 and 340). A ride not
 /// here is walked as on foot.
 /// ponytail: one ride measured; what the model holds on Mudsdale, Stoutland and Machamp, and how
 /// wide each is, is to be read off a save that has them.
@@ -223,7 +223,7 @@ pub const PROP_SCENE: i64 = 0x0C;
 /// Whether the game's collision takes the prop: 1 as it is made, 0 once the game puts it out
 /// without taking it from its group. A rock a ride breaks keeps its body in the bodies' group, put
 /// out, until the field is next loaded, and Tauros had run through four of them still listed
-/// (sun_tauros_charge, spike A). Read of a rock's body alone (`_shapes`): props of a group the
+/// (sun_tauros_charge, spike 339). Read of a rock's body alone (`_shapes`): props of a group the
 /// player is not pushed back by, in the cells Route 1's two trainers stand in, are put out and back
 /// as the player walks, and what the game means by it there is not measured.
 pub const PROP_ACTIVE: i64 = 0x20;

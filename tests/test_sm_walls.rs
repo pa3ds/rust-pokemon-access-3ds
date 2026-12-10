@@ -472,7 +472,7 @@ fn test_a_player_off_the_area_s_blocks_keeps_the_ground_nearest_them() {
 /// Ten Carat Hill's ramp up to its shelf starts at a gap one cell wide that runs across the
 /// cells, two open cells touching at a corner with every wall 37 or more from the line through
 /// their centres: the shelf was a pocket of its own, and P said "no path" to its two item balls
-/// (spike A). A wall across the corner keeps them two, and so do walls nobody knows the sides
+/// (spike 339). A wall across the corner keeps them two, and so do walls nobody knows the sides
 /// of.
 #[test]
 fn test_two_pockets_meeting_at_a_corner_are_one_where_a_body_walks_between_them() {
@@ -843,7 +843,7 @@ fn test_a_ledge_whose_walls_close_two_cells_lands_past_the_second() {
 }
 
 /// A shelf `rise` above the ground from x 200 to 600 and z 200 to 517, walled all round: its
-/// south edge is wall and no face, as Ten Carat Hill's is (spike A). Python's `rise` defaults
+/// south edge is wall and no face, as Ten Carat Hill's is (spike 339). Python's `rise` defaults
 /// to 78.
 fn shelf(rise: f64) -> Vec<u8> {
     let size = SIZE as f64;

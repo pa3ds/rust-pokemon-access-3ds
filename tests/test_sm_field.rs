@@ -2041,7 +2041,7 @@ fn test_p_past_a_rock_says_the_ride_it_needs_and_shift_and_p_the_steps_through_i
 }
 
 /// Ten Carat Hill's boulder was listed as "person", and P to the paths west of it led off
-/// north and said "then can't continue" (sun/big_boulder, spike A). The boulder is a model as a
+/// north and said "then can't continue" (sun/big_boulder, spike 339). The boulder is a model as a
 /// person is, drawn as the puzzle's own, with a solid box round it: an obstacle over the
 /// box's cells. Its gap is the puzzle's record with a solid box at its place, across the
 /// corridor: both are cleared by the ride that pushes the boulder.
@@ -3366,7 +3366,7 @@ fn test_walking_between_two_zones_of_one_name_says_it_once() {
 }
 
 /// The player's model holds 5 at +0x2c on Tauros and 1 on foot, and the ride's body is 100
-/// round where the walker's is 37 (sun_tauros_charge, spikes A and B): riding, the way is
+/// round where the walker's is 37 (sun_tauros_charge, spikes 339 and 340): riding, the way is
 /// found with a lattice of that body beside the walker's, and on foot with none. The ride
 /// stops 63 further from a thing than a walker stands, two cells at the most, and has arrived
 /// there (`Ground.stands_off`).
