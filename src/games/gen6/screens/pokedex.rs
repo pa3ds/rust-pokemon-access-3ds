@@ -31,14 +31,15 @@
 //! The entry under the cursor is `app::zukan::DataManager` +0x130 (spike 298 on x_pokedex), the
 //! process's +0x3C; X said each move the poll it changed, so it is not read.
 //!
-//! X's Pokédex opens on its regions, Central, Coastal and Mountain, each a row with its count, and
-//! no cursor of theirs is drawn as one: only a pane of the layout moves. The region under the
-//! cursor is the view's, `app::zukan::top::View` +0x18, a row from the top, through the process's
-//! `Graphics` and its view of the screen up now (spike 315 on x_pokedex: seven of seven against the
-//! screenshots). It is read every tick, and said in its row's words, "CENTRAL KALOS POKÉDEX 14",
-//! once the view has built as many rows as the screen shows (`XyRegions`): as the screen comes up
-//! its words are there a poll or more before any row is lit. They come 3.1 s after the app starts,
-//! once the Pokédex's case has opened on the screen, long after the app's whole sweep (spike 316).
+//! X's Pokédex opens on its regions, Central, Coastal and Mountain, and the National Pokédex once
+//! the save holds it, each a row with its count, and no cursor of theirs is drawn as one: only a
+//! pane of the layout moves. The region under the cursor is the view's, `app::zukan::top::View`
+//! +0x18, a row from the top, through the process's `Graphics` and its view of the screen up now
+//! (spike 315 on x_pokedex: seven of seven against the screenshots). It is read every tick, and
+//! said in its row's words, "CENTRAL KALOS POKÉDEX 14", once the view's count of its coming up has
+//! reached its end (`XyRegions`, `UP`): as the screen comes up its words are there a poll or more
+//! before any row is lit. They come 3.1 s after the app starts, once the Pokédex's case has opened
+//! on the screen, long after the app's whole sweep (spike 316).
 //!
 //! Omega Ruby's Pokédex opens on the Hoenn and National Pokédex, its cursor coming on screen just
 //! as the app's whole sweep comes due: the sweep waits for it (`OrasOpening`).
@@ -97,9 +98,9 @@ pub const CHOICE: &str = "start_lower.bclyt";
 /// entry, walked by its cursor, which said "More Habitat" with every entry as screen text
 /// (or_pokedex).
 pub const TOUCH_BAR: &str = "touch_bar_lower.bclyt";
-/// X's choice of the Central, Coastal and Mountain Pokédex, each with its count, as its Pokédex
-/// opens: buttons, whose words are said a row at a time as the cursor comes onto them
-/// (`XyRegions`).
+/// X's choice of the Central, Coastal and Mountain Pokédex, and the National once the save
+/// holds it, each with its count, as its Pokédex opens: buttons, whose words are said a row at a
+/// time as the cursor comes onto them (`XyRegions`).
 pub const REGIONS: &str = "top_lower.bclyt";
 /// X's list, a row of numbered icons, a button each: "001 002 … 025" came as it opened, before
 /// its cursor said the entry (x_pokedex).
@@ -112,9 +113,13 @@ pub const GRAPHICS_CLASS: &str = "N3app5zukan8GraphicsE";
 /// secondary vtables, which RTTI names as the view.
 pub const VIEW: i64 = 0x5C;
 pub const VIEW_CLASS: &str = "N3app5zukan3top4ViewE";
-/// The regions' view, where `VIEW` points -> how many rows it has built, a byte counting up to
-/// the three shown as the screen comes up.
+/// The regions' view, where `VIEW` points -> a byte counting up as the screen comes up, to
+/// `UP`.
 pub const BUILT: i64 = 0x14;
+/// `BUILT` once the regions are up. Not how many rows they are: it counts 0 to 3 over three rows
+/// and over four alike, and a region waited for as many as its rows was never said on a save with
+/// the National Pokédex (docs/findings/cursors.md, spike 315's fourth region).
+pub const UP: i64 = 3;
 /// The regions' view, where `VIEW` points -> the region under the cursor, a u32 counted from the
 /// top row: down wraps round, left and right move nothing.
 pub const REGION: i64 = 0x18;
@@ -571,7 +576,9 @@ impl XyRegions {
             }
         }
         let count = rows.len() as i64;
-        if Some(region) == self.said || !(region < count && count <= built) {
+        // Fewer rows than `UP` wait for as many as they are: no save showing one or two was
+        // read, and the count may end there.
+        if Some(region) == self.said || region >= count || built < count.min(UP) {
             return cursors;
         }
         let opened = self.said.is_none();

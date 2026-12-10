@@ -627,6 +627,45 @@ fn test_the_region_under_the_cursor_is_said_in_its_row_s_words() -> Result<()> {
     Ok(())
 }
 
+/// A save holding the National Pokédex shows four rows, and the view's count as it comes up
+/// still ends at 3: waited for to reach the rows shown, nothing on the screen was said (spike
+/// 315's fourth region).
+#[test]
+fn test_a_fourth_region_is_said_though_the_view_counts_no_further_than_three() -> Result<()> {
+    let mut rows = screen();
+    for (half, (left, text)) in [(80.0, "27"), (-100.0, "NATIONAL POKÉDEX")]
+        .into_iter()
+        .enumerate()
+    {
+        rows.push(piece(
+            0x300 + half as i64,
+            text,
+            false,
+            -50.0,
+            left,
+            REGIONS_ROOT,
+        ));
+    }
+    let (memory, mut source) = regions(0, 2);
+    assert!(source.moved()?);
+    assert!(source.cursors(no_cursors(), &rows).items.is_empty());
+    memory.u32(VIEW + pokedex::BUILT, &[3]);
+    assert!(source.moved()?);
+    let items = source.cursors(no_cursors(), &rows).items;
+    let [opened] = items.as_slice() else {
+        panic!("one item: {items:?}");
+    };
+    assert!(opened.opened && join(&opened.pieces, false) == "CENTRAL KALOS POKÉDEX 14");
+    memory.u32(VIEW + pokedex::REGION, &[3]);
+    assert!(source.moved()?);
+    let items = source.cursors(no_cursors(), &rows).items;
+    let [item] = items.as_slice() else {
+        panic!("one item: {items:?}");
+    };
+    assert_eq!(join(&item.pieces, false), "NATIONAL POKÉDEX 27");
+    Ok(())
+}
+
 /// The list's view in the regions' place: back to them, the region is said as they open.
 #[test]
 fn test_the_regions_are_said_afresh_as_they_come_back() -> Result<()> {
