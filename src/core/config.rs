@@ -230,6 +230,10 @@ pub struct Navigation {
     pub hide_door_signs: bool,
     pub show_y: bool,
     pub sort_by_distance: bool,
+    /// P looks for a way on a thread of its own, everything else read meanwhile (`Guide.seek`);
+    /// off, pa3ds stands still until it has found it, which a Python pa3ds, its threads taking
+    /// turns, finds sooner.
+    pub search_in_background: bool,
 }
 
 impl Default for Navigation {
@@ -243,6 +247,7 @@ impl Default for Navigation {
             hide_door_signs: true,
             show_y: false,
             sort_by_distance: true,
+            search_in_background: true,
         }
     }
 }
@@ -258,6 +263,10 @@ impl Table for Navigation {
             ("hide_door_signs", Value::Bool(self.hide_door_signs)),
             ("show_y", Value::Bool(self.show_y)),
             ("sort_by_distance", Value::Bool(self.sort_by_distance)),
+            (
+                "search_in_background",
+                Value::Bool(self.search_in_background),
+            ),
         ]
     }
 
@@ -271,6 +280,7 @@ impl Table for Navigation {
             ("hide_door_signs", Value::Bool(value)) => self.hide_door_signs = value,
             ("show_y", Value::Bool(value)) => self.show_y = value,
             ("sort_by_distance", Value::Bool(value)) => self.sort_by_distance = value,
+            ("search_in_background", Value::Bool(value)) => self.search_in_background = value,
             _ => {}
         }
     }

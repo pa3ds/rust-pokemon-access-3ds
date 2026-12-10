@@ -682,13 +682,15 @@ fn session(
             feedback_sounds: 0.0,
         }
     };
-    // Python sets `sys.setswitchinterval(SWITCH_SECONDS)` here in a player's run: P searches on a
+    let threaded = settings.keys.is_some() && settings.tables.navigation.search_in_background;
+    // Python sets `sys.setswitchinterval(SWITCH_SECONDS)` here where `threaded`: P searches on a
     // thread of its own (`Guide.seek`), and every reply from the emulator the poll waited for
     // waited again for the thread to give Python back, 5 ms each time unasked: a reply from
     // another process took 16 ms, a poll of 50 most of a second, and pa3ds said nothing until P
     // had found its way. Given back at once (anything under 1 ms on Windows), a poll took its 4 ms
     // and the search 5% longer (Hau'oli City's way to the ferry terminal, 3.1 s). Rust's threads
     // share no such lock, so there is nothing to set.
+
     // `max(...)` of the four, keeping the first of equals as Python's does.
     let loudest = [audio.footsteps, audio.ticks, audio.feedback_sounds]
         .into_iter()
@@ -720,7 +722,7 @@ fn session(
             names_home: settings.names_home.clone(),
             census: settings.census,
             ways: settings.ways.clone(),
-            threaded: settings.keys.is_some(),
+            threaded,
             rom: settings.rom.clone(),
             emulator: settings.emulator.clone(),
             sweep_chunk: settings.sweep_chunk,
