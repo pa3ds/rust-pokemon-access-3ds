@@ -212,7 +212,7 @@ impl Ways for Navmesh {
             // starts in the nearest rectangles of the pockets that are the player's there
             // (`AreaWalls.reachable`): beside Hau'oli City's way out to Route 2 they stand 10
             // cells north of them, and every way was left to the lattice whole, a second and
-            // more each (spike A).
+            // more each (spike 336).
             let mine = self.walls.reachable(
                 standing,
                 Some(laid.level.0 as f64),

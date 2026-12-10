@@ -405,7 +405,7 @@ pub const AFTER_EVERY: f64 = 0.5;
 /// Seconds a search in a player's run goes on before it is given up, saying no path was found in
 /// time: on P's thread (`Guide.searched`), and on the main loop too (`Guide.seek`), where pa3ds
 /// answers no key until it ends, so nothing else could stop it. P to Hau'oli City's Shopping Mall,
-/// shuttered, from the way out to Route 2 held pa3ds 29 s (spike A).
+/// shuttered, from the way out to Route 2 held pa3ds 29 s (spike 336).
 pub const SEARCH_LIMIT: f64 = 10.0;
 
 /// `NotReadyError`: an answer still being worked out on P's thread (`Guide.later`): the key that

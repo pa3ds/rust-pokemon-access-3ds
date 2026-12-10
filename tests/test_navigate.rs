@@ -1998,7 +1998,7 @@ fn test_p_waiting_on_its_search_sounds_and_gives_up_after_ten_seconds() {
 }
 
 /// With `search_in_background` off no key is answered while P searches, so the search looks
-/// at the clock itself: to Hau'oli City's shuttered mall it held pa3ds 29 s (spike A).
+/// at the clock itself: to Hau'oli City's shuttered mall it held pa3ds 29 s (spike 336).
 /// A replay, which no player waits on, searches on however long it takes.
 #[test]
 fn test_p_searching_on_the_main_loop_gives_itself_up_after_ten_seconds() {
