@@ -119,6 +119,74 @@ fn test_a_case_shows_the_first_line_passed_to_a_call_that_comes_to_the_message_w
     assert_eq!(read.line(6, None).unwrap(), None);
 }
 
+/// Six helpers each calling the next, the last calling the one that shows text, seven calls
+/// in all, past `script.DEPTH`: case 3 hands line 7 to the first, and case 4 line 8 to the
+/// last.
+fn chained_script() -> Vec<u8> {
+    let rel = |at: i64, target: i64| (target - at) & 0xFFFFFFFF;
+
+    let mut code: Vec<i64> = vec![PROC, SYSREQ_N, 0, 0, RETN]; // 0x00 shows text
+    let helpers: Vec<i64> = (0..6).map(|k| 0x14 + 0x14 * k).collect();
+    for (k, &start) in helpers.iter().enumerate() {
+        let next = if k < 5 { helpers[k + 1] } else { 0 };
+        code.extend([PROC, push(0), CALL, rel(start + 8, next), RETN]);
+    }
+    #[rustfmt::skip]
+    let cases = [
+        PROC, push(7), push(4), CALL, rel(0x98, helpers[0]), RETN,    // 0x8c case 3's
+        PROC, push(8), push(4), CALL, rel(0xB0, helpers[5]), RETN,    // 0xa4 case 4's
+        PROC, SWITCH, rel(0xC0, 0xE4),                                 // 0xbc main
+        push(0), CALL, rel(0xCC, 0x8C),                                // 0xc8 case 3
+        push(0), CALL, rel(0xD8, 0xA4),                                // 0xd4 case 4
+        RETN,                                                          // 0xe0
+    ];
+    code.extend(cases);
+    let table = 0xE4;
+    code.extend([
+        CASETBL,
+        2,
+        rel(table + 4, 0xE0),
+        3,
+        rel(table + 12, 0xC8),
+        4,
+        rel(table + 20, 0xD4),
+    ]);
+    let cod: u32 = 0x40;
+    let body: Vec<u8> = code.iter().flat_map(|&cell| compact(cell)).collect();
+    // struct.pack("<IHBBHHIIIIIIIIII", ...)
+    let mut head: Vec<u8> = Vec::new();
+    head.extend((cod + body.len() as u32).to_le_bytes());
+    head.extend((script::MAGIC as u16).to_le_bytes());
+    head.extend([10u8, 10u8]);
+    head.extend(0x1Cu16.to_le_bytes());
+    head.extend(8u16.to_le_bytes());
+    head.extend(le32(&[
+        cod as i64,
+        cod as i64 + 4 * code.len() as i64,
+        0,
+        0,
+        0xBC,
+        0x38,
+        0x38,
+        0x40,
+        0x40,
+        0x40,
+    ]));
+    head.resize(0x38, 0);
+    head.extend(le32(&[0, script::MESSAGE]));
+    head.extend(body);
+    head
+}
+
+/// The last helper is met at the bottom of case 3's search, with no call left to follow to
+/// the text, and was kept as showing nothing: case 4, calling it straight, showed no line.
+#[test]
+fn test_a_helper_first_met_too_deep_still_shows_its_line_when_called_nearer() {
+    let read = script::ZoneScript::new(&chained_script()).unwrap();
+    assert_eq!(read.line(3, None).unwrap(), None);
+    assert_eq!(read.line(4, None).unwrap(), Some(8));
+}
+
 #[test]
 fn test_a_pack_reads_each_zone_s_script_and_none_for_one_it_cannot() {
     let (first, broken) = (zone_script(), b"not a script".to_vec());

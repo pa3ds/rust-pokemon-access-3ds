@@ -101,7 +101,7 @@ pub struct ZoneScript {
     code: Vec<Instruction>,
     at: HashMap<i64, usize>,
     cases: IndexMap<i64, i64>,
-    reaches: RefCell<HashMap<i64, bool>>,
+    reaches: RefCell<HashMap<(i64, i64), bool>>,
 }
 
 impl ZoneScript {
@@ -341,12 +341,14 @@ impl ZoneScript {
         &self.code[index..end]
     }
 
-    /// Whether a function comes to the message window within `depth` calls.
+    /// Whether a function comes to the message window within `depth` calls, kept by both: a
+    /// helper met at the bottom of one search, with no call left to follow, may show text called
+    /// nearer.
     fn shows(&self, function: i64, depth: i64) -> Result<bool> {
-        if let Some(&known) = self.reaches.borrow().get(&function) {
+        if let Some(&known) = self.reaches.borrow().get(&(function, depth)) {
             return Ok(known);
         }
-        self.reaches.borrow_mut().insert(function, false);
+        self.reaches.borrow_mut().insert((function, depth), false);
         let mut found = false;
         for (address, op, args) in self.function(function) {
             if *op == SYSREQ_N {
@@ -364,7 +366,7 @@ impl ZoneScript {
                 break;
             }
         }
-        self.reaches.borrow_mut().insert(function, found);
+        self.reaches.borrow_mut().insert((function, depth), found);
         Ok(found)
     }
 }
