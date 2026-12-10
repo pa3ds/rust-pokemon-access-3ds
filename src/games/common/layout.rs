@@ -154,6 +154,38 @@ impl TrackedLayouts for Layouts {
     }
 }
 
+/// `Layouts.parents`' generator: the panes a pane hangs from, read one at a time.
+pub struct Parents<'a> {
+    layouts: &'a Layouts,
+    at: i64,
+    left: i64,
+}
+
+impl Iterator for Parents<'_> {
+    type Item = Result<i64>;
+
+    fn next(&mut self) -> Option<Result<i64>> {
+        if self.left <= 0 {
+            return None;
+        }
+        self.left -= 1;
+        match self.layouts.parent(self.at) {
+            Err(error) => {
+                self.left = 0;
+                Some(Err(error))
+            }
+            Ok(0) => {
+                self.left = 0;
+                None
+            }
+            Ok(at) => {
+                self.at = at;
+                Some(Ok(at))
+            }
+        }
+    }
+}
+
 /// Tracks layout works and answers whether panes under them are being drawn.
 ///
 /// Reads are cached until `refresh`, so a reader that asks about many panes sharing ancestors
@@ -729,6 +761,24 @@ impl Layouts {
     /// A pane's name as its layout file gives it, up to its first NUL: `Btn_Fight`, `3v`.
     pub fn pane_name(&self, address: i64) -> Result<String> {
         Ok(named(&self.name(address)?))
+    }
+
+    /// The pane `pane` hangs from, 0 at a layout's root.
+    pub fn parent(&self, pane: i64) -> Result<i64> {
+        u32(&self.pane(pane)?, lyt::PARENT)
+    }
+
+    /// The panes `pane` hangs from, nearest first, up to its layout's root or `depth` of
+    /// them. Python's default `depth` is `MAX_DEPTH`.
+    ///
+    /// Python's is a generator, each parent read as it is asked for, and a caller that stops
+    /// early reads no further: so is this iterator, which ends after a read that failed.
+    pub fn parents(&self, pane: i64, depth: i64) -> Parents<'_> {
+        Parents {
+            layouts: self,
+            at: pane,
+            left: depth,
+        }
     }
 
     fn head(&self, address: i64, size: i64) -> Result<Vec<u8>> {

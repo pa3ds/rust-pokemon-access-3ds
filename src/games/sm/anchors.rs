@@ -47,21 +47,20 @@ use crate::games::sm::screens::moved::{Word, Words};
 use crate::games::sm::field::camera;
 use crate::games::sm::field::reader as field;
 use crate::games::sm::screens::{bag, battle, r#box, langselect, lists, shop, summary};
-use crate::games::sm::{SUN_LAYOUT, VersionLayout, apps, msgwin, talk};
+use crate::games::sm::{SUN_LAYOUT, VersionLayout, apps, msgwin, savedata, talk};
 use crate::py::Result;
 
-// The GameManager's fields.
+// The GameManager's fields; its game data's is `savedata.GAME_DATA`.
 pub const PROCESSES: i64 = 0x14;
 pub const VIEWS: i64 = 0x1C;
 pub const EVENTS: i64 = 0x20;
-pub const DATA: i64 = 0x24;
 pub const FIELDMAP: i64 = 0x2C;
 pub const RESIDENT: i64 = 0x30;
 pub const VIEW_SLOTS: i64 = 32;
-pub const VIEW_UTIL: i64 = 0x60;
+// A view's util's layout works and how many; a view keeps its util, and the util its
+// message window, where the talk window does (`talk.UTIL`, `talk.UTIL_WINDOW`).
 pub const UTIL_WORKS: i64 = 0x14;
 pub const UTIL_COUNT: i64 = 0x18;
-pub const UTIL_WINDOW: i64 = 0x34;
 /// Words a `G2DUtil`'s layout work takes in its table: the `LytWk`, then its screen and flags.
 pub const WORK_ENTRY: i64 = 2;
 /// More layout works than one util or one frame has: a count past it is not a count.
@@ -125,11 +124,10 @@ pub fn item_confirm() -> String {
 /// spike 325).
 pub const CONFIRM_TEXTS: i64 = 0xB4;
 pub const CONFIRM_BOXES: i64 = 4;
-/// The confirmation's `btl::BattleUIItemConfirmFrame`, a pointer 0x18 into it, and the frame's
-/// item, its place in the pocket, 0 to 1 and back as left and right turned between Poké Ball and
-/// Great Ball (us_battle_bag, spike 325).
+/// The confirmation's `btl::BattleUIItemConfirmFrame`, a pointer `bag.FRAME_LISTENER` into it,
+/// as the Bag's view points at its frame, and the frame's item, its place in the pocket, 0 to 1 and
+/// back as left and right turned between Poké Ball and Great Ball (us_battle_bag, spike 325).
 pub const CONFIRM_FRAME: i64 = 0x90;
-pub const FRAME_LISTENER: i64 = 0x18;
 pub const CONFIRM_PLACE: i64 = 0x3C;
 
 /// The screens a battle's action menu stays under, its choice kept: the party list, a Pokémon's
@@ -371,12 +369,12 @@ impl SunAnchors {
                     out.extend(self.drawinfo(self.word(cursor + CURSOR_LYTWK)?)?);
                 }
             }
-            let util = self.word(view + VIEW_UTIL)?;
+            let util = self.word(view + talk::UTIL)?;
             if self.class(util)?.as_deref() != Some(talk::UTIL_CLASS) {
                 continue;
             }
             out.push((util, talk::UTIL_CLASS.to_string()));
-            let window = self.word(util + UTIL_WINDOW)?;
+            let window = self.word(util + talk::UTIL_WINDOW)?;
             if let Some(name) = self.class(window)?
                 && msgwin::CLASSES.contains(&name.as_str())
             {
@@ -476,7 +474,7 @@ impl SunAnchors {
         } else {
             0
         };
-        let place = frame - FRAME_LISTENER + CONFIRM_PLACE;
+        let place = frame - bag::FRAME_LISTENER + CONFIRM_PLACE;
         if frame == 0 || !readable(place, 4) {
             return Ok(Words::new());
         }
@@ -614,7 +612,7 @@ impl SunAnchors {
     /// The move models' manager, the camera, the terrain's blocks loaded, and the actors.
     fn field(&self, manager: i64) -> Result<Vec<Led>> {
         let mut out: Vec<Led> = Vec::new();
-        let models = self.follow(manager, &[DATA, DATA_MODELS])?;
+        let models = self.follow(manager, &[savedata::GAME_DATA, DATA_MODELS])?;
         if self.class(models)?.as_deref() == Some(field::MANAGER) {
             out.push((models, field::MANAGER.to_string()));
         }

@@ -23,7 +23,7 @@ use crate::games::common::scenes;
 use crate::games::common::session::{Profile, Session, Setup};
 use crate::games::sm::field::camera_regions::{CameraSource, Cameras};
 use crate::games::sm::rom::gametext::SunGameText;
-use crate::games::sm::profile::{Options, REQUIRED, STAT_NAMES, SunProfile, heap_classes};
+use crate::games::sm::profile::{Options, REQUIRED, SunProfile, heap_classes};
 use crate::games::sm::rom::text::SunText;
 use crate::games::sm::field::walls::SunWalls;
 use crate::games::sm::field::zones::SunZones;
@@ -89,7 +89,7 @@ pub fn start(
                         langselect::TEXT_FILE,
                         lyt::LEVEL_WORDS.0,
                         shop::ITEM_NAMES,
-                        STAT_NAMES.0,
+                        summary::STAT_NAMES.0,
                         summary::TYPE_NAMES,
                         summary::MOVE_NAMES,
                         summary::MOVE_DESCRIPTIONS,

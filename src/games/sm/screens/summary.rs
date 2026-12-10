@@ -39,6 +39,7 @@
 //! - ADR-0043: a page is said as it is turned to, from the frame's own page.
 
 use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -48,11 +49,19 @@ use crate::core::binary::{u16, u32};
 use crate::core::memory::Memory;
 use crate::core::rom::Rom;
 use crate::core::rtti::ClassNames;
+use crate::core::words::own;
 use crate::games::common::garc::garc_files;
+use crate::games::common::layout::Layouts;
+use crate::games::common::lyt as common_lyt;
 use crate::games::common::pokemon;
+use crate::games::common::screen::ScreenText;
+use crate::games::sm::rom::text::SunText;
+use crate::games::sm::screens::bag;
 use crate::games::sm::{SPECIES_MAX, SUN_LAYOUT};
-use crate::py::{Error, Result};
+use crate::py::{self, Error, Result};
 
+/// The summary's app, its labels built before their values as the Box's are.
+pub const PROCESS: &str = "N3App6Status4ProcE";
 pub const FRAME: &str = "N3App6Status11StatusFrameE";
 pub const PERSONAL: &str = "a/0/1/7";
 pub const TYPE_1: i64 = 0x06;
@@ -99,6 +108,17 @@ pub const CATEGORY_WORDS: [&str; 3] = [
 /// The summary's pages: the Pokémon's stats, its first, and its memo.
 pub const STATS: i64 = 0;
 pub const MEMO: i64 = 1;
+/// The stats, HP to Speed: a level-up's panel's rows (`battle.stat_rows`), the summary's chart's.
+pub const STAT_ROWS: usize = 6;
+/// System text file 12's lines 19 to 24, the stats' names, HP to Speed, in Sun and Ultra Sun.
+pub const STAT_NAMES: (i64, i64) = (12, 19);
+/// The summary's pictures of the stats' names, in that order.
+pub const STAT_PANE: &[u8] = b"ParamName_";
+/// Glyphs under its label a value may stand: Exp. Points' 223 is 20 units, 1.4, under it.
+pub const VALUE_BELOW: f64 = 2.5;
+/// Glyphs a number may stand right of what it follows: HP's 15 is 3.3 past HP in the Box, and
+/// the summary's Attack, round its chart, 4.6 past the trainer's name.
+pub const NEAR: f64 = 3.5;
 
 /// Each species' and form's two types, by the ROM's personal data, and each move's.
 ///
@@ -363,4 +383,491 @@ impl Pages {
     pub fn back(&self) -> bool {
         self.since == 1 && self.page == Some(STATS) && self.before == Some(MEMO)
     }
+}
+
+/// `name.rstrip(b"\0")`.
+fn rstrip_nul(name: &[u8]) -> &[u8] {
+    let end = name
+        .iter()
+        .rposition(|&byte| byte != 0)
+        .map_or(0, |at| at + 1);
+    &name[..end]
+}
+
+/// The words for what the summary, a move panel and a TM draw as pictures, which Sun names in
+/// no words: a type icon by the Pokémon's types or by its move's, a move's category by the
+/// description beside it, in words of pa3ds's own, and the stats' names by the game's own.
+pub struct Pictures {
+    layouts: Rc<Layouts>,
+    text_of: Rc<dyn Fn(i64) -> Result<String>>,
+    text: Option<Rc<SunText>>,
+    shown: Rc<SummaryTypes>,
+    /// The game's names for the stats, HP to Speed, where its text is read.
+    pub stat_names: Vec<String>,
+    /// Each move's name -> its type's, for the moves page's icons.
+    move_types: HashMap<String, String>,
+    /// Each move's description, as the screen reads it -> its category.
+    described: IndexMap<String, i64>,
+}
+
+impl Pictures {
+    /// `text_of` reads a TextBox's words as the screen reads them; `shown` names the types of
+    /// the Pokémon the summary shows.
+    pub fn new(
+        layouts: Rc<Layouts>,
+        text_of: Rc<dyn Fn(i64) -> Result<String>>,
+        text: Option<Rc<SunText>>,
+        types: Option<&Types>,
+        shown: Rc<SummaryTypes>,
+    ) -> Self {
+        let stat_names: Vec<String> = match &text {
+            None => Vec::new(),
+            Some(text) => (0..STAT_ROWS as i64)
+                .filter_map(|i| text.line(STAT_NAMES.0, STAT_NAMES.1 + i))
+                .filter(|name| !name.is_empty())
+                .collect(),
+        };
+        let move_types: HashMap<String, String> = match (&text, types) {
+            (Some(text), Some(types)) => types
+                .moves
+                .iter()
+                .enumerate()
+                .filter_map(|(number, &kind)| {
+                    let r#move = text
+                        .line(MOVE_NAMES, number as i64)
+                        .filter(|r#move| !r#move.is_empty())?;
+                    let word = text
+                        .line(TYPE_NAMES, kind)
+                        .filter(|word| !word.is_empty())?;
+                    Some((r#move, word))
+                })
+                .collect(),
+            _ => HashMap::new(),
+        };
+        let described: IndexMap<String, i64> = match (&text, types) {
+            (Some(text), Some(types)) => by_description(
+                &(0..types.categories.len() as i64)
+                    .map(|number| text.line(MOVE_DESCRIPTIONS, number))
+                    .collect::<Vec<_>>(),
+                &types.categories,
+            ),
+            _ => IndexMap::new(),
+        };
+        Pictures {
+            layouts,
+            text_of,
+            text,
+            shown,
+            stat_names,
+            move_types,
+            described,
+        }
+    }
+
+    /// What the picture `pane` shows, in words, or None where it is none of these.
+    pub fn name(&self, pane: i64) -> Result<Option<String>> {
+        let name = self.layouts.name(pane)?;
+        let name = rstrip_nul(&name);
+        let parent = self.layouts.parent(pane)?;
+        let held = if parent != 0 {
+            self.layouts.pane_name(parent)?
+        } else {
+            String::new()
+        };
+        if name == ICON {
+            // The Pokémon's two icons and each move row's share a name, each told by the pane it
+            // hangs from: `PartsType_01` its second type, a `PartsSkillPlt_` row its move's.
+            if let Some(r#move) = self.move_name(pane)? {
+                return Ok(self.move_types.get(&(self.text_of)(r#move)?).cloned());
+            }
+            if held == bag::TM_TYPE {
+                // The Bag's TM, its move named after its number, "TM01 Work Up" (us_party).
+                for words in self.layout_words(pane)? {
+                    let after = words.split_once(' ').map_or("", |(_, after)| after);
+                    if let Some(word) = self.move_types.get(after)
+                        && !word.is_empty()
+                    {
+                        return Ok(Some(word.clone()));
+                    }
+                }
+                return Ok(None);
+            }
+            for at in self.layouts.parents(pane, ICON_DEPTH) {
+                let held = self.layouts.pane_name(at?)?;
+                let tail: String = held
+                    .chars()
+                    .skip(held.chars().count().saturating_sub(2))
+                    .collect();
+                if held.starts_with(OWN_ICON)
+                    && !tail.is_empty()
+                    && tail.chars().all(|c| c.is_ascii_digit())
+                {
+                    let index: usize = tail.parse().unwrap_or_default();
+                    return self.shown.word(index);
+                }
+            }
+            return Ok(None);
+        }
+        if name == CATEGORY_ICON {
+            // The move panel's category: its move is told by the description beside it.
+            if held == bag::TM_CATEGORY {
+                // The Bag's TM, told by its move's description on its screen (us_party).
+                let kind = self
+                    .layout_words(pane)?
+                    .into_iter()
+                    .find_map(|words| self.described.get(&words).copied());
+                return Ok(kind.map(|kind| own(CATEGORY_WORDS[kind as usize], &[])));
+            }
+            if parent == 0 || held != CATEGORY_PARTS {
+                return Ok(None);
+            }
+            let panel = self.layouts.parent(parent)?;
+            let beside = match self.layouts.placement(pane)? {
+                Some(r#where) if panel != 0 => self.layouts.children(r#where.root, panel),
+                _ => Vec::new(),
+            };
+            let mut words = String::new();
+            for r#box in beside {
+                if self.layouts.pane_name(r#box)? == DESCRIPTION {
+                    words = (self.text_of)(r#box)?;
+                    break;
+                }
+            }
+            return Ok(self
+                .described
+                .get(&words)
+                .map(|&kind| own(CATEGORY_WORDS[kind as usize], &[])));
+        }
+        // The summary draws its stats' names as pictures, ParamName_00 to _05, in the order of
+        // the game's own names for them (spike 318).
+        let tail = py::slice_from(name, -2);
+        let Some(text) = &self.text else {
+            return Ok(None);
+        };
+        if !name.starts_with(STAT_PANE) || tail.is_empty() || !tail.iter().all(u8::is_ascii_digit)
+        {
+            return Ok(None);
+        }
+        let index = tail
+            .iter()
+            .fold(0, |number, digit| number * 10 + i64::from(digit - b'0'));
+        Ok(if index < STAT_ROWS as i64 {
+            text.line(STAT_NAMES.0, STAT_NAMES.1 + index)
+        } else {
+            None
+        })
+    }
+
+    /// The move panel's category one of the panel's words: hung from a pane of its own, it
+    /// was left out of a move's details where it had not changed, the first move from Tackle to
+    /// Leafage said with no category. So is a Bag's TM's type, read apart before its panel,
+    /// "Normal, TYPE POWER —" (us_party).
+    pub fn reworded(&self, found: IndexMap<i64, ScreenText>) -> Result<IndexMap<i64, ScreenText>> {
+        let own_pane = |r#box: i64, piece: &ScreenText| -> Result<bool> {
+            let name = self.layouts.name(r#box)?;
+            let name = rstrip_nul(&name);
+            Ok(piece.picture
+                && (name == CATEGORY_ICON
+                    || (name == ICON && self.layouts.pane_name(piece.parent)? == bag::TM_TYPE)))
+        };
+        let mut out: IndexMap<i64, ScreenText> = IndexMap::new();
+        for (r#box, piece) in found {
+            let piece = if own_pane(r#box, &piece)? {
+                let parent = self.layouts.parent(piece.parent)?;
+                ScreenText {
+                    parent: if parent != 0 { parent } else { piece.parent },
+                    ..piece
+                }
+            } else {
+                piece
+            };
+            out.insert(r#box, piece);
+        }
+        Ok(out)
+    }
+
+    /// The TextBox naming the move of the move row (`MOVE_ROW`) a pane hangs under, or
+    /// None.
+    pub fn move_name(&self, pane: i64) -> Result<Option<i64>> {
+        let mut climbed = vec![pane];
+        for at in self.layouts.parents(pane, ICON_DEPTH) {
+            let at = at?;
+            climbed.push(at);
+            let held = self.layouts.pane_name(at)?;
+            if MOVE_ROW.iter().any(|row| held.starts_with(row)) && climbed.len() > 3 {
+                let row = match self.layouts.placement(pane)? {
+                    None => Vec::new(),
+                    Some(r#where) => self.layouts.children(r#where.root, climbed[2]),
+                };
+                for r#box in row {
+                    if self.layouts.pane_name(r#box)? == ROW_NAME {
+                        return Ok(Some(r#box));
+                    }
+                }
+                return Ok(None);
+            }
+        }
+        Ok(None)
+    }
+
+    /// The words of every TextBox in the pane's layout, each as the screen reads it.
+    fn layout_words(&self, pane: i64) -> Result<Vec<String>> {
+        let Some(r#where) = self.layouts.placement(pane)? else {
+            return Ok(Vec::new());
+        };
+        let mut out: Vec<String> = Vec::new();
+        for (r#box, kind) in self.layouts.tree(r#where.root) {
+            if kind == common_lyt::TEXTBOX_CLASS {
+                out.push(py::split(&(self.text_of)(r#box)?).join(" "));
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// The summary's stats round its chart read as one line in the game's order, each name with
+/// its number: "HP 9/24, Attack 13, Defense 10, Sp. Atk 13, Sp. Def 12, Speed 11". The names are
+/// pictures (`STAT_PANE`), two side by side read as one, "Sp. Atk/Attack", each a row above or
+/// below its number, and the numbers were said bare, "9/24 13 13 12 10 11" (Ultra Sun, spike 318).
+/// `names` are the game's names for the stats, HP to Speed; `texts` as they are where the chart
+/// is not all there. The chart is read from `on_screen` where given, and any of its pieces in
+/// `texts` brings the whole line: the summary turned to another Pokémon writes its numbers
+/// alone, said bare again, "24/24 16 12 22 12 20" (heard in play).
+pub fn chart_stats(
+    texts: &[ScreenText],
+    names: &[String],
+    on_screen: Option<&[ScreenText]>,
+) -> Vec<ScreenText> {
+    let chart = on_screen.unwrap_or(texts);
+    // (its name, x, row, the picture)
+    let mut placed: Vec<(String, f64, f64, &ScreenText)> = Vec::new();
+    for piece in chart {
+        if !piece.picture {
+            continue;
+        }
+        let parts: Vec<&str> = piece.text.split('/').collect();
+        if !parts
+            .iter()
+            .all(|part| names.iter().any(|name| name == part))
+        {
+            continue;
+        }
+        let width = (piece.right - piece.left) / parts.len() as f64;
+        for (i, part) in parts.iter().enumerate() {
+            placed.push((
+                part.to_string(),
+                piece.left + width * (i as f64 + 0.5),
+                piece.row,
+                piece,
+            ));
+        }
+    }
+    let mut placed_names: Vec<&String> = placed.iter().map(|p| &p.0).collect();
+    placed_names.sort();
+    let mut wanted: Vec<&String> = names.iter().collect();
+    wanted.sort();
+    if placed_names != wanted {
+        return texts.to_vec();
+    }
+    let root = placed[0].3.root;
+    let texts_here: Vec<&ScreenText> = chart.iter().filter(|piece| piece.root == root).collect();
+    let numbers: Vec<&ScreenText> = texts_here
+        .iter()
+        .copied()
+        .filter(|piece| !piece.picture && py::isdigit(&piece.text))
+        .collect();
+    let mut used: HashSet<i64> = HashSet::new();
+    let mut said: Vec<String> = Vec::new();
+    let mut heads: Vec<&ScreenText> = Vec::new();
+    for name in names {
+        let (_name, x, row, _piece) = placed
+            .iter()
+            .find(|p| &p.0 == name)
+            .expect("every name placed");
+        let free: Vec<&ScreenText> = numbers
+            .iter()
+            .copied()
+            .filter(|n| !used.contains(&n.r#box))
+            .collect();
+        if free.is_empty() {
+            return texts.to_vec();
+        }
+        // `min(free, key=hypot(...))`: the first of equals.
+        let key = |n: &ScreenText| py::hypot((n.left + n.right) / 2.0 - x, n.row - row);
+        let mut head = free[0];
+        for &n in &free[1..] {
+            if key(n) < key(head) {
+                head = n;
+            }
+        }
+        // A number and what is drawn just right of it on its row: HP's "/" and its maximum.
+        let mut value: Vec<&ScreenText> = vec![head];
+        for piece in py::sorted_by_lt(texts_here.clone(), |a, b| a.left < b.left) {
+            let last = value[value.len() - 1];
+            if !std::ptr::eq(piece, last)
+                && !piece.picture
+                && !used.contains(&piece.r#box)
+                && (piece.row - head.row).abs() < head.glyph / 2.0
+                && 0.0 <= piece.left - last.right
+                && piece.left - last.right < head.glyph
+                && !piece.text.chars().any(py::is_alpha)
+            {
+                value.push(piece);
+            }
+        }
+        used.extend(value.iter().map(|p| p.r#box));
+        heads.push(head);
+        let joined: String = value.iter().map(|p| p.text.as_str()).collect();
+        said.push(format!("{name} {joined}"));
+    }
+    let pictures: HashSet<i64> = placed.iter().map(|p| p.3.r#box).collect();
+    let Some(first) = texts
+        .iter()
+        .find(|piece| pictures.contains(&piece.r#box))
+        .or_else(|| texts.iter().find(|piece| used.contains(&piece.r#box)))
+    else {
+        return texts.to_vec();
+    };
+    // Said where HP's number stands, among the numbers, which a page rewritten says: where its
+    // label stands, it hung from the page's own pane with the move panel drawn over the stats,
+    // and was read in among that panel's rows (us_party).
+    let line = ScreenText {
+        text: said.join(", "),
+        changed: first.changed,
+        returned: first.returned,
+        with_layout: first.with_layout,
+        ..heads[0].clone()
+    };
+    texts
+        .iter()
+        .filter(|piece| {
+            std::ptr::eq(*piece, first)
+                || (!used.contains(&piece.r#box) && !pictures.contains(&piece.r#box))
+        })
+        .map(|piece| {
+            if std::ptr::eq(piece, first) {
+                line.clone()
+            } else {
+                piece.clone()
+            }
+        })
+        .collect()
+}
+
+/// Each move row's type icon read straight after its move's name, which `move_of` gives for a
+/// picture under a move row. Drawn under the name, it stands on the row of the Pokémon's name
+/// across the page, and was read after that: "Dart Normal L9 Tackle PP35/35" (us_party).
+pub fn types_after_moves(
+    texts: &[ScreenText],
+    move_of: impl Fn(i64) -> Result<Option<i64>>,
+) -> Result<Vec<ScreenText>> {
+    let boxes: HashSet<i64> = texts.iter().map(|text| text.r#box).collect();
+    let mut out: Vec<ScreenText> = Vec::new();
+    for text in texts {
+        let name = if text.picture && text.follows == 0 {
+            move_of(text.r#box)?
+        } else {
+            None
+        };
+        out.push(match name {
+            Some(name) if boxes.contains(&name) => ScreenText {
+                follows: name,
+                ..text.clone()
+            },
+            _ => text.clone(),
+        });
+    }
+    Ok(out)
+}
+
+/// Each piece read straight after the one left of it on its row (`ScreenText.follows`): the
+/// PC Box's summary builds its labels first and its values after, and read them so, "Name Type OT
+/// Rowlet rewq HP Attack ... 15/33 13 14" (spike 318).
+pub fn labelled_rows(texts: &[ScreenText]) -> Vec<ScreenText> {
+    let left_of = |piece: &ScreenText| -> Option<&ScreenText> {
+        // `max(row, key=left, default=None)`: the first of equals.
+        let mut best: Option<&ScreenText> = None;
+        for other in texts {
+            if other.root == piece.root
+                && other.glyph > 0.0
+                && piece.glyph > 0.0
+                && other.left < piece.left
+                && (other.row - piece.row).abs() < piece.glyph / 2.0
+                && best.is_none_or(|best| other.left > best.left)
+            {
+                best = Some(other);
+            }
+        }
+        best
+    };
+    let worded = |piece: &ScreenText| piece.text.chars().any(py::is_alpha);
+
+    // A value follows its label, a word of its own group, and a number or a "/" what stands just
+    // left of it: HP's 15 and 33 are a group of their own. The moves, a group each, beside Timid
+    // and Overgrow, Sp. Atk right of Defense's 14, and the summary's stats round their chart, far
+    // right of its labels, are read where they were built.
+    //
+    // The label just over a number with nothing left of it, where that label has nothing
+    // right of it: the summary draws Exp. Points' and To Next Lv.'s on the rows under them.
+    let above = |piece: &ScreenText| -> Option<&ScreenText> {
+        // `min(over, key=..., default=None)`: the first of equals.
+        let mut best: Option<&ScreenText> = None;
+        for other in texts {
+            if other.root == piece.root
+                && worded(other)
+                && other.left < piece.left
+                && left_of(other).is_none()
+                && 0.0 < other.row - piece.row
+                && other.row - piece.row < VALUE_BELOW * piece.glyph
+                && !texts
+                    .iter()
+                    .any(|value| left_of(value).is_some_and(|left| std::ptr::eq(left, other)))
+                && best.is_none_or(|best| other.row - piece.row < best.row - piece.row)
+            {
+                best = Some(other);
+            }
+        }
+        best
+    };
+
+    let mut out: Vec<ScreenText> = Vec::new();
+    for piece in texts {
+        let before = if piece.follows != 0 {
+            None
+        } else {
+            left_of(piece)
+        };
+        match before {
+            Some(before)
+                if (worded(piece) && worded(before) && before.parent == piece.parent)
+                    // A picture of words, the summary's types, beside a label of another group.
+                    || (piece.picture
+                        && worded(before)
+                        && (before.picture || left_of(before).is_none()))
+                    || (!worded(piece)
+                        && (before.parent == piece.parent
+                            || piece.left - before.right < NEAR * piece.glyph)) =>
+            {
+                out.push(ScreenText {
+                    follows: before.r#box,
+                    ..piece.clone()
+                });
+                continue;
+            }
+            _ => {}
+        }
+        if before.is_none()
+            && piece.follows == 0
+            && py::isdigit(&piece.text)
+            && let Some(over) = above(piece)
+        {
+            out.push(ScreenText {
+                follows: over.r#box,
+                ..piece.clone()
+            });
+        } else {
+            out.push(piece.clone());
+        }
+    }
+    out
 }

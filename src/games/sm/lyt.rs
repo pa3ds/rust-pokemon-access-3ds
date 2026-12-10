@@ -27,7 +27,11 @@
 //! - ADR-0035: a pane is read only as far as the smallest pane goes, and only where Sun keeps its
 //!   objects.
 
+use indexmap::IndexMap;
+
 use crate::games::common::lyt::PaneShape;
+use crate::games::common::screen::ScreenText;
+use crate::py::{self, Result};
 
 pub const SHAPE: PaneShape = PaneShape {
     width: 0x3C,
@@ -55,3 +59,105 @@ pub const SHAPE: PaneShape = PaneShape {
 /// file's one line with words (sun_9.ctm, 2026-09-27). The party screen draws them as a glyph, a
 /// lone "l" in the digits' font (`screen.LEVEL_GLYPH`), and they are said from here.
 pub const LEVEL_WORDS: (i64, i64) = (21, 1);
+
+/// `c.islower()` for one character: its Lowercase property, as Python's is. Not in `py`.
+fn is_lower(c: char) -> bool {
+    c.is_lowercase()
+}
+
+/// `c.isupper()` for one character: its Uppercase property, as Python's is. Not in `py`.
+fn is_upper(c: char) -> bool {
+    c.is_uppercase()
+}
+
+/// Each word and number Sun draws touching on a row, two letters or more each, moved a glyph
+/// apart so they are said apart: the Pokédex entry read "Height1'00"", "Weight3.3 lbs." and
+/// "001Rowlet" (spike 318). A level mark and its number, one letter, stay one.
+pub fn words_apart(found: IndexMap<i64, ScreenText>) -> Result<IndexMap<i64, ScreenText>> {
+    let mut out = found.clone();
+    for second in found.values() {
+        let glyph = second.glyph;
+        // Stacked at one place too: the summary's move panel draws Power and Accuracy so, and
+        // "PowerAccuracy" was said.
+        let before: Vec<&ScreenText> = found
+            .values()
+            .filter(|piece| {
+                // `min(glyph, piece.glyph)`, the first unless the second is less.
+                let least = if piece.glyph < glyph {
+                    piece.glyph
+                } else {
+                    glyph
+                };
+                piece.root == second.root
+                    && piece.glyph > 0.0
+                    && !std::ptr::eq(*piece, second)
+                    && piece.left <= second.left
+                    && (piece.row - second.row).abs() < least
+            })
+            .collect();
+        if glyph <= 0.0 || before.is_empty() {
+            continue;
+        }
+        // Its own row's first: the entry's rows are closer than a glyph, and Height's value stood
+        // left of Weight's, nearer than Weight; and of those the one ending nearest its start. A
+        // row to the unit: Growl's "PP" stood a millionth off its number's row, its type icon on
+        // it, and "PP40/40" was said (us_party).
+        let mut keys: Vec<(i64, f64)> = Vec::new();
+        for piece in &before {
+            keys.push((
+                py::round((piece.row - second.row).abs())?,
+                (second.left - piece.right).abs(),
+            ));
+        }
+        let (mut first, mut best) = (before[0], keys[0]);
+        for (&piece, &key) in before.iter().zip(&keys).skip(1) {
+            // Python's tuples: the first parts unless they differ by `!=`, then `<`.
+            let less = if key.0 != best.0 {
+                key.0 < best.0
+            } else {
+                key.1 < best.1
+            };
+            if less {
+                first = piece;
+                best = key;
+            }
+        }
+        let (a, b) = (py::rstrip(&first.text), py::lstrip(&second.text));
+        let (last, start) = (a.chars().last(), b.chars().next());
+        let mixed = (last.is_some_and(py::is_alpha) && start.is_some_and(py::is_digit))
+            || (last.is_some_and(py::is_digit) && start.is_some_and(py::is_alpha));
+        let mixed = mixed || (last.is_some_and(is_lower) && start.is_some_and(is_upper));
+        let gap = second.left - first.right;
+        if a.chars().count() < 2
+            || b.chars().count() < 2
+            || !(-glyph < gap && gap < glyph)
+            || !mixed
+        {
+            continue;
+        }
+        if first.picture && !second.picture {
+            // The picture moved off the word, not the word off it: a move's type icon touches
+            // "PP", and "PP" moved right ran into its number moved right of where "PP" was, "Tackle
+            // Normal PP35/35" (us_battling_hau).
+            let shift = first.right - second.left + glyph;
+            out.insert(
+                first.r#box,
+                ScreenText {
+                    left: first.left - shift,
+                    right: first.right - shift,
+                    ..first.clone()
+                },
+            );
+        } else {
+            out.insert(
+                second.r#box,
+                ScreenText {
+                    left: first.right + glyph,
+                    right: second.right + glyph,
+                    ..second.clone()
+                },
+            );
+        }
+    }
+    Ok(out)
+}

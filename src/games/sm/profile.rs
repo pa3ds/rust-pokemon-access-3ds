@@ -20,14 +20,13 @@
 //!   docstring keeps, and not wired in here.
 
 use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
 
 use crate::app::most_common;
-use crate::core::binary::u32;
 use crate::core::config::{HIDDEN_OFF, Navigation, PARTY_BEEPS, PARTY_OFF, Ui};
 use crate::core::discovery::Found;
 use crate::core::heaps::ReadEach;
@@ -51,7 +50,7 @@ use crate::games::common::field::things::{Field, Interactable, Naming, describe}
 use crate::games::common::layout::Layouts;
 use crate::games::common::lyt as common_lyt;
 use crate::games::common::scenes::{Scene, Scenes};
-use crate::games::common::screen::{self, Pictures, ScreenPoll, ScreenText, ScreenTextReader};
+use crate::games::common::screen::{self, Pictures, ScreenText, ScreenTextReader};
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer, one_line};
 use crate::games::common::screen_order;
 use crate::games::common::session::{Profile, Ways};
@@ -67,9 +66,8 @@ use crate::games::sm::heaps::InMemory;
 use crate::games::sm::screens::langselect::{self, LangSelectReader};
 use crate::games::sm::screens::moved::CHASE;
 use crate::games::sm::screens::shop;
-use crate::games::sm::screens::sources::{
-    BATTLE, BOX_APP, CursorSources, PARTY_APP, PLATE_LEVEL, POKEDEX, SUMMARY_APP, cursors_off,
-};
+use crate::games::sm::screens::sources::{CursorSources, cursors_off};
+use crate::games::sm::screens::{lists, party};
 use crate::games::sm::talk::{self, Speakers};
 use crate::games::sm::rom::text::SunText;
 use crate::games::sm::field::zones::SunZones;
@@ -112,10 +110,6 @@ pub fn heap_classes() -> Vec<&'static str> {
 
 /// Without a message window class there is nothing to read: not this game, or not this version.
 pub const REQUIRED: [&str; 2] = msgwin::CLASSES;
-/// Kukui's catching tutorial on Route 1, a battle the game plays itself, not as `BATTLE`.
-pub const CAPTURE_TUTORIAL: &str = "N3app7capture19CaptureTutorialProcE";
-/// The options' app, as `apps` names it.
-pub const OPTIONS: &str = "N3app6config10ConfigProcE";
 /// Seconds between follows of the GameManager's chains (`anchors`), and at once as an app starts,
 /// as gen 6 follows its app's.
 pub const ANCHOR_EVERY: f64 = 0.2;
@@ -182,9 +176,8 @@ pub struct SunProfile {
     log: Log,
     pub layouts: Rc<Layouts>,
     pub dialogue: RefCell<DialogueReader>,
-    /// The game's names for the stats, HP to Speed, where its text is read.
-    stat_names: Vec<String>,
     pub summary_types: Rc<summary::SummaryTypes>,
+    pub pictures: Rc<summary::Pictures>,
     /// Shared with the cursor sources, which read a Mart's rows afresh through it.
     pub screen: Rc<RefCell<ScreenTextReader>>,
     pub cursors: Rc<RefCell<CursorReader>>,
@@ -372,52 +365,15 @@ impl SunProfile {
             msgwin::SHAPES,
             {
                 let app = app.clone();
-                Rc::new(move || app.borrow().as_deref() != Some(OPTIONS))
+                Rc::new(move || app.borrow().as_deref() != Some(apps::OPTIONS))
             },
         );
         // Menus and screens are ORAS's readers over Sun's panes: the words each TextBox on screen
         // shows, and the item under each cursor (spike 112).
-        let stat_names: Vec<String> = match &text {
-            None => Vec::new(),
-            Some(text) => (0..STAT_ROWS as i64)
-                .filter_map(|i| text.line(STAT_NAMES.0, STAT_NAMES.1 + i))
-                .filter(|name| !name.is_empty())
-                .collect(),
-        };
-        // Each move's name -> its type's, for the moves page's icons (`summary`). Built before
-        // `types` goes to the summary's reader; Python builds it after.
-        let move_types: HashMap<String, String> = match (&text, &types) {
-            (Some(text), Some(types)) => types
-                .moves
-                .iter()
-                .enumerate()
-                .filter_map(|(number, &kind)| {
-                    let r#move = text
-                        .line(summary::MOVE_NAMES, number as i64)
-                        .filter(|r#move| !r#move.is_empty())?;
-                    let word = text
-                        .line(summary::TYPE_NAMES, kind)
-                        .filter(|word| !word.is_empty())?;
-                    Some((r#move, word))
-                })
-                .collect(),
-            _ => HashMap::new(),
-        };
-        // Each move's description, as the screen reads it -> its category (`summary`). Built
-        // before `types` goes to the summary's reader, as `move_types` is.
-        let described: IndexMap<String, i64> = match (&text, &types) {
-            (Some(text), Some(types)) => summary::by_description(
-                &(0..types.categories.len() as i64)
-                    .map(|number| text.line(summary::MOVE_DESCRIPTIONS, number))
-                    .collect::<Vec<_>>(),
-                &types.categories,
-            ),
-            _ => IndexMap::new(),
-        };
         let summary_types = Rc::new(summary::SummaryTypes::with(
             panes.clone(),
             names.clone(),
-            types,
+            types.clone(),
             match &text {
                 None => IndexMap::new(),
                 Some(text) => (0..summary::TYPE_COUNT)
@@ -430,133 +386,19 @@ impl SunProfile {
             },
             layout.unwrap_or(SUN_LAYOUT).status_pokemon,
         ));
-        let picture: Pictures = {
-            let (layouts, text) = (layouts.clone(), text.clone());
-            let summary_types = summary_types.clone();
-            // Python's `self.screen.text_of`: the screen reader's own layouts and memory, as the
-            // reader is held while it asks this.
-            let screen_memory = panes.clone();
-            Rc::new(move |pane| {
-                // The words of every TextBox in the pane's layout, each as the screen reads it.
-                let layout_words = |pane: i64| -> Result<Vec<String>> {
-                    let Some(r#where) = layouts.placement(pane)? else {
-                        return Ok(Vec::new());
-                    };
-                    let mut out: Vec<String> = Vec::new();
-                    for (r#box, kind) in layouts.tree(r#where.root) {
-                        if kind == common_lyt::TEXTBOX_CLASS {
-                            let words = screen::text_of(&layouts, screen_memory.as_ref(), r#box)?;
-                            out.push(py::split(&words).join(" "));
-                        }
-                    }
-                    Ok(out)
-                };
-                let name = layouts.name(pane)?;
-                let parent = u32(&layouts.pane(pane)?, common_lyt::PARENT)?;
-                let held = if parent != 0 {
-                    layouts.pane_name(parent)?
-                } else {
-                    String::new()
-                };
-                if rstrip_nul(&name) == summary::ICON {
-                    // The Pokémon's two icons and each move row's share a name, each told by the
-                    // pane it hangs from: `PartsType_01` its second type, a `PartsSkillPlt_` row
-                    // its move's.
-                    if let Some(r#move) = move_name(&layouts, pane)? {
-                        let words = screen::text_of(&layouts, screen_memory.as_ref(), r#move)?;
-                        return Ok(move_types.get(&words).cloned());
-                    }
-                    if held == bag::TM_TYPE {
-                        // The Bag's TM, its move named after its number, "TM01 Work Up"
-                        // (us_party).
-                        for words in layout_words(pane)? {
-                            let after = words.split_once(' ').map_or("", |(_, after)| after);
-                            if let Some(word) = move_types.get(after)
-                                && !word.is_empty()
-                            {
-                                return Ok(Some(word.clone()));
-                            }
-                        }
-                        return Ok(None);
-                    }
-                    let mut at = pane;
-                    for _ in 0..summary::ICON_DEPTH {
-                        at = u32(&layouts.pane(at)?, common_lyt::PARENT)?;
-                        let held = if at != 0 {
-                            layouts.pane_name(at)?
-                        } else {
-                            String::new()
-                        };
-                        let tail: String = held
-                            .chars()
-                            .skip(held.chars().count().saturating_sub(2))
-                            .collect();
-                        if held.starts_with(summary::OWN_ICON)
-                            && !tail.is_empty()
-                            && tail.chars().all(|c| c.is_ascii_digit())
-                        {
-                            let index: usize = tail.parse().unwrap_or_default();
-                            return summary_types.word(index);
-                        }
-                    }
-                    return Ok(None);
-                }
-                if rstrip_nul(&name) == summary::CATEGORY_ICON {
-                    // The move panel's category, a picture Sun names in no words: its move is told
-                    // by the description beside it, and said in words of pa3ds's own.
-                    let parts = parent;
-                    if held == bag::TM_CATEGORY {
-                        // The Bag's TM, told by its move's description on its screen (us_party).
-                        let kind = layout_words(pane)?
-                            .into_iter()
-                            .find_map(|words| described.get(&words).copied());
-                        return Ok(
-                            kind.map(|kind| own(summary::CATEGORY_WORDS[kind as usize], &[]))
-                        );
-                    }
-                    if parts == 0 || held != summary::CATEGORY_PARTS {
-                        return Ok(None);
-                    }
-                    let panel = u32(&layouts.pane(parts)?, common_lyt::PARENT)?;
-                    let beside = match layouts.placement(pane)? {
-                        Some(r#where) if panel != 0 => layouts.children(r#where.root, panel),
-                        _ => Vec::new(),
-                    };
-                    let mut words = String::new();
-                    for r#box in beside {
-                        if layouts.pane_name(r#box)? == summary::DESCRIPTION {
-                            words = screen::text_of(&layouts, screen_memory.as_ref(), r#box)?;
-                            break;
-                        }
-                    }
-                    return Ok(described
-                        .get(&words)
-                        .map(|&kind| own(summary::CATEGORY_WORDS[kind as usize], &[])));
-                }
-                // The summary draws its stats' names as pictures, ParamName_00 to _05, in the
-                // order of the game's own names for them (spike 318).
-                let name = layouts.name(pane)?;
-                let name = rstrip_nul(&name);
-                let tail = py::slice_from(name, -2);
-                let Some(text) = &text else {
-                    return Ok(None);
-                };
-                if !name.starts_with(STAT_PANE)
-                    || tail.is_empty()
-                    || !tail.iter().all(u8::is_ascii_digit)
-                {
-                    return Ok(None);
-                }
-                let index = tail
-                    .iter()
-                    .fold(0, |number, digit| number * 10 + i64::from(digit - b'0'));
-                Ok(if index < STAT_ROWS as i64 {
-                    text.line(STAT_NAMES.0, STAT_NAMES.1 + index)
-                } else {
-                    None
-                })
-            })
-        };
+        let pictures = Rc::new(summary::Pictures::new(
+            layouts.clone(),
+            {
+                // Python's `self.screen.text_of`: the screen reader's own layouts and memory,
+                // as the reader is held while it asks this.
+                let (layouts, screen_memory) = (layouts.clone(), panes.clone());
+                Rc::new(move |r#box| screen::text_of(&layouts, screen_memory.as_ref(), r#box))
+            },
+            text.clone(),
+            types.as_ref(),
+            summary_types.clone(),
+        ));
+
         // The Bag's pockets are titles its frame says (`bag`), each left unsaid on the screen.
         let mut screen = ScreenTextReader::with(
             panes.clone(),
@@ -565,7 +407,10 @@ impl SunProfile {
             msgwin::CLASSES.iter().map(|c| c.to_string()).collect(),
             text.as_ref()
                 .and_then(|text| text.line(lyt::LEVEL_WORDS.0, lyt::LEVEL_WORDS.1)),
-            Some(picture),
+            Some({
+                let pictures = pictures.clone();
+                Rc::new(move |pane| pictures.name(pane)) as Pictures
+            }),
             IndexMap::new(),
             match &text {
                 None => HashSet::new(),
@@ -583,39 +428,11 @@ impl SunProfile {
                 .collect(),
             },
         );
-        // Words apart (`words_apart`), and the move panel's category one of the panel's words:
-        // hung from a pane of its own, it was left out of a move's details where it had not
-        // changed, the first move from Tackle to Leafage said with no category. So is a Bag's
-        // TM's type, read apart before its panel, "Normal, TYPE POWER —" (us_party).
         screen.set_reworded({
-            let layouts = layouts.clone();
-            Rc::new(move |found| {
-                let found = words_apart(found)?;
-                let own_pane = |r#box: i64, piece: &ScreenText| -> Result<bool> {
-                    if !piece.picture {
-                        return Ok(false);
-                    }
-                    let name = layouts.name(r#box)?;
-                    let name = rstrip_nul(&name);
-                    Ok(name == summary::CATEGORY_ICON
-                        || (name == summary::ICON
-                            && layouts.pane_name(piece.parent)? == bag::TM_TYPE))
-                };
-                let mut out: IndexMap<i64, ScreenText> = IndexMap::new();
-                for (r#box, piece) in found {
-                    let piece = if own_pane(r#box, &piece)? {
-                        let parent = u32(&layouts.pane(piece.parent)?, common_lyt::PARENT)?;
-                        ScreenText {
-                            parent: if parent != 0 { parent } else { piece.parent },
-                            ..piece
-                        }
-                    } else {
-                        piece
-                    };
-                    out.insert(r#box, piece);
-                }
-                Ok(out)
-            })
+            let pictures = pictures.clone();
+            // Words apart, and the pictures hung from panes of their own their
+            // panel's (`summary.Pictures.reworded`).
+            Rc::new(move |found| pictures.reworded(lyt::words_apart(found)?))
         });
         let cursors = CursorReader::with(layouts.clone(), names.clone(), None, true, None);
         let ui = ui.unwrap_or_default();
@@ -651,7 +468,7 @@ impl SunProfile {
             true,
             Some({
                 let app = app.clone();
-                Rc::new(move || app.borrow().as_deref() == Some(BATTLE))
+                Rc::new(move || app.borrow().as_deref() == Some(apps::BATTLE))
             }),
             Some({
                 let settling = battle.settling.clone();
@@ -824,7 +641,7 @@ impl SunProfile {
             log,
             layouts,
             dialogue: RefCell::new(dialogue),
-            stat_names,
+            pictures,
             summary_types,
             screen,
             cursors,
@@ -936,7 +753,7 @@ impl SunProfile {
             *self.app.borrow_mut() = Some(late.clone());
             (self.log)(&format!("app: the one started is {}", demangle(&late)));
             // Kevin's battle on Route 1 was named a poll after it started (spike 318).
-            if late == BATTLE
+            if late == apps::BATTLE
                 && let Some(opponents) = &self.opponents
             {
                 opponents.borrow_mut().begin();
@@ -968,7 +785,7 @@ impl SunProfile {
         (self.log)(&format!("app: another started, {what}"));
         // A battle's sides are said again on a key only while it lasts.
         self.announcements.borrow_mut().forget_sides();
-        if name.as_deref() == Some(BATTLE)
+        if name.as_deref() == Some(apps::BATTLE)
             && let Some(opponents) = &self.opponents
         {
             opponents.borrow_mut().begin();
@@ -1038,8 +855,8 @@ impl SunProfile {
         }
         let line_objects: HashSet<i64> = self.dialogue.borrow().line_objects().iter().collect();
         let mut screen = self.screen.borrow_mut().poll(&line_objects, true)?;
-        if self.app.borrow().as_deref() == Some(PARTY_APP) {
-            screen = levels_after_names(screen, &|root| self.layouts.named(root));
+        if self.app.borrow().as_deref() == Some(party::PROCESS) {
+            screen = party::levels_after_names(screen, &|root| self.layouts.named(root));
         }
         // A message box's lines lead to a window typing into them before any sweep finds it.
         let lines: Vec<i64> = screen.message_lines.iter().copied().collect();
@@ -1047,7 +864,7 @@ impl SunProfile {
         // The HP box is the battle reader's to say, whole and once it holds still.
         let battling = matches!(
             self.app.borrow().as_deref(),
-            Some(BATTLE | CAPTURE_TUTORIAL)
+            Some(apps::BATTLE | apps::CAPTURE_TUTORIAL)
         );
         let sides = self
             .battle
@@ -1069,7 +886,7 @@ impl SunProfile {
         // An entry's page is built as A opens it, mid-app, and read nothing until the next whole
         // sweep (Rowlet's, spike 317), so a blank Pokédex asks for one.
         self.blank
-            .set(self.app.borrow().as_deref() == Some(POKEDEX) && screen.on_screen.is_empty());
+            .set(self.app.borrow().as_deref() == Some(lists::DEX) && screen.on_screen.is_empty());
         if words {
             let texts: Vec<ScreenText> = screen
                 .texts
@@ -1082,19 +899,19 @@ impl SunProfile {
                 .cloned()
                 .collect();
             let app = self.app.borrow().clone();
-            let stats = if app.as_deref() == Some(BATTLE) {
-                stat_rows(&screen.on_screen)
+            let stats = if app.as_deref() == Some(apps::BATTLE) {
+                battle::stat_rows(&screen.on_screen)
             } else {
                 None
             };
             let mut texts = texts;
-            if app.as_deref() == Some(BATTLE) {
+            if app.as_deref() == Some(apps::BATTLE) {
                 // A row with a gain is the panel's while it slides in, before it reads whole:
                 // "HP" was said alone a poll ahead of it.
                 let gaining: HashSet<i64> = screen
                     .on_screen
                     .iter()
-                    .filter(|p| gain(&p.text))
+                    .filter(|p| battle::gain(&p.text))
                     .map(|p| p.parent)
                     .collect();
                 texts.retain(|text| !gaining.contains(&text.parent));
@@ -1146,21 +963,28 @@ impl SunProfile {
                 }
                 *self.stats_seen.borrow_mut() = Some(said);
             }
-            let texts = if app.as_deref() == Some(POKEDEX) {
-                counted_rows(&texts)?
-            } else if app.as_deref() == Some(BOX_APP) || app.as_deref() == Some(SUMMARY_APP) {
-                let texts = if app.as_deref() == Some(SUMMARY_APP) && !self.stat_names.is_empty() {
+            let texts = if app.as_deref() == Some(lists::DEX) {
+                lists::counted_rows(&texts)?
+            } else if app.as_deref() == Some(r#box::PROCESS)
+                || app.as_deref() == Some(summary::PROCESS)
+            {
+                let texts = if app.as_deref() == Some(summary::PROCESS)
+                    && !self.pictures.stat_names.is_empty()
+                {
                     // On screen too, for a page rewritten as the summary turns to another
                     // Pokémon, which is read from what stands on screen.
-                    let texts = chart_stats(&texts, &self.stat_names, Some(&on_screen));
-                    on_screen = chart_stats(&on_screen, &self.stat_names, None);
+                    let names = &self.pictures.stat_names;
+                    let texts = summary::chart_stats(&texts, names, Some(&on_screen));
+                    on_screen = summary::chart_stats(&on_screen, names, None);
                     texts
                 } else {
                     texts
                 };
-                let mut texts =
-                    labelled_rows(&types_after_moves(&texts, |r#box| self._move_name(r#box))?);
-                if app.as_deref() == Some(BOX_APP) {
+                let mut texts = summary::labelled_rows(&summary::types_after_moves(
+                    &texts,
+                    |r#box| self.pictures.move_name(r#box),
+                )?);
+                if app.as_deref() == Some(r#box::PROCESS) {
                     // The top screen is the panel alone, the slot's details, said once written
                     // whole (`box.BoxReader.details`).
                     if let Some(details) = &polled.details {
@@ -1205,17 +1029,17 @@ impl SunProfile {
                 polled.title.as_deref(),
             )?;
         }
-        let party = match &self.opponents {
+        let balls = match &self.opponents {
             None => None,
             Some(opponents) => opponents.borrow_mut().poll()?,
         };
-        if let Some(party) = party {
-            (self.log)(&format!("battle party: {party}"));
+        if let Some(balls) = balls {
+            (self.log)(&format!("battle party: {balls}"));
             if !self.party_beeped {
                 self.speech
-                    .say(&own("battle-party", &[("count", &party)]), Category::Battle);
+                    .say(&own("battle-party", &[("count", &balls)]), Category::Battle);
             } else if let Some(tones) = &self.tones {
-                beeps(tones, party);
+                beeps(tones, balls);
             }
         }
         self.announcements.borrow_mut().battlers(&sides);
@@ -1227,7 +1051,7 @@ impl SunProfile {
     /// Say the PC Box's top-screen panel as its slot's details, queued after it, as a screen
     /// rewritten is read: each value after its label, as one line.
     fn _box_panel(&self, panel: &[ScreenText]) {
-        let pieces = labelled_rows(panel);
+        let pieces = summary::labelled_rows(panel);
         let groups: Vec<String> = screen_order::panels_of(&pieces, &pieces, true)
             .iter()
             .map(|group| screen_order::join(group, self.pauses))
@@ -1235,12 +1059,6 @@ impl SunProfile {
         let line = one_line(&groups);
         (self.log)(&format!("details: {line}"));
         self.speech.say(&line, Category::Screen);
-    }
-
-    /// The TextBox naming the move of the summary's move row (`summary.MOVE_ROW`) a pane hangs
-    /// under, or None.
-    fn _move_name(&self, pane: i64) -> Result<Option<i64>> {
-        move_name(&self.layouts, pane)
     }
 
     /// The pieces, but for the name on the plate over a message window, which is said with
@@ -1323,36 +1141,6 @@ impl SunProfile {
     }
 }
 
-/// `SunProfile._move_name`, a function of the layouts alone, which the screen reader's
-/// `pictures`, built before the profile, asks too.
-fn move_name(layouts: &Layouts, pane: i64) -> Result<Option<i64>> {
-    let mut climbed = vec![pane];
-    for _ in 0..summary::ICON_DEPTH {
-        let at = u32(
-            &layouts.pane(climbed[climbed.len() - 1])?,
-            common_lyt::PARENT,
-        )?;
-        if at == 0 {
-            return Ok(None);
-        }
-        climbed.push(at);
-        let held = layouts.pane_name(at)?;
-        if summary::MOVE_ROW.iter().any(|row| held.starts_with(row)) && climbed.len() > 3 {
-            let row = match layouts.placement(pane)? {
-                None => Vec::new(),
-                Some(r#where) => layouts.children(r#where.root, climbed[2]),
-            };
-            for r#box in row {
-                if layouts.pane_name(r#box)? == summary::ROW_NAME {
-                    return Ok(Some(r#box));
-                }
-            }
-            return Ok(None);
-        }
-    }
-    Ok(None)
-}
-
 /// What the game calls the place an exit from `here` into `there` arrives in, or None when
 /// it is the place the player is in already. Into a part of a place outdoors, the part,
 /// from anywhere but that part, "path to Hau'oli City Marina" (ADR-0042).
@@ -1386,568 +1174,6 @@ fn named(zones: Option<&SunZones>, zone: i64) -> Result<Option<String>> {
         (Some(place), Some(part)) => Some(own("place-part", &[("place", &place), ("part", &part)])),
         (place, _) => place,
     })
-}
-
-/// `name.rstrip(b"\0")`.
-fn rstrip_nul(name: &[u8]) -> &[u8] {
-    let end = name
-        .iter()
-        .rposition(|&byte| byte != 0)
-        .map_or(0, |at| at + 1);
-    &name[..end]
-}
-
-/// `c.islower()` for one character: its Lowercase property, as Python's is. Not in `py`.
-fn is_lower(c: char) -> bool {
-    c.is_lowercase()
-}
-
-/// `c.isupper()` for one character: its Uppercase property, as Python's is. Not in `py`.
-fn is_upper(c: char) -> bool {
-    c.is_uppercase()
-}
-
-/// Each word and number Sun draws touching on a row, two letters or more each, moved a glyph
-/// apart so they are said apart: the Pokédex entry read "Height1'00"", "Weight3.3 lbs." and
-/// "001Rowlet" (spike 318). A level mark and its number, one letter, stay one.
-pub fn words_apart(found: IndexMap<i64, ScreenText>) -> Result<IndexMap<i64, ScreenText>> {
-    let mut out = found.clone();
-    for second in found.values() {
-        let glyph = second.glyph;
-        // Stacked at one place too: the summary's move panel draws Power and Accuracy so, and
-        // "PowerAccuracy" was said.
-        let before: Vec<&ScreenText> = found
-            .values()
-            .filter(|piece| {
-                // `min(glyph, piece.glyph)`, the first unless the second is less.
-                let least = if piece.glyph < glyph {
-                    piece.glyph
-                } else {
-                    glyph
-                };
-                piece.root == second.root
-                    && piece.glyph > 0.0
-                    && !std::ptr::eq(*piece, second)
-                    && piece.left <= second.left
-                    && (piece.row - second.row).abs() < least
-            })
-            .collect();
-        if glyph <= 0.0 || before.is_empty() {
-            continue;
-        }
-        // Its own row's first: the entry's rows are closer than a glyph, and Height's value stood
-        // left of Weight's, nearer than Weight; and of those the one ending nearest its start. A
-        // row to the unit: Growl's "PP" stood a millionth off its number's row, its type icon on
-        // it, and "PP40/40" was said (us_party).
-        let mut keys: Vec<(i64, f64)> = Vec::new();
-        for piece in &before {
-            keys.push((
-                py::round((piece.row - second.row).abs())?,
-                (second.left - piece.right).abs(),
-            ));
-        }
-        let (mut first, mut best) = (before[0], keys[0]);
-        for (&piece, &key) in before.iter().zip(&keys).skip(1) {
-            // Python's tuples: the first parts unless they differ by `!=`, then `<`.
-            let less = if key.0 != best.0 {
-                key.0 < best.0
-            } else {
-                key.1 < best.1
-            };
-            if less {
-                first = piece;
-                best = key;
-            }
-        }
-        let (a, b) = (py::rstrip(&first.text), py::lstrip(&second.text));
-        let (last, start) = (a.chars().last(), b.chars().next());
-        let mixed = (last.is_some_and(py::is_alpha) && start.is_some_and(py::is_digit))
-            || (last.is_some_and(py::is_digit) && start.is_some_and(py::is_alpha));
-        let mixed = mixed || (last.is_some_and(is_lower) && start.is_some_and(is_upper));
-        let gap = second.left - first.right;
-        if a.chars().count() < 2
-            || b.chars().count() < 2
-            || !(-glyph < gap && gap < glyph)
-            || !mixed
-        {
-            continue;
-        }
-        if first.picture && !second.picture {
-            // The picture moved off the word, not the word off it: a move's type icon touches
-            // "PP", and "PP" moved right ran into its number moved right of where "PP" was, "Tackle
-            // Normal PP35/35" (us_battling_hau).
-            let shift = first.right - second.left + glyph;
-            out.insert(
-                first.r#box,
-                ScreenText {
-                    left: first.left - shift,
-                    right: first.right - shift,
-                    ..first.clone()
-                },
-            );
-        } else {
-            out.insert(
-                second.r#box,
-                ScreenText {
-                    left: first.right + glyph,
-                    right: second.right + glyph,
-                    ..second.clone()
-                },
-            );
-        }
-    }
-    Ok(out)
-}
-
-/// The rows of a level-up's stats panel, a stat each.
-pub const STAT_ROWS: usize = 6;
-/// System text file 12's lines 19 to 24, the stats' names, HP to Speed, in Sun and Ultra Sun.
-pub const STAT_NAMES: (i64, i64) = (12, 19);
-/// The summary's pictures of the stats' names, in that order.
-pub const STAT_PANE: &[u8] = b"ParamName_";
-
-/// `p.text.startswith("+") and p.text[1:].strip().isdigit()`: a stat's gain, "+ 3".
-fn gain(text: &str) -> bool {
-    text.starts_with('+') && py::isdigit(py::strip(&text[1..]))
-}
-
-/// One row of a stats panel: its stat's name, what it says, and its pieces.
-type StatRow = (ScreenText, String, Vec<ScreenText>);
-
-/// A level-up's stats panel, read whole: six rows, each its own group of a stat's name, its
-/// number and, before the totals, its gain, "+ 3". The panel slides in over the battle's menu
-/// layout and only "HP" was said (Rowlet to Lv. 11, spike 318). Returns what it says, the rows
-/// top down, "HP 35 + 3, Attack 14 + 1, ...", and its TextBoxes; None where no such panel is.
-pub fn stat_rows(on_screen: &[ScreenText]) -> Option<(String, HashSet<i64>)> {
-    let mut groups: IndexMap<(i64, i64), Vec<&ScreenText>> = IndexMap::new();
-    for piece in on_screen {
-        groups
-            .entry((piece.root, piece.parent))
-            .or_default()
-            .push(piece);
-    }
-    let mut by_root: IndexMap<i64, Vec<StatRow>> = IndexMap::new();
-    for (&(root, _parent), pieces) in &groups {
-        let words: Vec<&ScreenText> = pieces
-            .iter()
-            .copied()
-            .filter(|p| !p.text.chars().any(py::is_digit))
-            .collect();
-        let numbers: Vec<&ScreenText> = pieces
-            .iter()
-            .copied()
-            .filter(|p| py::isdigit(&p.text))
-            .collect();
-        let gains: Vec<&ScreenText> = pieces.iter().copied().filter(|p| gain(&p.text)).collect();
-        if words.len() != 1
-            || numbers.len() != 1
-            || gains.len() > 1
-            || pieces.len() != 2 + gains.len()
-        {
-            continue;
-        }
-        let mut said: Vec<&str> = vec![&words[0].text, &numbers[0].text];
-        said.extend(gains.iter().map(|p| p.text.as_str()));
-        by_root.entry(root).or_default().push((
-            words[0].clone(),
-            said.join(" "),
-            pieces.iter().map(|&p| p.clone()).collect(),
-        ));
-    }
-    for rows in by_root.values() {
-        // Six names in one column: the panel shares its layout with the party slot's name and
-        // level, "Rowlet 10", and a party's slots stand in two columns. Six names of their own:
-        // the Bag's party plates are six rows of "Lv." and a level, said "Lv. 5, Lv. 8, ..." as
-        // a battle's Bag opened (us_battle_bag).
-        for (name, _said, _pieces) in rows {
-            let mut column: Vec<&StatRow> = rows
-                .iter()
-                .filter(|row| name.glyph > 0.0 && (row.0.left - name.left).abs() < name.glyph)
-                .collect();
-            let distinct: HashSet<&str> = column.iter().map(|row| row.0.text.as_str()).collect();
-            if column.len() == STAT_ROWS && distinct.len() == STAT_ROWS {
-                py::sort_by_lt(&mut column, |a, b| -a.0.row < -b.0.row);
-                let said: Vec<&str> = column.iter().map(|row| row.1.as_str()).collect();
-                let boxes: HashSet<i64> = column
-                    .iter()
-                    .flat_map(|row| row.2.iter().map(|p| p.r#box))
-                    .collect();
-                return Some((said.join(", "), boxes));
-            }
-        }
-    }
-    None
-}
-
-/// Glyphs under its label a value may stand: Exp. Points' 223 is 20 units, 1.4, under it.
-pub const VALUE_BELOW: f64 = 2.5;
-/// Glyphs a number may stand right of what it follows: HP's 15 is 3.3 past HP in the Box, and
-/// the summary's Attack, round its chart, 4.6 past the trainer's name.
-pub const NEAR: f64 = 3.5;
-
-/// Each party plate's level read straight after the name, the word lined up on the left just
-/// under its "Lv." (`ScreenText.follows`): Sun's plate draws it above the name, and read from
-/// the top it was "Lv.9 hedwig 31/31" (sun_bag), where Ultra Sun's plate draws it on the HP's
-/// row under the name and the other games say the name first. `named` names the panes under a
-/// root (`Layouts.named`), the level's group `PLATE_LEVEL`.
-pub fn levels_after_names(
-    screen: ScreenPoll,
-    named: &dyn Fn(i64) -> IndexMap<i64, String>,
-) -> ScreenPoll {
-    let mut names: HashMap<i64, IndexMap<i64, String>> = HashMap::new();
-    for piece in &screen.on_screen {
-        names.entry(piece.root).or_insert_with(|| named(piece.root));
-    }
-    let mut levels: IndexMap<i64, Vec<ScreenText>> = IndexMap::new();
-    for piece in &screen.on_screen {
-        if piece.glyph > 0.0
-            && names[&piece.root].get(&piece.parent).map(String::as_str) == Some(PLATE_LEVEL)
-        {
-            levels.entry(piece.parent).or_default().push(piece.clone());
-        }
-    }
-    let mut after: HashMap<i64, i64> = HashMap::new();
-    for group in levels.into_values() {
-        let group = py::sorted_by_lt(group, |a, b| a.left < b.left);
-        let first = &group[0];
-        let under: Vec<&ScreenText> = screen
-            .on_screen
-            .iter()
-            .filter(|piece| {
-                piece.root == first.root
-                    && piece.parent != first.parent
-                    && piece.glyph > 0.0
-                    && first.glyph / 2.0 <= first.row - piece.row
-                    && first.row - piece.row < 1.5 * first.glyph
-                    && (piece.left - first.left).abs() < first.glyph
-            })
-            .collect();
-        // `max(under, key=row)`: the first of the highest.
-        let Some(name) =
-            under.iter().copied().reduce(
-                |best, piece| {
-                    if piece.row > best.row { piece } else { best }
-                },
-            )
-        else {
-            continue;
-        };
-        for (before, piece) in std::iter::once(name).chain(group.iter()).zip(group.iter()) {
-            after.insert(piece.r#box, before.r#box);
-        }
-    }
-    if after.is_empty() {
-        return screen;
-    }
-    let followed = |pieces: &[ScreenText]| -> Vec<ScreenText> {
-        pieces
-            .iter()
-            .map(|piece| match after.get(&piece.r#box) {
-                Some(&before) => ScreenText {
-                    follows: before,
-                    ..piece.clone()
-                },
-                None => piece.clone(),
-            })
-            .collect()
-    };
-    let (texts, on_screen) = (followed(&screen.texts), followed(&screen.on_screen));
-    ScreenPoll {
-        texts,
-        on_screen,
-        ..screen
-    }
-}
-
-/// The summary's stats round its chart read as one line in the game's order, each name with
-/// its number: "HP 9/24, Attack 13, Defense 10, Sp. Atk 13, Sp. Def 12, Speed 11". The names are
-/// pictures (`STAT_PANE`), two side by side read as one, "Sp. Atk/Attack", each a row above or
-/// below its number, and the numbers were said bare, "9/24 13 13 12 10 11" (Ultra Sun, spike 318).
-/// `names` are the game's names for the stats, HP to Speed; `texts` as they are where the chart
-/// is not all there. The chart is read from `on_screen` where given, and any of its pieces in
-/// `texts` brings the whole line: the summary turned to another Pokémon writes its numbers
-/// alone, said bare again, "24/24 16 12 22 12 20" (heard in play).
-pub fn chart_stats(
-    texts: &[ScreenText],
-    names: &[String],
-    on_screen: Option<&[ScreenText]>,
-) -> Vec<ScreenText> {
-    let chart = on_screen.unwrap_or(texts);
-    // (its name, x, row, the picture)
-    let mut placed: Vec<(String, f64, f64, &ScreenText)> = Vec::new();
-    for piece in chart {
-        if !piece.picture {
-            continue;
-        }
-        let parts: Vec<&str> = piece.text.split('/').collect();
-        if !parts
-            .iter()
-            .all(|part| names.iter().any(|name| name == part))
-        {
-            continue;
-        }
-        let width = (piece.right - piece.left) / parts.len() as f64;
-        for (i, part) in parts.iter().enumerate() {
-            placed.push((
-                part.to_string(),
-                piece.left + width * (i as f64 + 0.5),
-                piece.row,
-                piece,
-            ));
-        }
-    }
-    let mut placed_names: Vec<&String> = placed.iter().map(|p| &p.0).collect();
-    placed_names.sort();
-    let mut wanted: Vec<&String> = names.iter().collect();
-    wanted.sort();
-    if placed_names != wanted {
-        return texts.to_vec();
-    }
-    let root = placed[0].3.root;
-    let texts_here: Vec<&ScreenText> = chart.iter().filter(|piece| piece.root == root).collect();
-    let numbers: Vec<&ScreenText> = texts_here
-        .iter()
-        .copied()
-        .filter(|piece| !piece.picture && py::isdigit(&piece.text))
-        .collect();
-    let mut used: HashSet<i64> = HashSet::new();
-    let mut said: Vec<String> = Vec::new();
-    let mut heads: Vec<&ScreenText> = Vec::new();
-    for name in names {
-        let (_name, x, row, _piece) = placed
-            .iter()
-            .find(|p| &p.0 == name)
-            .expect("every name placed");
-        let free: Vec<&ScreenText> = numbers
-            .iter()
-            .copied()
-            .filter(|n| !used.contains(&n.r#box))
-            .collect();
-        if free.is_empty() {
-            return texts.to_vec();
-        }
-        // `min(free, key=hypot(...))`: the first of equals.
-        let key = |n: &ScreenText| py::hypot((n.left + n.right) / 2.0 - x, n.row - row);
-        let mut head = free[0];
-        for &n in &free[1..] {
-            if key(n) < key(head) {
-                head = n;
-            }
-        }
-        // A number and what is drawn just right of it on its row: HP's "/" and its maximum.
-        let mut value: Vec<&ScreenText> = vec![head];
-        for piece in py::sorted_by_lt(texts_here.clone(), |a, b| a.left < b.left) {
-            let last = value[value.len() - 1];
-            if !std::ptr::eq(piece, last)
-                && !piece.picture
-                && !used.contains(&piece.r#box)
-                && (piece.row - head.row).abs() < head.glyph / 2.0
-                && 0.0 <= piece.left - last.right
-                && piece.left - last.right < head.glyph
-                && !piece.text.chars().any(py::is_alpha)
-            {
-                value.push(piece);
-            }
-        }
-        used.extend(value.iter().map(|p| p.r#box));
-        heads.push(head);
-        let joined: String = value.iter().map(|p| p.text.as_str()).collect();
-        said.push(format!("{name} {joined}"));
-    }
-    let pictures: HashSet<i64> = placed.iter().map(|p| p.3.r#box).collect();
-    let Some(first) = texts
-        .iter()
-        .find(|piece| pictures.contains(&piece.r#box))
-        .or_else(|| texts.iter().find(|piece| used.contains(&piece.r#box)))
-    else {
-        return texts.to_vec();
-    };
-    // Said where HP's number stands, among the numbers, which a page rewritten says: where its
-    // label stands, it hung from the page's own pane with the move panel drawn over the stats,
-    // and was read in among that panel's rows (us_party).
-    let line = ScreenText {
-        text: said.join(", "),
-        changed: first.changed,
-        returned: first.returned,
-        with_layout: first.with_layout,
-        ..heads[0].clone()
-    };
-    texts
-        .iter()
-        .filter(|piece| {
-            std::ptr::eq(*piece, first)
-                || (!used.contains(&piece.r#box) && !pictures.contains(&piece.r#box))
-        })
-        .map(|piece| {
-            if std::ptr::eq(piece, first) {
-                line.clone()
-            } else {
-                piece.clone()
-            }
-        })
-        .collect()
-}
-
-/// Each move row's type icon read straight after its move's name, which `move_of` gives for a
-/// picture under a move row. Drawn under the name, it stands on the row of the Pokémon's name
-/// across the page, and was read after that: "Dart Normal L9 Tackle PP35/35" (us_party).
-pub fn types_after_moves(
-    texts: &[ScreenText],
-    move_of: impl Fn(i64) -> Result<Option<i64>>,
-) -> Result<Vec<ScreenText>> {
-    let boxes: HashSet<i64> = texts.iter().map(|text| text.r#box).collect();
-    let mut out: Vec<ScreenText> = Vec::new();
-    for text in texts {
-        let name = if text.picture && text.follows == 0 {
-            move_of(text.r#box)?
-        } else {
-            None
-        };
-        out.push(match name {
-            Some(name) if boxes.contains(&name) => ScreenText {
-                follows: name,
-                ..text.clone()
-            },
-            _ => text.clone(),
-        });
-    }
-    Ok(out)
-}
-
-/// Each piece read straight after the one left of it on its row (`ScreenText.follows`): the
-/// PC Box's summary builds its labels first and its values after, and read them so, "Name Type OT
-/// Rowlet rewq HP Attack ... 15/33 13 14" (spike 318).
-pub fn labelled_rows(texts: &[ScreenText]) -> Vec<ScreenText> {
-    let left_of = |piece: &ScreenText| -> Option<&ScreenText> {
-        // `max(row, key=left, default=None)`: the first of equals.
-        let mut best: Option<&ScreenText> = None;
-        for other in texts {
-            if other.root == piece.root
-                && other.glyph > 0.0
-                && piece.glyph > 0.0
-                && other.left < piece.left
-                && (other.row - piece.row).abs() < piece.glyph / 2.0
-                && best.is_none_or(|best| other.left > best.left)
-            {
-                best = Some(other);
-            }
-        }
-        best
-    };
-    let worded = |piece: &ScreenText| piece.text.chars().any(py::is_alpha);
-
-    // A value follows its label, a word of its own group, and a number or a "/" what stands just
-    // left of it: HP's 15 and 33 are a group of their own. The moves, a group each, beside Timid
-    // and Overgrow, Sp. Atk right of Defense's 14, and the summary's stats round their chart, far
-    // right of its labels, are read where they were built.
-    //
-    // The label just over a number with nothing left of it, where that label has nothing
-    // right of it: the summary draws Exp. Points' and To Next Lv.'s on the rows under them.
-    let above = |piece: &ScreenText| -> Option<&ScreenText> {
-        // `min(over, key=..., default=None)`: the first of equals.
-        let mut best: Option<&ScreenText> = None;
-        for other in texts {
-            if other.root == piece.root
-                && worded(other)
-                && other.left < piece.left
-                && left_of(other).is_none()
-                && 0.0 < other.row - piece.row
-                && other.row - piece.row < VALUE_BELOW * piece.glyph
-                && !texts
-                    .iter()
-                    .any(|value| left_of(value).is_some_and(|left| std::ptr::eq(left, other)))
-                && best.is_none_or(|best| other.row - piece.row < best.row - piece.row)
-            {
-                best = Some(other);
-            }
-        }
-        best
-    };
-
-    let mut out: Vec<ScreenText> = Vec::new();
-    for piece in texts {
-        let before = if piece.follows != 0 {
-            None
-        } else {
-            left_of(piece)
-        };
-        match before {
-            Some(before)
-                if (worded(piece) && worded(before) && before.parent == piece.parent)
-                    // A picture of words, the summary's types, beside a label of another group.
-                    || (piece.picture
-                        && worded(before)
-                        && (before.picture || left_of(before).is_none()))
-                    || (!worded(piece)
-                        && (before.parent == piece.parent
-                            || piece.left - before.right < NEAR * piece.glyph)) =>
-            {
-                out.push(ScreenText {
-                    follows: before.r#box,
-                    ..piece.clone()
-                });
-                continue;
-            }
-            _ => {}
-        }
-        if before.is_none()
-            && piece.follows == 0
-            && py::isdigit(&piece.text)
-            && let Some(over) = above(piece)
-        {
-            out.push(ScreenText {
-                follows: over.r#box,
-                ..piece.clone()
-            });
-        } else {
-            out.push(piece.clone());
-        }
-    }
-    out
-}
-
-/// The Pokédex's rows of a name and two counts with the counts said as the cursor says them,
-/// caught and seen: the menu as it opened read "Alola Pokédex 1 10 Melemele Pokédex 1 10"
-/// (spike 318), and on its cursor "Alola Pokédex 1 caught 10 seen" (`_counted`).
-pub fn counted_rows(texts: &[ScreenText]) -> Result<Vec<ScreenText>> {
-    let mut rows: IndexMap<(i64, i64), Vec<&ScreenText>> = IndexMap::new();
-    for piece in texts {
-        rows.entry((piece.root, piece.parent))
-            .or_default()
-            .push(piece);
-    }
-    let mut out: IndexMap<i64, ScreenText> = texts
-        .iter()
-        .map(|piece| (piece.r#box, piece.clone()))
-        .collect();
-    for row in rows.into_values() {
-        if row.len() != 3 {
-            continue;
-        }
-        let sorted = py::sorted_by_lt(row, |a, b| a.left < b.left);
-        let (name, caught, seen) = (sorted[0], sorted[1], sorted[2]);
-        if py::isdigit(&name.text) || !(py::isdigit(&caught.text) && py::isdigit(&seen.text)) {
-            continue;
-        }
-        out.insert(
-            caught.r#box,
-            ScreenText {
-                text: own("dex-caught", &[("count", &py::int_base10(&caught.text)?)]),
-                ..caught.clone()
-            },
-        );
-        out.insert(
-            seen.r#box,
-            ScreenText {
-                text: own("dex-seen", &[("count", &py::int_base10(&seen.text)?)]),
-                ..seen.clone()
-            },
-        );
-    }
-    Ok(texts
-        .iter()
-        .map(|piece| out[&piece.r#box].clone())
-        .collect())
 }
 
 impl Profile for SunProfile {

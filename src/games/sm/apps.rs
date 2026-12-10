@@ -53,6 +53,14 @@ pub fn numbers(running: &str) -> Option<i64> {
     }
 }
 
+/// The battle's app: the moment a trainer's tray is looked for from. A screen's own app is its
+/// module's: `box.PROCESS`, `summary.PROCESS`, `party.PROCESS`, `lists.DEX`.
+pub const BATTLE: &str = "N3btl10BattleProcE";
+/// Kukui's catching tutorial on Route 1, a battle the game plays itself, not as `BATTLE`.
+pub const CAPTURE_TUTORIAL: &str = "N3app7capture19CaptureTutorialProcE";
+/// The options, which retype a setting's description at each turn of its value.
+pub const OPTIONS: &str = "N3app6config10ConfigProcE";
+
 /// Tracks the process manager and says when another process has started.
 pub struct RunningApp {
     memory: Arc<dyn Memory>,

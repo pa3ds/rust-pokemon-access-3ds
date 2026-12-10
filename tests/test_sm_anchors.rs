@@ -11,7 +11,7 @@ use crate::games::common::lyt;
 use crate::games::sm::anchors::{self as sm_anchors, SunAnchors};
 use crate::games::sm::field::reader as field;
 use crate::games::sm::screens::shop;
-use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, msgwin, talk};
+use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, msgwin, savedata, talk};
 
 const INSTANCE: i64 = 0x0067206C;
 const MANAGER: i64 = 0x34000000;
@@ -69,7 +69,7 @@ fn game(layout: VersionLayout) -> (Arc<FakeMemory>, HashMap<&'static str, i64>) 
         (sm_anchors::VIEWS, VIEWS),
         (sm_anchors::EVENTS, EVENTS),
         (sm_anchors::PROCESSES, PROCESSES),
-        (sm_anchors::DATA, DATA),
+        (savedata::GAME_DATA, DATA),
         (sm_anchors::RESIDENT, RESIDENT),
         (layout.drawn, DRAWN),
         (sm_anchors::FIELDMAP, FIELDMAP),
@@ -78,7 +78,7 @@ fn game(layout: VersionLayout) -> (Arc<FakeMemory>, HashMap<&'static str, i64>) 
     }
     memory.u32(VIEWS + 4, &[VIEW]);
     memory.u32(VIEW, &[vtables["N3App9FieldMenu8MenuDrawE"]]);
-    memory.u32(VIEW + sm_anchors::VIEW_UTIL, &[UTIL]);
+    memory.u32(VIEW + talk::UTIL, &[UTIL]);
     memory.u32(VIEW + 0xF0, &[CURSOR]);
     memory.u32(CURSOR, &[vtables[sm_anchors::CURSOR_CLASS]]);
     memory.u32(CURSOR + sm_anchors::CURSOR_LYTWK, &[CURSOR_LYTWK]);
@@ -89,7 +89,7 @@ fn game(layout: VersionLayout) -> (Arc<FakeMemory>, HashMap<&'static str, i64>) 
     );
     memory.u32(UTIL, &[vtables[talk::UTIL_CLASS]]);
     memory.u32(UTIL + sm_anchors::UTIL_WORKS, &[TABLE, 1]);
-    memory.u32(UTIL + sm_anchors::UTIL_WINDOW, &[WINDOW]);
+    memory.u32(UTIL + talk::UTIL_WINDOW, &[WINDOW]);
     memory.u32(WINDOW, &[vtables[msgwin::CLASSES[0]]]);
     memory.u32(TABLE, &[LYTWK, 0x0101]);
     memory.u32(LYTWK + sm_anchors::LYTWK_WORK, &[WORK]);
@@ -284,7 +284,7 @@ fn test_nothing_is_read_through_a_pointer_out_of_sun_s_memory() {
     let mut anchors = SunAnchors::new(memory.clone(), names(&memory), INSTANCE);
     assert!(anchors.poll().unwrap().is_none());
     let (memory, _vtables) = game(SUN_LAYOUT);
-    memory.u32(VIEW + sm_anchors::VIEW_UTIL, &[0x00001000]);
+    memory.u32(VIEW + talk::UTIL, &[0x00001000]);
     let found = SunAnchors::new(memory.clone(), names(&memory), INSTANCE)
         .poll()
         .unwrap()

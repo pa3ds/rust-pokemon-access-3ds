@@ -42,37 +42,22 @@ use crate::games::common::bag_sort::BagSort;
 use crate::games::common::cursors::reader::CursorReader;
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
 use crate::games::common::layout::{Layouts, MAX_DEPTH};
-use crate::games::common::lyt as common_lyt;
 use crate::games::common::pictures::{EMPTY, pane_words};
 use crate::games::common::pokemon;
 use crate::games::common::screen::{ScreenPoll, ScreenText, ScreenTextReader};
 use crate::games::common::screen_order::by_rows;
 use crate::games::sm::anchors::{CONFIRM_BOXES, CONFIRM_TEXTS, NAME_ENTRY, SunAnchors};
-use crate::games::sm::apps::RunningApp;
+use crate::games::sm::apps::{self, RunningApp};
 use crate::games::sm::screens::bag::{self, BagSource};
 use crate::games::sm::screens::r#box::{self, BoxReader};
 use crate::games::sm::heaps::InMemory;
 use crate::games::sm::screens::moved::{self, Moved, Word, Words};
 use crate::games::sm::screens::shop::{self, ShopReader};
 use crate::games::sm::rom::text::SunText;
-use crate::games::sm::screens::{lists, summary};
+use crate::games::sm::screens::{lists, party, summary};
 use crate::games::sm::{SPECIES_MAX, VersionLayout};
 use crate::py::{self, Log, Result};
 
-/// The Pokédex's app, whose cursors' items are held till they settle (`CursorSources._settled`).
-pub const POKEDEX: &str = lists::DEX;
-/// The battle's app, as `apps` names it: the moment a trainer's tray is looked for from.
-pub const BATTLE: &str = "N3btl10BattleProcE";
-/// The PC Box's app, as `apps` names it.
-pub const BOX_APP: &str = r#box::PROCESS;
-/// The summary's app, its labels built before their values as the Box's are.
-pub const SUMMARY_APP: &str = "N3App6Status4ProcE";
-/// The party's app, as `apps` names it.
-pub const PARTY_APP: &str = "N3App8PokeList4ProcE";
-/// The pane a party plate's "Lv." and level hang from, hidden for an egg.
-pub const PLATE_LEVEL: &str = "Visible_Egg";
-/// The pane a party plate's held item hangs from, drawn as the party's menu opens.
-pub const PLATE_ITEM: &str = "Null_ItemName";
 /// Polls a Pokédex cursor's item must stand with no newer one before it is said.
 pub const SETTLE: i64 = 3;
 /// Polls a list is taken to be scrolling after its scroll changes: the poll it is seen, and
@@ -292,14 +277,16 @@ impl CursorSources {
             {
                 let (anchors, app) = (anchors.clone(), app.clone());
                 Box::new(move || match &anchors {
-                    Some(anchors) if app().as_deref() == Some(BATTLE) => anchors.borrow().action(),
+                    Some(anchors) if app().as_deref() == Some(apps::BATTLE) => {
+                        anchors.borrow().action()
+                    }
                     _ => Ok(Words::new()),
                 })
             },
             {
                 let (anchors, app) = (anchors.clone(), app.clone());
                 Box::new(move || match &anchors {
-                    Some(anchors) if app().as_deref() == Some(BATTLE) => {
+                    Some(anchors) if app().as_deref() == Some(apps::BATTLE) => {
                         anchors.borrow().confirmed()
                     }
                     _ => Ok(Words::new()),
@@ -434,7 +421,7 @@ impl CursorSources {
         let mut on_screen = screen.on_screen.clone();
         let app = (self.app)();
         let mut cursors = cursors;
-        if app.as_deref() == Some(BATTLE) {
+        if app.as_deref() == Some(apps::BATTLE) {
             cursors = self._action(cursors)?;
             cursors = self._confirming(cursors, &on_screen)?;
         }
@@ -480,7 +467,7 @@ impl CursorSources {
                 cursors = cursors_off(cursors, |piece| rows.contains(&piece.r#box));
             }
         }
-        let places = if matches!(app.as_deref(), Some(POKEDEX | lists::BOX_SEARCH)) {
+        let places = if matches!(app.as_deref(), Some(lists::DEX | lists::BOX_SEARCH)) {
             self.lists.borrow_mut().places()?
         } else {
             IndexMap::new()
@@ -498,7 +485,7 @@ impl CursorSources {
             self.places = places.clone();
             (self.log)(&format!("lists: {}", lists::places_repr(&places)));
         }
-        if app.as_deref() == Some(POKEDEX) && !naming {
+        if app.as_deref() == Some(lists::DEX) && !naming {
             // The list's place names its entry, its number the rows scrolled and the cursor's row
             // past the first (`lists`), while its scroll stands on a row. A nickname's keys,
             // typed as the Pokédex registers the Pokémon, are no entry: they waited its three
@@ -525,7 +512,7 @@ impl CursorSources {
                     || under.iter().filter(|p| py::isdigit(&p.text)).count() > 1
             });
         } else {
-            if app.as_deref() != Some(POKEDEX) {
+            if app.as_deref() != Some(lists::DEX) {
                 if !self.held.is_empty() || !self.pages.is_empty() {
                     self.before.clear();
                 }
@@ -582,7 +569,7 @@ impl CursorSources {
         // page turned to: nothing else left the top screen, and they came back unsaid. Read
         // as words come on screen are, labels with their values and the stats as one line.
         self.summary_pages
-            .poll(app.as_deref() == Some(SUMMARY_APP))?;
+            .poll(app.as_deref() == Some(summary::PROCESS))?;
         // Under the memo the stats page stays drawn, its layouts its own view's, and the
         // bottom screen's moves and Ability under a card, none of them shown and not heard as
         // another Pokémon is turned to: its stats and moves were said with its memo (us_pc).
@@ -608,7 +595,7 @@ impl CursorSources {
         // page's ID No., Exp. Points and To Next Lv., left drawn under it: read with them, its
         // rows came in among theirs, "ID No. Category Physical 905706" (us_party).
         let mut under: HashSet<i64> = HashSet::new();
-        if app.as_deref() == Some(SUMMARY_APP) {
+        if app.as_deref() == Some(summary::PROCESS) {
             let mut described = false;
             for p in &on_screen {
                 if self.layouts.pane_name(p.r#box)? == summary::DESCRIPTION {
@@ -623,21 +610,8 @@ impl CursorSources {
                     }
                 }
             }
-        } else if app.as_deref() == Some(PARTY_APP) {
-            // The chosen plate's held item, drawn as the party's menu opens, below its question,
-            // was said after it, "What would you like to do with Puka? Magnet" (heard in play,
-            // sun_bag): it is the menu's Held Item that tells it.
-            let mut names: HashMap<i64, IndexMap<i64, String>> = HashMap::new();
-            for p in &on_screen {
-                names
-                    .entry(p.root)
-                    .or_insert_with(|| self.layouts.named(p.root));
-            }
-            under = on_screen
-                .iter()
-                .filter(|p| names[&p.root].get(&p.parent).map(String::as_str) == Some(PLATE_ITEM))
-                .map(|p| p.r#box)
-                .collect();
+        } else if app.as_deref() == Some(party::PROCESS) {
+            under = party::held_items(&on_screen, &|root| self.layouts.named(root));
         }
         let mut shown: Option<Rc<dyn Fn(&ScreenText) -> Result<bool>>> = None;
         if !covered.is_empty() || card.is_some() || !under.is_empty() {
@@ -666,7 +640,7 @@ impl CursorSources {
             .map(|p| p.root)
             .collect();
         let mut details = None;
-        if app.as_deref() == Some(BOX_APP) {
+        if app.as_deref() == Some(r#box::PROCESS) {
             // The top screen is the panel alone, the slot's details, said once written whole
             // (`box.BoxReader.details`).
             let panel: Vec<ScreenText> = on_screen.iter().filter(|p| p.top).cloned().collect();
@@ -900,13 +874,8 @@ impl CursorSources {
 
     /// Does the TextBox hang from a pane of this name, at any depth?
     fn _under(&self, r#box: i64, name: &str) -> Result<bool> {
-        let mut at = r#box;
-        for _ in 0..MAX_DEPTH {
-            at = u32(&self.layouts.pane(at)?, common_lyt::PARENT)?;
-            if at == 0 {
-                return Ok(false);
-            }
-            if self.layouts.pane_name(at)? == name {
+        for at in self.layouts.parents(r#box, MAX_DEPTH) {
+            if self.layouts.pane_name(at?)? == name {
                 return Ok(true);
             }
         }
@@ -917,12 +886,11 @@ impl CursorSources {
     /// the memo page covers with a card, its panes as shown as ever (us_pc), or None.
     fn _move_card(&self, pieces: &[ScreenText]) -> Result<Option<i64>> {
         for piece in pieces {
+            // `itertools.pairwise` over the box and its parents: each pane with the one it hangs
+            // from, the next parent read before the pane's name is asked.
             let mut at = piece.r#box;
-            for _ in 0..MAX_DEPTH {
-                let parent = u32(&self.layouts.pane(at)?, common_lyt::PARENT)?;
-                if parent == 0 {
-                    break;
-                }
+            for parent in self.layouts.parents(piece.r#box, MAX_DEPTH) {
+                let parent = parent?;
                 let name = self.layouts.pane_name(at)?;
                 if summary::MOVE_ROW.iter().any(|row| name.starts_with(row)) {
                     return Ok(Some(parent));
@@ -949,19 +917,21 @@ fn _shop_row(shop_names: &[i64], screen: &RefCell<ScreenTextReader>, row: i64) -
 /// `CursorSources._pane_y`, a function of the layouts, as the lists holding them ask it.
 ///
 /// Where a pane stands up and down in its layout, as a list finds its rows: its own place
-/// and its parents' but the root's, added up (`lists.ListPlaces.row_pane`).
+/// and its parents' but the root's, added up (`lists.ListPlaces.row_pane`); None where no
+/// root is found.
 fn _pane_y(layouts: &Layouts, pane: i64) -> Result<Option<f64>> {
-    let (mut total, mut at) = (0.0, pane);
-    for _ in 0..MAX_DEPTH {
-        let head = layouts.pane(at)?;
-        let parent = u32(&head, common_lyt::PARENT)?;
-        if parent == 0 {
-            return Ok(Some(total));
-        }
-        total += f32(&head, lists::PANE_Y)?;
-        at = parent;
+    let mut chain = vec![pane];
+    for at in layouts.parents(pane, MAX_DEPTH) {
+        chain.push(at?);
     }
-    Ok(None)
+    if layouts.parent(chain[chain.len() - 1])? != 0 {
+        return Ok(None);
+    }
+    let mut total = 0.0;
+    for &at in &chain[..chain.len() - 1] {
+        total += f32(&layouts.pane(at)?, lists::PANE_Y)?;
+    }
+    Ok(Some(total))
 }
 
 /// `CursorSources._hangs_from`, a function of the layouts, which `Polled.shown` asks after the
@@ -969,14 +939,12 @@ fn _pane_y(layouts: &Layouts, pane: i64) -> Result<Option<f64>> {
 ///
 /// Does the TextBox hang from the pane, at any depth?
 fn hangs_from(layouts: &Layouts, r#box: i64, pane: i64) -> Result<bool> {
-    let mut at = r#box;
-    for _ in 0..MAX_DEPTH {
-        if at == pane {
+    if r#box == pane {
+        return Ok(true);
+    }
+    for at in layouts.parents(r#box, MAX_DEPTH) {
+        if at? == pane {
             return Ok(true);
-        }
-        at = u32(&layouts.pane(at)?, common_lyt::PARENT)?;
-        if at == 0 {
-            return Ok(false);
         }
     }
     Ok(false)
@@ -1186,7 +1154,7 @@ pub fn settled(
     let new: HashSet<i64> = items.iter().map(|item| item.cursor).collect();
     for item in items {
         if item.pieces.len() <= WHOLE_LIST && !back.contains(&item) {
-            held.insert(item.cursor, (counted(item)?, 0));
+            held.insert(item.cursor, (lists::counted_item(item)?, 0));
         }
     }
     let number = entry.map(|entry| format!("{entry:03}"));
@@ -1391,29 +1359,4 @@ fn naming(item: &CursorItem, name: &str, left: &str) -> CursorItem {
             ..item.clone()
         }
     }
-}
-
-/// A Pokédex's item with its two counts said as caught and seen: "Alola Pokédex 3 9" has a
-/// Poké Ball before the 3 and a mark before the 9, which no words name.
-fn counted(item: CursorItem) -> Result<CursorItem> {
-    if item.pieces.len() != 3
-        || !item.pieces[1..]
-            .iter()
-            .all(|piece| py::isdigit(&piece.text))
-    {
-        return Ok(item);
-    }
-    let (caught, seen) = (&item.pieces[1], &item.pieces[2]);
-    let pieces = vec![
-        item.pieces[0].clone(),
-        ScreenText {
-            text: own("dex-caught", &[("count", &py::int_base10(&caught.text)?)]),
-            ..caught.clone()
-        },
-        ScreenText {
-            text: own("dex-seen", &[("count", &py::int_base10(&seen.text)?)]),
-            ..seen.clone()
-        },
-    ];
-    Ok(CursorItem { pieces, ..item })
 }

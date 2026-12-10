@@ -59,6 +59,7 @@ use crate::games::common::layout::Layouts;
 use crate::games::common::pokemon;
 use crate::games::common::screen::ScreenText;
 use crate::games::sm::SPECIES_MAX;
+use crate::games::sm::screens::summary::STAT_ROWS;
 use crate::py::{self, Error, Result};
 
 pub const GAUGE_CLASS: &str = "N3btl13BtlvGaugeBaseE";
@@ -621,4 +622,77 @@ fn byte(head: &[u8], at: i64) -> Result<i64> {
         Some(&found) => Ok(i64::from(found)),
         None => Err(Error::index("index out of range")),
     }
+}
+
+/// `p.text.startswith("+") and p.text[1:].strip().isdigit()`: a stat's gain, "+ 3".
+pub(crate) fn gain(text: &str) -> bool {
+    text.starts_with('+') && py::isdigit(py::strip(&text[1..]))
+}
+
+/// One row of a stats panel: its stat's name, what it says, and its pieces.
+type StatRow = (ScreenText, String, Vec<ScreenText>);
+
+/// A level-up's stats panel, read whole: six rows, each its own group of a stat's name, its
+/// number and, before the totals, its gain, "+ 3". The panel slides in over the battle's menu
+/// layout and only "HP" was said (Rowlet to Lv. 11, spike 318). Returns what it says, the rows
+/// top down, "HP 35 + 3, Attack 14 + 1, ...", and its TextBoxes; None where no such panel is.
+pub fn stat_rows(on_screen: &[ScreenText]) -> Option<(String, HashSet<i64>)> {
+    let mut groups: IndexMap<(i64, i64), Vec<&ScreenText>> = IndexMap::new();
+    for piece in on_screen {
+        groups
+            .entry((piece.root, piece.parent))
+            .or_default()
+            .push(piece);
+    }
+    let mut by_root: IndexMap<i64, Vec<StatRow>> = IndexMap::new();
+    for (&(root, _parent), pieces) in &groups {
+        let words: Vec<&ScreenText> = pieces
+            .iter()
+            .copied()
+            .filter(|p| !p.text.chars().any(py::is_digit))
+            .collect();
+        let numbers: Vec<&ScreenText> = pieces
+            .iter()
+            .copied()
+            .filter(|p| py::isdigit(&p.text))
+            .collect();
+        let gains: Vec<&ScreenText> = pieces.iter().copied().filter(|p| gain(&p.text)).collect();
+        if words.len() != 1
+            || numbers.len() != 1
+            || gains.len() > 1
+            || pieces.len() != 2 + gains.len()
+        {
+            continue;
+        }
+        let mut said: Vec<&str> = vec![&words[0].text, &numbers[0].text];
+        said.extend(gains.iter().map(|p| p.text.as_str()));
+        by_root.entry(root).or_default().push((
+            words[0].clone(),
+            said.join(" "),
+            pieces.iter().map(|&p| p.clone()).collect(),
+        ));
+    }
+    for rows in by_root.values() {
+        // Six names in one column: the panel shares its layout with the party slot's name and
+        // level, "Rowlet 10", and a party's slots stand in two columns. Six names of their own:
+        // the Bag's party plates are six rows of "Lv." and a level, said "Lv. 5, Lv. 8, ..." as
+        // a battle's Bag opened (us_battle_bag).
+        for (name, _said, _pieces) in rows {
+            let mut column: Vec<&StatRow> = rows
+                .iter()
+                .filter(|row| name.glyph > 0.0 && (row.0.left - name.left).abs() < name.glyph)
+                .collect();
+            let distinct: HashSet<&str> = column.iter().map(|row| row.0.text.as_str()).collect();
+            if column.len() == STAT_ROWS && distinct.len() == STAT_ROWS {
+                py::sort_by_lt(&mut column, |a, b| -a.0.row < -b.0.row);
+                let said: Vec<&str> = column.iter().map(|row| row.1.as_str()).collect();
+                let boxes: HashSet<i64> = column
+                    .iter()
+                    .flat_map(|row| row.2.iter().map(|p| p.r#box))
+                    .collect();
+                return Some((said.join(", "), boxes));
+            }
+        }
+    }
+    None
 }

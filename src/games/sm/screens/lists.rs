@@ -33,10 +33,14 @@ use indexmap::{IndexMap, IndexSet};
 use crate::core::binary::{f32, u32};
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
+use crate::core::words::own;
+use crate::games::common::cursors::shared::CursorItem;
+use crate::games::common::screen::ScreenText;
 use crate::games::sm::screens::moved::{Word, Words};
-use crate::py::Result;
+use crate::py::{self, Result};
 
 pub const LIST_VIEW: &str = "N3app4tool12PaneListViewE";
+/// The Pokédex's app, whose cursors' items are held till they settle (`CursorSources._settled`).
 pub const DEX: &str = "N3app5zukan9ZukanProcE";
 /// The Pokédex's process to the cell on top of its frame manager, as the name entry is reached;
 /// the cell's view and its list's view are the version's (`VersionLayout.dex_list`).
@@ -190,6 +194,67 @@ impl ListPlaces {
     pub fn panes(&self, view: i64) -> Vec<i64> {
         self.panes.get(&view).cloned().unwrap_or_default()
     }
+}
+
+/// A Pokédex's item with its two counts said as caught and seen: "Alola Pokédex 3 9" has a
+/// Poké Ball before the 3 and a mark before the 9, which no words name.
+pub fn counted_item(item: CursorItem) -> Result<CursorItem> {
+    if item.pieces.len() != 3
+        || !item.pieces[1..]
+            .iter()
+            .all(|piece| py::isdigit(&piece.text))
+    {
+        return Ok(item);
+    }
+    let (caught, seen) = counts(&item.pieces[1], &item.pieces[2])?;
+    let pieces = vec![item.pieces[0].clone(), caught, seen];
+    Ok(CursorItem { pieces, ..item })
+}
+
+/// The Pokédex's rows of a name and two counts with the counts said as the cursor says them
+/// (`counted_item`): the menu as it opened read "Alola Pokédex 1 10 Melemele Pokédex 1 10"
+/// (spike 318), and on its cursor "Alola Pokédex 1 caught 10 seen".
+pub fn counted_rows(texts: &[ScreenText]) -> Result<Vec<ScreenText>> {
+    let mut rows: IndexMap<(i64, i64), Vec<&ScreenText>> = IndexMap::new();
+    for piece in texts {
+        rows.entry((piece.root, piece.parent))
+            .or_default()
+            .push(piece);
+    }
+    let mut out: IndexMap<i64, ScreenText> = texts
+        .iter()
+        .map(|piece| (piece.r#box, piece.clone()))
+        .collect();
+    for row in rows.into_values() {
+        if row.len() != 3 {
+            continue;
+        }
+        let sorted = py::sorted_by_lt(row, |a, b| a.left < b.left);
+        let (name, caught, seen) = (sorted[0], sorted[1], sorted[2]);
+        if py::isdigit(&name.text) || !(py::isdigit(&caught.text) && py::isdigit(&seen.text)) {
+            continue;
+        }
+        let (caught_said, seen_said) = counts(caught, seen)?;
+        out.insert(caught.r#box, caught_said);
+        out.insert(seen.r#box, seen_said);
+    }
+    Ok(texts
+        .iter()
+        .map(|piece| out[&piece.r#box].clone())
+        .collect())
+}
+
+fn counts(caught: &ScreenText, seen: &ScreenText) -> Result<(ScreenText, ScreenText)> {
+    Ok((
+        ScreenText {
+            text: own("dex-caught", &[("count", &py::int_base10(&caught.text)?)]),
+            ..caught.clone()
+        },
+        ScreenText {
+            text: own("dex-seen", &[("count", &py::int_base10(&seen.text)?)]),
+            ..seen.clone()
+        },
+    ))
 }
 
 /// `f"{list(places.values())}"`: Python's repr of the places, `[(3, 2.0)]`.

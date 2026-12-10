@@ -27,12 +27,14 @@ use crate::games::common::screen_order::{by_rows, in_rows, join};
 use crate::games::common::session::Profile;
 use crate::games::sm::heaps::{self, Heaps};
 use crate::games::sm::screens::langselect::{self, LangSelectReader, Shown};
-use crate::games::sm::profile::{
-    SunProfile, chart_stats, counted_rows, labelled_rows, levels_after_names, stat_rows,
-    types_after_moves, words_apart,
-};
+use crate::games::sm::lyt::words_apart;
+use crate::games::sm::profile::SunProfile;
+use crate::games::sm::screens::battle::stat_rows;
+use crate::games::sm::screens::lists::counted_rows;
+use crate::games::sm::screens::party::{PLATE_LEVEL, levels_after_names};
 use crate::games::sm::screens::shop::{self, ShopReader};
-use crate::games::sm::screens::sources::{PLATE_LEVEL, cursors_off};
+use crate::games::sm::screens::sources::cursors_off;
+use crate::games::sm::screens::summary::{chart_stats, labelled_rows, types_after_moves};
 use crate::games::sm::talk::Speakers;
 use crate::games::sm::rom::text::SunText;
 use crate::games::sm::field::reader as field;

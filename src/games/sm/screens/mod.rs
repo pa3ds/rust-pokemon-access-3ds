@@ -9,6 +9,7 @@ pub mod r#box;
 pub mod langselect;
 pub mod lists;
 pub mod moved;
+pub mod party;
 pub mod shop;
 pub mod sources;
 pub mod summary;
