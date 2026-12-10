@@ -19,11 +19,11 @@
 //! `Ground.standing`: the way to the sightseer in Hau'oli City's boutique goes past his Pyukumuku a
 //! body's width off, not a cell round it.
 
-use std::cell::RefCell;
+use std::cell::{Cell as Slot, RefCell};
 use std::cmp::Ordering;
 use std::collections::hash_map::Entry::Vacant;
 use std::collections::{BinaryHeap, HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -80,6 +80,19 @@ pub const STOP_EVERY: i64 = 256;
 /// ponytail: a goal walled in with more takes the whole search to find so; the plan's step 2.5
 /// knows which nodes join beforehand.
 pub const SEAL: usize = 4_000;
+/// Nodes at the most a lattice has looked at, its searches reaching no goal, for the player to
+/// stand wedged where its rows go nowhere, and the lattice half a node over to be searched
+/// (`Search.aside`). In a Pokémon Center's doorway the player's own rows looked at 16 nodes or
+/// fewer, or a pocket of 5,024 by the door, and those half a node over walked out to the goal;
+/// over four of the census's tapes every search half a node over that found nothing came after
+/// 10,727 or more (2026-12-07).
+pub const WEDGED: usize = 8_000;
+
+thread_local! {
+    /// `WEDGED` as this thread has it: a test lowers it, where Python's monkeypatches the
+    /// module's constant, and threads side by side keep their own.
+    pub(crate) static WEDGED_NOW: Slot<usize> = const { Slot::new(WEDGED) };
+}
 /// The move a crossing makes, pressed A at, in place of a key: to where it puts the player.
 pub const CROSS: i64 = KEYS.len() as i64;
 /// What a crossing costs, in nodes walked.
@@ -886,10 +899,13 @@ pub type CentreOf = Arc<dyn Fn(Cell) -> Point + Send + Sync>;
 /// closed for them, which the lattice walks round by their shapes instead. `ledges` are each
 /// cell a ledge is jumped from, with the cells it lands in (`AreaWalls.ledges`). A way is
 /// looked for over the area's `navmesh` first, where it has one, and over the lattice whole
-/// where that finds none.
+/// where that finds none; and where that reaches no goal from a player wedged, over the lattice
+/// laid half a node over (`aside`).
 pub struct Search {
     lattice: Lattice,
     navmesh: Option<Arc<dyn Ways>>,
+    /// The lattice half a node over, laid at the first search that wants it (`aside`).
+    aside: OnceLock<Lattice>,
     bodies: Vec<(Body, Cell)>,
     /// A `frozenset`, only tested.
     shaped: HashSet<Cell>,
@@ -918,6 +934,7 @@ impl Search {
         Search {
             lattice,
             navmesh,
+            aside: OnceLock::new(),
             bodies,
             shaped,
             cell_of,
@@ -926,6 +943,37 @@ impl Search {
             lean,
             ledges,
         }
+    }
+
+    /// The lattice it searches over, from where the player stands.
+    pub fn lattice(&self) -> &Lattice {
+        &self.lattice
+    }
+
+    /// The lattice laid half a node over, along both the pad's up and its right: the one set
+    /// of nodes no row of the player's own falls in, the same whichever diagonal it is laid
+    /// along. A passage 74 to 99 units across, the body 74, is walked only where a row of nodes
+    /// falls near its middle (docs/findings/sun-maps.md), and a player standing in one off its
+    /// middle, as in a Pokémon Center's doorway, has no way out along their own rows
+    /// (`WEDGED`). Searched wherever the player's own reached no goal, it found three ways
+    /// more over the census's 20 tapes and took twice as long over every one that reaches
+    /// none (2026-12-06), so it is searched only for a player wedged.
+    pub fn aside(&self) -> &Lattice {
+        self.aside.get_or_init(|| {
+            let laid = &self.lattice;
+            let (cos, sin) = (laid.up.cos(), laid.up.sin());
+            let half = PITCH / 2.0;
+            Lattice::new(
+                (
+                    laid.start.0 + half * (cos - sin),
+                    laid.start.1 + half * (sin + cos),
+                ),
+                laid.level,
+                laid.up,
+                laid.walls.clone(),
+                laid.under.clone(),
+            )
+        })
     }
 
     /// The way from the player's place to any of `goals`, cells each with the way to face
@@ -1137,6 +1185,31 @@ impl Search {
                 &bodies, &walkable, &goal, &estimate, closest, &landings, &centres, &lands,
                 &jumped, LIMIT,
             )?;
+        }
+        let missed = match &nodes {
+            None => true,
+            Some(nodes) => {
+                let (point, r#move) = nodes[nodes.len() - 1];
+                !goal(point, r#move.key)?
+            }
+        };
+        if missed && lattice.looked() <= WEDGED_NOW.with(Slot::get) {
+            // A player wedged where their own rows go nowhere may walk out along the rows half
+            // a node over. Its way is said from where the player stands, half a node aside of
+            // the rows that found it: no leg says a quarter of a step.
+            let again = self.aside().search(
+                &bodies, &walkable, &goal, &estimate, false, &landings, &centres, &lands, &jumped,
+                LIMIT,
+            )?;
+            if let Some(again) = again {
+                let mut way: Vec<(Point, i64)> = vec![(lattice.start, -1)];
+                way.extend(
+                    py::slice_from(&again, 1)
+                        .iter()
+                        .map(|&(point, r#move)| (point, r#move.key)),
+                );
+                nodes = Some(moves(&way));
+            }
         }
         let Some(nodes) = nodes else {
             return Ok(None);

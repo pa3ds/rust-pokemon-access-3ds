@@ -123,6 +123,63 @@ fn test_a_passage_wider_than_the_body_is_walked_and_a_narrower_one_is_not() {
     }
 }
 
+fn passage(start: Point) -> Lattice {
+    // A passage 80 across, the body 74, its middle at x 37.5, from z 0 north: the player's rows
+    // at x 25 and 50 each come 9.5 too near a wall, the rows half a node over run down its middle.
+    let (west, east) = (-2.5, 77.5);
+    laid(
+        &[wall(west, -400.0, west, 0.0), wall(east, -400.0, east, 0.0)],
+        start,
+        0.0,
+    )
+}
+
+#[test]
+fn test_a_player_wedged_in_a_passage_walks_out_along_the_rows_half_a_node_over() {
+    // Standing in it at x 25, as in a Pokémon Center's doorway: their rows go nowhere past the
+    // first move.
+    let found = plain(passage((25.0, -125.0)));
+    let way = found
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            r#box(-10, -10, 10, 10),
+            (0, -3),
+            &goals(&[((0, -6), None)]),
+            false,
+            &Hops::new(),
+        )
+        .unwrap()
+        .expect("a way");
+    assert!(found.lattice().looked() <= lattice::WEDGED);
+    // Said from where the player stands.
+    assert_eq!(
+        found.legs(&way, &[]).unwrap(),
+        Some(vec![Leg::new(NORTH, 3, way.len() as i64 - 1)])
+    );
+}
+
+#[test]
+fn test_a_passage_the_player_s_rows_miss_from_outside_it_is_not_searched_again() {
+    // South of it in the open, the rows half a node over would walk it; searched wherever the
+    // player's own reached no goal, they doubled every "no path". The open ground here, under
+    // 2,000 nodes, stands for a city's.
+    lattice::WEDGED_NOW.with(|wedged| wedged.set(100));
+    let way = plain(passage((25.0, 25.0)))
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            r#box(-10, -10, 10, 10),
+            (0, 0),
+            &goals(&[((0, -6), None)]),
+            false,
+            &Hops::new(),
+        )
+        .unwrap();
+    lattice::WEDGED_NOW.with(|wedged| wedged.set(lattice::WEDGED));
+    assert!(way.is_none());
+}
+
 #[test]
 fn test_a_way_keeps_a_body_s_radius_and_its_own_off_a_person() {
     // Someone 40 round stands straight north, three steps off: the way goes round them, never
@@ -302,15 +359,16 @@ fn test_a_goal_beside_a_wall_is_reached_from_a_node_just_outside_its_cell() {
 
 #[test]
 fn test_a_cell_walked_onto_is_reached_where_the_body_comes_near_touching_it() {
-    // Stairs at the end of a pocket 85 across off the top of a passage: the body stands only in
-    // its middle 11 units, between the rows of nodes at z -60 and -85, and the way ends at its
-    // mouth, 45 off the stairs' cell, which a goal not walked onto is not reached from.
+    // Stairs at the end of a well 70 across off the top of a passage, narrower than the body by
+    // the walls read, as the player's house's: no node stands in it, on the player's own rows or
+    // those half a node over, and the way ends at its mouth, 45 off the stairs' cell, which a
+    // goal not walked onto is not reached from.
     let pocket = [
-        wall(-100.0, -120.0, 150.0, -120.0),
-        wall(-100.0, -35.0, 0.0, -35.0),
-        wall(-100.0, -120.0, -100.0, -35.0),
-        wall(0.0, -35.0, 0.0, 400.0),
-        wall(150.0, -120.0, 150.0, 400.0),
+        wall(-100.0, -121.0, 150.0, -121.0),
+        wall(-100.0, -51.0, 0.0, -51.0),
+        wall(-100.0, -121.0, -100.0, -51.0),
+        wall(0.0, -51.0, 0.0, 400.0),
+        wall(150.0, -121.0, 150.0, 400.0),
     ];
     let wanted = goals(&[((-1, -2), None)]);
     let way = plain(laid(&pocket, (70.0, 90.0), 0.0))
