@@ -439,6 +439,29 @@ fn test_a_player_against_a_wall_keeps_only_their_own_side() {
     assert!(!ground_of(chunks).open((1, 12)).unwrap());
 }
 
+/// Beside Hau'oli City's way out to Route 2 the player stands 10 cells north of the city's
+/// blocks, in the next area's: with no pocket theirs every floor was open, and P aimed at
+/// cells within the Tourist Bureau's doorway that no way reaches (sun/route2_exit).
+#[test]
+fn test_a_player_off_the_area_s_blocks_keeps_the_ground_nearest_them() {
+    let ground = area(&places(vec![((0, 0), room())]));
+
+    assert!(ground.open((25, 5)).is_none());
+    assert_eq!(
+        ground.reachable((25, 5), None, None),
+        ground.reachable((19, 5), None, None),
+        "the ground east of the room"
+    );
+    let chunks = ground
+        .chunks(None, 0, Some((25, 5)), 0, None, None, &[])
+        .unwrap();
+    assert!(!ground_of(chunks).open((14, 5)).unwrap(), "the bed's floor");
+    assert!(
+        ground.reachable((45, 5), None, None).is_empty(),
+        "further off than a block's side"
+    );
+}
+
 #[test]
 fn test_chunks_near_cells_are_only_those_round_them() {
     let ground = area(&places(vec![((0, 0), room()), ((2, 2), room())]));

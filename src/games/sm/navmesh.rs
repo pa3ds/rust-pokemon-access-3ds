@@ -207,6 +207,32 @@ impl Ways for Navmesh {
                 break;
             }
         }
+        if starts.is_empty() && self.walls.open(standing).is_none() {
+            // Off the area's blocks, where the ground runs on (`Lattice.under`), the corridor
+            // starts in the nearest rectangles of the pockets that are the player's there
+            // (`AreaWalls.reachable`): beside Hau'oli City's way out to Route 2 they stand 10
+            // cells north of them, and every way was left to the lattice whole, a second and
+            // more each (sun/route2_exit, spike A).
+            let mine = self.walls.reachable(
+                standing,
+                Some(laid.level.0 as f64),
+                Some((laid.start.0 / CELL, laid.start.1 / CELL)),
+            );
+            let mut apart: IndexMap<usize, f64> = IndexMap::new();
+            for (i, &(pocket, west, north, east, south)) in mesh.rects.iter().enumerate() {
+                if mine.contains(&pocket) {
+                    let across = (west - standing.0).max(0).max(standing.0 - east);
+                    let down = (north - standing.1).max(0).max(standing.1 - south);
+                    apart.insert(i, py::hypot(across as f64, down as f64));
+                }
+            }
+            let nearest = apart.values().copied().reduce(less).unwrap_or(0.0);
+            starts = apart
+                .iter()
+                .filter(|&(_i, &far)| far <= nearest + ROOM as f64)
+                .map(|(&i, _far)| i)
+                .collect();
+        }
         let mut around = PySet::new();
         for &goal_at in &goals {
             let (gx, gz) = cell(goal_at)?;

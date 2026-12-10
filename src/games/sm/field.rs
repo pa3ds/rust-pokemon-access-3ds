@@ -973,6 +973,12 @@ impl SunFieldReader {
     /// nearest `height`, along the pad's ways as the camera turns them now (`sm.lattice`): round
     /// `bodies`, each with its cell turned, and not round the cells closed for them, `shaped`.
     /// None where no floor is known under the player.
+    ///
+    /// Where no block of the area holds the player's cell, the floor is their own height, as
+    /// the lattice runs the ground on there (`Lattice.under`): beside Hau'oli City's way out to
+    /// Route 2, 13 cells of the next area's blocks, there was no search of Sun's, and the
+    /// cells' took 14 s each time nothing reached the thing, 29 s to say the way to the
+    /// shuttered Shopping Mall and 41 s to a boy in a yard (sun/route2_exit, spike A).
     fn search(
         &self,
         walls: &Arc<AreaWalls>,
@@ -982,7 +988,14 @@ impl SunFieldReader {
         bodies: Vec<(lattice::Body, (i64, i64))>,
         shaped: HashSet<(i64, i64)>,
     ) -> Result<Option<lattice::Search>> {
-        let levels = walls.under(cell(place.0, place.1)?);
+        let at = cell(place.0, place.1)?;
+        let mut levels = walls.under(at);
+        if let Some(height) = height
+            && levels.is_empty()
+            && walls.open(at).is_none()
+        {
+            levels = vec![(py::round(height)?, py::round(height)?)];
+        }
         if levels.is_empty() {
             return Ok(None);
         }

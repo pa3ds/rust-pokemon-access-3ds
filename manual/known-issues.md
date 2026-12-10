@@ -172,10 +172,10 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **Hau'oli City's Shopping Mall** is shuttered early in the game. It is listed all the same,
   and `P` leads to the shutter and says "then can't continue"; nothing says it is shut. From
   far off `P` may say the whole way, as the shutter is not known until the game loads it.
-- **`P` to the Shopping Mall from across the city** can take a long while, pressed beside the
-  exit to Route 2. With `search_in_background` set to `false`, pa3ds says nothing and answers
-  no key until the way is found. With it on, as it ships, pa3ds goes on answering and gives up
-  after 10 seconds: "no path found in time".
+- **`P` to something nothing leads to** can take several seconds in a large town: 6 to 8
+  to Hau'oli City's shuttered Shopping Mall. With `search_in_background` set to `false`,
+  pa3ds says nothing and answers no key meanwhile. Either way `P` gives up after 10
+  seconds: "no path found in time".
 - **Only the rocks Tauros Charge breaks are obstacles.** The water Lapras crosses, the rocks in
   it, the boulders Machamp pushes and the rocky ground Mudsdale walks are not listed yet, and
   `P` says only "then can't continue" where one stops it. Breaking a rock has not been tried

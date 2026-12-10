@@ -1278,6 +1278,41 @@ fn test_p_finds_the_way_round_the_walls_out_of_the_rom() {
     assert_eq!(spoken[3..], ["1 south, 3 southwest, 3 northwest"]);
 }
 
+/// Beside Hau'oli City's way out to Route 2 the player stands in the next area's blocks,
+/// which the city's walls do not hold. With no floor known under them there was no search of
+/// Sun's, and the cells' took 14 s wherever nothing reached the thing: 29 s to say the way to
+/// the shuttered Shopping Mall (sun/route2_exit). Their own height is the floor there.
+#[test]
+fn test_p_searches_sun_s_own_way_where_no_block_of_the_area_holds_the_player() {
+    let bedroom = Bedroom::new();
+    let side = 84;
+    let rooms = TestWalls::new(AreaWalls::new(
+        side,
+        IndexMap::from([((1, 0), vec![1u8; (side * side) as usize])]),
+        None,
+        Vec::new(),
+    ));
+    let walls = rooms.walls.clone();
+    let emu = FakeEmulator::new(served(&bedroom.memory));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
+    let reader = SunFieldReader::with(
+        memory.clone(),
+        names(&memory),
+        Some(Arc::new(rom())),
+        Some(Rc::new(rooms)),
+        None,
+        bedroom.layout,
+    );
+    reader.track(&bedroom.found);
+    let r#where = reader.poll().unwrap();
+    let r#where = r#where.expect("the player placed");
+    assert!(walls.open(r#where.cell).is_none());
+    let ground = reader
+        .ground(&reader.interactables(&r#where).unwrap())
+        .unwrap();
+    assert!(ground.search.is_some());
+}
+
 /// A story's barrier holds while someone stands in it, as one across Iki Town's way does,
 /// and is walked through once the story has moved them (spike 317).
 #[test]

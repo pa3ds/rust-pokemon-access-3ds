@@ -505,7 +505,7 @@ impl AreaWalls {
     pub fn joined(&self, pockets: HashSet<i64>, joined: &[Vec<Cell>]) -> HashSet<i64> {
         let near = |cell: Cell| -> Vec<i64> {
             match self.pocket(cell, None) {
-                None => self.round(cell, None, None).into_iter().collect(),
+                None => self.round(cell, None, None, 3).into_iter().collect(),
                 Some(found) => vec![found],
             }
         };
@@ -643,23 +643,42 @@ impl AreaWalls {
     /// With `height`, the player's y, only the floors within `STEP` of it: the route below a
     /// town's edge is not where a player standing on the edge is. Every floor where none of
     /// those cells has one there, as when the player is in the air.
+    ///
+    /// A cell no block of the area holds is ground run on from the area's own, and the pockets
+    /// are those of the open cells nearest it, up to a block's side away. Beside Hau'oli City's
+    /// way out to Route 2 the player stands 10 cells north of the city's blocks: with no pocket
+    /// theirs, every floor was open to them, a house's behind its door and a walled yard's, and
+    /// P's way to the Tourist Bureau aimed at cells within its doorway that no way reaches
+    /// (sun/route2_exit, spike A).
     pub fn reachable(
         &self,
         standing: Cell,
         height: Option<f64>,
         at: Option<(f64, f64)>,
     ) -> HashSet<i64> {
-        self.below(self.round(standing, height, at))
+        let rings = if self.open(standing).is_some() {
+            3
+        } else {
+            self.side + 1
+        };
+        self.below(self.round(standing, height, at, rings))
     }
 
-    /// The pockets of the cell, or of the open cells nearest round it (`reachable`).
-    fn round(&self, standing: Cell, height: Option<f64>, at: Option<(f64, f64)>) -> HashSet<i64> {
+    /// The pockets of the cell, or of the open cells nearest round it, looked for in `rings`
+    /// rings of cells (`reachable`). Python's `rings` defaults to 3.
+    fn round(
+        &self,
+        standing: Cell,
+        height: Option<f64>,
+        at: Option<(f64, f64)>,
+        rings: i64,
+    ) -> HashSet<i64> {
         let wanteds: Vec<Option<f64>> = match height {
             Some(height) => vec![Some(height), None],
             None => vec![None],
         };
         for wanted in wanteds {
-            for ring in 0..3_i64 {
+            for ring in 0..rings {
                 // Python's is a set of (pocket, centre), iterated only to take each pocket's
                 // nearest, which no order changes.
                 let mut found: Vec<(i64, (f64, f64))> = Vec::new();

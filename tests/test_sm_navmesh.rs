@@ -108,8 +108,10 @@ fn test_the_last_stretch_is_left_to_the_lattice_where_it_first_comes_near_the_go
     );
 }
 
-#[test]
-fn test_a_way_round_a_wall_is_found_over_the_mesh_and_walked_as_the_lattice_walks() {
+/// A search from the middle of the cell `start` over `area`, with the mesh it asks first;
+/// Python's `laid` is the search's own lattice, which `Search` owns here, so the first is one
+/// laid alike, `walked` reading nothing a search keeps.
+fn searched(start: Cell) -> (Lattice, Arc<Spy>, Search, Vec<Side>) {
     let (walls, sides) = area();
     let under: lattice::Under = {
         let walls = walls.clone();
@@ -120,7 +122,10 @@ fn test_a_way_round_a_wall_is_found_over_the_mesh_and_walked_as_the_lattice_walk
     };
     let laid = || {
         Lattice::new(
-            (125.0, 125.0),
+            (
+                (start.0 as f64 + 0.5) * 50.0,
+                (start.1 as f64 + 0.5) * 50.0,
+            ),
             FLOOR,
             0.0,
             Arc::new(Walls::new(&sides).unwrap()),
@@ -142,6 +147,12 @@ fn test_a_way_round_a_wall_is_found_over_the_mesh_and_walked_as_the_lattice_walk
         IndexMap::new(),
         Some(spy.clone()),
     );
+    (laid(), spy, search, sides)
+}
+
+#[test]
+fn test_a_way_round_a_wall_is_found_over_the_mesh_and_walked_as_the_lattice_walks() {
+    let (laid, spy, search, _sides) = searched((2, 2));
     let way = search
         .find(
             &IndexSet::new(),
@@ -164,12 +175,9 @@ fn test_a_way_round_a_wall_is_found_over_the_mesh_and_walked_as_the_lattice_walk
     let answered = spy.answered.borrow().clone().expect("asked");
     let answered = answered.expect("answered");
     let points: Vec<Point> = answered.iter().map(|&(point, _key)| point).collect();
-    // Python's walks over the search's own lattice, which `Search` owns here: one laid alike,
-    // `walked` reading nothing a search keeps.
-    let over = laid();
     for (n, pair) in points.windows(2).enumerate() {
         assert!(
-            over.walked(pair[0], pair[1], FLOOR, &[], &|_point| Ok(true), n == 0)
+            laid.walked(pair[0], pair[1], FLOOR, &[], &|_point| Ok(true), n == 0)
                 .unwrap()
                 .is_some(),
             "{n}"
@@ -177,4 +185,55 @@ fn test_a_way_round_a_wall_is_found_over_the_mesh_and_walked_as_the_lattice_walk
     }
     // Round the wall's open end, east of x 750, and never through the closed row.
     assert!(points.iter().any(|&(x, _z)| x > 750.0 + lattice::RADIUS));
+}
+
+/// Beside Hau'oli City's way out to Route 2 the player stands 10 cells north of the city's
+/// blocks: with no rectangle within two cells, every way was left to the lattice whole, a
+/// second and more each (sun/route2_exit). Further off than a block's side no pocket is
+/// theirs, and the lattice finds the way as before.
+#[test]
+fn test_a_way_from_off_the_area_s_blocks_starts_in_the_nearest_rectangles() {
+    let (_laid, spy, search, _sides) = searched((24, 2));
+    let way = search
+        .find(
+            &IndexSet::new(),
+            &IndexSet::new(),
+            Box {
+                west: 0,
+                north: 0,
+                east: 30,
+                south: SIDE - 1,
+            },
+            (24, 2),
+            &IndexMap::from([((2, 17), None)]),
+            false,
+            &Hops::new(),
+            None,
+        )
+        .unwrap();
+    let way = way.expect("a way");
+    assert_eq!(way[way.len() - 1].cell, (2, 17));
+    assert!(matches!(*spy.answered.borrow(), Some(Some(_))));
+    let (_laid, far, search, _sides) = searched((45, 2));
+    let way = search
+        .find(
+            &IndexSet::new(),
+            &IndexSet::new(),
+            Box {
+                west: 0,
+                north: 0,
+                east: 50,
+                south: SIDE - 1,
+            },
+            (45, 2),
+            &IndexMap::from([((2, 17), None)]),
+            false,
+            &Hops::new(),
+            None,
+        )
+        .unwrap();
+    let way = way.expect("a way");
+    assert_eq!(way[way.len() - 1].cell, (2, 17));
+    // Python's `far.answered is None`: a slot read before it is set raises, so it was asked.
+    assert!(matches!(*far.answered.borrow(), Some(None)));
 }
