@@ -3,6 +3,9 @@
 
 button-Btn_Fight = たたかう
 button-Btn_Pokemon = ポケモン
+button-Btn_Bag = バッグ
+button-Btn_Run = にげる
+button-Btn_Zenryoku = Ｚパワー
 button-Hero_00 = 男の子、とても色白の肌、金髪、青い目、白いロゴの黒いキャップ、白いTシャツ
 button-Hero_01 = 男の子、色白の肌、濃い紺色の髪、灰色の目、白いロゴの黒いキャップ、白いTシャツ
 button-Hero_02 = 男の子、日焼けした肌、茶色の髪、茶色の目、白いロゴの黒いキャップ、白いTシャツ

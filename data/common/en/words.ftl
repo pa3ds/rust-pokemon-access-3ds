@@ -15,10 +15,11 @@ way-north = north
 way-east = east
 way-south = south
 way-west = west
-way-north-east = north-east
-way-south-east = south-east
-way-south-west = south-west
-way-north-west = north-west
+# The diagonals are one word each: some screen readers say "north-east" almost as two.
+way-north-east = northeast
+way-south-east = southeast
+way-south-west = southwest
+way-north-west = northwest
 # The ways of the player's own frame, soaring and on Lumiose's streets: "9 ahead 8 left".
 way-ahead = ahead
 way-behind = behind
@@ -170,9 +171,11 @@ how-push = push
 # them: "Surf 3 south, ride the current 28 west 4 north".
 how-ride-the-current = ride the current
 p-current = ride the current { $bearing }
-# The step off a ridden Pokémon, from flat ground onto plain ground, and the rest of its leg: "get
-# off 3 north" (spike 238). Getting on is said with the Pokémon's own name: "Rhyhorn 1 east".
-how-get-off = get off
+# The step off a ridden Pokémon, from flat ground onto plain ground, and the rest of its leg:
+# "dismount 3 north" (spike 238). Getting on is said with the Pokémon's own name: "Rhyhorn 1 east".
+# In Sun, where a ride no longer fits and the rest of the way is walked, before the first leg on
+# foot: "3 north, dismount, 5 north" (spike 340).
+how-dismount = dismount
 # The step into a rock the ridden Pokémon smashes with A: "smash 1 east" (spike 238).
 how-smash = smash
 # A leg along a climbing wall's face, and the handholds climbed in place before or after one:
@@ -217,6 +220,16 @@ p-more-teleporters = { $count ->
     [one] then 1 more teleporter
    *[other] then { $count } more teleporters
 }
+# A crossing, pressed A at from the cell before it, said as a step of the way by what the list
+# calls it: "3 west, through the fence, 2 west".
+p-through = through the { $thing }
+# The end of a way to an exit that walking into does not take, a door or a hole in Sun and Moon:
+# the game draws its A button over one faced. "5 north, 2 east, then interact". No key is named,
+# a player's keys being their own to set.
+p-then-interact = then interact
+# The way to face for a crossing where the step before it walks another way, as A crosses only
+# facing it: "4 south, face west, through the fence".
+p-face = face { $way }, { $then }
 # A run of steps up or down a ramp, said as one leg by the way it starts, the key held all along
 # it: "up the ramp 25 south-east" (spike 248).
 how-up-the-ramp = up the ramp
@@ -243,6 +256,8 @@ p-into = { $leg } into { $place }
 p-and-ice-cleared = and the ice is cleared
 p-ice-cleared = ice cleared
 p-no-path-to = no path to { $thing }
+# P searched 10 seconds and gave up, saying nothing of the way.
+p-too-long = no path found in time
 # What P says where it finds no way at all: in a game whose ground is not read yet, and off the
 # streets of Lumiose the game has loaded.
 p-no-route-in-game = no route in this game yet
@@ -519,7 +534,7 @@ setting-pa3ds-azahar_folder-about = The folder a portable Azahar is in, the one 
 setting-pa3ds-hide_window = Hide the mod window while Azahar is open
 setting-pa3ds-hide_window-about = Hide pa3ds's window, the one a double-clicked pa3ds opens, while Azahar is open, so nothing of pa3ds's sits in Alt+Tab between you and the game; false keeps it in sight, for OBS to record pa3ds's sounds through it.
 setting-pa3ds-ui-pauses = Pauses in screen text
-setting-pa3ds-ui-pauses-about = Put pauses between pieces of screen text said together: a colon after a label, as in "OT: Brendan", and a comma between the rest.
+setting-pa3ds-ui-pauses-about = Put pauses between pieces of screen text said together: a colon after a label, as in "OT: Brendan", and a comma between the rest, and between the two ways to something, as in "4 east, 1 north".
 setting-pa3ds-ui-interrupt = Menus interrupt speech
 setting-pa3ds-ui-interrupt-about = Cut off speech when a menu's cursor moves, instead of queueing; pa3ds's own keys always do.
 setting-pa3ds-ui-unfocused = Speak while Azahar is in the background
@@ -557,6 +572,8 @@ setting-pa3ds-navigation-show_y = Announce height
 setting-pa3ds-navigation-show_y-about = Say how high as well, as y after x and z, when C says where you stand and shift and C where the thing chosen is: "x 71, z 35, y 20"; in the game's own units, 18 to a square's width, and left out where pa3ds does not know it, as in Sun and Moon.
 setting-pa3ds-navigation-sort_by_distance = Sort by distance
 setting-pa3ds-navigation-sort_by_distance-about = List mode's list nearest first, which changes as you walk; false keeps each thing in one place in it, the order the game's own tables have, so you can tell which house you have been in by where it is; direction mode is nearest first either way.
+setting-pa3ds-navigation-search_in_background = Search in the background
+setting-pa3ds-navigation-search_in_background-about = While P looks for a long way, go on reading the game's text, menus and keys, with a pair of tones until it answers; false has pa3ds wait in silence until P has found it, which can find it sooner. Either way P gives up after 10 seconds.
 setting-pa3ds-touch-wrap = Wrap around
 setting-pa3ds-touch-wrap-about = In touch mode, go from the last button back to the first, and from the bottom row back to the top; false stops at the ends, so pressing O a few times always ends on the bottom row.
 setting-pa3ds-touch-next_row = Go on to the next row

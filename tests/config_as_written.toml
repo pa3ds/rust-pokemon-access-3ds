@@ -25,7 +25,8 @@ hide_window = true
 [pa3ds.ui]
 
 # Put pauses between pieces of screen text said together: a colon after a label, as in "OT:
-# Brendan", and a comma between the rest.
+# Brendan", and a comma between the rest, and between the two ways to something, as in "4 east,
+# 1 north".
 pauses = false
 
 # Cut off speech when a menu's cursor moves, instead of queueing; pa3ds's own keys always do.
@@ -112,6 +113,11 @@ show_y = false
 # in it, the order the game's own tables have, so you can tell which house you have been in by
 # where it is; direction mode is nearest first either way.
 sort_by_distance = true
+
+# While P looks for a long way, go on reading the game's text, menus and keys, with a pair of
+# tones until it answers; false has pa3ds wait in silence until P has found it, which can find
+# it sooner. Either way P gives up after 10 seconds.
+search_in_background = true
 
 [pa3ds.touch]
 

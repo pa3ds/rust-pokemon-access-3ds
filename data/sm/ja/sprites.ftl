@@ -2,7 +2,7 @@
 ###
 ### A key is the model a person is drawn as, model n file n of a/1/9/6 (findings, spike
 ### 291). A name is looked for in order: what the player has called them, then what the
-### game itself calls them, out of the player's own ROM (`sm.gametext`), and only then
+### game itself calls them, out of the player's own ROM (`sm.rom.gametext`), and only then
 ### this file. Each table names what the English one does, and each entry says where
 ### it came from: the ROM's own class and trainer names in this language, ORAS's table's
 ### word for townsfolk, the story text's, or pa3ds's own. Townsfolk are named by their
@@ -125,5 +125,30 @@ sprite-0xc8 = モンスターボール
 # What a thing running one of the game's shared scripts (a/0/9/2, cases from 5000) is, by the case, the same thing wherever it stands, as ORAS's furniture is named. Every other thing runs its zone's own script and is said as an object.
 # TV: case 5042, one in every house; facing it, the show on now plays ("There are mounds of malasada waitin' for you!" in an Iki Town house); pa3ds's own words
 furniture-0x13b2 = テレビ
-# fishing spot: case 5165, the 14 on routes' water, three in Poni Wilds; facing it, "You can see the shadow of rocks in the water. Will you try a bit of fishing?"; pa3ds's own words
-furniture-0x142d = 釣りスポット
+# Berry tree: case 5165, a pile of Berries under a tree, 14 of them, from Route 2 and its Berry Fields to Poni Wilds' three; facing it, "It's a Berry tree!": the word of story text 3 line 0, the game's own in each language (said "fishing spot" until 2026-12-07, by a guessed line)
+furniture-0x142d = きのみの　なる　き
+# den: cases 31360 to 31364, the five of Verdant Cavern's trial and nothing else in Sun or Ultra Sun; facing one, "There is a small den here... Will you look inside it?": the word of Sun's story text 95 line 0, the game's own in each language
+furniture-0x7a80 = すあな
+furniture-0x7a81 = すあな
+furniture-0x7a82 = すあな
+furniture-0x7a83 = すあな
+furniture-0x7a84 = すあな
+
+## models
+# What a thing that stands still in the player's way is, by the model the game draws it as, the same thing wherever it stands.
+# sturdy-looking rock: models 0xb and 0xc, a big rock and a smaller one, 79 of them on land in Sun and 77 in Ultra Sun, from Route 1 on, each with an action record of type 1 at its place (findings, spike 335); facing one without Tauros Charge, "It's a sturdy-looking rock. Maybe a powerful Pokémon could break it...": the words of Sun's story text 11 line 4, the game's own in each language
+model-0xb = がんじょうそうな いわ
+model-0xc = がんじょうそうな いわ
+# big heavy-looking boulder: model 0xcb, the boulder of a pushing puzzle, in six of Sun's areas and seven of Ultra Sun's, Ten Carat Hill's the first, each named by a record of its area's 'PR' section (findings, spike 339); facing one without Machamp Shove, "It's a big heavy-looking boulder. Maybe a powerful Pokémon could move it...": the words of Sun's story text 11 line 6, the game's own in each language
+model-0xcb = おおきくて おもたそうな いわ
+
+## places
+# A thing running its own zone's script, which every other thing in the game does as well, so named by its slot as the player's names file names one: zone, furniture, and its cell, x times 65536 plus z. Sun's and Ultra Sun's zones differ, and neither key names a thing in the other game.
+# fence: the Trainers' School's, crossed by facing it and pressing A, the game moving the player to the far side (kind 0x2a, cases 12 and 13; the block's mesh f0102i0108_schoolfence); Sun's zone 0x35, Ultra Sun's 0x3e; pa3ds's own words
+place-0x35-furniture-1376270 = 柵
+place-0x3e-furniture-1376270 = 柵
+# tunnel: Verdant Cavern's, its two ends, one at the top of the east ramp and one on the ledge over a den's terrace, gone through by facing an end and pressing A, the game moving the player to the other (kind 0x3c, the only two things of it in either game; findings, spike 334); Sun's zone 0x18, Ultra Sun's 0x21; pa3ds's own words, in the game's word for a tunnel in each language (Sun's story text 562 line 5)
+place-0x18-furniture-3932189 = トンネル
+place-0x18-furniture-4063254 = トンネル
+place-0x21-furniture-3932189 = トンネル
+place-0x21-furniture-4063254 = トンネル

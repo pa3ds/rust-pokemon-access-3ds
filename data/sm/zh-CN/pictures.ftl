@@ -3,6 +3,9 @@
 
 button-Btn_Fight = 战斗
 button-Btn_Pokemon = 宝可梦
+button-Btn_Bag = 背包
+button-Btn_Run = 逃走
+button-Btn_Zenryoku = Ｚ力量
 button-Hero_00 = 男孩，非常白皙的皮肤，金发，蓝色眼睛，带白色标志的黑色帽子，白色T恤
 button-Hero_01 = 男孩，白皙的皮肤，深藏青色头发，灰色眼睛，带白色标志的黑色帽子，白色T恤
 button-Hero_02 = 男孩，晒黑的皮肤，棕色头发，棕色眼睛，带白色标志的黑色帽子，白色T恤

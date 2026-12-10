@@ -3,6 +3,9 @@
 
 button-Btn_Fight = 싸운다
 button-Btn_Pokemon = 포켓몬
+button-Btn_Bag = 가방
+button-Btn_Run = 도망간다
+button-Btn_Zenryoku = Z파워
 button-Hero_00 = 남자아이, 아주 하얀 피부, 금발, 파란 눈, 하얀 로고가 있는 검은 모자, 하얀 티셔츠
 button-Hero_01 = 남자아이, 하얀 피부, 짙은 남색 머리, 회색 눈, 하얀 로고가 있는 검은 모자, 하얀 티셔츠
 button-Hero_02 = 남자아이, 그을린 피부, 갈색 머리, 갈색 눈, 하얀 로고가 있는 검은 모자, 하얀 티셔츠

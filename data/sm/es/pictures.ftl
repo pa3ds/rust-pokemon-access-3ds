@@ -3,6 +3,9 @@
 
 button-Btn_Fight = Luchar
 button-Btn_Pokemon = Pokémon
+button-Btn_Bag = Mochila
+button-Btn_Run = Huir
+button-Btn_Zenryoku = Poder Z
 button-Hero_00 = Chico, piel muy clara, pelo rubio, ojos azules, gorra negra con un logo blanco, camiseta blanca
 button-Hero_01 = Chico, piel clara, pelo azul marino oscuro, ojos grises, gorra negra con un logo blanco, camiseta blanca
 button-Hero_02 = Chico, piel bronceada, pelo castaño, ojos marrones, gorra negra con un logo blanco, camiseta blanca

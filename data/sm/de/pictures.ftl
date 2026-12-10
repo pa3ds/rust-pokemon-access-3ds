@@ -3,6 +3,9 @@
 
 button-Btn_Fight = Kampf
 button-Btn_Pokemon = Pokémon
+button-Btn_Bag = Beutel
+button-Btn_Run = Flucht
+button-Btn_Zenryoku = Z-Kraft
 button-Hero_00 = Junge, sehr helle Haut, blonde Haare, blaue Augen, schwarze Kappe mit weißem Logo, weißes T-Shirt
 button-Hero_01 = Junge, helle Haut, dunkle marineblaue Haare, graue Augen, schwarze Kappe mit weißem Logo, weißes T-Shirt
 button-Hero_02 = Junge, gebräunte Haut, braune Haare, braune Augen, schwarze Kappe mit weißem Logo, weißes T-Shirt

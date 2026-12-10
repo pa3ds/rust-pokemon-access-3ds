@@ -7,6 +7,13 @@
 # The battle's command menu (spike 124).
 button-Btn_Fight = fight
 button-Btn_Pokemon = pokémon
+button-Btn_Bag = bag
+button-Btn_Run = run
+
+# The fight menu's button that turns the moves into Z-Moves. Its picture has the game's word
+# drawn in it, "Z-POWER" in English (sun_battle_and_z_moves): each language's is that word as
+# system text 1's line 133 writes it. Its pane is named in Japanese, and was said "zenryoku".
+button-Btn_Zenryoku = Z-Power
 
 # The Trainer Passport's photo choice: eight Parts panes, Hero_00 to Hero_03 the top row (the boy)
 # and Hero_04 to Hero_07 the bottom (the girl), each left to right (sun_1.ctm, 2026-09-30). Said in
