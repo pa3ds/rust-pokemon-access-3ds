@@ -110,9 +110,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   been tried on the emulator but not heard in play. Where a diagonal slide would run off the ice
   onto floor with nothing beside it, nobody knows yet where it stops, so `P` never takes one there,
   and may find no way where there is one.
-- **Route 12's Skiddo**: `P`'s way on a Skiddo has been tried on a recording, not heard
-  in play. Where `P`'s way starts with "get off", B may put you on another side of the
-  Skiddo than `P` reckoned: press `P` again. Riding in the middle of the pasture, `P` rides
+- **Route 12's Skiddo**: where `P`'s way starts with "get off", B may put you on another
+  side of the Skiddo than `P` reckoned: press `P` again. Riding in the middle of the pasture, `P` rides
   to its edge before "get off", which can be a longer way than getting off at once and
   walking. Riding, `P`'s way to another Skiddo rides onto it, which the game does not let
   you do.
