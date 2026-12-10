@@ -292,6 +292,13 @@ you get on by facing the Pokémon and pressing A, and get off with B. `P` walks 
 `P` keeps it clear of the walls. Rocks are obstacles: riding, face one and press A to smash it,
 which `P` says as "smash 1 east" where the Pokémon reaches it.
 
+**Riding Skiddo.** On Route 12, in X and Y, a Skiddo jumps the ledges of its pasture both
+ways, up as well as down, which you cannot on foot. Walk into one to get on, and press B to
+get off: you are put beside it, and it stays where you left it, in your way if it stands in
+a gap. The one you ride is not in the list until you get off. `P` walks you to one, "Skiddo 1 north", rides it over the ledges, a jump counted
+with the squares before and after it, and says "get off" where the rest of the way is on
+foot, with the Skiddo left clear of it.
+
 **Climbing walls.** In Cyllage Gym, in X and Y, the rock walls are climbed from the blue spots at
 their foot. The climbing category lists the blue spots and each wall ledge, where you step off a
 wall sideways. `P` climbs them: "climb 3 up, 6 east" is up the wall three handholds, then six east

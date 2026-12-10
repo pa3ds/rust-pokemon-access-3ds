@@ -167,6 +167,9 @@ pub struct Leg {
     /// Whether it is the vines' subclass `Vined`, the step that grabs a vine and its ride:
     /// Python's `isinstance(leg, Vined)`.
     pub vined: bool,
+    /// Whether it is the pasture's subclass `GotOff`, getting off the ridden Pokémon as a leg of
+    /// its own, "get off": B puts the player beside it, and they walk on from there.
+    pub got_off: bool,
     /// Whether it is the teleporters' subclass `Teleported`: Python's `isinstance(leg,
     /// Teleported)`. A teleport, the step from a teleporter to where it puts the player, as a leg
     /// of its own: "6 north, teleporter, 2 east". Nothing is said as the player stands on the
@@ -190,6 +193,7 @@ impl Leg {
             lean: None,
             held: None,
             vined: false,
+            got_off: false,
             teleported: false,
             crossed: None,
         }
@@ -228,6 +232,10 @@ impl fmt::Display for Leg {
                     ]
                 )
             );
+        }
+        if self.got_off {
+            // `GotOff.__str__`.
+            return write!(f, "{}", said("how", &self.how));
         }
         if self.teleported {
             // `Teleported.__str__`.
@@ -383,7 +391,7 @@ pub struct Options<'a> {
     pub slide: Option<&'a dyn Fn(Cell) -> Result<bool>>,
     pub stops: Option<&'a dyn Fn(Cell, &[i64]) -> Result<bool>>,
     pub leap: Option<&'a dyn Fn(&[i64], Cell) -> Option<Cell>>,
-    pub hop: Option<&'a dyn Fn(&[i64], Cell) -> Vec<Cell>>,
+    pub hop: Option<&'a dyn Fn(&[i64], Cell) -> Result<Vec<Cell>>>,
     pub straight: bool,
     pub diagonal: bool,
     pub pressed: bool,
@@ -1110,7 +1118,7 @@ fn onward(
     slants: &dyn Fn(Cell, Cell) -> Result<bool>,
     sliding: &'static str,
     leap: Option<&dyn Fn(&[i64], Cell) -> Option<Cell>>,
-    hop: Option<&dyn Fn(&[i64], Cell) -> Vec<Cell>>,
+    hop: Option<&dyn Fn(&[i64], Cell) -> Result<Vec<Cell>>>,
     each: &mut dyn FnMut(&'static str, Cell, i64, State) -> Result<()>,
 ) -> Result<()> {
     if let Some(leap) = leap
@@ -1149,7 +1157,7 @@ fn onward(
         },
     )?;
     let hops = match hop {
-        Some(hop) if sliding.is_empty() => hop(now, cell),
+        Some(hop) if sliding.is_empty() => hop(now, cell)?,
         _ => Vec::new(),
     };
     for to in hops {
@@ -1180,7 +1188,7 @@ pub struct Reach<'a> {
     pub slide: Option<&'a dyn Fn(Cell) -> Result<bool>>,
     pub stops: Option<&'a dyn Fn(Cell, &[i64]) -> Result<bool>>,
     pub leap: Option<&'a dyn Fn(&[i64], Cell) -> Option<Cell>>,
-    pub hop: Option<&'a dyn Fn(&[i64], Cell) -> Vec<Cell>>,
+    pub hop: Option<&'a dyn Fn(&[i64], Cell) -> Result<Vec<Cell>>>,
 }
 
 /// Every cell inside `box` a way from `start` can end on, by `find`'s moves, with each
@@ -1577,6 +1585,7 @@ pub fn legs_with(
                     lean: None,
                     held: None,
                     vined: false,
+                    got_off: false,
                     teleported: false,
                     crossed: None,
                 };
@@ -1589,6 +1598,7 @@ pub fn legs_with(
                 lean: None,
                 held: None,
                 vined: false,
+                got_off: false,
                 teleported: false,
                 crossed: None,
             }),

@@ -22,6 +22,7 @@ use crate::games::common::field::chunk::{
 use crate::games::common::field::climb::Walls;
 use crate::games::common::field::cross::{Crossings, Hops};
 use crate::games::common::field::grind::GrindRails;
+use crate::games::common::field::pasture::Pasture;
 use crate::games::common::field::ride::{Riding, bumps, riding};
 use crate::games::common::field::rotating::{Doors, RotatingDoor};
 use crate::games::common::field::teleport::Teleporters;
@@ -457,10 +458,21 @@ pub struct Ground {
     /// and smashed first (`ride.after`, `toll`), and open from then on: Route 9's rocks, smashed on
     /// the Rhyhorn, needing no HM (spike 238). Nobody stands in them; on foot they are in the way.
     pub smashed: HashSet<Cell>,
-    /// How many cells the ridden Pokémon's body reaches past the player's own each way: the
-    /// square a step riding must find open, and smashes a thing as it first reaches (`ride.fits`,
-    /// `ride.bumps`, spike 272).
+    /// How many cells square the ridden Pokémon's body is, laid round the player's own cell
+    /// (`ride.body_of`): the cells a step riding must find open, and that smash a thing as they
+    /// first reach it (`ride.fits`, `ride.bumps`, spike 272). 3 on a Rhyhorn, 2 on a Skiddo.
     pub body: i64,
+    /// The cell kinds of a pasture, open ground a Pokémon is ridden over that keeps to it and
+    /// jumps its ledges (`pasture`, spike B); none on a ground without one. A `frozenset`, only
+    /// tested.
+    pub pasture: HashSet<i64>,
+    /// Each cell of a Pokémon waiting on a pasture to be ridden, with its own cell, where
+    /// walking into it puts the player; none while they ride.
+    pub seats: IndexMap<Cell, Cell>,
+    /// The cells B may put a player getting off a pasture's Pokémon in, each with how many steps
+    /// over the pasture it is from plain ground beside it, where the way on is on foot
+    /// (`pasture.dismounts`). Only looked up.
+    pub dismounts: Arc<HashMap<Cell, i64>>,
     /// The climbing walls: a face's line walked on foot or climbed, onto it only at a blue spot
     /// and off it sideways onto a ledge only climbing; and their slides, open though blocked, which
     /// carry the player down them as a current does (`carry`; `climb.Walls`, spike 245).
@@ -566,7 +578,10 @@ impl Default for Ground {
             riding: false,
             mounts: HashSet::new(),
             smashed: HashSet::new(),
-            body: 0,
+            body: 1,
+            pasture: HashSet::new(),
+            seats: IndexMap::new(),
+            dismounts: Arc::new(HashMap::new()),
             walls: Arc::new(Walls::default()),
             grind_rails: Arc::new(GrindRails::default()),
             vines: Arc::new(Vines::default()),
@@ -622,6 +637,9 @@ impl fmt::Debug for Ground {
             .field("mounts", &self.mounts)
             .field("smashed", &self.smashed)
             .field("body", &self.body)
+            .field("pasture", &self.pasture)
+            .field("seats", &self.seats)
+            .field("dismounts", &self.dismounts.len())
             .field("walls", &self.walls)
             .field("grind_rails", &self.grind_rails)
             .field("vines", &self.vines)
@@ -881,6 +899,59 @@ impl Ground {
         ground.riding = now;
         ground.mounts = waiting;
         ground.smashed = rocks;
+        Ok(ground)
+    }
+
+    /// This ground under `where` with a pasture of `kinds`: riding where `now` says the
+    /// player is, got off onto `dismounts`, and the Pokémon whose character is one of `mounts`
+    /// in nobody's way, those standing on the pasture waiting to be ridden (`seats`, `mounts`).
+    ///
+    /// shortcut: riding, the others waiting are ridden through; keep them standing if a way
+    /// ever does.
+    pub fn pastured(
+        &self,
+        r#where: &Field,
+        now: bool,
+        kinds: &HashSet<i64>,
+        mounts: &HashSet<i64>,
+        body: i64,
+        dismounts: Arc<HashMap<Cell, i64>>,
+    ) -> Result<Ground> {
+        let mut ground = Ground {
+            pasture: kinds.clone(),
+            body,
+            dismounts,
+            ..self.clone()
+        };
+        let ridden: Vec<&Interactable> = r#where
+            .interactables
+            .iter()
+            .filter(|item| item.move_model && mounts.contains(&item.code))
+            .collect();
+        let mut seats: IndexMap<Cell, Cell> = IndexMap::new();
+        if !now {
+            for item in &ridden {
+                if ground
+                    .kind(item.cell)?
+                    .is_some_and(|kind| kinds.contains(&kind))
+                {
+                    for cell in item.cells() {
+                        seats.insert(cell, item.cell);
+                    }
+                }
+            }
+        }
+        let gone: HashSet<Cell> = ridden.iter().flat_map(|item| item.cells()).collect();
+        ground.riding = now;
+        ground.mounts = seats.keys().copied().collect();
+        ground.seats = seats;
+        // `standing - {...}`, in `standing`'s order.
+        ground.standing = self
+            .standing
+            .iter()
+            .filter(|cell| !gone.contains(cell))
+            .copied()
+            .collect();
         Ok(ground)
     }
 
@@ -2462,14 +2533,14 @@ impl Walk<'_> {
     }
 
     /// Python's `hop` closure.
-    fn hop(&self, state: &[i64], cell: Cell) -> Vec<Cell> {
+    fn hop(&self, state: &[i64], cell: Cell) -> Result<Vec<Cell>> {
         let floor = self.floor(state);
         let mut out = Vec::new();
         for &i in &self.hoppers {
             let (from, to) = self.spans[i];
-            out.extend(self.ways[i].hops(self.ground, &state[from..to], cell, floor));
+            out.extend(self.ways[i].hops(self.ground, &state[from..to], cell, floor)?);
         }
-        out
+        Ok(out)
     }
 
     /// Python's `carry` closure, or the ground's own `_carry` where no traversal carries the
@@ -2503,8 +2574,9 @@ impl Arrives<'_> {
 ///
 /// Only the crossings' can fail, finding the cells before each in the ground's.
 #[allow(clippy::type_complexity)]
-pub const TRAVERSALS: [fn(&Ground) -> Result<Option<Arc<dyn Traversal>>>; 8] = [
+pub const TRAVERSALS: [fn(&Ground) -> Result<Option<Arc<dyn Traversal>>>; 9] = [
     |ground| Ok(Riding::on(ground)),
+    |ground| Ok(Pasture::on(ground)),
     |ground| Ok(Walls::on(ground)),
     |ground| Ok(GrindRails::on(ground)),
     |ground| Ok(Vines::on(ground)),

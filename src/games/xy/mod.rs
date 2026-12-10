@@ -20,8 +20,8 @@ use crate::games::gen6::anchors::Chain;
 use crate::games::gen6::apps::FIELD;
 use crate::games::gen6::field::footsteps::{RUN, Steps, WALK};
 use crate::games::gen6::field::landform::{
-    ArrowTiles, Climbing, Conveyors, Grinding, Ice, Landform, Rides, Strands, TurningFloor, Vining,
-    as_form, gen6,
+    ArrowTiles, Climbing, Conveyors, Grinding, Ice, Landform, Pastures, Rides, Strands,
+    TurningFloor, Vining, as_form, gen6,
 };
 use crate::games::gen6::field::{camera, mapblock, mmodel};
 use crate::games::gen6::game::{CursorShapes, Data, FurnitureKind, Game};
@@ -487,7 +487,26 @@ pub fn rides() -> Rides {
         stops: HashSet::from([0x31, 0x33]),
         mounts: HashSet::from([0x100F, 0x1007]),
         smashes: HashSet::from([0x200D, 0x2035]),
-        body: 1,
+        body: 3,
+    }
+}
+
+/// Route 12's pasture (zone 0x10e), ridden over on a Skiddo, character `0x1008`, its body 2 by 2
+/// running east and south of the player's cell: the meadow, kind 0x31 as Route 9's flat ground is,
+/// the strips at the foot of its ledges, 0x35, which Y's maps hold nowhere else, and the tall grass
+/// inside it, 0x21. The five asleep, `0x1011`, are not ridden; riding, the player's model's +0x59
+/// reads 6 from the poll that sets the riding bits, and 0 a poll or two after they clear (spike
+/// B).
+///
+/// Python's `SKIDDO` constant: a function, since a `HashSet` is no const.
+pub fn skiddo() -> Pastures {
+    Pastures {
+        ground: HashSet::from([0x31, 0x35, 0x21]),
+        strip: 0x35,
+        mounts: HashSet::from([0x1008]),
+        body: 2,
+        ride: 6,
+        reach: 6,
     }
 }
 
@@ -1057,6 +1076,7 @@ pub fn game() -> &'static Game {
                 .collect(),
             vec![
                 Arc::new(rides()) as Arc<dyn Landform>,
+                Arc::new(skiddo()),
                 Arc::new(ArrowTiles {
                     ways: IndexMap::from(ARROWS),
                 }),

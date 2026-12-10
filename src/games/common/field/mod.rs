@@ -38,6 +38,7 @@ pub mod guide;
 pub mod keys;
 pub mod navigate;
 pub mod pad;
+pub mod pasture;
 pub mod ride;
 pub mod rotating;
 pub mod teleport;

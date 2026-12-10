@@ -32,6 +32,7 @@ use crate::games::common::field::keys::{
 use crate::games::common::field::navigate::{
     DoorSign, LeadsTo, Navigator, Options, Part, Sides, Street,
 };
+use crate::games::common::field::pasture::dismounts;
 use crate::games::common::field::rotating::RotatingDoor;
 use crate::games::common::field::things::{
     CameraSettling, FURNITURE_SOURCE, Field, Interactable, LeanAt, TRIGGER_SOURCE, WARP_SOURCE,
@@ -97,6 +98,13 @@ const SNOW: i64 = 0x34007825;
 const SNOW_FLAT: i64 = 0x33003820;
 /// The Mamoswine's character, waiting on flat ground to be ridden.
 const MAMOSWINE: i64 = 0x1007;
+/// The strips at the foot of the ledges of Y's Route 12's pasture, whose meadow is of
+/// `FLAT`'s kind (y_route12_skiddo, spike B).
+const STRIP: i64 = 0x35000020;
+/// A ledge going down west, as the pasture's do.
+const WEST_LEDGE: i64 = 0x73020021;
+/// The Skiddo's character, waiting on the pasture to be ridden.
+const SKIDDO: i64 = 0x1008;
 /// Y's Frost Cavern's ice, slid on straight and diagonally (zone 0x13b).
 const ICY: i64 = 0x91000020;
 
@@ -181,6 +189,10 @@ struct FakeField {
     launches: RefCell<HashSet<Cell>>,
     spiky: RefCell<HashSet<Cell>>,
     flat: RefCell<HashSet<Cell>>,
+    /// Cells of a pasture's meadow, with `strips` at the foot of its `west_ledges`.
+    meadow: RefCell<HashSet<Cell>>,
+    strips: RefCell<HashSet<Cell>>,
+    west_ledges: RefCell<HashSet<Cell>>,
     /// The words of `spiky` and `flat`: Route 9's unless set.
     ridden: Slot<(i64, i64)>,
     walls: RefCell<Arc<Walls>>,
@@ -236,6 +248,9 @@ impl FakeField {
             launches: RefCell::new(HashSet::new()),
             spiky: RefCell::new(HashSet::new()),
             flat: RefCell::new(HashSet::new()),
+            meadow: RefCell::new(HashSet::new()),
+            strips: RefCell::new(HashSet::new()),
+            west_ledges: RefCell::new(HashSet::new()),
             ridden: Slot::new((SPIKY, FLAT)),
             walls: RefCell::new(Arc::new(Walls::default())),
             grinds: RefCell::new(Arc::new(GrindRails::default())),
@@ -298,6 +313,9 @@ impl FieldSource for FakeField {
         let launches = self.launches.borrow();
         let spiky = self.spiky.borrow();
         let flat = self.flat.borrow();
+        let meadow = self.meadow.borrow();
+        let strips = self.strips.borrow();
+        let west_ledges = self.west_ledges.borrow();
         let words: Vec<i64> = cells
             .iter()
             .map(|cell| {
@@ -329,6 +347,12 @@ impl FieldSource for FakeField {
                     ICY
                 } else if launches.contains(cell) {
                     LAUNCH
+                } else if west_ledges.contains(cell) {
+                    WEST_LEDGE
+                } else if strips.contains(cell) {
+                    STRIP
+                } else if meadow.contains(cell) {
+                    FLAT
                 } else if spiky.contains(cell) {
                     self.ridden.get().0
                 } else if flat.contains(cell) {
@@ -443,7 +467,19 @@ impl FieldSource for FakeField {
         };
         ground.words = landform_words();
         ground.zone_of = self.zone_of.borrow().clone();
-        if !spiky.is_empty() {
+        if !meadow.is_empty() {
+            let skiddo = xy::skiddo();
+            let cells: HashSet<Cell> = meadow.union(&strips).copied().collect();
+            let off = dismounts(&cells, &|cell| Ok(!ground.passable(cell)?), skiddo.reach)?;
+            ground = ground.pastured(
+                r#where,
+                skiddo.riding(r#where),
+                &skiddo.ground,
+                &skiddo.mounts,
+                skiddo.body,
+                Arc::new(off),
+            )?;
+        } else if !spiky.is_empty() {
             let rides = xy::rides();
             ground = ground.mounted(
                 r#where,
@@ -3252,6 +3288,137 @@ fn gym_rails(rig: &Rig, floors: &[IndexMap<Cell, i64>], across: bool) {
             }
         }
     }
+}
+
+/// Lays Route 12's pasture on the fake field, everything else a wall: meadow three rows deep
+/// from (85, 170) to (99, 172), its west end two rows deep, a ledge going down west across it
+/// at x 92 with the strip at its foot, and `plain` ground beside it.
+fn pasture(rig: &Rig, plain: &[Cell]) {
+    let field = &rig.field;
+    let mut meadow: HashSet<Cell> = (85..100)
+        .flat_map(|x| [170, 171, 172].into_iter().map(move |z| (x, z)))
+        .filter(|&(x, z)| x > 92 || z < 172)
+        .collect();
+    let west_ledges: HashSet<Cell> = HashSet::from([(92, 170), (92, 171)]);
+    let strips: HashSet<Cell> = [89, 90, 91]
+        .into_iter()
+        .flat_map(|x| [170, 171].into_iter().map(move |z| (x, z)))
+        .collect();
+    meadow.retain(|cell| !west_ledges.contains(cell) && !strips.contains(cell));
+    let mut opened: HashSet<Cell> = meadow.union(&strips).copied().collect();
+    opened.extend(plain.iter().copied());
+    let mut blocked = field.blocked.borrow_mut();
+    for x in 80..120 {
+        for z in 160..200 {
+            if !opened.contains(&(x, z)) {
+                blocked.insert((x, z));
+            }
+        }
+    }
+    *field.meadow.borrow_mut() = meadow;
+    *field.west_ledges.borrow_mut() = west_ledges;
+    *field.strips.borrow_mut() = strips;
+}
+
+/// Plain ground running east off the pasture's south row, up to whoever stands at (105, 172).
+fn lane() -> Vec<Cell> {
+    (100..105).map(|x| (x, 172)).collect()
+}
+
+/// Y's Route 12 (y_route12_skiddo, spike B): a Skiddo is got on by walking into it, keeps to
+/// the pasture, and jumps a ledge up as well as down, its body's two cells and the ledge at
+/// once; B puts the player beside its rear, south of it facing east. The ball at (583, 522),
+/// walled in but for a ledge, was "no path".
+#[test]
+fn test_p_gets_on_a_skiddo_jumps_the_ledge_up_and_gets_off_to_walk_on() {
+    let beside = Field {
+        interactables: vec![
+            Interactable {
+                size: (2, 2),
+                code: SKIDDO,
+                source: 0x08D21F18,
+                move_model: true,
+                ..Interactable::new("people", "Skiddo", (87, 170))
+            },
+            Interactable {
+                source: 0x08D1E9A8,
+                ..Interactable::new("people", "person", (105, 172))
+            },
+        ],
+        ..Field::new(street().zone, (85, 170))
+    };
+    let mut rig = navigator(Want {
+        blocked: vec![(105, 172)],
+        ..on(beside)
+    });
+    pasture(&rig, &lane());
+    rig.press(ITEM_NEXT);
+    rig.press(PATHFIND);
+    assert_eq!(
+        last(&rig.backend),
+        "1 east, Skiddo 1 east, 11 east, get off, 6 east"
+    );
+}
+
+#[test]
+fn test_p_on_foot_jumps_no_ledge_up_where_no_skiddo_waits() {
+    let on_foot = Field {
+        interactables: vec![Interactable {
+            source: 0x08D1E9A8,
+            ..Interactable::new("people", "person", (105, 172))
+        }],
+        ..Field::new(street().zone, (85, 170))
+    };
+    let mut rig = navigator(Want {
+        blocked: vec![(105, 172)],
+        ..on(on_foot)
+    });
+    pasture(&rig, &lane());
+    rig.press(PATHFIND);
+    assert!(last(&rig.backend).ends_with("then can't continue"));
+}
+
+/// Route 12 (y_route12_skiddo): got off in front of the gap one cell wide to the Shiny
+/// Stone, the Skiddo stood in it, "Skiddo in the way". The way gets off a cell short, where
+/// its body leaves the gap's mouth open, and walks round it.
+#[test]
+fn test_p_leaves_the_skiddo_where_it_is_not_in_the_way_on() {
+    let riding = Field {
+        interactables: vec![Interactable {
+            source: 0x08D1E9A8,
+            ..Interactable::new("people", "person", (105, 170))
+        }],
+        on_bike: true,
+        ride: Some(xy::skiddo().ride),
+        ..Field::new(street().zone, (93, 170))
+    };
+    let mut rig = navigator(Want {
+        blocked: vec![(105, 170)],
+        ..on(riding)
+    });
+    let plain: Vec<Cell> = (100..105).map(|x| (x, 170)).collect();
+    pasture(&rig, &plain);
+    rig.press(PATHFIND);
+    assert_eq!(
+        last(&rig.backend),
+        "4 east, get off, 2 east, 2 north, 5 east"
+    );
+    let way = path_of(&guidance(&rig));
+    assert!(!way.is_empty() && !way.contains(&(98, 170)) && way.contains(&(99, 171)));
+}
+
+/// Route 12 (y_route12_skiddo): the bike sets the same bits over the same meadow, its ride
+/// 2, and the Skiddo's 6 stays a poll or two after the bits clear as the player gets off.
+#[test]
+fn test_a_skiddo_is_ridden_by_the_ride_the_game_numbers_not_by_the_bike_s_bits() {
+    let at = |on_bike: bool, ride: i64| Field {
+        on_bike,
+        ride: Some(ride),
+        ..Field::new(street().zone, (93, 170))
+    };
+    assert!(xy::skiddo().riding(&at(true, 6)));
+    assert!(!xy::skiddo().riding(&at(true, 2)));
+    assert!(!xy::skiddo().riding(&at(false, 6)));
 }
 
 /// A row of a rail's cells, `RAIL` each, from `xs`.

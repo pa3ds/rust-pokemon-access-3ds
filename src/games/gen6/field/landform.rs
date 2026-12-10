@@ -34,6 +34,7 @@ use crate::games::common::field::climb::Walls;
 use crate::games::common::field::grind::GrindRails;
 use crate::games::common::field::ground::{Ground, STRENGTH, StepWords, WATERFALL};
 use crate::games::common::field::guide::{BELT, BUNNY_HOP, CURRENT as CURRENT_WORD, HOP, SLIDE};
+use crate::games::common::field::pasture::dismounts;
 use crate::games::common::field::things::{
     ARROW_SOURCE, ARROWS, BIKE, BIKE_SOURCE, CLIMB_SOURCE, CLIMBING, CURRENT_SOURCE,
     CURRENTS_CATEGORY, DIVE_SOURCE, FALLS_SOURCE, Field, Interactable, OBSTACLES, RIDE_SOURCE,
@@ -956,7 +957,7 @@ impl Landform for Ice {
 /// two.
 ///
 /// Its `frozenset`s are `HashSet`s: they are only tested.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Rides {
     /// The cell kinds only a player riding crosses.
     pub ground: HashSet<i64>,
@@ -966,8 +967,20 @@ pub struct Rides {
     pub mounts: HashSet<i64>,
     /// The sprites of the things the ridden Pokémon smashes with A, in the way on foot.
     pub smashes: HashSet<i64>,
-    /// How many cells the ridden Pokémon's body reaches past the player's own each way.
+    /// How many cells square the ridden Pokémon's body is (`Ground.body`).
     pub body: i64,
+}
+
+impl Default for Rides {
+    fn default() -> Self {
+        Rides {
+            ground: HashSet::new(),
+            stops: HashSet::new(),
+            mounts: HashSet::new(),
+            smashes: HashSet::new(),
+            body: 1,
+        }
+    }
 }
 
 impl Landform for Rides {
@@ -1017,6 +1030,66 @@ impl Landform for Rides {
             &self.mounts,
             &self.smashes,
             self.body,
+        )
+    }
+}
+
+/// A pasture, open ground a Pokémon is ridden over that keeps to it and jumps its ledges, as
+/// Y's Route 12's Skiddo (`Ground.pastured`, spike B): walked on foot too, and the Pokémon got
+/// off with B where the way on is on foot. Found only on a map with the strip at a ledge's
+/// foot, its other kinds being Route 9's flat ground and every route's tall grass; nothing of
+/// it is listed, the Pokémon being people.
+///
+/// Its `frozenset`s are `HashSet`s: they are only tested.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pastures {
+    /// The cell kinds the ridden Pokémon keeps to.
+    pub ground: HashSet<i64>,
+    /// The one of them only a pasture has, at the foot of its ledges.
+    pub strip: i64,
+    /// The characters of the Pokémon ridden.
+    pub mounts: HashSet<i64>,
+    /// How many cells square the ridden Pokémon's body is (`Ground.body`).
+    pub body: i64,
+    /// What the game numbers riding it (`Field.ride`): the bike sets the same bits and is ridden
+    /// over the same ground, and over a ledge mid-jump the ground under the player is no pasture's.
+    pub ride: i64,
+    /// How many steps over the pasture from plain ground beside it B may put a player getting
+    /// off (`pasture.dismounts`): Route 12's way to the Shiny Stone, a gap one cell wide the
+    /// Pokémon must be left clear of, walks five. Python's default is 6.
+    pub reach: i64,
+}
+
+impl Pastures {
+    /// Whether the player rides the pasture's Pokémon.
+    pub fn riding(&self, r#where: &Field) -> bool {
+        r#where.on_bike && r#where.ride == Some(self.ride)
+    }
+}
+
+impl Landform for Pastures {
+    fn found(&self, matrix: &Matrix) -> Result<Found> {
+        let cells = matrix.cells(&|kind| self.ground.contains(&kind))?;
+        if !cells.values().any(|&kind| kind == self.strip) {
+            return Ok(Rc::new(Arc::new(HashMap::<Cell, i64>::new())));
+        }
+        let cells: HashSet<Cell> = cells.keys().copied().collect();
+        let found = dismounts(&cells, &|cell| matrix.shut(cell), self.reach)?;
+        Ok(Rc::new(Arc::new(found)))
+    }
+
+    fn laid(&self, found: &Found, ground: Ground, here: &Here) -> Result<Ground> {
+        let found = found_as::<Arc<HashMap<Cell, i64>>>(found);
+        if found.is_empty() {
+            return Ok(ground);
+        }
+        ground.pastured(
+            here.r#where,
+            self.riding(here.r#where),
+            &self.ground,
+            &self.mounts,
+            self.body,
+            found.clone(),
         )
     }
 }

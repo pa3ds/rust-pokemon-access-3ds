@@ -56,8 +56,8 @@ use crate::games::gen6::field::conveyors::Switches;
 use crate::games::gen6::field::features::{Feature, Sighting, Tracked, Watched};
 use crate::games::gen6::field::hidden_items::{HiddenItems, Only};
 use crate::games::gen6::field::landform::{
-    Conveyors, Found as Worked, Here, Holes, Matrix, Rides, TurningFloor, as_form, beside, dropped,
-    holes_found, identity, runs, touching,
+    Conveyors, Found as Worked, Here, Holes, Matrix, Pastures, Rides, TurningFloor, as_form,
+    beside, dropped, holes_found, identity, runs, touching,
 };
 use crate::games::gen6::field::models::Models;
 use crate::games::gen6::field::rail::{self, Rails, keep};
@@ -171,6 +171,9 @@ pub struct FieldReader {
     /// What the game's ridden Pokémon cross, or None in a game without one: who is in the way
     /// and who is listed asks it too.
     rides: Option<Rides>,
+    /// The game's pasture, or None in a game without one: the Pokémon ridden over it is not
+    /// listed.
+    pasture: Option<Pastures>,
     /// The save's works and flags, which arm triggers and say which hidden items are found.
     works: Rc<Works>,
     /// What each zone's switches have turned (`landform.Conveyors`, `landform.TurningFloor`).
@@ -354,6 +357,7 @@ impl FieldReader {
             Some(HiddenItems::new(hidden_memory, hidden_works, image, only))
         };
         let rides = game.landforms.iter().find_map(as_form::<Rides>).cloned();
+        let pasture = game.landforms.iter().find_map(as_form::<Pastures>).cloned();
         Rc::new_cyclic(|me| FieldReader {
             hidden_items: hidden_items(me),
             // `self._current`, through the reader being made.
@@ -408,6 +412,7 @@ impl FieldReader {
                 })
                 .collect(),
             rides,
+            pasture,
             trigger_exits: game
                 .triggers
                 .iter()
@@ -600,6 +605,11 @@ impl FieldReader {
                 on_bike: bike,
                 acro,
                 place: Some(mmodel::place(&head)?),
+                ride: if form.is_none() {
+                    Some(mmodel::byte(&head, mmodel::RIDE)?)
+                } else {
+                    None
+                },
                 surfing: mmodel::surfing(&head, form)?,
                 height: self.height.get(),
                 settling,
@@ -965,6 +975,32 @@ impl FieldReader {
                 // The ridden Pokémon's model stays where it was got on: nobody to walk to (spike
                 // 238).
                 people.retain(|item| !rides.mounts.contains(&item.code));
+            }
+        }
+        if let Some(pasture) = &self.pasture
+            && pasture.riding(r#where)
+        {
+            // The one ridden over a pasture is nobody to walk to: the nearest. Its model stands
+            // in the player's cell, and runs ahead of it as they move, by a jump's length at
+            // most: of 144 listings ridden, 1 cell east in two and 3 in one (y_route12_skiddo).
+            let far = |item: &Interactable| {
+                (item.cell.0 - r#where.cell.0)
+                    .abs()
+                    .max((item.cell.1 - r#where.cell.1).abs())
+            };
+            // `min(..., key=far)`: the first of the nearest.
+            let mut ridden: Option<usize> = None;
+            for (at, item) in people.iter().enumerate() {
+                if pasture.mounts.contains(&item.code)
+                    && ridden.is_none_or(|best| far(item) < far(&people[best]))
+                {
+                    ridden = Some(at);
+                }
+            }
+            if let Some(at) = ridden
+                && far(&people[at]) <= pasture.body + 1
+            {
+                people.remove(at);
             }
         }
         let mut home = None;

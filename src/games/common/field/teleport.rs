@@ -165,6 +165,7 @@ impl Traversal for Teleporters {
                         lean: None,
                         held: None,
                         vined: false,
+                        got_off: false,
                         teleported: true,
                         crossed: None,
                     }

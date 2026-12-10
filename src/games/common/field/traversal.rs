@@ -2,7 +2,8 @@
 //! player is doing on it, its part of a search's state (GLOSSARY: Traversal).
 //!
 //! A kind is a module of its own, a `Traversal` built from what one ground has of it, and one line
-//! of `ground.TRAVERSALS`: riding (`ride`), climbing walls (`climb`), grind rails (`grind`), vines
+//! of `ground.TRAVERSALS`: riding (`ride`), a pasture's ride (`pasture`), climbing walls (`climb`),
+//! grind rails (`grind`), vines
 //! (`vines`), teleporters (`teleport`), arrow tiles (`arrow`), Fortree Gym's rotating doors
 //! (`rotating`) and Alola's crossings, pressed A at (`cross`). The search
 //! keeps one state for each the ground has, in that order, and the floor after them on a stacked
@@ -123,8 +124,14 @@ pub trait Traversal {
 
     /// Where else the player in `cell` in `state` can be put in one move, besides the steps
     /// from it, by what they do there: a crossing pressed A at (`pathfind.find`'s `hop`).
-    fn hops(&self, _ground: &Ground, _state: &[i64], _cell: Cell, _floor: i64) -> Vec<Cell> {
-        Vec::new()
+    fn hops(
+        &self,
+        _ground: &Ground,
+        _state: &[i64],
+        _cell: Cell,
+        _floor: i64,
+    ) -> Result<Vec<Cell>> {
+        Ok(Vec::new())
     }
 
     /// How many of the search's state its own part is: one, but the rotating doors' a door each.

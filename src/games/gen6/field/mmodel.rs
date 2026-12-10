@@ -136,7 +136,7 @@ pub const PROP_MODEL: i64 = 0x2000;
 
 /// `head[index]`: the byte, or the `IndexError` Python raises past the end of `bytes`.
 #[track_caller]
-fn byte(head: &[u8], index: i64) -> Result<i64> {
+pub fn byte(head: &[u8], index: i64) -> Result<i64> {
     match head.get(index as usize) {
         Some(&byte) => Ok(byte as i64),
         None => Err(Error::index("index out of range")),
@@ -225,7 +225,8 @@ pub fn footprint(head: &[u8], cell: (i64, i64)) -> Result<((i64, i64), (i64, i64
 /// or anyone under the water, who have 0x03 too (spike 227). In Y +0x07 is 0x03 surfing too, and
 /// X and Y were read as on the bike all through a surf (y_surfing_vs_biking). Their Pokémon
 /// ridden on land, a Rhyhorn, a Mamoswine or a Skiddo, set the bike's bits as well, and are on
-/// the bike here: `ride.riding` tells them by the ground.
+/// the bike here: `ride.riding` tells the first two by the ground, and `Pastures.riding` the
+/// Skiddo by `RIDE`.
 pub fn on_bike(head: &[u8], form: Option<i64>) -> Result<bool> {
     let riding = byte(head, RIDING)? & BIKE != 0;
     match form {

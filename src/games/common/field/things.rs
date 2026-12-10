@@ -504,6 +504,10 @@ pub struct Field {
     /// On the bike, whether it is the Acro Bike rather than the Mach Bike; None where that is not
     /// known, and either's ground is ridden.
     pub acro: Option<bool>,
+    /// Which way of moving the game numbers the player's now, in X and Y, whose Pokémon ridden
+    /// on land set the bike's bits too (`on_bike`): 2 on the bike and 6 on a Skiddo
+    /// (`mmodel.RIDE`). None in the other games.
+    pub ride: Option<i64>,
     /// Whether the player is surfing, where a current can carry them (spike 208).
     pub surfing: bool,
     /// Whether the game has just built the zone's models and not yet set them up, so what it is
@@ -561,6 +565,7 @@ impl Default for Field {
             turning: false,
             on_bike: false,
             acro: None,
+            ride: None,
             surfing: false,
             settling: false,
             reach: None,

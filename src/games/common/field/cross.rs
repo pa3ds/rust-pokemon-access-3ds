@@ -95,11 +95,12 @@ impl Traversal for Crossings {
         }
     }
 
-    fn hops(&self, _ground: &Ground, _state: &[i64], cell: Cell, _floor: i64) -> Vec<Cell> {
-        self.hops_from
+    fn hops(&self, _ground: &Ground, _state: &[i64], cell: Cell, _floor: i64) -> Result<Vec<Cell>> {
+        Ok(self
+            .hops_from
             .get(&cell)
             .map(|hops| hops.iter().map(|&(to, _thing, _height)| to).collect())
-            .unwrap_or_default()
+            .unwrap_or_default())
     }
 
     /// Each crossing of `way`, by the index of the cell it puts the player on, said by what
