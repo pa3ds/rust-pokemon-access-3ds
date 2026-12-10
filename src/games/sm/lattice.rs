@@ -21,6 +21,7 @@
 
 use std::cell::RefCell;
 use std::cmp::Ordering;
+use std::collections::hash_map::Entry::Vacant;
 use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::rc::Rc;
 
@@ -633,7 +634,7 @@ impl Lattice {
                 for (lands, height) in hops(here)? {
                     let node = self.node(lands)?;
                     let there = self.point(node);
-                    if !levels.contains_key(&node) {
+                    if let Vacant(vacant) = levels.entry(node) {
                         if !walkable(there)? || outside(&node) {
                             continue;
                         }
@@ -647,7 +648,7 @@ impl Lattice {
                         let Some(level) = level else {
                             continue;
                         };
-                        levels.insert(node, level);
+                        vacant.insert(level);
                         if !stood.borrow().contains_key(&node) {
                             stand(node, level)?;
                         }
@@ -668,7 +669,7 @@ impl Lattice {
                 for (lands, way) in jumps(here)? {
                     let node = self.node(lands)?;
                     let there = self.point(node);
-                    if !levels.contains_key(&node) {
+                    if let Vacant(vacant) = levels.entry(node) {
                         if !walkable(there)? || outside(&node) {
                             continue;
                         }
@@ -679,7 +680,7 @@ impl Lattice {
                         let Some(level) = level else {
                             continue;
                         };
-                        levels.insert(node, level);
+                        vacant.insert(level);
                         if !stood.borrow().contains_key(&node) {
                             stand(node, level)?;
                         }
@@ -939,7 +940,8 @@ impl Search {
             let mut nearest: Option<(f64, Cell)> = None;
             for &other in fringe.get(&cell).map_or(&[][..], |near| near.as_slice()) {
                 let off = off(point, (self.centre_of)(other));
-                if !(off <= reach[&other]) {
+                // Python's `off <= reach`, false for a NaN.
+                if off.partial_cmp(&reach[&other]).is_none_or(Ordering::is_gt) {
                     continue;
                 }
                 let nearer = match nearest {

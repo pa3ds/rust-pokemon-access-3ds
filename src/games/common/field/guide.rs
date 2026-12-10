@@ -1862,7 +1862,7 @@ impl Guide {
                 &ramp_ways,
             ),
         )?;
-        let legs = leaned(legs, &cells, &r#where)?;
+        let legs = leaned(legs, &cells, r#where)?;
         let visit = self.field.visit();
         let nudge = nudge(&ground, r#where.place, &cells, 0)?;
         let crossings = crossings(&ground, &cells, &legs, &self.place)?;
