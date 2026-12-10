@@ -334,6 +334,7 @@ impl Traversal for Vines {
                         steps: grab.steps + leg.steps,
                         end: leg.end,
                         how: grab.how.clone(),
+                        lean: None,
                         held: None,
                         vined: true,
                         teleported: false,

@@ -57,6 +57,7 @@ use crate::games::sm::apps::{self, RunningApp};
 use crate::games::sm::bag;
 use crate::games::sm::battle::{self, SunBattleReader, SunOpponentsParty};
 use crate::games::sm::r#box;
+use crate::games::sm::camera_regions::CameraSource;
 use crate::games::sm::field::{self, Fieldmap, SunFieldReader, Walls};
 use crate::games::sm::gametext::SunGameText;
 use crate::games::sm::heaps::InMemory;
@@ -149,6 +150,7 @@ pub struct Options {
     pub types: Option<summary::Types>,
     pub game_manager: Option<i64>,
     pub now: Option<Rc<dyn Memory>>,
+    pub cameras: Option<Rc<dyn CameraSource>>,
 }
 
 /// Sun's readers, and what each sweep and poll does with them.
@@ -300,6 +302,8 @@ impl SunProfile {
     /// read (`sm.VersionLayout`). `game_manager` is where the executable keeps the GameManager's
     /// instance pointer, as `static.crs` names it, whose chains are followed (`anchors`). `now`
     /// reads memory as asked, never from a phase's fetch, as the Bag's frame is read (`bag`).
+    /// `cameras` are the ROM's camera regions, which P says each leg of a way by
+    /// (`SunFieldReader`).
     pub fn with(
         memory: Rc<dyn Memory>,
         names: Rc<ClassNames>,
@@ -326,6 +330,7 @@ impl SunProfile {
             types,
             game_manager,
             now,
+            cameras,
         } = options;
         // The layout readers follow pointers down each layout's tree to its words, a pointer out
         // of Sun's memory read as zeros.
@@ -710,6 +715,7 @@ impl SunProfile {
                 let anchors = anchors.clone();
                 Rc::new(move || anchors.borrow().held()) as field::Held
             }),
+            cameras,
         ));
         // The game's own words for its people, signs, things and doors, behind the player's names
         // and ahead of the shipped (spike 291, ADR-0023).

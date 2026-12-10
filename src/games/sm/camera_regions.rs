@@ -24,8 +24,12 @@
 //!                     four f32s (x y z w), a normal, +0x40 s32 region, +0x44 three u8 weights
 //!       [3]           where the camera stops scrolling, its place only: not read
 //!     a/1/1/4 file 0                an 'FR' pack: section 6 the zones' defaults, a table as [0]
+//!                                   (Ultra Sun's a/1/1/5, its eight cameras Sun's)
 //!     a zone's row                  +0x3d u8 its default's index there
 //! ```
+//!
+//! Every area's file parses in both ROMs, the slowest in 15 ms, so an area is read as P first asks
+//! for it (`Cameras`).
 //!
 //! A circle's weight is its distance from the centre over its radius, from its inner ratio out; a
 //! triangle's, its corners' weights blended where the player stands. The highest priority wins, on a
@@ -37,16 +41,23 @@
 //! it is entered from a third (no area dumped has one). Scenes, the Poké Finder and Festival Plaza
 //! take the camera from the regions; what they do is not in the data.
 
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use indexmap::IndexMap;
+
 use crate::core::binary::{f32, s32, u32};
 use crate::core::rom::Rom;
 use crate::games::common::garc::{garc_files, garc_spans};
+use crate::games::sm::layout_of;
 use crate::games::sm::zones::{AREA_FILES, EVENTS, ZONE_ROW, pack_with, unpacked};
 use crate::py::{self, Error, Kind, Result};
 
 /// An area's file of camera regions in `EVENTS`, counted from its events.
 pub const CAMERA_FILE: i64 = 10;
-pub const RESIDENT: &str = "a/1/1/4";
-/// The section of `RESIDENT`'s first file holding the zones' default cameras.
+/// The section of the resident pack (`VersionLayout.resident`) holding the zones' default
+/// cameras.
 pub const DEFAULTS: i64 = 6;
 /// A zone row's u8 index of its default camera.
 pub const ROW_DEFAULT: i64 = 0x3D;
@@ -282,13 +293,77 @@ pub fn load(rom: &Rom, area: i64) -> Result<Regions> {
 
 /// The zones' default cameras, by the index a zone row gives (`default_of`).
 pub fn defaults(rom: &Rom) -> Result<Vec<View>> {
-    let files = garc_files(&rom.read(RESIDENT)?)?;
+    let files = garc_files(&rom.read(layout_of(rom.title_id).resident)?)?;
     let Some(first) = files.first() else {
         return Err(Error::index("list index out of range"));
     };
     let resident = unpacked(first)?;
     let sections = pack_with(&resident, py::slice(&resident, 0, 2), DEFAULTS + 1)?;
     views(&sections[DEFAULTS as usize])
+}
+
+/// What a field reader asks of `Cameras`: a test hands its own, as Python's casts a stand-in.
+pub trait CameraSource {
+    /// The save's event works some regions count on (`Cameras.works`).
+    fn works(&self, number: i64) -> Result<Option<i64>>;
+    /// `area`'s regions, or None where the ROM has none for it.
+    fn regions(&self, area: i64) -> Result<Option<Rc<Regions>>>;
+    /// `zone`'s default camera, from the zone table's `rows`.
+    fn default(&self, rows: &[u8], zone: i64) -> Option<View>;
+}
+
+/// Every area's camera regions, read from the ROM by its path the first time the area is
+/// asked for and kept, the zones' defaults, and the save's event works some regions count on.
+pub struct Cameras {
+    path: PathBuf,
+    table: Vec<View>,
+    pub works: Rc<dyn Fn(i64) -> Result<Option<i64>>>,
+    areas: RefCell<IndexMap<i64, Option<Rc<Regions>>>>,
+}
+
+impl Cameras {
+    pub fn new(
+        path: PathBuf,
+        table: Vec<View>,
+        works: Rc<dyn Fn(i64) -> Result<Option<i64>>>,
+    ) -> Cameras {
+        Cameras {
+            path,
+            table,
+            works,
+            areas: RefCell::new(IndexMap::new()),
+        }
+    }
+
+    /// The defaults are read now: a RomError where the ROM has none.
+    pub fn from_rom(
+        image: &Rom,
+        works: Rc<dyn Fn(i64) -> Result<Option<i64>>>,
+    ) -> Result<Cameras> {
+        Ok(Cameras::new(image.path.clone(), defaults(image)?, works))
+    }
+}
+
+impl CameraSource for Cameras {
+    fn works(&self, number: i64) -> Result<Option<i64>> {
+        (self.works)(number)
+    }
+
+    fn regions(&self, area: i64) -> Result<Option<Rc<Regions>>> {
+        if !self.areas.borrow().contains_key(&area) {
+            let found = match Rom::new(&self.path).and_then(|image| load(&image, area)) {
+                Ok(regions) => Some(Rc::new(regions)),
+                Err(error) if error.is(Kind::RomError) || error.is(Kind::OsError) => None,
+                Err(error) => return Err(error),
+            };
+            self.areas.borrow_mut().insert(area, found);
+        }
+        Ok(self.areas.borrow()[&area].clone())
+    }
+
+    fn default(&self, rows: &[u8], zone: i64) -> Option<View> {
+        default_of(rows, zone, &self.table)
+    }
 }
 
 /// `zone`'s default camera, from the zone table's `rows`, or None.

@@ -162,6 +162,7 @@ impl Traversal for Teleporters {
                         steps: leg.steps,
                         end: leg.end,
                         how: leg.how,
+                        lean: None,
                         held: None,
                         vined: false,
                         teleported: true,

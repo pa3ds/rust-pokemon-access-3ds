@@ -1022,6 +1022,20 @@ fn test_a_way_is_said_by_the_pad_s_eighth_walking_nearest_it() {
         "9 northeast, 3 northwest"
     );
     assert_eq!(way("south-east"), "south");
+    // A leg the camera's regions say up will walk otherwise at its start is said by them.
+    assert_eq!(
+        spoken(&[
+            Leg {
+                lean: Some(0),
+                ..Leg::new("north", 9, 9)
+            },
+            Leg {
+                lean: Some(1),
+                ..Leg::new("north", 2, 11)
+            },
+        ]),
+        "9 north, 2 northwest"
+    );
 }
 
 /// Under Route 1's camera a thing 6 north is walked 6 up and right, then 1 up: "6 northeast 1

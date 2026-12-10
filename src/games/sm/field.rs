@@ -53,7 +53,7 @@
 //!   solid only in a scene the player's model is walked against (`PUSHED_BACK`).
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -70,9 +70,10 @@ use crate::core::rtti::ClassNames;
 use crate::games::common::field::ground::{Ground, Of};
 use crate::games::common::field::pad::{self, quarter};
 use crate::games::common::field::things::{
-    FURNITURE_SOURCE, Field, Interactable, WARP_SOURCE, place_source,
+    FURNITURE_SOURCE, Field, Interactable, LeanAt, WARP_SOURCE, place_source,
 };
 use crate::games::sm::camera::{self, turned, turned_box, unturned};
+use crate::games::sm::camera_regions::CameraSource;
 use crate::games::sm::heaps;
 use crate::games::sm::walls::STEP as WALK_UP;
 use crate::games::sm::walls::{AreaWalls, Block, SunWalls};
@@ -316,6 +317,7 @@ pub struct SunFieldReader {
     names: Rc<ClassNames>,
     fieldmap: Option<Fieldmap>,
     held: Option<Held>,
+    camera_regions: Option<Rc<dyn CameraSource>>,
     zones: Option<Rc<SunZones>>,
     walls: Option<Rc<dyn Walls>>,
     /// Python looks for `read_each` on the memory it is given and uses it where it has one, as
@@ -367,7 +369,8 @@ impl SunFieldReader {
     /// without which exits lead nowhere named and things are a cell wide. `fieldmap` gives the
     /// field as the GameManager holds it, 0 while there is none (`anchors.SunAnchors.fieldmap`),
     /// tried before the states a sweep found; `held` whether an event of the game's holds the
-    /// player (`anchors.SunAnchors.held`).
+    /// player (`anchors.SunAnchors.held`); `cameras` the ROM's camera regions, without which
+    /// each leg of a way is said by the camera now.
     ///
     /// `read_each` is `memory`'s own where it has one (see the field). Hidden items off
     /// (`with_hidden` says otherwise).
@@ -404,11 +407,12 @@ impl SunFieldReader {
             IndexMap::new(),
             None,
             None,
+            None,
         )
     }
 
     /// `with_hidden`, and `furniture` the shipped table's names for a thing by the shared script
-    /// it runs, `fieldmap`, and `held`.
+    /// it runs, `fieldmap`, `held` and `cameras`.
     #[allow(clippy::too_many_arguments)]
     pub fn with_furniture(
         memory: Rc<dyn Memory>,
@@ -421,6 +425,7 @@ impl SunFieldReader {
         furniture: IndexMap<i64, String>,
         fieldmap: Option<Fieldmap>,
         held: Option<Held>,
+        cameras: Option<Rc<dyn CameraSource>>,
     ) -> Self {
         // A move model's fields from +0x2f4 on are where its version keeps them
         // (`sm.VersionLayout`).
@@ -438,6 +443,7 @@ impl SunFieldReader {
             names,
             fieldmap,
             held,
+            camera_regions: cameras,
             zones,
             walls,
             read_each,
@@ -538,13 +544,57 @@ impl SunFieldReader {
         }
         // A key waits out the models the last listing could not yet tell drawn or hidden, as it
         // waits for gen 6's to be set up (`Field.settling`).
+        let height = self.height(player)?;
         let at = turned(cell(x, z)?, self.turn.get());
         Ok(Some(Field {
-            height: self.height(player)?,
+            height,
             climb: Some(WALK_UP as f64),
             settling: self.unsure.get(),
+            lean_at: self.leaner(zone, area, height),
             ..Field::new(zone, at)
         }))
+    }
+
+    /// Where the camera's regions say the pad's up will walk at a cell said in this poll's
+    /// frame, in eighths past its quarter (`Field.lean_at`): kept to the lean now while the angle
+    /// is within its hysteresis, so a way under one camera says one key. Each work a region asks
+    /// for is read once a press. The player's height stands in for the cell's, choosing between
+    /// regions one above the other.
+    fn leaner(&self, zone: i64, area: i64, height: Option<f64>) -> Option<LeanAt> {
+        let (Some(cameras), Some(zones)) = (&self.camera_regions, &self.zones) else {
+            return None;
+        };
+        let (cameras, zones) = (cameras.clone(), zones.clone());
+        let (turn, lean) = (self.turn.get(), self.lean.get());
+        // Python's `functools.cache(cameras.works)`.
+        let read: RefCell<HashMap<i64, Option<i64>>> = RefCell::new(HashMap::new());
+
+        Some(LeanAt(Rc::new(move |cell| -> Result<Option<i64>> {
+            let Some(regions) = cameras.regions(area)? else {
+                return Ok(None);
+            };
+            let works = |number: i64| -> Result<Option<i64>> {
+                let known = read.borrow().get(&number).copied();
+                if let Some(held) = known {
+                    return Ok(held);
+                }
+                let held = cameras.works(number)?;
+                read.borrow_mut().insert(number, held);
+                Ok(held)
+            };
+            let (x, z) = unturned(cell, turn);
+            let angle = regions.angle(
+                (x as f64 + 0.5) * CELL,
+                (z as f64 + 0.5) * CELL,
+                height,
+                &works,
+                cameras.default(&zones.rows, zone).as_ref(),
+            )?;
+            Ok(match angle {
+                None => None,
+                Some(angle) => Some(pad::lean(pad::past(angle, turn), Some(lean))?),
+            })
+        })))
     }
 
     /// Whether an event of the game's holds the player (`guide.FieldSource.held`).

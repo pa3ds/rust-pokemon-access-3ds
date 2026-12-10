@@ -525,6 +525,9 @@ pub struct Field {
     /// None for gen 6's `chunk.CLIMB`. A thing further above or below than twice that is said to be
     /// in the list (`navigate._rise`).
     pub climb: Option<f64>,
+    /// The eighths past its quarter the pad's up will walk at a cell, as Sun's camera regions
+    /// give it, or None where they cannot tell (`Leg.lean`); None in gen 6.
+    pub lean_at: Option<LeanAt>,
 }
 
 impl Default for Field {
@@ -547,7 +550,26 @@ impl Default for Field {
             walkable: true,
             height: None,
             climb: None,
+            lean_at: None,
         }
+    }
+}
+
+/// `Callable[[tuple[int, int]], int | None]`, a `Field.lean_at`. It can raise, as the Python's
+/// reads the save's event works and rounds floats. Two fields are equal when they hold the same
+/// function, as Python compares callables.
+#[derive(Clone)]
+pub struct LeanAt(pub Rc<dyn Fn(Cell) -> Result<Option<i64>>>);
+
+impl fmt::Debug for LeanAt {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("LeanAt(..)")
+    }
+}
+
+impl PartialEq for LeanAt {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
     }
 }
 

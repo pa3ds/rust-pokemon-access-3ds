@@ -446,7 +446,7 @@ impl Held {
                 "steps",
                 &[
                     ("count", &leg.steps),
-                    ("way", &pathfind::way(leg.direction)),
+                    ("way", &pathfind::way_with(leg.direction, leg.lean)),
                 ],
             )
         } else {

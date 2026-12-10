@@ -32,7 +32,7 @@ use crate::games::common::field::navigate::{
 };
 use crate::games::common::field::rotating::RotatingDoor;
 use crate::games::common::field::things::{
-    FURNITURE_SOURCE, Field, Interactable, TRIGGER_SOURCE, WARP_SOURCE, place_source,
+    FURNITURE_SOURCE, Field, Interactable, LeanAt, TRIGGER_SOURCE, WARP_SOURCE, place_source,
 };
 use crate::games::common::field::vines::{End, Vines};
 use crate::games::common::touch::{DRAG, ROW_NEXT, ROW_PREVIOUS, TAP};
@@ -1645,6 +1645,30 @@ fn test_p_says_the_way_leg_by_leg_and_the_next_leg_at_each_turn() {
     step(&mut rig, &[(95, 174), (95, 173)]);
     assert_eq!(from(&rig.backend, 1), ["2 north", "door, 1 north"]);
     assert!(!rig.nav.guiding());
+}
+
+/// Sun's camera regions turn up 45 degrees west past the street's corner: the leg north from
+/// there is walked by up and right together, said so as P lays the way out and again at the
+/// turn; the first leg, from where the player stands, by the camera now.
+#[test]
+fn test_each_leg_after_the_first_is_said_by_the_camera_where_it_starts() {
+    let lean_at = LeanAt(Rc::new(|cell: Cell| {
+        Ok(if cell.0 >= 95 { Some(-1) } else { None })
+    }));
+    let mut rig = navigator(Want {
+        blocked: house_front(),
+        ..on(Field {
+            lean_at: Some(lean_at),
+            ..street()
+        })
+    });
+    rig.press_key("p");
+    assert_eq!(said(&rig.backend), ["5 east, 2 northeast"]);
+    step(
+        &mut rig,
+        &[(91, 175), (92, 175), (93, 175), (94, 175), (95, 175)],
+    );
+    assert_eq!(last(&rig.backend), "2 northeast");
 }
 
 /// A fence across the whole chunk, crossed only with A at its pair of crossings (`crossed`).

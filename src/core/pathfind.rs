@@ -145,6 +145,9 @@ pub struct Leg {
     pub end: i64,
     /// What the leg is walked with, said before it: "Surf". "" on foot.
     pub how: String,
+    /// The eighths past its quarter the pad's up will walk where the leg starts, as Sun's camera
+    /// regions give it, which the leg is said by (`way`); None, by the camera now.
+    pub lean: Option<i64>,
     /// The handholds climbed in place before and after it, where it is the climbing walls'
     /// subclass `Held`: None for a plain `Leg`. A field here, as Python's `isinstance(leg, Held)`
     /// is `held.is_some()`, so a list of legs can hold both.
@@ -172,6 +175,7 @@ impl Leg {
             steps,
             end,
             how: String::new(),
+            lean: None,
             held: None,
             vined: false,
             teleported: false,
@@ -207,7 +211,7 @@ impl fmt::Display for Leg {
                 own(
                     "p-vine",
                     &[
-                        ("way", &way(self.direction)),
+                        ("way", &way_with(self.direction, self.lean)),
                         ("how", &said("how", &self.how)),
                     ]
                 )
@@ -227,7 +231,7 @@ impl fmt::Display for Leg {
                 "{}",
                 own(
                     "p-face",
-                    &[("way", &way(self.direction)), ("then", &self.how)]
+                    &[("way", &way_with(self.direction, self.lean)), ("then", &self.how)]
                 )
             );
         }
@@ -240,7 +244,7 @@ impl fmt::Display for Leg {
                     &[
                         ("how", &said("how", &self.how)),
                         ("steps", &self.steps),
-                        ("way", &way(self.direction)),
+                        ("way", &way_with(self.direction, self.lean)),
                     ],
                 )
             );
@@ -250,7 +254,7 @@ impl fmt::Display for Leg {
             "{}",
             own(
                 "steps",
-                &[("count", &self.steps), ("way", &way(self.direction))]
+                &[("count", &self.steps), ("way", &way_with(self.direction, self.lean))]
             )
         )
     }
@@ -1470,6 +1474,7 @@ pub fn legs_with(
                     steps: last.steps + 1,
                     end: i as i64,
                     how: walked,
+                    lean: None,
                     held: None,
                     vined: false,
                     teleported: false,
@@ -1481,6 +1486,7 @@ pub fn legs_with(
                 steps: 1,
                 end: i as i64,
                 how: walked,
+                lean: None,
                 held: None,
                 vined: false,
                 teleported: false,
@@ -1550,10 +1556,16 @@ pub fn leaning(eighths: i64, past: Option<f64>) {
     PAST.with(|held| held.set(past));
 }
 
-/// A way of the compass, `north` or `north-east`, or of a player's own frame, `ahead`, as
-/// it is said: a way of the compass as the key that walks it (`walked`, `leaning`).
+/// `way(direction)`: by the camera now.
 pub fn way(direction: &str) -> String {
-    let shift = 2 * TURNED.with(Slot::get) + LEAN.with(Slot::get);
+    way_with(direction, None)
+}
+
+/// A way of the compass, `north` or `north-east`, or of a player's own frame, `ahead`, as
+/// it is said: a way of the compass as the key that walks it (`walked`, `leaning`), or where
+/// the pad's up is turned `lean` eighths past its quarter (`Leg.lean`).
+pub fn way_with(direction: &str, lean: Option<i64>) -> String {
+    let shift = 2 * TURNED.with(Slot::get) + lean.unwrap_or_else(|| LEAN.with(Slot::get));
     let mut direction = direction;
     if shift != 0
         && let Some(at) = EIGHTHS.iter().position(|&known| known == direction)

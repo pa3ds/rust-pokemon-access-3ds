@@ -28,6 +28,7 @@ use crate::games::sm::profile::{Options, SunProfile};
 use crate::games::sm::text::SunText;
 use crate::games::sm::walls::{AreaWalls, Block};
 use crate::games::sm::zones::{self, Area, Record, Shape, SunZones};
+use crate::games::sm::camera_regions::{CameraSource, Circle, FOLLOW, Regions, View};
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, camera};
 use crate::py::{PySet, Result};
 
@@ -671,6 +672,7 @@ fn test_the_field_is_the_one_the_game_manager_holds_whatever_states_a_sweep_foun
             "off",
             IndexMap::new(),
             Some(Rc::new(move || Ok(fieldmap))),
+            None,
             None,
         );
         reader.track(&unswept);
@@ -1753,6 +1755,86 @@ fn test_facing_west_north_is_the_way_up_walks_and_the_way_is_said_so() {
             "3 east, 4 north, 2 west"
         ]
     );
+}
+
+/// One region over cell (100, 100), looking 50 degrees east of the bedroom's north while its
+/// work holds 1: up walks 50 degrees west of north there.
+struct TestCameras {
+    asked: RefCell<Vec<i64>>,
+}
+
+impl CameraSource for TestCameras {
+    fn works(&self, number: i64) -> Result<Option<i64>> {
+        self.asked.borrow_mut().push(number);
+        Ok(Some(1))
+    }
+
+    fn regions(&self, _area: i64) -> Result<Option<Rc<Regions>>> {
+        Ok(Some(Rc::new(Regions {
+            views: vec![View::new(FOLLOW, 0, 0x40A8, 1, Some(50.0))],
+            circles: vec![Circle {
+                x: 100.5 * field::CELL,
+                y: 0.0,
+                z: 100.5 * field::CELL,
+                radius: 30.0,
+                region: 0,
+                inner: 0.0,
+            }],
+            triangles: vec![],
+        })))
+    }
+
+    fn default(&self, _rows: &[u8], _zone: i64) -> Option<View> {
+        None
+    }
+}
+
+/// Under the bedroom's camera up walks north, and a leg starting under the region is said an
+/// eighth on; where no region lies and no default is known, by the camera now. The region's
+/// work is read once a press however many legs ask.
+#[test]
+fn test_the_field_says_where_the_camera_regions_turn_up_at_a_cell() {
+    let bedroom = Bedroom::new();
+    bedroom
+        .memory
+        .u32(TRANSLATOR, &[bedroom.vtables[camera::CLASS]]);
+    floats(
+        &bedroom.memory,
+        TRANSLATOR + camera::ANGLE,
+        &[std::f64::consts::PI],
+    );
+    bedroom.memory.u32(TRANSLATOR + camera::SET, &[1]);
+    let found = with_heap(&bedroom, &[(TRANSLATOR, camera::CLASS)]);
+    let cameras = Rc::new(TestCameras {
+        asked: RefCell::new(Vec::new()),
+    });
+    let emu = FakeEmulator::new(served(&bedroom.memory));
+    let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+    let reader = SunFieldReader::with_furniture(
+        memory.clone(),
+        names(&memory),
+        Some(Rc::new(rom())),
+        None,
+        None,
+        SUN_LAYOUT,
+        "off",
+        IndexMap::new(),
+        None,
+        None,
+        Some(cameras.clone() as Rc<dyn CameraSource>),
+    );
+    reader.track(&found);
+    let r#where = reader.poll().unwrap().unwrap();
+    let lean_at = r#where.lean_at.expect("a lean_at");
+    assert_eq!(
+        [
+            (lean_at.0)((100, 100)).unwrap(),
+            (lean_at.0)((100, 100)).unwrap(),
+            (lean_at.0)((90, 90)).unwrap()
+        ],
+        [Some(-1), Some(-1), None]
+    );
+    assert_eq!(*cameras.asked.borrow(), [0x40A8]);
 }
 
 /// Back from Kukui's catching tutorial the field builds its camera again, and until it has an

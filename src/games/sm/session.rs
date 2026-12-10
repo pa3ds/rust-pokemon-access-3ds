@@ -20,6 +20,7 @@ use crate::core::window;
 use crate::core::words::{self, Words};
 use crate::games::common::scenes;
 use crate::games::common::session::{Profile, Session, Setup};
+use crate::games::sm::camera_regions::{CameraSource, Cameras};
 use crate::games::sm::gametext::SunGameText;
 use crate::games::sm::profile::{Options, REQUIRED, STAT_NAMES, SunProfile, heap_classes};
 use crate::games::sm::text::SunText;
@@ -62,12 +63,15 @@ pub fn start(
     )?;
     let exports = exports.unwrap_or_default();
     let raw: Rc<dyn Memory> = Rc::new(RpcMemory::new(rpc.clone()));
-    let save = savedata::SaveLanguage::new(
+    let read_names = Rc::new(ClassNames::new(raw.clone(), CODE_SPAN));
+    let save = savedata::SaveLanguage::new(raw.clone(), read_names.clone(), &exports, game.layout);
+    // Read when P lays out a way, and only then: a replay presses no keys.
+    let works = Rc::new(savedata::EventWorks::new(
         raw.clone(),
-        Rc::new(ClassNames::new(raw.clone(), CODE_SPAN)),
+        read_names,
         &exports,
         game.layout,
-    );
+    ));
     let live = Rc::new(heaps::SmallBlocks::new());
     let exact = Rc::new(ExactCache::new(rpc.clone()));
     // The whole span code can be in, not what the executable was at the start: an app's classes
@@ -116,6 +120,15 @@ pub fn start(
             "P finds no way",
         )?
         .map(Rc::new);
+    let cameras = setup
+        .words(
+            |image, _language| {
+                let works = works.clone();
+                Cameras::from_rom(image, Rc::new(move |number| works.work(number)))
+            },
+            "P says every leg of a way by the camera now",
+        )?
+        .map(|cameras| Rc::new(cameras) as Rc<dyn CameraSource>);
     let named = Rc::new(Names::load(
         &setup.process.name,
         setup.names_home.as_deref(),
@@ -234,6 +247,7 @@ pub fn start(
             types,
             game_manager: exports.get(savedata::INSTANCE).copied(),
             now: Some(raw),
+            cameras,
         },
     ));
 

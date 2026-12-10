@@ -52,6 +52,10 @@ pub struct VersionLayout {
     /// Where the save keeps its event works, `Field::EventWork` (`savedata.EventWorks`): 0x1590 in
     /// Sun and 0x15d8 in Ultra Sun, as each camera's code asks for a region's work.
     pub event_works: i64,
+    /// The archive whose first file is the field's resident 'FR' pack, the zones' default cameras
+    /// in it (`camera_regions.defaults`): Ultra Sun's one on, the only archive of its ROM's whose
+    /// first file is one.
+    pub resident: &'static str,
     /// Where the GameManager keeps its lists of the layouts drawn (`anchors`): Ultra Sun's fields
     /// from +0x54 on are 4 bytes on, a `RotomPowerManager` before them (spike 325).
     pub drawn: i64,
@@ -122,6 +126,7 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     plaza: &[0x119, 0x11A],
     my_status: 0xEA0,
     event_works: 0x1590,
+    resident: "a/1/1/4",
     drawn: 0xA8,
     gauges: 0x52C,
     balls: 0x544,
@@ -172,6 +177,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     plaza: &[0x13E, 0x13F],
     my_status: 0xEE8,
     event_works: 0x15D8,
+    resident: "a/1/1/5",
     drawn: 0xAC,
     gauges: 0x548,
     balls: 0x560,

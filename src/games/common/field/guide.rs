@@ -868,16 +868,42 @@ fn near(path: &[Cell], cell: Cell, slack: i64) -> Option<i64> {
     }
 }
 
-/// What is left of the way from its `at`th cell, said from where the player stands.
+/// What is left of the way from its `at`th cell, said from where the player stands: the leg
+/// in hand by the camera now, the legs after by where each starts (`leaned`).
 fn left(guidance: &Guidance, at: i64, r#where: &Field) -> Result<String> {
     let leg = guidance
         .legs
         .iter()
         .position(|leg| leg.end > at)
         .expect("a leg ends past the cell");
-    let mut legs = vec![rest(&guidance.legs[leg], at)];
+    let mut legs = vec![Leg {
+        lean: None,
+        ..rest(&guidance.legs[leg], at)
+    }];
     legs.extend_from_slice(&guidance.legs[leg + 1..]);
     spoken(&legs, r#where, &guidance.crossings)
+}
+
+/// Each leg after the first said by where the camera's regions say up will walk where it
+/// starts (`Field.lean_at`), as the player turns onto it and the game reads the camera again; a
+/// held key keeps the angle it set off with, so a leg is never cut where the camera turns
+/// along it. The first is walked from where the player stands, by the camera now.
+fn leaned(legs: Vec<Leg>, cells: &[Cell], r#where: &Field) -> Result<Vec<Leg>> {
+    let Some(lean_at) = &r#where.lean_at else {
+        return Ok(legs);
+    };
+    if legs.is_empty() {
+        return Ok(legs);
+    }
+    let mut out = vec![legs[0].clone()];
+    for pair in legs.windows(2) {
+        let (before, leg) = (&pair[0], &pair[1]);
+        out.push(Leg {
+            lean: (lean_at.0)(cells[before.end as usize])?,
+            ..leg.clone()
+        });
+    }
+    Ok(out)
 }
 
 /// Each leg of `path` that ends in another place than it starts in, by its end, with what
@@ -1827,6 +1853,7 @@ impl Guide {
                 &ramp_ways,
             ),
         )?;
+        let legs = leaned(legs, &cells, &r#where)?;
         let visit = self.field.visit();
         let nudge = nudge(&ground, r#where.place, &cells, 0)?;
         let crossings = crossings(&ground, &cells, &legs, &self.place)?;
