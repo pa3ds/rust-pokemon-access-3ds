@@ -1936,7 +1936,10 @@ fn test_someone_walled_in_is_walked_to_where_their_talk_range_reaches() {
     let clerk = Interactable {
         source: 0x08D1E9A8,
         move_model: true,
-        talked_from: vec![((100, 183), pathfind::NORTH), ((96, 179), pathfind::EAST)],
+        talked_from: vec![
+            ((100, 183), Some(pathfind::NORTH)),
+            ((96, 179), Some(pathfind::EAST)),
+        ],
         ..Interactable::new("people", "person", (100, 179))
     };
     let field = |clerk: Interactable| Field {
@@ -1962,26 +1965,31 @@ fn test_someone_walled_in_is_walked_to_where_their_talk_range_reaches() {
 
 /// At a Pokémon Center's counter, in the nurse's range, P said "1 south" to the cell straight
 /// before her (us_pokemon_center_pathfinding_glitch): where the game's own range reaches, the
-/// player has arrived.
+/// player has arrived, beside the range or in it (us_cafe).
 #[test]
 fn test_a_player_in_someone_s_talk_range_is_already_there() {
     let nurse = Interactable {
         source: 0x08D1E9A8,
         move_model: true,
-        talked_from: vec![((99, 181), pathfind::NORTH)],
+        talked_from: vec![((99, 181), Some(pathfind::NORTH)), ((99, 182), None)],
         ..Interactable::new("people", "person", (100, 179))
     };
-    let field = |nurse: Interactable| Field {
+    let field = |nurse: Interactable, cell: Cell| Field {
         interactables: vec![nurse],
-        ..Field::new(0x6, (99, 181))
+        ..Field::new(0x6, cell)
     };
-    let mut rig = navigator(on(field(nurse.clone())));
-    rig.press(PATHFIND);
-    assert!(said(&rig.backend)[0].starts_with("person, "));
-    let mut rig = navigator(on(field(Interactable {
-        talked_from: Vec::new(),
-        ..nurse
-    })));
+    for cell in [(99, 181), (99, 182)] {
+        let mut rig = navigator(on(field(nurse.clone(), cell)));
+        rig.press(PATHFIND);
+        assert!(said(&rig.backend)[0].starts_with("person, "), "{cell:?}");
+    }
+    let mut rig = navigator(on(field(
+        Interactable {
+            talked_from: Vec::new(),
+            ..nurse
+        },
+        (99, 181),
+    )));
     rig.press(PATHFIND);
     assert!(!said(&rig.backend)[0].starts_with("person, "));
 }

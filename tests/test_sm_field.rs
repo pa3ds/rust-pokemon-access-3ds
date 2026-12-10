@@ -1538,6 +1538,79 @@ fn test_someone_placed_whose_model_is_not_loaded_is_listed_where_they_can_be_tal
     assert_eq!(people(0), [0x77]);
 }
 
+/// A Pokémon Center's café Old man stands behind a counter deeper than a cylinder reaches
+/// over, and the game gives him a box along it; the player spoke to him from inside it, as to
+/// the nurse from inside her cylinder, and P said "no path" to him and "1 south" at her counter
+/// (us_cafe). A range's own cells are where they are talked to from, facing any way; a cylinder
+/// is the range where there is one.
+#[test]
+fn test_someone_is_talked_to_from_inside_their_range_and_from_a_box_where_they_have_no_cylinder() {
+    let bedroom = Bedroom::new();
+    prop(
+        &bedroom,
+        BODY,
+        BODY_SHAPE,
+        BODIES,
+        (46.5, 60.5),
+        &[40.0, 150.0],
+    );
+    // A cell wide and three deep, from the cell south of Meowth.
+    prop(
+        &bedroom,
+        PROP,
+        BOX,
+        RANGES,
+        (46.5, 60.5),
+        &[
+            0.0,
+            0.0,
+            2.0 * C,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            25.0,
+            75.0,
+            150.0,
+        ],
+    );
+
+    let ranged = |shapes: &[i64]| -> IndexMap<(i64, i64), Option<&'static str>> {
+        let mut added: Vec<(i64, &str)> = vec![(BODY, field::PROP)];
+        added.extend(shapes.iter().map(|&shape| (shape, field::PROP)));
+        let found = with_heap(&bedroom, &added);
+        let r#where = bedroom
+            .listed(Some(rom()), Some(&found))
+            .expect("the field up");
+        let meowth: Vec<_> = r#where
+            .of("people")
+            .into_iter()
+            .filter(|item| item.source == MEOWTH)
+            .collect();
+        assert_eq!(meowth.len(), 1);
+        meowth[0].talked_from.iter().copied().collect()
+    };
+
+    let by_box = ranged(&[PROP]);
+    assert_eq!(
+        [61, 62, 63, 64].map(|z| by_box[&(46, z)]),
+        [None, None, None, Some("north")]
+    );
+    prop(
+        &bedroom,
+        TALK,
+        TALK_SHAPE,
+        RANGES,
+        (46.5, 60.5),
+        &[60.0, 150.0],
+    );
+    let by_cylinder = ranged(&[PROP, TALK]);
+    assert!(by_cylinder[&(46, 61)].is_none() && by_cylinder[&(46, 62)] == Some("north"));
+    assert!(!by_cylinder.contains_key(&(46, 63)));
+}
+
 /// ADR-0035: a prop is solid only in a scene the player's model is walked against. The game
 /// walks it against six of the field's collision scenes (`field.PUSHED_BACK`): a prop in one is
 /// solid with no one's body read, where until a drawn person's showed the bodies' group none

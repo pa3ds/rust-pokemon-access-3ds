@@ -1447,18 +1447,15 @@ impl Guide {
         {
             // Where the game's own range for talking to them reaches, the player is there: at a
             // Pokémon Center's counter, in the nurse's range, P said "1 south" to the cell
-            // straight before her (us_pokemon_center_pathfinding_glitch).
-            goals.insert(r#where.cell, Some(way));
+            // straight before her (us_pokemon_center_pathfinding_glitch, us_cafe).
+            goals.insert(r#where.cell, way);
         }
         let mut path = ground.find(r#where.cell, &goals, heading, Some(item), true, None)?;
         let mut short = !reached(&ground, item, &goals, &path)?;
         if short && !item.talked_from.is_empty() {
             // Walled in, they are talked to from where the game's own range for it reaches.
-            let talked: IndexMap<Cell, Option<&'static str>> = item
-                .talked_from
-                .iter()
-                .map(|&(cell, way)| (cell, Some(way)))
-                .collect();
+            let talked: IndexMap<Cell, Option<&'static str>> =
+                item.talked_from.iter().copied().collect();
             let over = ground.find(r#where.cell, &talked, heading, Some(item), true, None)?;
             if reached(&ground, item, &talked, &over)? {
                 (goals, path, short) = (talked, over, false);

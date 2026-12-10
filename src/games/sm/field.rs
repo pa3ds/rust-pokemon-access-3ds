@@ -640,7 +640,7 @@ impl SunFieldReader {
                 continue;
             }
             let cells = if kind == BOX {
-                box_cells(*x, *z, data)?
+                box_cells(*x, *z, data, CELL / 2.0)?
             } else {
                 cylinder_cells(*x, *z, data, CELL / 2.0)?
             };
@@ -726,35 +726,57 @@ impl SunFieldReader {
                 .any(|(_group, sx, sz, _kind, _data)| near(*sx, *sz))
     }
 
-    /// Where someone standing at (x, z) is talked to from: each cell beside the range the
-    /// game gives them, a cylinder round them in a group of its own beside the bodies', with the
-    /// way to face into it. The lottery clerk's in Festival Plaza reaches over her stall's
-    /// counter, and the game spoke to her from (65, 99) facing east, its first cell (66, 99)
-    /// (spike 318). None where no range is known.
+    /// Where someone standing at (x, z) is talked to from: the cells of the range the game
+    /// gives them, a shape round them in a group of its own beside the bodies', facing any way,
+    /// and each cell beside it with the way to face into it. The lottery clerk's in Festival
+    /// Plaza reaches over her stall's counter, and the game spoke to her from (65, 99) facing
+    /// east, its first cell (66, 99) (spike 318); a Pokémon Center nurse's reaches over hers to
+    /// the cell before it, and the game spoke to her there (us_cafe). A range is a cylinder, or
+    /// where they have none a box: the café's Old man's runs along his counter, deeper than any
+    /// cylinder reaches over (us_cafe). None where no range is known.
     fn talked_from(
         &self,
         x: f64,
         z: f64,
         shapes: &[Shaped],
-    ) -> Result<Vec<((i64, i64), &'static str)>> {
+    ) -> Result<Vec<((i64, i64), Option<&'static str>)>> {
         if self.solid.borrow().is_empty() {
             return Ok(Vec::new());
         }
-        let mut ranges: Vec<IndexSet<(i64, i64)>> = Vec::new();
+        // Python's `{CYLINDER: [], BOX: []}`.
+        let mut cylinders: Vec<IndexSet<(i64, i64)>> = Vec::new();
+        let mut boxes: Vec<IndexSet<(i64, i64)>> = Vec::new();
         for (group, sx, sz, kind, data) in shapes {
-            if !self.solid.borrow().contains(group)
-                && kind == CYLINDER
-                && (sx - x).abs() < SAME_PLACE
-                && (sz - z).abs() < SAME_PLACE
-                && let Some(cells) = cylinder_cells(*sx, *sz, data, 0.0)?
+            if self.solid.borrow().contains(group)
+                || (kind != CYLINDER && kind != BOX)
+                || (sx - x).abs() >= SAME_PLACE
+                || (sz - z).abs() >= SAME_PLACE
+            {
+                continue;
+            }
+            let cells = if kind == CYLINDER {
+                cylinder_cells(*sx, *sz, data, 0.0)?
+            } else {
+                box_cells(*sx, *sz, data, 0.0)?
+            };
+            if let Some(cells) = cells
                 && !cells.is_empty()
                 && cells.len() as i64 <= PROP_CELLS
             {
-                ranges.push(cells);
+                if kind == CYLINDER {
+                    cylinders.push(cells);
+                } else {
+                    boxes.push(cells);
+                }
             }
         }
-        // `max(ranges, key=len)`: the first of the largest.
-        let Some(largest) = ranges.iter().fold(
+        let found = if cylinders.is_empty() {
+            boxes
+        } else {
+            cylinders
+        };
+        // `max(found, key=len)`: the first of the largest.
+        let Some(largest) = found.iter().fold(
             None,
             |best: Option<&IndexSet<(i64, i64)>>, cells| match best {
                 Some(best) if cells.len() <= best.len() => Some(best),
@@ -765,17 +787,24 @@ impl SunFieldReader {
         };
         let turn = self.turn.get();
         let talk: HashSet<(i64, i64)> = largest.iter().map(|&cell| turned(cell, turn)).collect();
-        let mut out: Vec<((i64, i64), &'static str)> = Vec::new();
+        let mut beside: Vec<((i64, i64), &'static str)> = Vec::new();
         for cell in &talk {
             for (direction, (dx, dz)) in pathfind::STEPS {
-                let beside = (cell.0 - dx, cell.1 - dz);
-                if !talk.contains(&beside) {
-                    out.push((beside, direction));
+                let next = (cell.0 - dx, cell.1 - dz);
+                if !talk.contains(&next) {
+                    beside.push((next, direction));
                 }
             }
         }
-        out.sort();
-        out.dedup();
+        beside.sort();
+        beside.dedup();
+        let mut cells: Vec<(i64, i64)> = talk.into_iter().collect();
+        cells.sort();
+        let mut out: Vec<((i64, i64), Option<&'static str>)> = beside
+            .into_iter()
+            .map(|(cell, direction)| (cell, Some(direction)))
+            .collect();
+        out.extend(cells.into_iter().map(|cell| (cell, None)));
         Ok(out)
     }
 
@@ -1532,16 +1561,16 @@ fn floats(raw: &[u8]) -> Vec<f64> {
         .collect()
 }
 
-/// The cells within half a cell of a box shape round (x, z), or None for one that is not a
-/// number.
-fn box_cells(x: f64, z: f64, data: &[u8]) -> Result<Option<IndexSet<(i64, i64)>>> {
+/// The cells within `margin`, half a cell, of a box shape round (x, z), or None for one
+/// that is not a number. Python's `margin` defaults to `CELL / 2`.
+fn box_cells(x: f64, z: f64, data: &[u8], margin: f64) -> Result<Option<IndexSet<(i64, i64)>>> {
     let values = floats(&binary::take::<48>(data, SHAPE_X)?);
     if !values.iter().all(|value| value.is_finite()) {
         return Ok(None);
     }
     let (cx, cz) = (x + values[0], z + values[2]);
     let axes = [(values[3], values[5]), (values[6], values[8])];
-    let halves = [values[9] + CELL / 2.0, values[10] + CELL / 2.0];
+    let halves = [values[9] + margin, values[10] + margin];
     let reach = py::hypot(halves[0], halves[1]);
     if reach > CELL * PROP_CELLS as f64 {
         return Ok(None);
