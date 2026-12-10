@@ -7,8 +7,8 @@
 //! confirmation (`moved`), a move polling the screen at once and each tick until an item is said.
 //! Every screen poll, `poll` takes what the cursor reader found and hands back, in one `Polled`, the
 //! cursors as each screen's source has them, and what it makes of the screen's words: those left
-//! unsaid, the summary's covered, the PC Box's slot details, the Bag's pocket and the line its sort
-//! says.
+//! unsaid, the summary's covered and a party plate's held item, the PC Box's slot details, the Bag's
+//! pocket and the line its sort says.
 //!
 //! The order the sources are asked in is theirs and is kept here: a battle's action menu, then its
 //! item's confirmation, adding their items; whether the cursors then have an item to say, where a
@@ -66,6 +66,12 @@ pub const BATTLE: &str = "N3btl10BattleProcE";
 pub const BOX_APP: &str = r#box::PROCESS;
 /// The summary's app, its labels built before their values as the Box's are.
 pub const SUMMARY_APP: &str = "N3App6Status4ProcE";
+/// The party's app, as `apps` names it.
+pub const PARTY_APP: &str = "N3App8PokeList4ProcE";
+/// The pane a party plate's "Lv." and level hang from, hidden for an egg.
+pub const PLATE_LEVEL: &str = "Visible_Egg";
+/// The pane a party plate's held item hangs from, drawn as the party's menu opens.
+pub const PLATE_ITEM: &str = "Null_ItemName";
 /// Polls a Pokédex cursor's item must stand with no newer one before it is said.
 pub const SETTLE: i64 = 3;
 /// Polls a list is taken to be scrolling after its scroll changes: the poll it is seen, and
@@ -637,6 +643,21 @@ impl CursorSources {
                     }
                 }
             }
+        } else if app.as_deref() == Some(PARTY_APP) {
+            // The chosen plate's held item, drawn as the party's menu opens, below its question,
+            // was said after it, "What would you like to do with Puka? Magnet" (heard in play,
+            // sun_bag): it is the menu's Held Item that tells it.
+            let mut names: HashMap<i64, IndexMap<i64, String>> = HashMap::new();
+            for p in &on_screen {
+                names
+                    .entry(p.root)
+                    .or_insert_with(|| self.layouts.named(p.root));
+            }
+            under = on_screen
+                .iter()
+                .filter(|p| names[&p.root].get(&p.parent).map(String::as_str) == Some(PLATE_ITEM))
+                .map(|p| p.r#box)
+                .collect();
         }
         let mut shown: Option<Rc<dyn Fn(&ScreenText) -> Result<bool>>> = None;
         if !covered.is_empty() || card.is_some() || !under.is_empty() {

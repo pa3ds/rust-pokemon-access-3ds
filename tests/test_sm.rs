@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 
 use super::fake_emulator::FakeEmulator;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
@@ -20,16 +20,17 @@ use crate::core::words::{self, ENGLISH, Words};
 use crate::games::common::announce::{Focus, SPEAKER_POLLS};
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
 use crate::games::common::msgwin as common_msgwin;
-use crate::games::common::screen::ScreenText;
-use crate::games::common::screen_order::{in_rows, join};
+use crate::games::common::screen::{ScreenPoll, ScreenText};
+use crate::games::common::screen_order::{by_rows, in_rows, join};
 use crate::games::common::session::Profile;
 use crate::games::sm::heaps::{self, Heaps};
 use crate::games::sm::langselect::{self, LangSelectReader, Shown};
 use crate::games::sm::profile::{
-    SunProfile, chart_stats, counted_rows, labelled_rows, stat_rows, types_after_moves, words_apart,
+    SunProfile, chart_stats, counted_rows, labelled_rows, levels_after_names, stat_rows,
+    types_after_moves, words_apart,
 };
 use crate::games::sm::shop::{self, ShopReader};
-use crate::games::sm::sources::cursors_off;
+use crate::games::sm::sources::{PLATE_LEVEL, cursors_off};
 use crate::games::sm::talk::Speakers;
 use crate::games::sm::text::SunText;
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, field, msgwin, talk};
@@ -1102,6 +1103,78 @@ fn test_a_move_s_type_is_read_after_the_move_not_beside_the_pokemon_s_name() {
     let read = join(&in_rows(labelled_rows(&moved)), false);
     assert!(!read.contains("Dart Normal"), "{read}");
     assert!(read.contains("Tackle Normal"), "{read}");
+}
+
+/// Sun's plate draws "Lv. 9" above the name, and read from the top it was "Lv.9 hedwig 31/31"
+/// (sun_bag, the question drawn on the plate's rows too); Ultra Sun's draws it under the name,
+/// its number a hair lower than its "Lv.", and says the name first already (us_party).
+#[test]
+fn test_a_party_plate_s_level_is_read_after_the_name_it_is_drawn_above() {
+    let (root, main, level, hp) = (0x30404348, 0x30406370, 0x304081E0, 0x30408D7C);
+    let named: IndexMap<i64, String> = IndexMap::from([
+        (main, "Main".to_string()),
+        (level, PLATE_LEVEL.to_string()),
+        (hp, "TextBox_01".to_string()),
+    ]);
+    let plate = |pieces: &[(i64, &str, i64, f64, f64)]| -> String {
+        let on_screen: Vec<ScreenText> = pieces
+            .iter()
+            .map(|&(r#box, text, parent, left, row)| ScreenText {
+                left,
+                right: left + 7.0 * text.chars().count() as f64,
+                row,
+                glyph: 16.0,
+                root,
+                parent,
+                ..ScreenText::new(r#box, text, false)
+            })
+            .collect();
+        let poll = levels_after_names(
+            ScreenPoll {
+                texts: on_screen.clone(),
+                on_screen,
+                left: Vec::new(),
+                settling: IndexSet::new(),
+                message_lines: IndexSet::new(),
+            },
+            &|_root| named.clone(),
+        );
+        join(
+            &by_rows(
+                poll.on_screen
+                    .into_iter()
+                    .filter(|p| !p.text.starts_with("What")),
+            ),
+            false,
+        )
+    };
+
+    assert_eq!(
+        plate(&[
+            (1, "hedwig", main, -105.0, 84.0),
+            (2, "Lv.", level, -101.0, 98.0),
+            (3, "9", level, -94.0, 98.0),
+            (4, "31", hp, -93.0, 62.0),
+            (5, "/", hp, -78.0, 62.0),
+            (6, "31", hp, -69.0, 62.0),
+            (
+                7,
+                "What would you like to do with hedwig?",
+                0x304690F8,
+                -154.0,
+                96.0
+            ),
+        ]),
+        "hedwig Lv.9 31/31"
+    );
+    assert_eq!(
+        plate(&[
+            (1, "Spark", main, 61.0, 74.0),
+            (2, "Lv.", level, 24.0, 50.0),
+            (3, "9", 2, 33.0, 49.3),
+        ]),
+        "Spark Lv.9"
+    );
 }
 
 #[test]

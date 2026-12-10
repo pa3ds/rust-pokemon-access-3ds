@@ -884,6 +884,20 @@ impl Layouts {
             .unwrap_or_default()
     }
 
+    /// Every pane under a tracked root, with its name, as its tree was last walked: read
+    /// nothing, where `pane_name` reads a pane not read since `refresh`. Python's `strict` zip
+    /// cannot fail: `walk` writes both together.
+    pub fn named(&self, root: i64) -> IndexMap<i64, String> {
+        let contents = self.contents.borrow();
+        let names = self.pane_names.borrow();
+        match (contents.get(&root), names.get(&root)) {
+            (Some(panes), Some(names)) => {
+                panes.keys().copied().zip(names.iter().cloned()).collect()
+            }
+            _ => IndexMap::new(),
+        }
+    }
+
     /// The children of a pane under a tracked root, in order, as its tree was last walked.
     pub fn children(&self, root: i64, pane: i64) -> Vec<i64> {
         self.children

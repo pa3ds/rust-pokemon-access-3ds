@@ -48,7 +48,7 @@ use crate::games::common::field::things::{Field, Interactable, Naming, describe}
 use crate::games::common::layout::Layouts;
 use crate::games::common::lyt as common_lyt;
 use crate::games::common::scenes::{Scene, Scenes};
-use crate::games::common::screen::{self, Pictures, ScreenText, ScreenTextReader};
+use crate::games::common::screen::{self, Pictures, ScreenPoll, ScreenText, ScreenTextReader};
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer, one_line};
 use crate::games::common::screen_order;
 use crate::games::common::session::Profile;
@@ -64,7 +64,7 @@ use crate::games::sm::langselect::{self, LangSelectReader};
 use crate::games::sm::moved::CHASE;
 use crate::games::sm::shop;
 use crate::games::sm::sources::{
-    BATTLE, BOX_APP, CursorSources, POKEDEX, SUMMARY_APP, cursors_off,
+    BATTLE, BOX_APP, CursorSources, PARTY_APP, PLATE_LEVEL, POKEDEX, SUMMARY_APP, cursors_off,
 };
 use crate::games::sm::talk::{self, Speakers};
 use crate::games::sm::text::SunText;
@@ -971,7 +971,10 @@ impl SunProfile {
             self.cursors.borrow_mut().track(windows)?;
         }
         let line_objects: HashSet<i64> = self.dialogue.borrow().line_objects().iter().collect();
-        let screen = self.screen.borrow_mut().poll(&line_objects, true)?;
+        let mut screen = self.screen.borrow_mut().poll(&line_objects, true)?;
+        if self.app.borrow().as_deref() == Some(PARTY_APP) {
+            screen = levels_after_names(screen, &|root| self.layouts.named(root));
+        }
         // A message box's lines lead to a window typing into them before any sweep finds it.
         let lines: Vec<i64> = screen.message_lines.iter().copied().collect();
         self.dialogue.borrow_mut().watch(&lines);
@@ -1463,6 +1466,80 @@ pub const VALUE_BELOW: f64 = 2.5;
 /// Glyphs a number may stand right of what it follows: HP's 15 is 3.3 past HP in the Box, and
 /// the summary's Attack, round its chart, 4.6 past the trainer's name.
 pub const NEAR: f64 = 3.5;
+
+/// Each party plate's level read straight after the name, the word lined up on the left just
+/// under its "Lv." (`ScreenText.follows`): Sun's plate draws it above the name, and read from
+/// the top it was "Lv.9 hedwig 31/31" (sun_bag), where Ultra Sun's plate draws it on the HP's
+/// row under the name and the other games say the name first. `named` names the panes under a
+/// root (`Layouts.named`), the level's group `PLATE_LEVEL`.
+pub fn levels_after_names(
+    screen: ScreenPoll,
+    named: &dyn Fn(i64) -> IndexMap<i64, String>,
+) -> ScreenPoll {
+    let mut names: HashMap<i64, IndexMap<i64, String>> = HashMap::new();
+    for piece in &screen.on_screen {
+        names.entry(piece.root).or_insert_with(|| named(piece.root));
+    }
+    let mut levels: IndexMap<i64, Vec<ScreenText>> = IndexMap::new();
+    for piece in &screen.on_screen {
+        if piece.glyph > 0.0
+            && names[&piece.root].get(&piece.parent).map(String::as_str) == Some(PLATE_LEVEL)
+        {
+            levels.entry(piece.parent).or_default().push(piece.clone());
+        }
+    }
+    let mut after: HashMap<i64, i64> = HashMap::new();
+    for group in levels.into_values() {
+        let group = py::sorted_by_lt(group, |a, b| a.left < b.left);
+        let first = &group[0];
+        let under: Vec<&ScreenText> = screen
+            .on_screen
+            .iter()
+            .filter(|piece| {
+                piece.root == first.root
+                    && piece.parent != first.parent
+                    && piece.glyph > 0.0
+                    && first.glyph / 2.0 <= first.row - piece.row
+                    && first.row - piece.row < 1.5 * first.glyph
+                    && (piece.left - first.left).abs() < first.glyph
+            })
+            .collect();
+        // `max(under, key=row)`: the first of the highest.
+        let Some(name) =
+            under.iter().copied().reduce(
+                |best, piece| {
+                    if piece.row > best.row { piece } else { best }
+                },
+            )
+        else {
+            continue;
+        };
+        for (before, piece) in std::iter::once(name).chain(group.iter()).zip(group.iter()) {
+            after.insert(piece.r#box, before.r#box);
+        }
+    }
+    if after.is_empty() {
+        return screen;
+    }
+    let followed = |pieces: &[ScreenText]| -> Vec<ScreenText> {
+        pieces
+            .iter()
+            .map(|piece| match after.get(&piece.r#box) {
+                Some(&before) => ScreenText {
+                    follows: before,
+                    ..piece.clone()
+                },
+                None => piece.clone(),
+            })
+            .collect()
+    };
+    let (texts, on_screen) = (followed(&screen.texts), followed(&screen.on_screen));
+    ScreenPoll {
+        texts,
+        on_screen,
+        ..screen
+    }
+}
 
 /// The summary's stats round its chart read as one line in the game's order, each name with
 /// its number: "HP 9/24, Attack 13, Defense 10, Sp. Atk 13, Sp. Def 12, Speed 11". The names are
