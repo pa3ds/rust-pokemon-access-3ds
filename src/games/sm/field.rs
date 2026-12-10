@@ -77,6 +77,7 @@ use crate::games::common::field::things::{
 };
 use crate::games::sm::camera::{self, turned, turned_box, unturned};
 use crate::games::sm::camera_regions::{CameraSource, remainder};
+use crate::games::sm::navmesh::Navmesh;
 use crate::games::sm::walls::STEP as WALK_UP;
 use crate::games::sm::walls::{AreaWalls, Block, SunWalls};
 use crate::games::sm::zones::{self as sm_zones, Record, SunZones};
@@ -370,9 +371,10 @@ pub struct SunFieldReader {
     angle: Cell<Option<f64>>,
     /// The eighths past its quarter up walked at the last poll (`pad.lean`).
     lean: Cell<i64>,
-    /// The area's walls the last way was found over, with their sides in buckets: made once
-    /// an area (`search`).
-    sided: RefCell<Option<(Arc<AreaWalls>, Arc<lattice::Walls>)>>,
+    /// The area's walls the last way was found over, with their sides in buckets and their
+    /// navigation mesh, drawn when the first way is looked for: made once an area
+    /// (`search`).
+    sided: RefCell<Option<(Arc<AreaWalls>, Arc<lattice::Walls>, Arc<Navmesh>)>>,
     /// When the angle up is turned by last moved (`TURNED`).
     turned_at: Cell<f64>,
     stood_at: Cell<Option<(f64, f64)>>,
@@ -949,18 +951,19 @@ impl SunFieldReader {
             }
         };
         let made = match &*self.sided.borrow() {
-            Some((sided, _)) => !Arc::ptr_eq(sided, walls),
+            Some((sided, _, _)) => !Arc::ptr_eq(sided, walls),
             None => true,
         };
         if made {
             let sides = Arc::new(lattice::Walls::new(&walls.sides)?);
-            *self.sided.borrow_mut() = Some((walls.clone(), sides));
+            let navmesh = Arc::new(Navmesh::new(walls.clone()));
+            *self.sided.borrow_mut() = Some((walls.clone(), sides, navmesh));
         }
-        let sides = self
+        let (sides, navmesh) = self
             .sided
             .borrow()
             .as_ref()
-            .map(|(_walls, sides)| sides.clone())
+            .map(|(_walls, sides, navmesh)| (sides.clone(), navmesh.clone()))
             .expect("made above");
         let past = match self.angle.get() {
             None => 0.0,
@@ -996,6 +999,7 @@ impl SunFieldReader {
             turn,
             self.lean.get(),
             ledges,
+            Some(navmesh),
         )))
     }
 

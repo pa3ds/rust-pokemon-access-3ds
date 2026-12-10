@@ -588,6 +588,20 @@ impl AreaWalls {
             .collect()
     }
 
+    /// The floors of the cell the player can stand on, lowest first, each with its pocket.
+    pub fn pockets(&self, cell: Cell) -> Vec<(Level, i64)> {
+        self.levels(cell)
+    }
+
+    /// Every cell of the area's blocks, a block at a time, a row at a time.
+    pub fn cells(&self) -> impl Iterator<Item = Cell> + '_ {
+        let side = self.side;
+        self.open.keys().flat_map(move |&(bx, bz)| {
+            (bz * side..(bz + 1) * side)
+                .flat_map(move |z| (bx * side..(bx + 1) * side).map(move |x| (x, z)))
+        })
+    }
+
     /// Every floor of the cell, lowest first, open or not: a wall within half a cell of its
     /// centre closes it to the cells, while a body 37 across may still stand on it.
     pub fn under(&self, cell: Cell) -> Vec<Level> {

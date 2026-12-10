@@ -107,6 +107,7 @@ mod test_sm_field;
 mod test_sm_gametext;
 mod test_sm_lattice;
 mod test_sm_moved;
+mod test_sm_navmesh;
 mod test_sm_pokedex;
 mod test_sm_savedata;
 mod test_sm_screen;

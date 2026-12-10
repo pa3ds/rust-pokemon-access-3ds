@@ -68,6 +68,7 @@ fn search(over: Lattice, bodies: Vec<(Body, Cell)>, lean: i64, turn: i64) -> Sea
         turn,
         lean,
         IndexMap::new(),
+        None,
     )
 }
 
@@ -142,6 +143,7 @@ fn test_a_way_keeps_a_body_s_radius_and_its_own_off_a_person() {
             &[],
             &|_point| Ok(false),
             &|_point| Ok(Vec::new()),
+            lattice::LIMIT,
         )
         .unwrap();
     let found = found.expect("a way");
@@ -389,6 +391,7 @@ fn test_a_ledge_is_jumped_down_from_the_cell_before_it_by_the_key_walking_off_it
         0,
         0,
         ledges,
+        None,
     );
     let unjumped = plain(over())
         .find(

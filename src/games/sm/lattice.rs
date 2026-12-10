@@ -31,6 +31,7 @@ use crate::core::SyncRefCell;
 use crate::core::pathfind::{Box, Cell, EIGHTHS, Leg, Step, check_stopped};
 use crate::games::common::field::cross::Hops;
 use crate::games::common::field::ground;
+use crate::games::sm::navmesh::Ways;
 use crate::games::sm::walls::{HEADROOM, Level, STEP, Side};
 use crate::py::{self, Error, Result};
 
@@ -363,7 +364,7 @@ impl Lattice {
     /// node nearest each a move by that key, on the floor there nearest theirs; and `landed`
     /// says whether a point is in a place either puts them. With
     /// `closest`, where none is reached, the way to the node nearest a goal by `estimate`; else
-    /// None. The start is a goal by its place alone.
+    /// None. The start is a goal by its place alone. It gives up after `limit` nodes.
     ///
     /// Two A*s: over the nodes, a turn costing from the key each was walked into by its
     /// cheapest way there, which finds the way or that there is none; then over each node and
@@ -378,8 +379,8 @@ impl Lattice {
     /// whose way goes as near as the player gets: ended at the start, P said "no path" for 23
     /// things on Route 1 it had led to "1 east, 5 south, 31 east, then can't continue".
     ///
-    /// Python's `closest`, `hops`, `ends`, `landed` and `jumps` default to False, none, none,
-    /// False and none.
+    /// Python's `closest`, `hops`, `ends`, `landed`, `jumps` and `limit` default to False, none,
+    /// none, False, none and `LIMIT`.
     #[allow(clippy::too_many_arguments)]
     pub fn search(
         &self,
@@ -392,6 +393,7 @@ impl Lattice {
         ends: &[Point],
         landed: &dyn Fn(Point) -> Result<bool>,
         jumps: &dyn Fn(Point) -> Result<Vec<(Point, i64)>>,
+        limit: i64,
     ) -> Result<Option<Vec<(Point, Move)>>> {
         // How far each key's move goes, in world units.
         let steps: Vec<Point> = KEYS
@@ -607,7 +609,7 @@ impl Lattice {
                     });
                 }
             };
-            while looked < LIMIT {
+            while looked < limit {
                 let Some(Entry { cost, state, .. }) = frontier.pop() else {
                     break;
                 };
@@ -781,19 +783,68 @@ impl Lattice {
                 chain = keyed;
             }
         }
-        let mut out: Vec<(Point, Move)> = Vec::new();
-        let (mut leg, mut along) = (-1, 0.0);
-        for (at, &((i, j), key)) in chain.iter().enumerate() {
-            if at > 0 && (key != chain[at - 1].1 || key == CROSS) {
-                (leg, along) = (leg + 1, 0.0);
+        let way: Vec<(Point, i64)> = chain
+            .iter()
+            .map(|&(node, key)| (self.point(node), key))
+            .collect();
+        Ok(Some(moves(&way)))
+    }
+
+    /// How many nodes the searches over this lattice have walked to.
+    pub fn looked(&self) -> usize {
+        self.floors.borrow().len()
+    }
+
+    /// The floor the node nearest `point` was walked on, or None where none was.
+    pub fn floor(&self, point: Point) -> Result<Option<Level>> {
+        let node = self.node(point)?;
+        Ok(self.floors.borrow().get(&node).copied().flatten())
+    }
+
+    /// The floor a straight line from `p` to `q` on `level` ends on, walked as a move is,
+    /// half a step at a time, or None where it is not: a floor under each point `walkable`
+    /// lets the player into within a step of the last, the walls standing on either and
+    /// `bodies` kept `RADIUS` off; with `first`, from where the player stands or a crossing or
+    /// a ledge puts them, no nearer than they stand there, less `EDGE`.
+    pub fn walked(
+        &self,
+        p: Point,
+        q: Point,
+        level: Level,
+        bodies: &[Body],
+        walkable: &dyn Fn(Point) -> Result<bool>,
+        first: bool,
+    ) -> Result<Option<Level>> {
+        let n = py::ceil(dist(p, q) / PITCH)?.max(1);
+        let (mut here, mut was) = (p, level);
+        for k in 1..n + 1 {
+            let there = (
+                p.0 + (q.0 - p.0) * k as f64 / n as f64,
+                p.1 + (q.1 - p.1) * k as f64 / n as f64,
+            );
+            if !walkable(there)? {
+                return Ok(None);
             }
-            if at > 0 && key != CROSS {
-                let (from, to) = (self.point(chain[at - 1].0), self.point((i, j)));
-                along += py::hypot(from.0 - to.0, from.1 - to.1);
+            let Some(floor) = floor((self.under)(there)?, was) else {
+                return Ok(None);
+            };
+            if near(floor, was) > STEP {
+                return Ok(None);
             }
-            out.push((self.point((i, j)), Move { key, leg, along }));
+            let start = if first && k == 1 {
+                Some((
+                    self.walls.apart(here, here, was)?,
+                    bodies.iter().map(|body| body.apart(here, here)).collect(),
+                ))
+            } else {
+                None
+            };
+            if !self.clear(here, there, was, floor, bodies, start.as_ref())? {
+                return Ok(None);
+            }
+            (here, was) = (there, floor);
         }
-        Ok(Some(out))
+        Ok(Some(was))
     }
 
     /// Whether the body walks from `here` to `there`, from the floor `was` onto `level`:
@@ -833,9 +884,12 @@ pub type CentreOf = Arc<dyn Fn(Cell) -> Point + Send + Sync>;
 /// `lean` eighths on from it, as `pathfind.way` says it back. `bodies` are each with the cell it
 /// stands in, walked round while that cell is in `Ground.standing`; `shaped` the cells the field
 /// closed for them, which the lattice walks round by their shapes instead. `ledges` are each
-/// cell a ledge is jumped from, with the cells it lands in (`AreaWalls.ledges`).
+/// cell a ledge is jumped from, with the cells it lands in (`AreaWalls.ledges`). A way is
+/// looked for over the area's `navmesh` first, where it has one, and over the lattice whole
+/// where that finds none.
 pub struct Search {
     lattice: Lattice,
+    navmesh: Option<Arc<dyn Ways>>,
     bodies: Vec<(Body, Cell)>,
     /// A `frozenset`, only tested.
     shaped: HashSet<Cell>,
@@ -848,7 +902,7 @@ pub struct Search {
 }
 
 impl Search {
-    /// Python's `ledges` defaults to none.
+    /// Python's `ledges` defaults to none, and `navmesh` to None.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         lattice: Lattice,
@@ -859,9 +913,11 @@ impl Search {
         turn: i64,
         lean: i64,
         ledges: IndexMap<Cell, Vec<Cell>>,
+        navmesh: Option<Arc<dyn Ways>>,
     ) -> Search {
         Search {
             lattice,
+            navmesh,
             bodies,
             shaped,
             cell_of,
@@ -1058,17 +1114,30 @@ impl Search {
                     .flat_map(|afters| afters.iter().copied()),
             )
             .collect();
-        let nodes = lattice.search(
-            &bodies,
-            &walkable,
-            &goal,
-            &estimate,
-            closest,
-            &landings,
-            &centres,
-            &|point| Ok(landed.contains(&(self.cell_of)(point)?)),
-            &jumped,
-        )?;
+        let lands = |point: Point| -> Result<bool> { Ok(landed.contains(&(self.cell_of)(point)?)) };
+
+        let mut nodes = None;
+        if let Some(navmesh) = &self.navmesh {
+            let crossings: Vec<(Point, Point)> = hops
+                .iter()
+                .flat_map(|(&cell, hopped)| {
+                    hopped.iter().map(move |&(to, _thing, _height)| {
+                        ((self.centre_of)(cell), (self.centre_of)(to))
+                    })
+                })
+                .collect();
+            let way = navmesh.way(
+                lattice, &bodies, &walkable, &goal, &estimate, &centres, &crossings, &landings,
+                &lands, &jumped,
+            )?;
+            nodes = way.map(|way| moves(&way));
+        }
+        if nodes.is_none() {
+            nodes = lattice.search(
+                &bodies, &walkable, &goal, &estimate, closest, &landings, &centres, &lands,
+                &jumped, LIMIT,
+            )?;
+        }
         let Some(nodes) = nodes else {
             return Ok(None);
         };
@@ -1186,6 +1255,28 @@ impl ground::Search for Search {
     }
 }
 
+/// A way's points, each with the key walked into it, as `Lattice.search` gives them: each
+/// with its `Move`, a leg a run along one key, a crossing a leg of its own.
+pub fn moves(way: &[(Point, i64)]) -> Vec<(Point, Move)> {
+    let mut out: Vec<(Point, Move)> = Vec::new();
+    let (mut leg, mut along) = (-1, 0.0);
+    for (at, &(point, key)) in way.iter().enumerate() {
+        if at > 0 && (key != way[at - 1].1 || key == CROSS) {
+            (leg, along) = (leg + 1, 0.0);
+        }
+        if at > 0 && key != CROSS {
+            along += dist(way[at - 1].0, point);
+        }
+        out.push((point, Move { key, leg, along }));
+    }
+    out
+}
+
+/// `math.dist` of two points, which is `hypot` of the differences.
+pub(crate) fn dist(p: Point, q: Point) -> f64 {
+    py::hypot(p.0 - q.0, p.1 - q.1)
+}
+
 /// `Step(cell, (move,))`: one entry of state, as Python's, and the move (`Step.moved`).
 fn moved(cell: Cell, r#move: Move) -> Step {
     Step {
@@ -1264,16 +1355,16 @@ fn apart(a: Point, b: Point, c: Point, d: Point) -> f64 {
 }
 
 /// Python's `min(a, b)` of two floats: `a` unless `b` is less.
-fn less(a: f64, b: f64) -> f64 {
+pub(crate) fn less(a: f64, b: f64) -> f64 {
     if b < a { b } else { a }
 }
 
 /// Python's `max(a, b)` of two floats: `a` unless `b` is greater.
-fn more(a: f64, b: f64) -> f64 {
+pub(crate) fn more(a: f64, b: f64) -> f64 {
     if b > a { b } else { a }
 }
 
 /// Python's `min` of floats, never empty here: the first of the least.
-fn least(values: impl Iterator<Item = f64>) -> f64 {
+pub(crate) fn least(values: impl Iterator<Item = f64>) -> f64 {
     values.reduce(less).unwrap_or(f64::NAN)
 }

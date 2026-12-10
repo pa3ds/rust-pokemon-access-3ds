@@ -172,10 +172,13 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   there is no way where you would fit through. Step aside half a square and press `P` again.
 - **`P` can stop short of a thing at the end of a narrow nook**, an item ball that fills it or
   the stairs in the professor's lab: walk on towards it.
-- **`P` takes a few seconds** to find a long way across a large place such as Hau'oli City, and
-  longer to find there is none. Everything else goes on being read while it looks, and pa3ds
-  plays a pair of tones until it answers. With `Ctrl+P` leaving things out, the first list key
-  after each step waits the same way.
+- **`P` can take a second or two** in Sun and Moon to find a long way across a large place such
+  as Hau'oli City, now and then, and a few seconds to find there is none. Everything else goes
+  on being read while it looks, and pa3ds plays a pair of tones until it answers. With `Ctrl+P`
+  leaving things out, the first list key after each step waits the same way.
+- **`P`'s way can be a step or two longer than the shortest** in Sun and Moon, and have a leg
+  more: it is found fast by keeping to straight lines between open ground, and now and then
+  that goes a little out of the way.
 - **`P` during a scene**: a scene moves the camera as the game's own map of its camera never
   says. `P` waits up to a second for a scene's camera to hold still and says the way by it,
   which can be wrong once the scene gives the camera back: press `P` again then.

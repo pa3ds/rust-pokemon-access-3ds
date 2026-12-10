@@ -199,8 +199,9 @@ points before the clock runs out. Touch mode offers each goal:
 
 ## Finding the way
 
-**While `P` looks.** A long way can take `P` a moment, a few seconds across a large town in Sun
-and Moon. The game's text, menus and keys go on being read meanwhile. After half a second pa3ds
+**While `P` looks.** A long way can take `P` a moment: in Sun and Moon most ways come in well
+under a second, now and then one across a large town takes a second or two, and finding there is
+no way at all can take a few seconds. The game's text, menus and keys go on being read meanwhile. After half a second pa3ds
 plays a pair of tones, the second higher, and again every 0.6 seconds until `P` speaks, as loud as
 `tones`; it plays them too while `P` waits for the camera to stop, and while a key waits for what
 `Ctrl+P` leaves out or the ways a big boulder can be pushed. Finding the way again as you step off
