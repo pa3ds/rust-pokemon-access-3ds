@@ -71,7 +71,8 @@
 //! `field`'s. So is a crossing's place, out of its zone's script (`CROSSINGS`).
 //!
 //! Bound by:
-//! - ADR-0024: a crossing pressed A at is a move of P's way, to the place its case passes.
+//! - ADR-0024: a crossing pressed A at is a move of P's way, to the place its case passes. A door
+//!   is pressed A at from the place its record gives before it (`WARP_FRONT`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -148,6 +149,9 @@ pub const WARP_ZONE: i64 = 0x34;
 pub const WARP_TO: i64 = 0x36;
 pub const WARP_TYPE: i64 = 0x38;
 pub const WARP_SHAPE: i64 = 0x54;
+/// Three floats: for a door, a place 70 units before it, the way it faces, in all but a few:
+/// where the game stands a player come out of it (spike A).
+pub const WARP_FRONT: i64 = 0x3C;
 pub const THING_SCRIPT: i64 = 0x24;
 pub const THING_CODE: i64 = 0x30;
 pub const THING_KIND: i64 = 0x34;
@@ -277,6 +281,9 @@ pub struct Record {
     /// reads and the least that work holds then, on both records (`script.ZoneScript.opens`): two
     /// of Hau'oli City's gates, their paint wet until work 0x4143 holds 5.
     pub opens: Option<(i64, i64)>,
+    /// For a door, the place before it the game stands a player come out of it (`WARP_FRONT`):
+    /// A opens the door from there, faced.
+    pub front: Option<(f64, f64)>,
 }
 
 /// One area's records, a list a zone of the area, in the area's order.
@@ -705,14 +712,17 @@ fn place(part: &[u8], at: i64) -> Result<(f64, f64)> {
 
 fn warp(part: &[u8], at: i64, _zone: Option<i64>) -> Result<Record> {
     let (x, z) = place(part, at)?;
+    let kind = u32(part, at + WARP_TYPE)?;
+    let front = binary::take::<12>(part, at + WARP_FRONT)?;
     Ok(Record {
         x,
         z,
         shape: shape(part, u32(part, at + WARP_SHAPE)?)?,
         zone: Some(u16(part, at + WARP_ZONE)?),
         leads_to: Some(u16(part, at + WARP_TO)?),
-        kind: u32(part, at + WARP_TYPE)?,
+        kind,
         number: u32(part, at + NUMBER)?,
+        front: (kind == WARP_DOOR).then(|| (float(&front, 0), float(&front, 2))),
         ..Default::default()
     })
 }

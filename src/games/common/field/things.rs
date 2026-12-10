@@ -304,6 +304,10 @@ pub struct Interactable {
     /// across its counter from where her range reaches over it (spike 318). Empty for anything
     /// else, and in any game that does not say.
     pub talked_from: Vec<(Cell, Option<&'static str>)>,
+    /// For a door A opens and walking into does not, the cells a way to it ends in, before it:
+    /// Sun's, each the cell of the place the game stands a player come out of it. Empty for
+    /// anything else.
+    pub pressed_from: Vec<Cell>,
     /// Whether it is on streets the player's reach only through a teleporter, said "past a
     /// teleporter" rather than how far it is: Anistar City Gym's parts lie apart in its corridor,
     /// and the cells between them are no distance (`rail.lay_keyed`, spike 264).
@@ -338,6 +342,7 @@ impl Interactable {
             crosses: Vec::new(),
             faced: false,
             talked_from: Vec::new(),
+            pressed_from: Vec::new(),
             apart: false,
             lands_apart: false,
         }

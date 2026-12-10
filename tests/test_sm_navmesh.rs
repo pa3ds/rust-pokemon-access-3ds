@@ -146,6 +146,7 @@ fn searched(start: Cell) -> (Lattice, Arc<Spy>, Search, Vec<Side>) {
         0,
         IndexMap::new(),
         Some(spy.clone()),
+        IndexMap::new(),
     );
     (laid(), spy, search, sides)
 }

@@ -1957,9 +1957,10 @@ impl Guide {
                 (goals, path, short) = (talked, over, false);
             }
         }
-        // Out of a door, the player stands in its own cells, which are walked round: Sun's are
-        // cells deep, and from Iki Town's houses no first step was left. A warp fires walked
-        // into, not walked out of, so its cells are crossed on the way out.
+        // Come through a warp, the player stands in its own cells, which are walked round: Sun's
+        // are cells deep, and from Iki Town's houses no first step was left. A warp fires walked
+        // into, not walked out of, so its cells are crossed on the way out. A door of Sun's is
+        // no longer one of them: it is one cell, pressed A at (`Interactable.pressed_from`).
         let doorway: HashSet<Cell> = r#where
             .interactables
             .iter()

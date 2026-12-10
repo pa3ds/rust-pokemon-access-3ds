@@ -70,6 +70,7 @@ fn search(over: Lattice, bodies: Vec<(Body, Cell)>, lean: i64, turn: i64) -> Sea
         lean,
         IndexMap::new(),
         None,
+        IndexMap::new(),
     )
 }
 
@@ -462,6 +463,54 @@ fn test_a_cell_walked_onto_is_reached_where_the_body_comes_near_touching_it() {
 }
 
 #[test]
+fn test_a_way_to_a_door_ends_at_the_place_before_it_walked_towards_the_door() {
+    // A opens a door faced from near it, and walking into it does nothing (spike A): the door
+    // west of the place the game stands a player come out of it, reached from the north-west.
+    let (stand, door) = ((200.0, 260.0), (130.0, 260.0));
+    // Python's one `over`, which each `Search` owns here: one laid alike for each.
+    let to = |over: Lattice| {
+        Search::new(
+            over,
+            Vec::new(),
+            HashSet::new(),
+            Arc::new(cell_of),
+            Arc::new(centre),
+            0,
+            0,
+            IndexMap::new(),
+            None,
+            IndexMap::from([((4, 5), (stand, door))]),
+        )
+    };
+    let wanted = goals(&[((4, 5), None)]);
+    let find = |search: &Search, start: Cell| {
+        search
+            .find(
+                &cells(&[]),
+                &cells(&[]),
+                OPEN,
+                start,
+                &wanted,
+                false,
+                &Hops::new(),
+                None,
+            )
+            .unwrap()
+    };
+    let way = find(&to(laid_at(&[])), (0, 0)).expect("a way");
+    assert_eq!(way[way.len() - 1].cell, (4, 5));
+    let r#move = way[way.len() - 1].moved.expect("a move");
+    assert!([5, 6, 7].contains(&r#move.0));
+    // Without the door's place, any node of the cell ends the way, walked into going south-east.
+    let plain = find(&plain(laid_at(&[])), (0, 0)).expect("a way");
+    let last = plain[plain.len() - 1].moved.expect("a move");
+    assert!(![5, 6, 7].contains(&last.0));
+    // Standing on the place, the player has arrived, whichever way they face.
+    let arrived = find(&to(laid(&[], stand, 0.0)), (4, 5)).expect("a way");
+    assert_eq!(arrived.len(), 1);
+}
+
+#[test]
 fn test_a_player_on_a_door_s_cell_walks_out_of_it() {
     // Standing in the middle of the door's cell, walked onto, with something standing in every
     // cell round it but north: every node but those in the door's cell is shut.
@@ -514,6 +563,7 @@ fn test_a_ledge_is_jumped_down_from_the_cell_before_it_by_the_key_walking_off_it
         0,
         ledges,
         None,
+        IndexMap::new(),
     );
     let unjumped = plain(over())
         .find(
@@ -582,6 +632,7 @@ fn test_a_ledge_is_jumped_from_a_node_within_reach_of_the_cell_before_it() {
         0,
         ledges(),
         None,
+        IndexMap::new(),
     );
     let way = cells_of
         .find(
@@ -611,6 +662,7 @@ fn test_a_ledge_is_jumped_from_a_node_within_reach_of_the_cell_before_it() {
         0,
         ledges(),
         None,
+        IndexMap::new(),
     );
     let mut shut: Vec<Cell> = (-5..0).map(|z| (0, z)).collect();
     shut.extend((-5..0).map(|z| (1, z)));

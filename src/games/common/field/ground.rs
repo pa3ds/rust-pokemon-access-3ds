@@ -5,7 +5,8 @@
 //! Bound by:
 //! - ADR-0024: a teleporter within its zone is walked onto and carries the player, a move of P's way
 //!   and of ctrl+P's walk out alike, and the partner it puts them on does nothing until stepped off.
-//!   A crossing is a move of P's way from the cell before it (`crossed_from`).
+//!   A crossing is a move of P's way from the cell before it (`crossed_from`). A door A opens is
+//!   reached at the place it is pressed from, not walked into (`goals`).
 //! - ADR-0042: of ways as cheap, the one crossing fewest zones of the grid (`find`).
 
 use std::collections::{HashMap, HashSet};
@@ -1909,7 +1910,36 @@ impl Ground {
     /// Water is walked up to too, and reached on it as well: down a waterfall the first cell the
     /// player can stop on is the water's own, and Shift and P to Ever Grande City's sea below the
     /// falls went on to a cell past its edge (or_water_pathfinding_weirdness).
+    ///
+    /// A door A opens ends its way where it is pressed from (`Interactable.pressed_from`): the
+    /// search of its own ground knows the place in that cell and the way to face there. Where
+    /// the ground is open there or in a cell beside it, whoever stands in it, whom that search
+    /// goes round by their shape: from a place the player cannot walk out of, a door's way went
+    /// as near as they got, "then can't continue", where every other thing was "no path"
+    /// (us_getting_starter). The cell alone is too little: the place before a house's door in
+    /// Iki Town is on its platform, in a cell the cells close and the search walks to
+    /// (sun_mahalo_trail).
     pub fn goals(&self, item: &Interactable) -> Result<IndexMap<Cell, Option<&'static str>>> {
+        if !item.pressed_from.is_empty() {
+            // ponytail: the cells' word for ground the search walks by its own floors; ask the
+            // search which nodes join if a door ever stands where all nine cells are closed.
+            let bare = Ground {
+                standing: IndexSet::new(),
+                ..self.clone()
+            };
+            let mut ends = IndexMap::new();
+            for &cell in &item.pressed_from {
+                'beside: for dx in [-1, 0, 1] {
+                    for dz in [-1, 0, 1] {
+                        if bare.open_at((cell.0 + dx, cell.1 + dz), item.height)? {
+                            ends.insert(cell, None);
+                            break 'beside;
+                        }
+                    }
+                }
+            }
+            return Ok(ends);
+        }
         let cells = item.cells();
         // A bush or a rock is walked up to and cleared from there, with HMs or not.
         let mut onto: IndexMap<Cell, Option<&'static str>> = IndexMap::new();

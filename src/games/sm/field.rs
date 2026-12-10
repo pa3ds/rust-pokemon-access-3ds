@@ -917,6 +917,18 @@ impl SunFieldReader {
                 zones.parts[&area].zone_at((x as f64 + 0.5) * CELL, (z as f64 + 0.5) * CELL)
             }));
         }
+        // A way to a door ends at the place before it, walked there towards the door.
+        let mut spots: IndexMap<(i64, i64), (lattice::Point, lattice::Point)> = IndexMap::new();
+        if let Some(area) = area {
+            for record in area.warps.iter().flatten() {
+                if let Some(front) = record.front {
+                    spots.insert(
+                        turned(cell(front.0, front.1)?, turn),
+                        (front, (record.x, record.z)),
+                    );
+                }
+            }
+        }
         let search = self.search(
             &walls,
             found.3,
@@ -927,6 +939,7 @@ impl SunFieldReader {
                 .map(|(body, cell)| (body, turned(cell, turn)))
                 .collect(),
             props.into_iter().collect(),
+            spots,
         )?;
         Ok(match search {
             None => ground,
@@ -971,7 +984,8 @@ impl SunFieldReader {
 
     /// The way-finding of Sun's own over `walls`, from the player's `place` on the floor
     /// nearest `height`, along the pad's ways as the camera turns them now (`sm.lattice`): round
-    /// `bodies`, each with its cell turned, and not round the cells closed for them, `shaped`.
+    /// `bodies`, each with its cell turned, and not round the cells closed for them, `shaped`;
+    /// to a door at the place before it, by its cell turned, facing the door (`spots`).
     /// None where no floor is known under the player.
     ///
     /// Where no block of the area holds the player's cell, the floor is their own height, as
@@ -987,6 +1001,7 @@ impl SunFieldReader {
         turn: i64,
         bodies: Vec<(lattice::Body, (i64, i64))>,
         shaped: HashSet<(i64, i64)>,
+        spots: IndexMap<(i64, i64), (lattice::Point, lattice::Point)>,
     ) -> Result<Option<lattice::Search>> {
         let at = cell(place.0, place.1)?;
         let mut levels = walls.under(at);
@@ -1076,6 +1091,7 @@ impl SunFieldReader {
             self.lean.get(),
             ledges,
             Some(navmesh),
+            spots,
         )))
     }
 
@@ -1527,6 +1543,11 @@ impl SunFieldReader {
                     .crosses
                     .iter()
                     .map(|&(lands, height)| (turned(lands, self.turn.get()), height))
+                    .collect(),
+                pressed_from: item
+                    .pressed_from
+                    .iter()
+                    .map(|&cell| turned(cell, self.turn.get()))
                     .collect(),
                 ..item.clone()
             });
@@ -2141,7 +2162,7 @@ impl SunFieldReader {
 /// that runs no case or is Zygarde's (`zones.NO_CASE`, `zones.ZYGARDE`). `height` is the
 /// actor's y, and None for a record alone.
 #[allow(clippy::too_many_arguments)]
-fn made(
+pub(crate) fn made(
     name: &str,
     x: f64,
     z: f64,
@@ -2168,6 +2189,13 @@ fn made(
         _ => zone,
     };
     if name == WARP {
+        // A door is where it stands, not its box: walking into it does nothing, and A opens it
+        // from before it, faced (spike A).
+        let front = record.and_then(|record| record.front);
+        let (first, size) = match front {
+            Some(_) => (at, (1, 1)),
+            None => (first, size),
+        };
         return Ok(Some(Interactable {
             size,
             zone: record.and_then(|record| record.leads_to),
@@ -2175,6 +2203,10 @@ fn made(
             source: place_of(WARP_SOURCE, x, z)?,
             home: Some(home),
             height,
+            pressed_from: match front {
+                None => Vec::new(),
+                Some(front) => vec![cell(front.0, front.1)?],
+            },
             ..Interactable::new("exits", exit(record), first)
         }));
     }

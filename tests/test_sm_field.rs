@@ -1133,6 +1133,102 @@ fn test_a_thing_that_runs_nothing_or_a_zygarde_cell_is_unlisted_and_hides_none_t
     assert_eq!(listed, [("object".to_string(), (50, 57), 0)]);
 }
 
+/// ADR-0024: in Sun a door is pressed A at, from the place before it. Route 1's Pokémon
+/// Center in Ultra Sun: P said "here" over the fifteen cells of the door's box while the player
+/// pushed up at its wall for half a minute, and A opened it only faced
+/// (us_pokemon_center_pathfinding_glitch, spike A). The door is its own cell, and a way to it
+/// ends in the cell of the place its record gives before it.
+#[test]
+fn test_a_door_is_listed_where_it_stands_and_reached_at_the_place_before_it() {
+    let record = Record {
+        x: 25760.57,
+        z: 19297.38,
+        shape: Some(Shape {
+            west: 25710.57,
+            north: 19197.38,
+            east: 25810.57,
+            south: 19397.38,
+        }),
+        zone: Some(0),
+        leads_to: Some(0x4D),
+        kind: zones::WARP_DOOR,
+        front: Some((25792.79, 19359.45)),
+        ..Record::default()
+    };
+    // Python's `_made`, its `hidden`, `height` and `furniture` defaulted.
+    let made = |record: &Record| {
+        field::made(
+            field::WARP,
+            record.x,
+            record.z,
+            Some(record),
+            0,
+            false,
+            None,
+            &IndexMap::new(),
+        )
+        .unwrap()
+    };
+    let door = made(&record).expect("a door");
+    assert_eq!(
+        (
+            door.kind.as_str(),
+            door.cell,
+            door.size,
+            door.pressed_from.clone()
+        ),
+        ("door", (515, 385), (1, 1), vec![(515, 387)])
+    );
+    let ground = Ground::of(
+        &Field {
+            interactables: vec![door.clone()],
+            ..Field::new(0, (515, 387))
+        },
+        Of::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        ground.goals(&door).unwrap(),
+        IndexMap::from([((515, 387), None)])
+    );
+    // Someone standing there is the search's to go round, and a cell the cells close with open
+    // ground beside it is walked to (sun_mahalo_trail's door on a platform); ground the player
+    // cannot walk to is no goal, as it is none for anything else (us_getting_starter, 84.5 s).
+    let standing = Ground {
+        standing: [(515, 387)].into_iter().collect(),
+        ..ground.clone()
+    };
+    assert_eq!(
+        standing.goals(&door).unwrap(),
+        IndexMap::from([((515, 387), None)])
+    );
+    let shut = Ground {
+        shut: HashSet::from([(515, 387)]),
+        ..ground.clone()
+    };
+    assert_eq!(
+        shut.goals(&door).unwrap(),
+        IndexMap::from([((515, 387), None)])
+    );
+    let round_it: HashSet<(i64, i64)> = [-1, 0, 1]
+        .into_iter()
+        .flat_map(|dx| [-1, 0, 1].map(|dz| (515 + dx, 387 + dz)))
+        .collect();
+    let shut = Ground {
+        shut: round_it,
+        ..ground.clone()
+    };
+    assert!(shut.goals(&door).unwrap().is_empty());
+    // A warp with no such place is its box still: the mat out, walked onto.
+    let out = made(&Record {
+        kind: zones::WARP_OUT,
+        front: None,
+        ..record.clone()
+    })
+    .expect("a mat out");
+    assert_eq!((out.size, out.pressed_from), ((3, 5), Vec::new()));
+}
+
 /// Iki Town's sign, the direction signs and the Island Challenge Markers were said "object" in
 /// play (2026-11-28): their kinds show lines of the signs' file, as the others' do, and a
 /// password board's finds one only by chance.

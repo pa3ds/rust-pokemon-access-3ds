@@ -119,6 +119,11 @@ pub const REACH: f64 = PITCH * std::f64::consts::SQRT_2 / 2.0;
 /// pa3ds reads, and those of the player's room at the end of a pocket 85 across, in whose middle 11
 /// units the body stands, and which neither row of nodes beside it, 25 apart, lay in.
 pub const ONTO: f64 = RADIUS + PITCH / 2.0;
+/// World units from the place before a door a node may lie and end a way to it (`Search.find`),
+/// walked there within an eighth of the way to the door: A opens a door faced, from near it, and
+/// walking into it does nothing (spike A). A node apart, so one is always that near; the place is
+/// 60 units off the door's wall, and a node 25 aside of it sees the door 20 degrees off.
+pub const SPOT: f64 = PITCH;
 
 pub type Point = (f64, f64);
 /// A node of the lattice: steps along the way right walks, then down.
@@ -929,10 +934,13 @@ pub struct Search {
     /// with that cell and where it lands: a node in it within `REACH` of the cell jumps the
     /// ledge too (`find`). Not one beside it: past a ledge's end the face is rock.
     brink: IndexMap<Cell, Vec<(Cell, Cell)>>,
+    /// For the cell a way to a door ends in, the place to stand there and the door's own,
+    /// faced from it (`SPOT`): a goal there faced any way is the door's.
+    spots: IndexMap<Cell, (Point, Point)>,
 }
 
 impl Search {
-    /// Python's `ledges` defaults to none, and `navmesh` to None.
+    /// Python's `ledges` defaults to none, `navmesh` to None and `spots` to none.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         lattice: Lattice,
@@ -944,6 +952,7 @@ impl Search {
         lean: i64,
         ledges: IndexMap<Cell, Vec<Cell>>,
         navmesh: Option<Arc<dyn Ways>>,
+        spots: IndexMap<Cell, (Point, Point)>,
     ) -> Search {
         let mut brink: IndexMap<Cell, Vec<(Cell, Cell)>> = IndexMap::new();
         for (&(x, z), afters) in &ledges {
@@ -967,6 +976,7 @@ impl Search {
             lean,
             ledges,
             brink,
+            spots,
         }
     }
 
@@ -1143,6 +1153,23 @@ impl Search {
                 return Ok(false);
             };
             let face = goals[&cell];
+            let spot = if face.is_none() {
+                self.spots.get(&cell)
+            } else {
+                None
+            };
+            if let Some(&(stand, door)) = spot {
+                if py::hypot(point.0 - stand.0, point.1 - stand.1) > SPOT {
+                    return Ok(false);
+                }
+                if key < 0 || key == CROSS {
+                    return Ok(true);
+                }
+                let toward = (door.0 - point.0).atan2(point.1 - door.1).to_degrees();
+                let off =
+                    (py::modulo_f(lattice.bearing(key) - toward + 180.0, 360.0) - 180.0).abs();
+                return Ok(off <= 45.0 + 1e-6);
+            }
             let index = face.and_then(|face| EIGHTHS.iter().position(|&way| way == face));
             let Some(index) = index else {
                 return Ok(true);

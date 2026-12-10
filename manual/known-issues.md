@@ -182,9 +182,12 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   with pa3ds: a broken one should leave the list.
 - **For the first few seconds after a save loads**, `P` can lead through things that stand in
   the way, a rock among them: pa3ds learns of them a moment after the ground. Press `P` again.
-- **Standing in a doorway**, as you do just out of a building, a way that cannot arrive says
-  only its first step, such as "1 west, then can't continue", or "no path": step out of the
-  doorway and press `P` again.
+- **Standing on the path from one part of a place into the next**, a way that cannot arrive
+  can say only "no path", where a step further on it leads as near as you can get: step off
+  the line between the parts and press `P` again.
+- **Someone standing right before a door**: `P` cannot lead you to the spot before it, and
+  says "then can't continue". Walk towards the door as the list says it and press A facing
+  it.
 - **Most things are "object"**: the game names only its signs and boards, so books, diaries
   and the like are "object" until you face them and read what the game says, or name them
   yourself. A Pokémon Center's PC is "PC", every bed "bed", every house's TV "TV", the piles of
