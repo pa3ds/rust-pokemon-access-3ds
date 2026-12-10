@@ -207,9 +207,6 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **Fences you cross with A** have been crossed by `P` only on the game's map data, not yet in
   the game. Hau'oli City's, which put you over into a yard, are listed as "object": what they
   are is not known yet, so they are not called fences as the Trainers' School's is.
-- **Verdant Cavern's tunnel** has been crossed by `P` only on the game's map data too. Its two
-  ends and the trial's five dens are all listed as "object": `Shift+C` on one says its
-  squares, and `Shift+K` names it.
 - **Hidden items**, listed with `hidden_items = "all"`: `P` says "here" anywhere within the
   patch of ground the game gives one.
 - **A board can run its two lines together** where its second line has no quotation marks:
