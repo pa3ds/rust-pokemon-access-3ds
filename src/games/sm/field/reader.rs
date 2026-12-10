@@ -209,7 +209,7 @@ pub const MODEL_NODE: i64 = 0x20;
 pub const MODEL_NUMBER: i64 = 0x28;
 /// What the player's model walks as: 1 on foot, 5 on Tauros and 15 on Lapras, from the ride
 /// being called to the player getting off (sun_tauros_charge, spike 339; sun_brooklet_hill_3,
-/// spike A).
+/// spike 344).
 pub const MODEL_RIDE: i64 = 0x2C;
 /// A ride's body, in world units round, by what the player's model walks as on it
 /// (`MODEL_RIDE`): on Tauros all six of the player's collision shapes are 100 round, and the walls

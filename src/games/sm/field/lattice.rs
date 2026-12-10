@@ -18,7 +18,7 @@
 //! (`Search`, its `rider`; spike 340). On water the body is Lapras's, 100 round too (`Walls.on`),
 //! and the shore is jumped as a ledge is, by the key toward it: onto the water, Lapras called, only
 //! by a way that surfs, with HMs or for a player already on it, and off it, ridden into, by any
-//! (`Search`, its `boards`; spike A).
+//! (`Search`, its `boards`; spike 344).
 //!
 //! What the player stands in and walks round is still the field's cells (`Ground`): a node in a
 //! cell something stands in, a scene spot or a warp's, is not walked to, but a body the field keeps

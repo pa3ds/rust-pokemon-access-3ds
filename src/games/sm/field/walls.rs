@@ -137,11 +137,11 @@ pub const WATER: [i64; 2] = [8, 21];
 /// (`AreaWalls.shores`). Brooklet Hill's and Kala'e Bay's close one; the jump lands about three
 /// past the shore's wall: the player calling Lapras from (84.93, 110.66), the wall at z 111.4,
 /// was next read on the water at (84.54, 114.38), and riding back into it landed at (83.71,
-/// 108.30) (spike A, sun_brooklet_hill_3).
+/// 108.30) (spike 344, sun_brooklet_hill_3).
 pub const LEAP: i64 = 3;
 /// Lapras's body, in world units round, which a way over water keeps off the walls (`Walls.on`):
 /// as Tauros's, the walls kept it 100.0 to 109.9 off at 114 of the 330 places it was read in
-/// Brooklet Hill, and none nearer (sun_brooklet_hill_3, spike A).
+/// Brooklet Hill, and none nearer (sun_brooklet_hill_3, spike 344).
 pub const LAPRAS: f64 = 100.0;
 /// Open cells of the water past its first, in a jump's line, looked along for one Lapras's body
 /// fits in (`AreaWalls.shores`). The first was no place to ride on from: at Brooklet Hill's
