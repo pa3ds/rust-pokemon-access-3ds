@@ -21,7 +21,7 @@ use std::rc::Rc;
 use indexmap::IndexMap;
 
 use crate::app::most_common;
-use crate::core::binary::{f32, u32};
+use crate::core::binary::u32;
 use crate::core::config::{HIDDEN_OFF, Navigation, PARTY_BEEPS, PARTY_OFF, Ui};
 use crate::core::discovery::Found;
 use crate::core::heaps::ReadEach;
@@ -31,41 +31,40 @@ use crate::core::rtti::{ClassNames, demangle};
 use crate::core::speech::{Category, Speech};
 use crate::core::tones::{Tones, beeps};
 use crate::core::words::own;
-use crate::games::common::announce::{Announcements, Focus};
-use crate::games::common::bag_sort::BagSort;
+use crate::games::common::announce::Announcements;
 use crate::games::common::battle::{MAX_ASKS, REASK};
 use crate::games::common::cursors::reader::CursorReader;
-use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
 use crate::games::common::dialogue::DialogueReader;
 use crate::games::common::field::ground::Ground;
 use crate::games::common::field::guide::FieldSource;
 use crate::games::common::field::keys::Bindings;
 use crate::games::common::field::navigate::{self, Navigator};
 use crate::games::common::field::things::{Field, Interactable, Naming, describe};
-use crate::games::common::layout::{Layouts, MAX_DEPTH};
+use crate::games::common::layout::Layouts;
 use crate::games::common::lyt as common_lyt;
-use crate::games::common::pictures::{EMPTY, pane_words};
-use crate::games::common::pokemon;
 use crate::games::common::scenes::{Scene, Scenes};
 use crate::games::common::screen::{self, Pictures, ScreenText, ScreenTextReader};
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer, one_line};
 use crate::games::common::screen_order;
 use crate::games::common::session::Profile;
-use crate::games::sm::anchors::{CONFIRM_BOXES, CONFIRM_TEXTS, NAME_ENTRY, SunAnchors};
+use crate::games::sm::anchors::{NAME_ENTRY, SunAnchors};
 use crate::games::sm::apps::{self, RunningApp};
-use crate::games::sm::bag::{self, BagSource};
+use crate::games::sm::bag;
 use crate::games::sm::battle::{self, SunBattleReader, SunOpponentsParty};
-use crate::games::sm::r#box::{self, BoxReader};
+use crate::games::sm::r#box;
 use crate::games::sm::field::{self, Fieldmap, SunFieldReader, Walls};
 use crate::games::sm::gametext::SunGameText;
 use crate::games::sm::heaps::InMemory;
 use crate::games::sm::langselect::{self, LangSelectReader};
-use crate::games::sm::moved::{self, CHASE, Moved, Word, Words};
-use crate::games::sm::shop::{self, ShopReader};
+use crate::games::sm::moved::CHASE;
+use crate::games::sm::shop;
+use crate::games::sm::sources::{
+    BATTLE, BOX_APP, CursorSources, POKEDEX, SUMMARY_APP, cursors_off,
+};
 use crate::games::sm::talk::{self, Speakers};
 use crate::games::sm::text::SunText;
 use crate::games::sm::zones::SunZones;
-use crate::games::sm::{SUN_LAYOUT, VersionLayout, lists, lyt, msgwin, summary};
+use crate::games::sm::{SUN_LAYOUT, VersionLayout, lyt, msgwin, summary};
 use crate::py::{self, Log, Result};
 
 /// Message windows, the talk windows and utils that name their speakers, the script event that
@@ -103,215 +102,13 @@ pub fn heap_classes() -> Vec<&'static str> {
 
 /// Without a message window class there is nothing to read: not this game, or not this version.
 pub const REQUIRED: [&str; 2] = msgwin::CLASSES;
-/// The Pokédex's app, whose cursors' items are held till they settle (`SunProfile._settled`).
-pub const POKEDEX: &str = lists::DEX;
-pub const BOX_SEARCH: &str = lists::BOX_SEARCH;
-/// The battle's app, as `apps` names it: the moment a trainer's tray is looked for from.
-pub const BATTLE: &str = "N3btl10BattleProcE";
 /// Kukui's catching tutorial on Route 1, a battle the game plays itself, not as `BATTLE`.
 pub const CAPTURE_TUTORIAL: &str = "N3app7capture19CaptureTutorialProcE";
-/// The PC Box's app, as `apps` names it.
-pub const BOX_APP: &str = "N3App3Box4ProcE";
-/// The summary's app, its labels built before their values as the Box's are.
-pub const SUMMARY_APP: &str = "N3App6Status4ProcE";
 /// The options' app, as `apps` names it.
 pub const OPTIONS: &str = "N3app6config10ConfigProcE";
-/// Polls a Pokédex cursor's item must stand with no newer one before it is said.
-pub const SETTLE: i64 = 3;
-/// Polls a list is taken to be scrolling after its scroll changes: the poll it is seen, and
-/// the next, as its rows are redrawn a poll later (Box Search's types, us_pc).
-pub const SCROLL_POLLS: i64 = 2;
-/// Follows of the chains (`ANCHOR_EVERY`) that must find none of the screens a battle's action
-/// menu stays under (`anchors.UNDER_ACTION`) before its choice is said (`_action`): a gap between
-/// two of them, up to 0.2 s, is seen by one. A battle polls its screen six or so times a second,
-/// and ten polls' wait left "bag" unsaid as the Bag closed and the player moved on (us_battle_bag).
-pub const OVER_FOLLOWS: i64 = 2;
-/// The most pieces one Pokédex item holds: its first menu's, "Alola Pokédex 3 9", three.
-pub const WHOLE_LIST: usize = 4;
 /// Seconds between follows of the GameManager's chains (`anchors`), and at once as an app starts,
 /// as gen 6 follows its app's.
 pub const ANCHOR_EVERY: f64 = 0.2;
-
-/// A cursor -> its latest item and the polls it has stood.
-pub type Held = IndexMap<i64, (CursorItem, i64)>;
-
-/// `SunProfile._settled`, a function of what it keeps, which its test reaches without a profile.
-///
-/// The Pokédex's cursor items once each has stood `SETTLE` polls with no newer one: as its list
-/// scrolls under a cursor that stays put, the rows are redrawn a frame or two late, and a press
-/// said "012" and then "????? 012", "?????021" and then "????? 020" (spike 317). An item over more
-/// than `WHOLE_LIST` pieces is the list read at once and is dropped. One whose number is the
-/// `entry` the list's own place names is ready at once, on the poll that sees the list move:
-/// waiting for the place to hold still a poll as well was heard as lag, and said nothing while a
-/// direction was held (us_pokedex). On a screen `steady`, no list on it and the same layouts drawn
-/// as the poll before, an item on the page its cursor's last was said on is ready once it has
-/// stood a poll: the first menu and the Habitat page's islands waited three, said 0.5 s after the
-/// X menu's would have been (sun_pokedex). A page coming or going waits them still: the cursor
-/// passes over its words as it slides, "There is no QR Code ..." again as it closed, "Pikipek010"
-/// (us_pokedex). Python's `entry` defaults to None and `steady` to False; `pages` is its `_pages`,
-/// the layout, by its root, of each Pokédex cursor's item last said; `chased` its `_chased`.
-pub fn settled(
-    held: &mut Held,
-    pages: &mut IndexMap<i64, i64>,
-    items: Vec<CursorItem>,
-    entry: Option<i64>,
-    steady: bool,
-    chased: bool,
-) -> Result<Vec<CursorItem>> {
-    let new: HashSet<i64> = items.iter().map(|item| item.cursor).collect();
-    for item in items {
-        if item.pieces.len() <= WHOLE_LIST {
-            held.insert(item.cursor, (counted(item)?, 0));
-        }
-    }
-    let number = entry.map(|entry| format!("{entry:03}"));
-    let ready: IndexMap<i64, CursorItem> = held
-        .iter()
-        .filter(|(cursor, (item, polls))| {
-            *polls >= SETTLE
-                || item
-                    .pieces
-                    .iter()
-                    .any(|piece| Some(&piece.text) == number.as_ref())
-                || (steady
-                    && *polls >= 1
-                    && !item.pieces.is_empty()
-                    && pages.get(*cursor) == Some(&item.pieces[0].root))
-        })
-        .map(|(&cursor, (item, _polls))| (cursor, item.clone()))
-        .collect();
-    for (&cursor, item) in &ready {
-        if let Some(first) = item.pieces.first() {
-            pages.insert(cursor, first.root);
-        }
-    }
-    // A chase polls each tick until an item comes: the item it stops on has stood its first
-    // poll, and one held from before has stood none, so is not said mid-move as settled.
-    *held = std::mem::take(held)
-        .into_iter()
-        .filter(|(cursor, _)| !ready.contains_key(cursor))
-        .map(|(cursor, (item, polls))| {
-            let aged = !chased || new.contains(&cursor);
-            (cursor, (item, polls + i64::from(aged)))
-        })
-        .collect();
-    Ok(ready.into_values().collect())
-}
-
-/// A Bag cursor -> the words of its item last, whether they were cut from more, and the name of
-/// the item the frame had chosen.
-pub type BagWords = IndexMap<i64, (Vec<String>, bool, String)>;
-
-/// `SunProfile._bag_items`, a function of what it keeps, which its test reaches without a profile.
-///
-/// The Bag list's cursor's items as its frame names them. A pocket turning slides the list under
-/// the cursor, over the last pocket's item and the new one's at once for a poll, "Poké Ball, Work
-/// Up", "Oran Berry, Work Up" (us_party): an item is the words naming the item the frame has
-/// chosen, or, none naming it, the words not naming the one it had chosen before: a TM is chosen
-/// by its number, "TM01", and its row says its move, "Work Up". The words the cursor last had,
-/// either item cut so, are no move: the frame a poll behind the slide, or the slide ending on
-/// them. An item carried with Y is said again as it moves, its words the same (us_bag). A row
-/// caught as the game writes it, the chosen item's name cut short, "Poké B" (us_pokemart's Sell),
-/// or the last one's, "Paraly" for Paralyze Heal as the Free Space came to Potion (us_bag), waits
-/// a poll for its words.
-pub fn bag_items(
-    bag_words: &mut BagWords,
-    items: Vec<CursorItem>,
-    chosen: &IndexMap<i64, String>,
-) -> Vec<CursorItem> {
-    let mut out: Vec<CursorItem> = Vec::new();
-    for item in items {
-        let Some(name) = chosen.get(&item.cursor) else {
-            bag_words.shift_remove(&item.cursor);
-            out.push(item);
-            continue;
-        };
-        let (last, last_cut, left) =
-            bag_words
-                .get(&item.cursor)
-                .cloned()
-                .unwrap_or((Vec::new(), false, name.clone()));
-        if item.pieces.iter().any(|piece| {
-            !piece.text.is_empty()
-                && piece.text != *name
-                && (name.starts_with(&piece.text) || left.starts_with(&piece.text))
-        }) {
-            continue;
-        }
-        let named = naming(&item, name, &left);
-        let words: Vec<String> = named
-            .pieces
-            .iter()
-            .map(|piece| piece.text.clone())
-            .collect();
-        let cut = named.pieces != item.pieces;
-        let cursor = item.cursor;
-        if named.opened || words != last || !(cut || last_cut) {
-            out.push(named);
-        }
-        bag_words.insert(cursor, (words, cut, name.clone()));
-    }
-    out
-}
-
-/// The item's pieces naming `name`, where any do; else those not naming `left`, where any do
-/// not; else the item as it is.
-fn naming(item: &CursorItem, name: &str, left: &str) -> CursorItem {
-    let mut pieces: Vec<ScreenText> = item
-        .pieces
-        .iter()
-        .filter(|piece| piece.text.contains(name))
-        .cloned()
-        .collect();
-    if pieces.is_empty() {
-        pieces = item
-            .pieces
-            .iter()
-            .filter(|piece| !piece.text.contains(left))
-            .cloned()
-            .collect();
-    }
-    if pieces.is_empty() {
-        item.clone()
-    } else {
-        CursorItem {
-            pieces,
-            ..item.clone()
-        }
-    }
-}
-
-/// A Pokédex's item with its two counts said as caught and seen: "Alola Pokédex 3 9" has a
-/// Poké Ball before the 3 and a mark before the 9, which no words name.
-fn counted(item: CursorItem) -> Result<CursorItem> {
-    if item.pieces.len() != 3
-        || !item.pieces[1..]
-            .iter()
-            .all(|piece| py::isdigit(&piece.text))
-    {
-        return Ok(item);
-    }
-    let (caught, seen) = (&item.pieces[1], &item.pieces[2]);
-    let pieces = vec![
-        item.pieces[0].clone(),
-        ScreenText {
-            text: own("dex-caught", &[("count", &py::int_base10(&caught.text)?)]),
-            ..caught.clone()
-        },
-        ScreenText {
-            text: own("dex-seen", &[("count", &py::int_base10(&seen.text)?)]),
-            ..seen.clone()
-        },
-    ];
-    Ok(CursorItem { pieces, ..item })
-}
-
-/// The cursors' poll less every item and stand over a piece another reader says.
-pub fn cursors_off(mut cursors: CursorPoll, whose: impl Fn(&ScreenText) -> bool) -> CursorPoll {
-    cursors.items.retain(|item| !item.pieces.iter().any(&whose));
-    cursors.under.retain(|under| !under.iter().any(&whose));
-    cursors
-}
 
 /// The zone last listed and what was in it (people by kind alone, since they walk).
 type Listed = (i64, Vec<(String, String, Option<(i64, i64)>)>);
@@ -370,66 +167,19 @@ pub struct SunProfile {
     /// The game's names for the stats, HP to Speed, where its text is read.
     stat_names: Vec<String>,
     pub summary_types: Rc<summary::SummaryTypes>,
-    pub lists: Rc<RefCell<lists::ListPlaces>>,
-    /// The running screen's lists' places at the last screen poll (`lists`).
-    places: RefCell<IndexMap<i64, lists::Place>>,
-    /// Screen polls since a list's scroll last changed.
-    since_scroll: Cell<i64>,
-    /// Each list's cursor, by the list's view, as its items were over its rows (`_rowed`).
-    row_cursors: RefCell<IndexMap<i64, i64>>,
-    /// The words of the row each list's cursor last said (`_rowed`).
-    row_said: RefCell<IndexMap<i64, Vec<String>>>,
-    pub summary_pages: RefCell<summary::Pages>,
-    pub screen: RefCell<ScreenTextReader>,
+    /// Shared with the cursor sources, which read a Mart's rows afresh through it.
+    pub screen: Rc<RefCell<ScreenTextReader>>,
     pub cursors: Rc<RefCell<CursorReader>>,
     pub screen_announcer: RefCell<ScreenAnnouncer>,
     pub speakers: Rc<Speakers>,
     pub announcements: Rc<RefCell<Announcements>>,
     pub langselect: RefCell<LangSelectReader>,
-    pub shop: RefCell<ShopReader>,
-    pub r#box: RefCell<BoxReader>,
-    pub bag: Rc<RefCell<BagSource>>,
-    /// An item picked up with Y is said as it is carried, as gen 6's is: the list's cursor
-    /// stays on it as the list shifts round it, and said nothing (sun_bag).
-    bag_sort: RefCell<BagSort>,
     /// The class of the app running, as `poll_app` last learnt it. Shared with the dialogue's
-    /// `says_retyped`.
+    /// `says_retyped` and the cursor sources' `app`.
     app: Rc<RefCell<Option<String>>>,
-    /// The name entries' `NAME_ENTRY` objects the chains and sweeps found (`_naming`).
-    name_entries: RefCell<Vec<i64>>,
-    /// The Pokédex's cursors' latest items and the polls each has stood (`settled`).
-    held: RefCell<Held>,
-    /// The layout, by its root, of each Pokédex cursor's item last said (`settled`).
-    pages: RefCell<IndexMap<i64, i64>>,
-    /// The words of the Bag list's cursor's item last, by cursor, and whether they were cut
-    /// from more (`bag_items`).
-    bag_words: RefCell<BagWords>,
-    /// A Mart's list is on screen with its shop object not found yet.
-    shop_wanted: Cell<bool>,
-    shop_asked: Cell<bool>,
     stats_seen: RefCell<Option<String>>,
     /// A level-up's stats panel as the last poll read it, and as it was last said.
     stats_said: RefCell<Option<String>>,
-    /// A Mart's list's prices by the item on their row, as the last screen poll read them.
-    prices: RefCell<IndexMap<String, String>>,
-    /// The TextBoxes of a Mart's list's rows, its names and prices: the shop reader's.
-    shop_rows: RefCell<HashSet<i64>>,
-    /// The TextBoxes of a Mart's list's names, top row first. They stay put as the list
-    /// scrolls, their words moving through them, so one is read afresh as Quit is reached.
-    shop_names: RefCell<Vec<i64>>,
-    /// The battle's action menu's button last said as its cursor's item, or 0 while the menu
-    /// takes no input (`_action`).
-    action_said: Cell<i64>,
-    /// Follows of the chains since one found a screen the action menu stays under.
-    over_since: Cell<i64>,
-    plate_seen: RefCell<Vec<String>>,
-    /// The Bag's party plate's words as last said, or none while no plate is chosen
-    /// (`_plate`).
-    plate_said: RefCell<Vec<String>>,
-    /// The item confirmation's words as the last poll read them, and as last said, or none
-    /// while it is not up (`_confirming`).
-    confirm_seen: RefCell<Vec<String>>,
-    confirm_said: RefCell<Vec<String>>,
     pauses: bool,
     /// The Pokédex is running with nothing on screen read: a page whose layout no sweep has
     /// found yet.
@@ -445,9 +195,9 @@ pub struct SunProfile {
     pub anchors: Option<Rc<RefCell<SunAnchors>>>,
     /// When the GameManager's chains were last followed.
     anchored: Cell<f64>,
-    /// A cursor's move polls the screen at once and each tick after until the cursor's item is
-    /// said, read every tick from what the last screen poll found (`moved`).
-    pub moved: RefCell<Moved>,
+    /// Every screen's cursor source, the Mart's, the PC Box's, the Bag's, the lists', a
+    /// battle's menus' and the summary's pages, asked in their order (`sources`, ADR-0044).
+    pub sources: RefCell<CursorSources>,
     /// Ticks the move last read is still chased for.
     chasing: Cell<i64>,
     /// Whether the screen poll running is a chase's, which the polls a wait counts are not:
@@ -644,15 +394,6 @@ impl SunProfile {
             },
             layout.unwrap_or(SUN_LAYOUT).status_pokemon,
         ));
-        let lists = lists::ListPlaces::new(panes.clone(), names.clone());
-        let summary_pages = summary::Pages::new(
-            panes.clone(),
-            {
-                let summary_types = summary_types.clone();
-                Rc::new(move || summary_types.frame())
-            },
-            layout.unwrap_or(SUN_LAYOUT).status_page,
-        );
         let picture: Pictures = {
             let (layouts, text) = (layouts.clone(), text.clone());
             let summary_types = summary_types.clone();
@@ -884,21 +625,6 @@ impl SunProfile {
             text.clone(),
             layout.unwrap_or(SUN_LAYOUT),
         );
-        // A Poké Mart's list is one layout the cursor reader reads whole; the shop's object names
-        // the item under the cursor (`shop`).
-        let shop = ShopReader::new(
-            panes.clone(),
-            names.clone(),
-            text.clone(),
-            layout.unwrap_or(SUN_LAYOUT).shop_item,
-        );
-        // The PC Box's slots are icons with no words; the Box's objects say where the cursor is
-        // and who is there (`box`).
-        let running = Rc::new(RefCell::new(RunningApp::new(memory.clone(), names.clone())));
-        let r#box = BoxReader::new(panes.clone(), names.clone(), {
-            let running = running.clone();
-            Rc::new(move || running.borrow().process())
-        });
         // The HP box is the battle reader's to say, from the gauges behind its panels (spike 124).
         let battle = SunBattleReader::new(panes.clone(), names.clone(), layouts.clone());
         // How many Pokémon a trainer has, from the balls of its tray, said or beeped as the
@@ -911,6 +637,7 @@ impl SunProfile {
             ))
         });
         let party_beeped = ui.trainer_party == PARTY_BEEPS;
+        let running = Rc::new(RefCell::new(RunningApp::new(memory.clone(), names.clone())));
         // What the readers read, followed from the GameManager as the game reaches it, where a
         // sweep found it seconds on: the X menu's util waited for the next whole sweep (spike 325).
         let anchors = game_manager.map(|game_manager| {
@@ -921,29 +648,30 @@ impl SunProfile {
                 layout.unwrap_or(SUN_LAYOUT),
             )))
         });
-        // The Bag's frame names the item under its cursor and its pocket (`bag`), as gen 6's Bag
-        // does, its details said once the screen names the item. Built after the anchors, which
-        // Python's lambda reaches through `self`.
-        let bag = BagSource::new(
-            panes.clone(),
+        // Every screen's cursor source, the Mart's, the PC Box's, the Bag's, the lists', a
+        // battle's menus' and the summary's pages, asked in their order (`sources`, ADR-0044).
+        let screen = Rc::new(RefCell::new(screen));
+        let cursors = Rc::new(RefCell::new(cursors));
+        let sources = CursorSources::new(
+            memory.clone(),
             names.clone(),
+            layouts.clone(),
+            screen.clone(),
+            cursors.clone(),
             text.clone(),
-            shop::ITEM_NAMES,
+            layout.unwrap_or(SUN_LAYOUT),
+            running.clone(),
+            anchors.clone(),
             {
-                let running = running.clone();
-                Rc::new(move || running.borrow().process())
+                let summary_types = summary_types.clone();
+                Rc::new(move || summary_types.frame())
             },
-            layout.unwrap_or(SUN_LAYOUT).bag_frame,
-            layout.unwrap_or(SUN_LAYOUT).bag_medicine,
             {
-                let anchors = anchors.clone();
-                Rc::new(move || {
-                    anchors
-                        .as_ref()
-                        .map_or(0, |anchors| anchors.borrow().bag_view.get())
-                })
+                let app = app.clone();
+                Rc::new(move || app.borrow().clone())
             },
-            now.map(|now| Rc::new(InMemory::new(now)) as Rc<dyn Memory>),
+            log.clone(),
+            now,
         );
         // The field: the player's zone and cell and what is around them (spike 113), walked by
         // ORAS's navigator, and P's way found through the walls out of the ROM (spike 114).
@@ -1011,58 +739,6 @@ impl SunProfile {
             },
         );
         let _ = naming.set(navigator.naming());
-        let lists = Rc::new(RefCell::new(lists));
-        let cursors = Rc::new(RefCell::new(cursors));
-        let bag = Rc::new(RefCell::new(bag));
-        let bag_sort = BagSort::new({
-            let bag = bag.clone();
-            Rc::new(move || bag.borrow().carrying())
-        });
-        // A cursor's move polls the screen at once and each tick after until the cursor's item is
-        // said, read every tick from what the last screen poll found (`moved`).
-        let moved = Moved::new(vec![
-            {
-                let (cursors, panes) = (cursors.clone(), panes.clone());
-                Box::new(move || {
-                    let mut words = Words::new();
-                    let (shown, windows) = {
-                        let cursors = cursors.borrow();
-                        (cursors.cursor_panes(), cursors.windows())
-                    };
-                    for pane in shown.into_iter().chain(windows) {
-                        let (x, y) = moved::place(panes.as_ref(), pane)?;
-                        words.insert(pane, Word::Place(x, y));
-                    }
-                    Ok(words)
-                })
-            },
-            {
-                let bag = bag.clone();
-                Box::new(move || bag.borrow().words())
-            },
-            {
-                let lists = lists.clone();
-                Box::new(move || lists.borrow().words())
-            },
-            {
-                let (anchors, app) = (anchors.clone(), app.clone());
-                Box::new(move || match &anchors {
-                    Some(anchors) if app.borrow().as_deref() == Some(BATTLE) => {
-                        anchors.borrow().action()
-                    }
-                    _ => Ok(Words::new()),
-                })
-            },
-            {
-                let (anchors, app) = (anchors.clone(), app.clone());
-                Box::new(move || match &anchors {
-                    Some(anchors) if app.borrow().as_deref() == Some(BATTLE) => {
-                        anchors.borrow().confirmed()
-                    }
-                    _ => Ok(Words::new()),
-                })
-            },
-        ]);
         SunProfile {
             memory,
             phase: phases,
@@ -1073,40 +749,15 @@ impl SunProfile {
             dialogue: RefCell::new(dialogue),
             stat_names,
             summary_types,
-            lists,
-            places: RefCell::new(IndexMap::new()),
-            since_scroll: Cell::new(SCROLL_POLLS),
-            row_cursors: RefCell::new(IndexMap::new()),
-            row_said: RefCell::new(IndexMap::new()),
-            summary_pages: RefCell::new(summary_pages),
-            screen: RefCell::new(screen),
+            screen,
             cursors,
             screen_announcer: RefCell::new(screen_announcer),
             speakers,
             announcements,
             langselect: RefCell::new(langselect),
-            shop: RefCell::new(shop),
-            r#box: RefCell::new(r#box),
-            bag,
-            bag_sort: RefCell::new(bag_sort),
             app,
-            name_entries: RefCell::new(Vec::new()),
-            held: RefCell::new(IndexMap::new()),
-            pages: RefCell::new(IndexMap::new()),
-            bag_words: RefCell::new(IndexMap::new()),
-            shop_wanted: Cell::new(false),
-            shop_asked: Cell::new(false),
             stats_seen: RefCell::new(None),
             stats_said: RefCell::new(None),
-            prices: RefCell::new(IndexMap::new()),
-            shop_rows: RefCell::new(HashSet::new()),
-            shop_names: RefCell::new(Vec::new()),
-            action_said: Cell::new(0),
-            over_since: Cell::new(OVER_FOLLOWS),
-            plate_seen: RefCell::new(Vec::new()),
-            plate_said: RefCell::new(Vec::new()),
-            confirm_seen: RefCell::new(Vec::new()),
-            confirm_said: RefCell::new(Vec::new()),
             pauses: ui.pauses,
             blank: Cell::new(false),
             blank_asks: Cell::new(0),
@@ -1117,7 +768,7 @@ impl SunProfile {
             apps: running,
             anchors,
             anchored: Cell::new(-ANCHOR_EVERY),
-            moved: RefCell::new(moved),
+            sources: RefCell::new(sources),
             chasing: Cell::new(0),
             chased: Cell::new(false),
             cursor_said: Cell::new(false),
@@ -1168,11 +819,7 @@ impl SunProfile {
         let anchored = self.phase("anchors", || {
             anchors.borrow_mut().poll_running(app.as_deref())
         })?;
-        self.over_since.set(if anchors.borrow().over_action.get() {
-            0
-        } else {
-            self.over_since.get() + 1
-        });
+        self.sources.borrow_mut().followed();
         if let Some(anchored) = anchored {
             let names: Vec<&String> = anchored.heap.values().collect();
             let counted: Vec<String> = most_common(&names)
@@ -1232,7 +879,7 @@ impl SunProfile {
             return Ok(false);
         };
         *self.app.borrow_mut() = name.clone();
-        self.lists.borrow_mut().forget();
+        self.sources.borrow_mut().started();
         let what = match &name {
             None => format!("the manager pointing at {pointer:#010x}"),
             Some(name) => demangle(name),
@@ -1252,21 +899,7 @@ impl SunProfile {
     /// items. Returns whether one said anything.
     fn own_menus(&self) -> Result<bool> {
         let shown = self.langselect.borrow_mut().poll()?;
-        let shop_item = self.shop.borrow_mut().poll(|row| self._shop_row(row))?;
-        let mut item = match &shop_item {
-            Some(item) => Some(item.clone()),
-            None => self.r#box.borrow_mut().poll()?,
-        };
-        if let Some(shop_item) = shop_item {
-            let price = self.prices.borrow().get(&shop_item.label).cloned();
-            if let Some(price) = price.filter(|price| !price.is_empty()) {
-                // As ORAS says a Mart's row, "Potion $200": the price is on the item's row.
-                item = Some(Focus {
-                    label: format!("{} {price}", shop_item.label),
-                    ..shop_item
-                });
-            }
-        }
+        let item = self.sources.borrow_mut().items()?;
         if let Some(item) = &item {
             self.announcements.borrow_mut().focus(item, "menu", false);
         }
@@ -1339,143 +972,28 @@ impl SunProfile {
         let cursors = self.cursors.borrow_mut().poll(&screen.on_screen)?;
         // Nor is it a cursor's: a list cursor stood over it as the battle opened, and "Rockruff7"
         // was said before "A wild Pikipek appeared!", the box not yet on screen (Kukui's tutorial).
-        let mut cursors = cursors_off(cursors, |piece| self.battle.borrow().owns(piece));
-        if self.app.borrow().as_deref() == Some(BATTLE) {
-            cursors = self.action(cursors)?;
-            cursors = self._confirming(cursors, &screen.on_screen)?;
-        }
-        // A chase ends with an item to say, whatever a screen's own rules then hold of it.
-        self.cursor_said.set(!cursors.items.is_empty());
-        let naming = self.naming()?;
-        if naming {
-            for item in &mut cursors.items {
-                item.key = true;
-            }
-        }
-        if self.shop.borrow().reads() {
-            // A Mart's list: the shop's reader says the item under the cursor, which only a sweep
-            // finds as the list opens; the cursor over the list would read its rows whole.
-            let mut names: Vec<ScreenText> = Vec::new();
-            for piece in &screen.on_screen {
-                if self.layouts.name(piece.r#box)?.starts_with(shop::LIST_PANE) {
-                    names.push(piece.clone());
-                }
-            }
-            let mut prices: Vec<ScreenText> = Vec::new();
-            for piece in &screen.on_screen {
-                if self
-                    .layouts
-                    .name(piece.r#box)?
-                    .starts_with(shop::PRICE_PANE)
-                {
-                    prices.push(piece.clone());
-                }
-            }
-            *self.prices.borrow_mut() = shop::priced(&names, &prices);
-            *self.shop_names.borrow_mut() =
-                py::sorted_by_lt(names.iter().collect(), |a, b| -a.row < -b.row)
-                    .into_iter()
-                    .map(|piece| piece.r#box)
-                    .collect();
-            let rows: HashSet<i64> = names.iter().chain(&prices).map(|p| p.r#box).collect();
-            *self.shop_rows.borrow_mut() = rows.clone();
-            if !rows.is_empty() {
-                // The rows are the shop reader's; the money, the count in the bag and the
-                // description are the screen's, said as they change, as ORAS's are. The cursor
-                // over the list stood over all of it, and none was said (spike 318, Route 1's
-                // Mart).
-                cursors = cursors_off(cursors, |piece| rows.contains(&piece.r#box));
-            }
-            self.shop_wanted
-                .set(!rows.is_empty() && self.shop.borrow().showing().is_none());
-        }
+        let cursors = cursors_off(cursors, |piece| self.battle.borrow().owns(piece));
+        // The language choice's buttons are pictures, which only its own reader can name; the
+        // other readers keep up with its screen but leave it to that reader.
+        let words = !self.langselect.borrow().showing();
+        let polled =
+            self.sources
+                .borrow_mut()
+                .poll(&screen, cursors, self.chased.get(), steady, words)?;
+        let cursors = &polled.cursors;
+        self.cursor_said.set(polled.said);
         // An entry's page is built as A opens it, mid-app, and read nothing until the next whole
         // sweep (Rowlet's, spike 317), so a blank Pokédex asks for one.
         self.blank
             .set(self.app.borrow().as_deref() == Some(POKEDEX) && screen.on_screen.is_empty());
-        let places = if matches!(self.app.borrow().as_deref(), Some(POKEDEX | BOX_SEARCH)) {
-            self.lists.borrow_mut().places()?
-        } else {
-            IndexMap::new()
-        };
-        // A list scrolled since the last poll, by its own view: another list come or gone is
-        // no scroll, as Box Search's choices come with a condition and go back to it.
-        let scrolled = places.iter().any(|(view, &(_row, scroll))| {
-            scroll.fract() != 0.0
-                || self
-                    .places
-                    .borrow()
-                    .get(view)
-                    .is_some_and(|&(_row, before)| scroll != before)
-        });
-        if places != *self.places.borrow() {
-            *self.places.borrow_mut() = places.clone();
-            (self.log)(&format!("lists: {}", lists::places_repr(&places)));
-        }
-        if self.app.borrow().as_deref() == Some(POKEDEX) && !naming {
-            // The list's place names its entry, its number the rows scrolled and the cursor's row
-            // past the first (`lists`), while its scroll stands on a row. A nickname's keys,
-            // typed as the Pokédex registers the Pokémon, are no entry: they waited its three
-            // polls, and a key passed quickly, "q", went unsaid (us_getting_starter).
-            let entry = match places.values().next() {
-                Some(&(row, scroll)) if scroll.fract() == 0.0 => Some(row + py::int(scroll)? + 1),
-                _ => None,
-            };
-            // A cursor over more pieces than an item holds is over the list at once, the rows'
-            // numbers among them, which the row cursor says, or over an entry's page, one number
-            // on it, which it would keep from being said as a screen ("rootpane").
-            let items = std::mem::take(&mut cursors.items);
-            cursors.items = settled(
-                &mut self.held.borrow_mut(),
-                &mut self.pages.borrow_mut(),
-                items,
-                entry,
-                steady && places.is_empty(),
-                self.chased.get(),
-            )?;
-            cursors.under.retain(|under| {
-                under.len() <= WHOLE_LIST
-                    || under.iter().filter(|p| py::isdigit(&p.text)).count() > 1
-            });
-        } else if !self.held.borrow().is_empty() || !self.pages.borrow().is_empty() {
-            self.held.borrow_mut().clear();
-            self.pages.borrow_mut().clear();
-        }
-        if self.app.borrow().as_deref() == Some(BOX_SEARCH) {
-            cursors = self._rowed(cursors, &places, &screen.on_screen)?;
-        } else {
-            self.row_cursors.borrow_mut().clear();
-            self.row_said.borrow_mut().clear();
-        }
-        // A list scrolling under its cursor brings rows on screen that are no item of the
-        // cursor's: Box Search's said "Steel" as its types scrolled, and "F" as its letters jumped
-        // to H (us_pc). Its layout's words coming on screen go unsaid while it scrolls.
-        self.since_scroll.set(if scrolled {
-            0
-        } else {
-            self.since_scroll.get() + i64::from(!self.chased.get())
-        });
-        let scrolling: HashSet<i64> = if self.app.borrow().as_deref() == Some(BOX_SEARCH)
-            && self.since_scroll.get() < SCROLL_POLLS
-        {
-            cursors
-                .under
-                .iter()
-                .flat_map(|under| under.iter().map(|piece| piece.root))
-                .collect()
-        } else {
-            HashSet::new()
-        };
-        // The language choice's buttons are pictures, which only its own reader can name; the
-        // other readers keep up with its screen but leave it to that reader.
-        if !self.langselect.borrow().showing() {
+        if words {
             let texts: Vec<ScreenText> = screen
                 .texts
                 .iter()
                 .filter(|text| {
                     !self.battle.borrow().owns(text)
-                        && !self.shop_rows.borrow().contains(&text.r#box)
-                        && !scrolling.contains(&text.root)
+                        && !polled.unsaid.contains(&text.r#box)
+                        && !polled.scrolling.contains(&text.root)
                 })
                 .cloned()
                 .collect();
@@ -1497,47 +1015,9 @@ impl SunProfile {
                     .collect();
                 texts.retain(|text| !gaining.contains(&text.parent));
             }
-            // The summary turned back to its stats, from the memo drawn over them, says them as a
-            // page turned to: nothing else left the top screen, and they came back unsaid. Read
-            // as words come on screen are, labels with their values and the stats as one line.
-            self.summary_pages
-                .borrow_mut()
-                .poll(app.as_deref() == Some(SUMMARY_APP))?;
-            // Under the memo the stats page stays drawn, its layouts its own view's, and the
-            // bottom screen's moves and Ability under a card, none of them shown and not heard as
-            // another Pokémon is turned to: its stats and moves were said with its memo (us_pc).
-            let memo = self.summary_pages.borrow().memo();
-            let mut covered: HashSet<i64> = HashSet::new();
-            if memo && let Some(anchors) = &self.anchors {
-                let works = self.layouts.works();
-                covered = anchors
-                    .borrow()
-                    .stats_works
-                    .borrow()
-                    .iter()
-                    .filter_map(|w| works.get(w).copied())
-                    .collect();
-            }
-            let card = if !memo {
-                None
-            } else {
-                let bottom: Vec<ScreenText> = screen
-                    .on_screen
-                    .iter()
-                    .filter(|p| !p.top)
-                    .cloned()
-                    .collect();
-                self._move_card(&bottom)?
-            };
+            // The summary's memo covers its stats and moves, none of them shown (`sources`).
             let mut on_screen = screen.on_screen.clone();
-            if !covered.is_empty() || card.is_some() {
-                let shown = |piece: &ScreenText| -> Result<bool> {
-                    Ok(!covered.contains(&piece.root)
-                        && match card {
-                            None => true,
-                            Some(card) => !self._hangs_from(piece.r#box, card)?,
-                        })
-                };
+            if let Some(shown) = &polled.shown {
                 let mut kept: Vec<ScreenText> = Vec::new();
                 for p in on_screen {
                     if shown(&p)? {
@@ -1553,12 +1033,7 @@ impl SunProfile {
                 }
                 texts = kept;
             }
-            let back: HashSet<i64> = screen
-                .on_screen
-                .iter()
-                .filter(|p| p.top && self.summary_pages.borrow().back())
-                .map(|p| p.root)
-                .collect();
+            let back = polled.back.clone();
             let written: HashSet<i64> = texts.iter().map(|text| text.r#box).collect();
             texts.extend(
                 screen
@@ -1592,11 +1067,8 @@ impl SunProfile {
                 if app.as_deref() == Some(BOX_APP) {
                     // The top screen is the panel alone, the slot's details, said once written
                     // whole (`box.BoxReader.details`).
-                    let panel: Vec<ScreenText> =
-                        on_screen.iter().filter(|p| p.top).cloned().collect();
-                    let words: Vec<String> = panel.iter().map(|p| p.text.clone()).collect();
-                    if self.r#box.borrow_mut().details(&words) {
-                        self._box_panel(&panel);
+                    if let Some(details) = &polled.details {
+                        self._box_panel(details);
                     }
                     on_screen.retain(|p| !p.top);
                     texts.retain(|text| !text.top);
@@ -1605,66 +1077,17 @@ impl SunProfile {
             } else {
                 texts
             };
-            let (chosen, title) = self.bag.borrow_mut().poll(&cursors)?;
-            let (carried, polled) = self
-                .bag_sort
-                .borrow_mut()
-                .poll(cursors, &screen.on_screen)?;
-            let mut cursors = polled;
-            if let Some(carried) = carried {
+            if let Some(carried) = &polled.carried {
                 (self.log)(&format!("bag sort: {carried}"));
-                self.speech.say(&carried, Category::Menu);
+                self.speech.say(carried, Category::Menu);
             }
-            // An empty pocket's word is drawn in its list's layout, no cursor over it, and was
-            // never said: "Battle Items" alone (us_battle_bag). Its list is no menu while empty
-            // and no cursor is over it: as Kukui's Bag opened its pocket read empty a poll, the
-            // cursor already on Potion, and the plate's "Lv.7" was said
-            // (sun_kukui_catching_tutorial).
-            let over: HashSet<i64> = cursors
-                .under
-                .iter()
-                .flat_map(|under| under.iter().map(|piece| piece.root))
-                .collect();
-            let empty: Vec<i64> = self
-                .bag
-                .borrow()
-                .empty
-                .iter()
-                .copied()
-                .filter(|root| !over.contains(root))
-                .collect();
-            // The Bag list's rows are its cursor's (`bag.BagSource.lists`).
-            let listed: Vec<ScreenText> = {
-                let bag = self.bag.borrow();
-                cursors
-                    .under
-                    .iter()
-                    .flatten()
-                    .filter(|piece| bag.lists.contains(&piece.root))
-                    .cloned()
-                    .collect()
-            };
-            for root in empty {
-                cursors.lists.insert(root, HashSet::new());
-            }
-            if !listed.is_empty() {
-                let rows = self
-                    .cursors
-                    .borrow()
-                    .rows_like(&listed, &screen.on_screen)?;
-                cursors.rows.extend(rows);
-            }
-            let items = std::mem::take(&mut cursors.items);
-            cursors.items = bag_items(&mut self.bag_words.borrow_mut(), items, &chosen);
-            let cursors = self._plate(cursors, &screen.on_screen)?;
-            let pocket = self.bag.borrow().pocket.clone();
-            let texts = match pocket {
+            let texts = match &polled.pocket {
                 // The pocket is the frame's title, and the game writes its word again at every
                 // move, which read the money hung beside it as changed: "MONEY $36,112" with
                 // every item (us_bag).
                 Some(pocket) => texts
                     .into_iter()
-                    .filter(|text| text.text != pocket)
+                    .filter(|text| text.text != *pocket)
                     .collect(),
                 None => texts,
             };
@@ -1675,15 +1098,15 @@ impl SunProfile {
             roots.extend(self.layouts.buried());
             self.screen_announcer.borrow_mut().say(
                 &screen,
-                &cursors,
+                cursors,
                 &Heard {
                     lead: back,
                     ..Heard::new(texts, on_screen)
                 },
                 Some(&roots),
                 None,
-                Some(&chosen),
-                title.as_deref(),
+                Some(&polled.chosen),
+                polled.title.as_deref(),
             )?;
         }
         let party = match &self.opponents {
@@ -1705,154 +1128,6 @@ impl SunProfile {
         Ok(())
     }
 
-    /// The cursors with the battle's action menu's chosen button as its cursor's item, from
-    /// the menu's own choice while it takes input (`SunAnchors.chosen_action`), said by its
-    /// button's name, `Btn_Fight` "fight", as Sun's cursor pane says it; and with no other cursor
-    /// over the menu's layout. Ultra Sun's cursor is hidden, and a pane shown alone over the
-    /// Pokémon's own button was taken for one: "Dart Lv.5 23/23" (us_meeting_hau).
-    fn action(&self, cursors: CursorPoll) -> Result<CursorPoll> {
-        // The menu keeps its state, taking input, with BAG chosen all the while the Bag is up,
-        // and its button drawn a moment as the item's confirmation opened said "bag" again
-        // (us_battle_bag). So with POKÉMON chosen under the party list, and the menu alone on
-        // the view list for up to 0.2 s as one of the party's screens gave way to the next:
-        // "pokémon" was said between the list, a Pokémon's Switch and Restore, and the Bag
-        // Restore opens (us_battle_bag, filed again with six Pokémon).
-        let chosen = match &self.anchors {
-            Some(anchors) if self.over_since.get() >= OVER_FOLLOWS => {
-                anchors.borrow().chosen_action()?
-            }
-            _ => None,
-        };
-        let placement = match chosen {
-            None => None,
-            Some((_view, pane)) => self.layouts.placement(pane)?,
-        };
-        let (Some((view, pane)), Some(placement)) = (chosen, placement) else {
-            self.action_said.set(0);
-            return Ok(cursors);
-        };
-        if !placement.shown {
-            self.action_said.set(0);
-            return Ok(cursors);
-        }
-        let mut cursors = cursors_off(cursors, |piece| piece.root == placement.root);
-        let words = pane_words(&self.layouts.pane_name(pane)?);
-        let Some(words) = words else {
-            return Ok(cursors);
-        };
-        if pane == self.action_said.get() {
-            return Ok(cursors);
-        }
-        let opened = self.action_said.get() == 0;
-        self.action_said.set(pane);
-        let item = CursorItem::new(
-            view,
-            vec![ScreenText {
-                top: placement.top,
-                root: placement.root,
-                parent: pane,
-                ..ScreenText::new(pane, words, false)
-            }],
-            opened,
-        );
-        cursors.items.push(item);
-        Ok(cursors)
-    }
-
-    /// The cursors with the battle's item confirmation's item as an item of its own: its
-    /// name, count and description, "Great Ball 1 A good, high-performance Poké Ball…", as it
-    /// opens and as left and right turn to the pocket's other items, its pocket's name left to
-    /// the Bag's title. Left to Use, a menu's cursor that never moves, they were never said, and
-    /// twenty seconds of turning between Poké Ball and Great Ball went silent; read as the
-    /// screen's changes, they came apart, "1", the description, "12", and "Poké Balls", the
-    /// name of 12 Poké Balls, was taken for the pocket's (us_battle_bag). The game writes them
-    /// in one frame, and a poll read them half written once in a hundred, the new count beside
-    /// the old name: said once they read the same two polls running.
-    fn _confirming(&self, cursors: CursorPoll, on_screen: &[ScreenText]) -> Result<CursorPoll> {
-        let view = match &self.anchors {
-            None => 0,
-            Some(anchors) => anchors.borrow().confirm_view.get(),
-        };
-        let data = if view != 0 {
-            self.memory.read(view + CONFIRM_TEXTS, 4 * CONFIRM_BOXES)?
-        } else {
-            Vec::new()
-        };
-        let boxes: Vec<i64> = (0..data.len() as i64 / 4)
-            .map(|index| u32(&data, 4 * index))
-            .collect::<Result<_>>()?;
-        let placement = if !boxes.is_empty() && boxes[0] != 0 {
-            self.layouts.placement(boxes[0])?
-        } else {
-            None
-        };
-        let Some(placement) = placement else {
-            self.confirm_seen.borrow_mut().clear();
-            self.confirm_said.borrow_mut().clear();
-            return Ok(cursors);
-        };
-        let shown: HashMap<i64, &ScreenText> =
-            on_screen.iter().map(|piece| (piece.r#box, piece)).collect();
-        // The name, then the count, then the description.
-        let pieces: Vec<ScreenText> = [boxes[1], boxes[2], boxes[3]]
-            .iter()
-            .filter_map(|r#box| shown.get(r#box).map(|&piece| piece.clone()))
-            .collect();
-        let words: Vec<String> = pieces.iter().map(|piece| piece.text.clone()).collect();
-        let mut cursors = cursors;
-        cursors
-            .lists
-            .insert(placement.root, boxes.iter().copied().collect());
-        let held = words == *self.confirm_seen.borrow();
-        *self.confirm_seen.borrow_mut() = words.clone();
-        if pieces.is_empty() || !held || words == *self.confirm_said.borrow() {
-            return Ok(cursors);
-        }
-        let opened = self.confirm_said.borrow().is_empty();
-        *self.confirm_said.borrow_mut() = words;
-        cursors.items.push(CursorItem::new(view, pieces, opened));
-        Ok(cursors)
-    }
-
-    /// The cursors with the Bag's party plate under its cursor as an item of its own while
-    /// the Bag asks which Pokémon (`bag.BagSource.plate`): its words, "Nyah Lv. 8 1/25", once the
-    /// plate shows its Pokémon's name, as the plate chosen opens to; a plate still closing
-    /// showed the last one's. Said as it changes, once its words read the same two polls
-    /// running: the plate opening was caught half written, "Puka5 l" (us_bag).
-    fn _plate(&self, cursors: CursorPoll, on_screen: &[ScreenText]) -> Result<CursorPoll> {
-        let found = self.bag.borrow().plate()?;
-        let held = match found {
-            None => None,
-            Some((_plates, _number, param)) => {
-                pokemon::read(&*self.memory, &self.names, param, summary::SPECIES_MAX)?
-            }
-        };
-        let (Some((plates, number, _param)), Some(held)) = (found, held) else {
-            self.plate_said.borrow_mut().clear();
-            self.plate_seen.borrow_mut().clear();
-            return Ok(cursors);
-        };
-        let pane = format!("{}{number:02}", bag::PLATE_PANE);
-        let mut under: Vec<ScreenText> = Vec::new();
-        for piece in on_screen {
-            if self._under(piece.r#box, &pane)? {
-                under.push(piece.clone());
-            }
-        }
-        let pieces = screen_order::by_rows(under);
-        let words: Vec<String> = pieces.iter().map(|piece| piece.text.clone()).collect();
-        let steady = words == *self.plate_seen.borrow();
-        *self.plate_seen.borrow_mut() = words.clone();
-        if !steady || !words.contains(&held.nickname) || words == *self.plate_said.borrow() {
-            return Ok(cursors);
-        }
-        let opened = self.plate_said.borrow().is_empty();
-        *self.plate_said.borrow_mut() = words;
-        let mut cursors = cursors;
-        cursors.items.push(CursorItem::new(plates, pieces, opened));
-        Ok(cursors)
-    }
-
     /// Say the PC Box's top-screen panel as its slot's details, queued after it, as a screen
     /// rewritten is read: each value after its label, as one line.
     fn _box_panel(&self, panel: &[ScreenText]) {
@@ -1866,222 +1141,10 @@ impl SunProfile {
         self.speech.say(&line, Category::Screen);
     }
 
-    /// Does the TextBox hang from a pane of this name, at any depth?
-    fn _under(&self, r#box: i64, name: &str) -> Result<bool> {
-        let mut at = r#box;
-        for _ in 0..MAX_DEPTH {
-            at = u32(&self.layouts.pane(at)?, common_lyt::PARENT)?;
-            if at == 0 {
-                return Ok(false);
-            }
-            if self.layouts.pane_name(at)? == name {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
-
-    /// The cursors, each over a list said by the row the list itself shows under it
-    /// (`lists.ListPlaces.row_pane`), once: a row passing under a cursor that does not move is
-    /// said as the cursor's move, and a row the cursor seems over that is not the list's, put
-    /// right. Box Search's types scrolled under a cursor that stood over "Poison" and then over
-    /// "Psychic" while the list went from Ground to Fire, its top screen naming each (us_pc).
-    fn _rowed(
-        &self,
-        cursors: CursorPoll,
-        places: &IndexMap<i64, lists::Place>,
-        on_screen: &[ScreenText],
-    ) -> Result<CursorPoll> {
-        let mut items = cursors.items.clone();
-        for (&view, &(row, _scroll)) in places {
-            let pane = self
-                .lists
-                .borrow_mut()
-                .row_pane(view, row, |pane| self._pane_y(pane))?;
-            let table = self.lists.borrow().panes(view);
-            let mut over: Vec<CursorItem> = Vec::new();
-            for item in &items {
-                for &each in &table {
-                    if self._hangs_from(item.pieces[0].r#box, each)? {
-                        over.push(item.clone());
-                        break;
-                    }
-                }
-            }
-            for item in &over {
-                self.row_cursors.borrow_mut().insert(view, item.cursor);
-            }
-            let cursor = self.row_cursors.borrow().get(&view).copied();
-            let mut hanging: Vec<ScreenText> = Vec::new();
-            if let Some(pane) = pane {
-                for piece in on_screen {
-                    if self._hangs_from(piece.r#box, pane)? {
-                        hanging.push(piece.clone());
-                    }
-                }
-            }
-            let pieces = screen_order::by_rows(hanging);
-            let Some(cursor) = cursor else {
-                continue;
-            };
-            let words: Vec<String> = pieces.iter().map(|piece| piece.text.clone()).collect();
-            if over.iter().any(|item| item.opened) {
-                // Opening over it, the cursor says what it is over. A choice list closing is
-                // drawn a moment more, its rows beside the condition the cursor comes back to:
-                // left with B, nothing chosen, that said "Move— V", "Ability— B", "Type 1—
-                // Normal" (us_pc), "Pokémon— B" (sun_pc), where the dash is the condition's
-                // value. Another list's rows are none of it. A choice list opening on no
-                // condition hides its row's dash from the cursor a poll, which said "empty";
-                // the row has it, "—", as moving onto it says (us_pc).
-                let others: Vec<i64> = self
-                    .row_cursors
-                    .borrow()
-                    .keys()
-                    .copied()
-                    .filter(|&other| other != view)
-                    .collect();
-                let closing: Vec<i64> = others
-                    .iter()
-                    .flat_map(|&other| self.lists.borrow().panes(other))
-                    .collect();
-                let mut kept: Vec<CursorItem> = Vec::new();
-                for item in items {
-                    if !over.contains(&item) {
-                        kept.push(item);
-                        continue;
-                    }
-                    let mut pieces: Vec<ScreenText> = Vec::new();
-                    for piece in &item.pieces {
-                        let mut hangs = false;
-                        for &pane in &closing {
-                            if self._hangs_from(piece.r#box, pane)? {
-                                hangs = true;
-                                break;
-                            }
-                        }
-                        if !hangs {
-                            pieces.push(piece.clone());
-                        }
-                    }
-                    kept.push(CursorItem { pieces, ..item });
-                }
-                items = kept;
-                let cursors_over: HashSet<i64> = over.iter().map(|each| each.cursor).collect();
-                over = items
-                    .iter()
-                    .filter(|item| cursors_over.contains(&item.cursor))
-                    .cloned()
-                    .collect();
-                let empty = vec![own(EMPTY, &[])];
-                items = items
-                    .into_iter()
-                    .map(|item| {
-                        if !pieces.is_empty()
-                            && over.contains(&item)
-                            && item.opened
-                            && item
-                                .pieces
-                                .iter()
-                                .map(|piece| piece.text.clone())
-                                .collect::<Vec<_>>()
-                                == empty
-                        {
-                            CursorItem::new(item.cursor, pieces.clone(), true)
-                        } else {
-                            item
-                        }
-                    })
-                    .collect();
-                self.row_said.borrow_mut().insert(view, words);
-                continue;
-            }
-            // Its moves are its rows': mid-slide, no row stands under it, and the cursor's own
-            // item is no row's.
-            items.retain(|item| item.cursor != cursor || item.opened);
-            if !pieces.is_empty() && self.row_said.borrow().get(&view) != Some(&words) {
-                items.push(CursorItem::new(cursor, pieces, false));
-                self.row_said.borrow_mut().insert(view, words);
-            }
-        }
-        Ok(CursorPoll { items, ..cursors })
-    }
-
-    /// Where a pane stands up and down in its layout, as a list finds its rows: its own place
-    /// and its parents' but the root's, added up (`lists.ListPlaces.row_pane`).
-    fn _pane_y(&self, pane: i64) -> Result<Option<f64>> {
-        let (mut total, mut at) = (0.0, pane);
-        for _ in 0..MAX_DEPTH {
-            let head = self.layouts.pane(at)?;
-            let parent = u32(&head, common_lyt::PARENT)?;
-            if parent == 0 {
-                return Ok(Some(total));
-            }
-            total += f32(&head, lists::PANE_Y)?;
-            at = parent;
-        }
-        Ok(None)
-    }
-
-    /// The pane the summary's move rows (`summary.MOVE_ROW`) and its Ability hang from, which
-    /// the memo page covers with a card, its panes as shown as ever (us_pc), or None.
-    fn _move_card(&self, pieces: &[ScreenText]) -> Result<Option<i64>> {
-        for piece in pieces {
-            let mut at = piece.r#box;
-            for _ in 0..MAX_DEPTH {
-                let parent = u32(&self.layouts.pane(at)?, common_lyt::PARENT)?;
-                if parent == 0 {
-                    break;
-                }
-                let name = self.layouts.pane_name(at)?;
-                if summary::MOVE_ROW.iter().any(|row| name.starts_with(row)) {
-                    return Ok(Some(parent));
-                }
-                at = parent;
-            }
-        }
-        Ok(None)
-    }
-
-    /// Does the TextBox hang from the pane, at any depth?
-    fn _hangs_from(&self, r#box: i64, pane: i64) -> Result<bool> {
-        let mut at = r#box;
-        for _ in 0..MAX_DEPTH {
-            if at == pane {
-                return Ok(true);
-            }
-            at = u32(&self.layouts.pane(at)?, common_lyt::PARENT)?;
-            if at == 0 {
-                return Ok(false);
-            }
-        }
-        Ok(false)
-    }
-
     /// The TextBox naming the move of the summary's move row (`summary.MOVE_ROW`) a pane hangs
     /// under, or None.
     fn _move_name(&self, pane: i64) -> Result<Option<i64>> {
         move_name(&self.layouts, pane)
-    }
-
-    /// The word on a Mart's list's row now: read afresh, as the list scrolls onto Quit.
-    fn _shop_row(&self, row: i64) -> Result<String> {
-        let names = self.shop_names.borrow().clone();
-        if row < names.len() as i64 {
-            self.screen.borrow().text_of(names[row as usize])
-        } else {
-            Ok(String::new())
-        }
-    }
-
-    /// Whether a name entry is up: one of the `NAME_ENTRY` objects found is still one.
-    fn naming(&self) -> Result<bool> {
-        let entries = self.name_entries.borrow().clone();
-        for at in entries {
-            if self.names.of_object(at)?.as_deref() == Some(NAME_ENTRY) {
-                return Ok(true);
-            }
-        }
-        Ok(false)
     }
 
     /// The pieces, but for the name on the plate over a message window, which is said with
@@ -2694,14 +1757,7 @@ impl Profile for SunProfile {
         self.langselect
             .borrow_mut()
             .track(found.of(&[langselect::CLASS]), adding);
-        self.shop
-            .borrow_mut()
-            .track(found.of(&[shop::CLASS, shop::FRAME]), adding);
-        let boxed: Vec<i64> = r#box::CLASSES
-            .iter()
-            .flat_map(|&name| found.of(&[name]))
-            .collect();
-        self.r#box.borrow_mut().track(boxed, adding);
+        self.sources.borrow_mut().track(found, adding);
         self.battle
             .borrow_mut()
             .track(found.of(&[battle::GAUGE_CLASS]), adding)?;
@@ -2712,19 +1768,6 @@ impl Profile for SunProfile {
         }
         self.summary_types
             .track(found.of(&[summary::FRAME]), adding);
-        self.lists.borrow_mut().track(found.of(&[lists::LIST_VIEW]));
-        let entries = found.of(&[NAME_ENTRY]);
-        let mut name_entries = self.name_entries.borrow_mut();
-        if adding {
-            let fresh: Vec<i64> = entries
-                .into_iter()
-                .filter(|at| !name_entries.contains(at))
-                .collect();
-            name_entries.extend(fresh);
-        } else {
-            *name_entries = entries;
-        }
-        drop(name_entries);
         self.apps
             .borrow_mut()
             .track(found.of(&[apps::MANAGER_CLASS]))?;
@@ -2819,9 +1862,9 @@ impl Profile for SunProfile {
     fn poll_menus(&self) -> Result<bool> {
         let said = self.phase("menus", || {
             let said = self.own_menus()?;
-            if self.moved.borrow_mut().moved()? {
+            if self.sources.borrow_mut().moved()? {
                 self.chasing.set(CHASE);
-            } else if !self.moved.borrow().chasing() {
+            } else if !self.sources.borrow().chasing() {
                 self.chasing.set(0);
             }
             Ok(said)
@@ -2989,12 +2032,8 @@ impl Profile for SunProfile {
                 return Ok(true);
             }
         }
-        if self.shop_wanted.get() && !self.shop_asked.get() {
-            self.shop_asked.set(true);
+        if self.sources.borrow_mut().sweep_wanted() {
             return Ok(true);
-        }
-        if !self.shop_wanted.get() {
-            self.shop_asked.set(false);
         }
         Ok(self.battle.borrow_mut().sweep_wanted())
     }

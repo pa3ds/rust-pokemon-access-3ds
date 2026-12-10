@@ -242,3 +242,5 @@ pub mod summary;
 pub mod anchors;
 
 pub mod moved;
+
+pub mod sources;

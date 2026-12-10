@@ -26,10 +26,10 @@ use crate::games::common::session::Profile;
 use crate::games::sm::heaps::{self, Heaps};
 use crate::games::sm::langselect::{self, LangSelectReader, Shown};
 use crate::games::sm::profile::{
-    SunProfile, chart_stats, counted_rows, cursors_off, labelled_rows, stat_rows,
-    types_after_moves, words_apart,
+    SunProfile, chart_stats, counted_rows, labelled_rows, stat_rows, types_after_moves, words_apart,
 };
 use crate::games::sm::shop::{self, ShopReader};
+use crate::games::sm::sources::cursors_off;
 use crate::games::sm::talk::Speakers;
 use crate::games::sm::text::SunText;
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, field, msgwin, talk};

@@ -9,7 +9,7 @@ use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
 use crate::games::common::screen::ScreenText;
-use crate::games::sm::profile::{BagWords, bag_items};
+use crate::games::sm::sources::{BagWords, bag_items};
 use crate::games::sm::text::SunText;
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, bag, shop};
 
@@ -177,8 +177,8 @@ fn test_the_frame_s_choice_is_read_as_the_poll_comes_to_it() {
 }
 
 /// us_party's pocket turns read "Poké Ball, Work Up" and "Oran Berry, Work Up" a poll, the
-/// frame on TM01 as its row says "Work Up"; us_bag moved a Potion carried with Y, "Potion" again. Python makes a `SunProfile` with nothing but
-/// its `_bag_words`: here the function it calls, given a `_bag_words` of its own.
+/// frame on TM01 as its row says "Work Up"; us_bag moved a Potion carried with Y, "Potion" again. Python makes a `CursorSources` with nothing
+/// but its `_bag_words`: here the function it calls, given a `_bag_words` of its own.
 #[test]
 fn test_a_pocket_s_slide_says_no_two_items_and_a_carried_item_is_said_as_it_moves() {
     let mut bag_words = BagWords::new();
