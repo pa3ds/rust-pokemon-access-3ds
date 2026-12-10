@@ -215,6 +215,10 @@ pub fn ultra() -> &'static SunMoon {
     })
 }
 
+/// The last species a Pokémon record of either pair may hold, the Ultra games' (`pokemon.parse`):
+/// Sun's ends at 802, and a battle's reader bounded by it read Poipole as no Pokémon.
+pub const SPECIES_MAX: i64 = 809;
+
 /// The layout of the versions a ROM or a process of `title` is: Sun's for any not Ultra.
 pub fn layout_of(title: i64) -> VersionLayout {
     if ultra().titles.contains(&title) {

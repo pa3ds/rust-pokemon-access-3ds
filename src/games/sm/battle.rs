@@ -33,7 +33,8 @@
 //! enemy's percentage is the HP the gauge shows over the record's maximum, not the fill's width
 //! over a full one: the fill is 5.8 + 99 x HP/max wide, a sliver at 0 HP, so 12 of 20 HP drew 65.2
 //! and read 62%. The gender sign is the Pokémon record's, since the game draws it as a picture: the
-//! record decodes in Sun as in ORAS, with species up to 802.
+//! record decodes in Sun as in ORAS, with species up to the Ultra games' last
+//! (`sm.SPECIES_MAX`).
 //!
 //! Bound by:
 //! - ADR-0015: HP comes from the battle's own records, never from the bar, and the enemy's is a
@@ -57,6 +58,7 @@ use crate::games::common::battle::{Battler, GAUGE_RECORD, MAX_ASKS, REASK, RECOR
 use crate::games::common::layout::Layouts;
 use crate::games::common::pokemon;
 use crate::games::common::screen::ScreenText;
+use crate::games::sm::SPECIES_MAX;
 use crate::py::{self, Error, Result};
 
 pub const GAUGE_CLASS: &str = "N3btl13BtlvGaugeBaseE";
@@ -75,8 +77,6 @@ pub const BALL_HEAD: i64 = BALL_QUEUE + 6 * 4;
 pub const BALLS: i64 = 6;
 /// Screen polls the tray is looked for from the battle's first page, as gen 6's.
 pub const TRAY_POLLS: i64 = 10;
-/// Sun and Moon's last species, Marshadow.
-pub const SPECIES_MAX: i64 = 802;
 /// The battle record's u16 maximum HP (spike 124). The gauge's own, +0x30, is 0 until its first
 /// count.
 pub const RECORD_MAX_HP: i64 = 0x0E;

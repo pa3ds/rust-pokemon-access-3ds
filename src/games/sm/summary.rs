@@ -50,7 +50,7 @@ use crate::core::rom::Rom;
 use crate::core::rtti::ClassNames;
 use crate::games::common::garc::garc_files;
 use crate::games::common::pokemon;
-use crate::games::sm::SUN_LAYOUT;
+use crate::games::sm::{SPECIES_MAX, SUN_LAYOUT};
 use crate::py::{Error, Result};
 
 pub const FRAME: &str = "N3App6Status11StatusFrameE";
@@ -96,7 +96,6 @@ pub const CATEGORY_WORDS: [&str; 3] = [
     "move-category-physical",
     "move-category-special",
 ];
-pub const SPECIES_MAX: i64 = 809;
 /// The summary's pages: the Pokémon's stats, its first, and its memo.
 pub const STATS: i64 = 0;
 pub const MEMO: i64 = 1;

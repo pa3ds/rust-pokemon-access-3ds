@@ -55,7 +55,7 @@ use crate::games::sm::heaps::InMemory;
 use crate::games::sm::moved::{self, Moved, Word, Words};
 use crate::games::sm::shop::{self, ShopReader};
 use crate::games::sm::text::SunText;
-use crate::games::sm::{VersionLayout, lists, summary};
+use crate::games::sm::{SPECIES_MAX, VersionLayout, lists, summary};
 use crate::py::{self, Log, Result};
 
 /// The Pokédex's app, whose cursors' items are held till they settle (`CursorSources._settled`).
@@ -892,7 +892,7 @@ impl CursorSources {
         let held = match found {
             None => None,
             Some((_plates, _number, param)) => {
-                pokemon::read(&*self.memory, &self.names, param, summary::SPECIES_MAX)?
+                pokemon::read(&*self.memory, &self.names, param, SPECIES_MAX)?
             }
         };
         let (Some((plates, number, _param)), Some(held)) = (found, held) else {

@@ -230,6 +230,22 @@ fn test_each_side_is_said_from_its_panel_with_the_sign_of_the_pokemon_its_gauge_
     );
 }
 
+/// The reader reads the Ultra games' battles too, and a record of Poipole's species, 803, was
+/// no Pokémon to it while Sun's last, 802, bounded the record: its side went unsaid.
+#[test]
+fn test_an_ultra_games_species_past_suns_last_is_read() {
+    let mut battle = Battle::new();
+    battle.memory.write(
+        PARAMS + 0x200 + pokemon::RECORD_IN_PARAM,
+        &record_of("Popplio", pokemon::MALE, 803),
+    );
+    let pieces = screen(&battle);
+    assert_eq!(
+        settle(&mut battle, &pieces),
+        strings(&["Rowlet♀ L5 22/22", "Popplio♂ L5 100%"])
+    );
+}
+
 /// A gauge's +0x24 is its position, 0 to 3, the enemy's side odd: a wild battle builds one at 3
 /// for the ally an SOS call brings, which was taken for the player's (spike 325).
 #[test]

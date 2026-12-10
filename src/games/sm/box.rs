@@ -43,6 +43,7 @@ use crate::core::rtti::ClassNames;
 use crate::core::words::own;
 use crate::games::common::announce::Focus;
 use crate::games::common::{pokemon, slots};
+use crate::games::sm::SPECIES_MAX;
 use crate::py::Result;
 
 pub const FRAME: &str = "N3App3Box13BoxLowBgFrameE";
@@ -63,8 +64,6 @@ pub const BOX_SLOTS: i64 = 30;
 pub const COLUMNS: i64 = 6;
 /// Polls running that must read the same slot and Pokémon before it is said.
 pub const STEADY: i64 = 3;
-/// The Ultra games' last species.
-pub const SPECIES_MAX: i64 = 809;
 /// A slot whose Pokémon the Box's objects did not give.
 pub const UNREAD: &str = "\0unread";
 
