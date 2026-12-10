@@ -1913,6 +1913,10 @@ impl Ground {
         if !onto.is_empty() {
             return Ok(onto);
         }
+        let shut = self.shut(item, &cells)?;
+        if !shut.is_empty() {
+            return Ok(shut);
+        }
         let mut beside: IndexMap<Cell, Option<&'static str>> = IndexMap::new();
         for out in 1..=self.reach {
             for &cell in &cells {
@@ -1972,6 +1976,41 @@ impl Ground {
             }
         }
         Ok(beside)
+    }
+
+    /// The cells of an exit that only what stands in them shuts, where none of its cells is
+    /// open and bodies are cells wide (`reach`): an exit is walked into, not talked to across
+    /// a body, so the way to one stood in ends short, before the body. A shutter stands across
+    /// Hau'oli City's Shopping Mall until the story raises it, and P said the whole way to the
+    /// mall and that the player had arrived, a cell short of it (sun_parts_glitch); Hau, come
+    /// in at the door of Kukui's lab, stood in its way out, and the way out ended before him
+    /// the same (sun_kukui_research_lab); and to the door in Iki Town an old man stands in P
+    /// said "no path" (sun_mahalo_trail).
+    ///
+    /// shortcut: what stands in the exit's cells alone, with the cell before them open, is
+    /// walked into as the exit is; say the way ends short if a body ever stands so. And an exit
+    /// whose line lies off the ground, walked up to, is reached across who stands in it as
+    /// before: the way out of the player's yard, across Professor Kukui
+    /// (sun_kukui_catching_tutorial).
+    fn shut(
+        &self,
+        item: &Interactable,
+        cells: &[Cell],
+    ) -> Result<IndexMap<Cell, Option<&'static str>>> {
+        if item.category != "exits" || self.reach <= 1 {
+            return Ok(IndexMap::new());
+        }
+        let bare = Ground {
+            standing: IndexSet::new(),
+            ..self.clone()
+        };
+        let mut shut = IndexMap::new();
+        for &cell in cells {
+            if self.standing.contains(&cell) && bare.open_at(cell, item.height)? {
+                shut.insert(cell, None);
+            }
+        }
+        Ok(shut)
     }
 
     /// Cells further out than the nearest ring `goals` found, on a side whose cells out to

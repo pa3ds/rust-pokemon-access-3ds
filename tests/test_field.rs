@@ -3396,6 +3396,74 @@ fn test_a_person_is_walked_up_to_across_their_body_not_round_to_a_cell_behind_th
     Ok(())
 }
 
+/// Hau'oli City's Shopping Mall (sun_parts_glitch): a shutter stands across its entrance
+/// until the story raises it, over the entrance's cells and the cells before them, and P's way
+/// ended before it as if the player had arrived; the way out of Kukui's lab did the same with
+/// Hau standing in it (sun_kukui_research_lab). An exit is walked into: the way ends short,
+/// before the body, and not in a nook beside it. A door, which its wall shuts, is walked up to
+/// as ever, whatever stands in it.
+#[test]
+fn test_an_exit_something_stands_in_is_shut_and_the_way_ends_before_the_body() -> Result<()> {
+    let mut floor: HashSet<(i64, i64)> = HashSet::new();
+    for x in 18..22 {
+        for z in 5..14 {
+            floor.insert((x, z));
+        }
+    }
+    for x in [19, 20] {
+        for z in [14, 15, 16] {
+            floor.insert((x, z));
+        }
+    }
+    floor.insert((21, 14));
+    let words: Vec<i64> = (0..CHUNK * CHUNK)
+        .map(|i| {
+            if floor.contains(&(i % CHUNK, i / CHUNK)) {
+                0
+            } else {
+                BLOCKED
+            }
+        })
+        .collect();
+    let way_out = Interactable {
+        size: (4, 1),
+        ..Interactable::new("exits", "way out", (18, 15))
+    };
+    let door = Interactable::new("exits", "door", (17, 10));
+    let ground = Ground::of(
+        &Field {
+            interactables: vec![way_out.clone(), door.clone()],
+            ..Field::new(0x103, (19, 5))
+        },
+        Of {
+            chunks: vec![Arc::new(Chunk::new((0, 0), words))],
+            ..Of::default()
+        },
+    )?;
+    let mut standing = ground.standing.clone();
+    for x in [19, 20] {
+        for z in [14, 15, 16] {
+            standing.insert((x, z));
+        }
+    }
+    standing.insert((17, 10));
+    let ground = Ground {
+        standing,
+        reach: 3,
+        ..ground
+    };
+    let goals = ground.goals(&way_out)?;
+    assert_eq!(goals, goals_of(&[((19, 15), None), ((20, 15), None)]));
+    let way = ground.find((19, 5), &goals, "", Some(&way_out), true, None)?;
+    let way = way.expect("a way");
+    assert_eq!(way[way.len() - 1].cell, (19, 13));
+    assert_eq!(
+        ground.goals(&door)?,
+        goals_of(&[((18, 10), Some(pathfind::WEST))])
+    );
+    Ok(())
+}
+
 /// Hau'oli City's apparel shop: the sightseer's Pyukumuku stands two cells south of him,
 /// their bodies touching. P went past both bodies to the cell south of the Pyukumuku and said
 /// the sightseer "3 north", through it, and A there spoke to the Pyukumuku (sun_boutique). A
