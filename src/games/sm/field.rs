@@ -166,6 +166,10 @@ pub const MANAGER_SLOTS: i64 = 0x88;
 pub const MANAGER_PLAYER: i64 = 0x0C;
 pub const MANAGER_FIRST: i64 = 0x10;
 pub const MODEL_NODE: i64 = 0x20;
+/// The number of the record a model was built from, within its area (`zones.NUMBER`): on
+/// Route 1 a Youngster's model held 13, a person's record, and another's 102, a trainer's, each
+/// standing on that record's place (sun_route_1_zone_line).
+pub const MODEL_NUMBER: i64 = 0x28;
 pub const MODEL_CODE: i64 = 0x6C;
 /// Sun's +0x308, the Ultra games' +0x310 (`sm.VersionLayout`): 1 while the model is drawn, 0
 /// while its model is not loaded (+0x30c 0xffff): unseen, as the living room's five were, one in the
@@ -242,9 +246,6 @@ pub const REACH: i64 = 3;
 /// An item ball's source: `ITEM_SOURCE | x << 16 | z` of its cell, as a thing's is its cell under
 /// `FURNITURE_SOURCE`.
 pub const ITEM_SOURCE: i64 = 4 << 32;
-/// World units a model may stand from a trainer's record and be them: a trainer turns where they
-/// stand and does not walk, and a cell is the width of the player.
-pub const TRAINER_REACH: f64 = 50.0;
 /// World units an unloaded model may stand from the record that places it, three cells: it is not
 /// loaded, so it has not walked.
 pub const PLACED_REACH: f64 = 150.0;
@@ -1705,8 +1706,10 @@ impl SunFieldReader {
     }
 
     /// Every model standing on the field but the player's: its model code names it, and a
-    /// trainer is the trainer record of the area it stands on, drawn as the same model, which
-    /// names that one alone (`Interactable.own`).
+    /// trainer is the area's trainer record of the number the model keeps (`MODEL_NUMBER`),
+    /// drawn as the same model, which names that one alone (`Interactable.own`). By the number
+    /// and not by where they stand: a trainer who walks about, looked for within a cell of
+    /// their record's place, lost their name a step off it, and P its way to them.
     fn people(&self, player: i64, area: i64, zone: i64) -> Result<Vec<Interactable>> {
         let found = self.zones.as_ref().and_then(|zones| zones.areas.get(&area));
         let trainers: Vec<&Record> = match found {
@@ -1721,11 +1724,9 @@ impl SunFieldReader {
             if self.left(x, z, &shapes) {
                 continue;
             }
-            let code = u32(&head, MODEL_CODE)?;
+            let (code, number) = (u32(&head, MODEL_CODE)?, u32(&head, MODEL_NUMBER)?);
             let record = trainers.iter().find(|record| {
-                record.code == code
-                    && record.zone.is_some()
-                    && py::hypot(record.x - x, record.z - z) <= TRAINER_REACH
+                record.code == code && record.zone.is_some() && record.number == number
             });
             let height = f32(&head, self.place + 4)?;
             let at = turned(cell(x, z)?, self.turn.get());

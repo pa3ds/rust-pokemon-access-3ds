@@ -349,6 +349,7 @@ impl Bedroom {
             &[46.5 * C, 1.0, 60.5 * C],
         );
         memory.u32(MEOWTH + field::MODEL_CODE, &[0x77]);
+        memory.u32(MEOWTH + field::MODEL_NUMBER, &[0x66]);
         memory.u32(MEOWTH + layout.model_shown, &[1]);
         memory.u32(MEOWTH + field::MODEL_DRAWN, &[HOLDER]);
         memory.u32(HOLDER + field::HOLDER_NODE, &[NODE]);
@@ -886,14 +887,15 @@ fn test_a_zone_is_the_field_s_low_half_word() {
     assert_eq!(at.zone, BEDROOM);
 }
 
-/// A model standing on a trainer's record of its own model is that trainer; a thing is what it
-/// says, and a door the building behind it (spike 291).
+/// A model that keeps a trainer record's number, drawn as its model, is that trainer, wherever
+/// they have walked to from the record's place; a thing is what it says, and a door the building
+/// behind it (spike 291).
 #[test]
 fn test_the_keys_say_the_game_s_own_words_for_a_trainer_a_thing_and_a_door() {
     let bedroom = rom();
     let trainer = Record {
-        x: 46.5 * C,
-        z: 60.5 * C,
+        x: 40.5 * C,
+        z: 63.5 * C,
         shape: None,
         zone: Some(BEDROOM),
         kind: 25,
