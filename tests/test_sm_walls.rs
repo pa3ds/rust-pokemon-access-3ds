@@ -123,17 +123,17 @@ fn wall_over(
     ]
 }
 
-/// `block(floor_, walls_)`: no barriers.
+/// `block(floor_, walls_)`: no barriers and no shore.
 fn block(floor_: &[Tri], walls_: &[Tri]) -> Vec<u8> {
-    block_with(floor_, walls_, &[])
+    block_with(floor_, walls_, &[], &[])
 }
 
 /// A map block's file: its model, five empty entries, the floor and a pack of four wall
-/// meshes, the third the story's barriers.
-fn block_with(floor_: &[Tri], walls_: &[Tri], barriers: &[Tri]) -> Vec<u8> {
+/// meshes, the second the shore's and the third the story's barriers.
+fn block_with(floor_: &[Tri], walls_: &[Tri], barriers: &[Tri], shore: &[Tri]) -> Vec<u8> {
     let wall_meshes = pack(
         walls::PACK,
-        &[mesh(walls_), mesh(&[]), mesh(barriers), mesh(&[])],
+        &[mesh(walls_), mesh(shore), mesh(barriers), mesh(&[])],
     );
     pack(
         walls::PACK,
@@ -350,6 +350,79 @@ fn test_a_wall_on_the_line_between_two_cells_closes_the_one_behind_it() {
     assert_eq!(ground.open((4, 3)), Some(false), "behind it");
 }
 
+/// Brooklet Hill's pond as its block has it (sun_brooklet_hill_3): floor of kind 21 below
+/// the path's, and between them a wall of the second mesh, the shore, closing a row of the
+/// path's cells. The shore is part of the water, and where it meets the path is the edge P walks
+/// up to. A rock in the water closes cells and parts nothing, as Kala'e Bay's do not; a deck
+/// over it is no water; a shore wall on dry land, with no water by it, is none; nor is a strip
+/// of water a wall closes all along, as Kala'e Bay's at the foot of its western cliff; and nor
+/// is a pool with no shore, which Lapras is never called onto, as the one west of the pond.
+#[test]
+fn test_water_is_a_patch_with_its_shore_round_a_rock_and_not_under_a_deck() {
+    let size = SIZE as f64;
+    let shore = [
+        wall((0.0, 525.0), (size, 525.0), NORTH),
+        wall((125.0, 125.0), (125.0, 275.0), EAST),
+    ]
+    .concat();
+    let rocks = [
+        wall((325.0, 825.0), (375.0, 825.0), NORTH),
+        wall((375.0, 825.0), (375.0, 875.0), EAST),
+        wall((375.0, 875.0), (325.0, 875.0), SOUTH),
+        wall((325.0, 875.0), (325.0, 825.0), WEST),
+        wall((975.0, 0.0), (975.0, 300.0), WEST),
+    ]
+    .concat();
+    let pond = [
+        floor(0.0, 0.0, 950.0, 550.0),
+        floor(950.0, 300.0, size, 550.0),
+        floor_at(950.0, 0.0, size, 300.0, 21, -30.0),
+        floor_at(0.0, 550.0, size, size, 21, -30.0),
+        floor_at(800.0, 700.0, 900.0, 800.0, 1, 80.0),
+    ]
+    .concat();
+    let pool = block(
+        &[
+            floor(2000.0, 0.0, 3000.0, 500.0),
+            floor_at(2000.0, 500.0, 3000.0, size, 21, -30.0),
+        ]
+        .concat(),
+        &[],
+    );
+    let ground = area(&places(vec![
+        ((0, 0), block_with(&pond, &rocks, &[], &shore)),
+        ((2, 0), pool),
+    ]));
+
+    let [water] = &ground.waters[..] else {
+        panic!("{:?}", ground.waters)
+    };
+    assert!(
+        ground.open((45, 15)) == Some(true) && !water.inside.contains(&(45, 15)),
+        "a pool, no shore"
+    );
+    assert_eq!(ground.open((5, 10)), Some(false), "the shore");
+    assert!(water.edge.contains(&(5, 10)));
+    assert!(!water.inside.contains(&(5, 9)), "the path");
+    assert!(water.inside.contains(&(5, 12)) && !water.edge.contains(&(5, 12)));
+    assert!(
+        !water.inside.contains(&(16, 14)) && water.edge.contains(&(15, 14)),
+        "the deck and beside it"
+    );
+    assert!(
+        ground.open((6, 16)) == Some(false) && water.inside.contains(&(6, 16)),
+        "the rock"
+    );
+    assert!(
+        ground.open((2, 3)) == Some(false) && !water.inside.contains(&(2, 3)),
+        "a shore with no water"
+    );
+    assert!(
+        ground.open((19, 3)) == Some(false) && !water.inside.contains(&(19, 3)),
+        "water walled in"
+    );
+}
+
 /// Route 1's barrier beside the house was walked through once the story had moved on, and
 /// taken as a wall P said there was no way out of the cell before it (spike 317).
 #[test]
@@ -364,7 +437,7 @@ fn test_a_barrier_leaves_its_cells_open_and_is_kept_apart_as_a_box() {
     .concat();
     let ground = area(&places(vec![(
         (0, 0),
-        block_with(&floor(0.0, 0.0, size, size), &[], &r#box),
+        block_with(&floor(0.0, 0.0, size, size), &[], &r#box, &[]),
     )]));
 
     assert_eq!(ground.open((5, 5)), Some(true), "inside the box");
@@ -500,6 +573,8 @@ fn test_two_pockets_meeting_at_a_corner_are_one_where_a_body_walks_between_them(
             &[],
             50.0,
             sides.to_vec(),
+            &IndexMap::new(),
+            Default::default(),
         )
         .unwrap()
     };

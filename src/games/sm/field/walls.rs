@@ -118,6 +118,20 @@ pub const FLOOR: i64 = 6;
 pub const WALLS: i64 = 7;
 /// The wall mesh of the story's barriers, kept apart from the walls.
 pub const BARRIERS: usize = 2;
+/// The wall mesh along the water's edge, which a walker is stopped by and Lapras Paddle jumps
+/// both ways: at Brooklet Hill it closes (83, 111) and (84, 111) between the path and the pond, and
+/// the player calling Lapras from (84, 110) is next on the water at (84, 113)
+/// (sun_brooklet_hill_2, sun_brooklet_hill_3). In Sun it stands only in areas with water, at
+/// Kala'e Bay between the shore and the sea and between the sea and the island's shallows (spike
+/// 338, spike B `kinds`).
+pub const SHORE: usize = 1;
+/// The floor kinds of the water Lapras Paddle rides over: the sea, 8, at Kala'e Bay and along
+/// the routes, and inland water, 21, Brooklet Hill's pond, Seaward Cave's and Vast Poni Canyon's,
+/// in both games (spike B `kinds`). Not 7, which lies past Kala'e Bay's shore wall under the
+/// island's shallows, and in Malie Garden and the two lakes with no shore round it.
+///
+/// A `frozenset`, only tested.
+pub const WATER: [i64; 2] = [8, 21];
 /// Cells within which two of a barrier's triangles touch and are one box.
 pub const TOUCH: f64 = 0.01;
 /// World units within which a wall's side seen from above is a point: an upright triangle's side
@@ -427,6 +441,15 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// A patch of water and its shore (`AreaWalls.waters`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Water {
+    /// Python's `frozenset`, only tested and its least taken.
+    pub inside: HashSet<Cell>,
+    /// Its cells beside a cell not of it, where it is walked up to: on a shore, the shore's.
+    pub edge: Vec<Cell>,
+}
+
 /// One area's ground: which cells of its blocks the player can stand in, on which floors,
 /// and which floors are joined side to side into one **pocket**, all of it walked to from any
 /// of it.
@@ -453,6 +476,8 @@ pub struct AreaWalls {
     pub ledges: IndexMap<Cell, (Cell, Cell)>,
     /// What a body is kept its radius off (`sm.field.lattice`).
     pub sides: Vec<Side>,
+    /// Each patch of water with its shore (`_waters`).
+    pub waters: Vec<Water>,
 }
 
 impl AreaWalls {
@@ -460,19 +485,29 @@ impl AreaWalls {
     /// time from the north-west, 1 where open; `floors` the heights of the open cells' floors,
     /// or None for one floor a cell, every one at the same height; `barriers` the cells of each
     /// of the story's barriers, which `cells` leaves open. No ledges: `with_faces` gives them,
-    /// nor sides, and so no corners (`_corner_pockets`).
+    /// nor sides, and so no corners (`_corner_pockets`), nor water.
     pub fn new(
         side: i64,
         cells: IndexMap<Block, Vec<u8>>,
         floors: Option<Floors>,
         barriers: Vec<HashSet<Cell>>,
     ) -> AreaWalls {
-        AreaWalls::made(side, cells, floors, barriers, Vec::new(), 1.0)
-            .expect("no sides, so no corner is looked at, which alone may raise")
+        AreaWalls::made(
+            side,
+            cells,
+            floors,
+            barriers,
+            Vec::new(),
+            1.0,
+            &IndexMap::new(),
+            HashSet::new(),
+        )
+        .expect("no sides, so no corner is looked at, which alone may raise")
     }
 
     /// Python's `__init__` but for the ledges: the cells numbered into pockets, and with
-    /// `sides`, the pockets a corner joins.
+    /// `sides`, the pockets a corner joins, and the water (`_waters`), which no ledge changes.
+    #[allow(clippy::too_many_arguments)]
     fn made(
         side: i64,
         cells: IndexMap<Block, Vec<u8>>,
@@ -480,6 +515,8 @@ impl AreaWalls {
         barriers: Vec<HashSet<Cell>>,
         sides: Vec<Side>,
         cell: f64,
+        wet: &IndexMap<Cell, f64>,
+        shore: HashSet<Cell>,
     ) -> Result<AreaWalls> {
         let floors = floors.unwrap_or_default();
         let (labels, more, seams, corners) = label(&cells, &floors, side);
@@ -503,15 +540,20 @@ impl AreaWalls {
             side,
             sizes,
             tile_sets: Mutex::new(Lru::new(TILE_SETS)),
+            waters: Vec::new(),
         };
         walls.corners = walls.corner_pockets(&corners, cell)?;
+        walls.waters = walls.waters_of(wet, shore);
         Ok(walls)
     }
 
-    /// `AreaWalls(side, cells, floors, barriers, faces, cell, sides)`: `faces` the floor's
-    /// triangles steep enough to be a ledge's face, in world units, `cell` of them to a cell
-    /// (`ledges`); `sides` every side of the walls' triangles seen from above, the barriers' left
-    /// out. Python's `cell` defaults to 1.0, and `sides` to none.
+    /// `AreaWalls(side, cells, floors, barriers, faces, cell, sides, wet, shore)`: `faces` the
+    /// floor's triangles steep enough to be a ledge's face, in world units, `cell` of them to a
+    /// cell (`ledges`); `sides` every side of the walls' triangles seen from above, the barriers'
+    /// left out; `wet` the cells over water, with its height, and `shore` those the shore's walls
+    /// alone reach (`waters`). Python's `cell` defaults to 1.0, and `sides`, `wet` and `shore` to
+    /// none.
+    #[allow(clippy::too_many_arguments)]
     pub fn with_faces(
         side: i64,
         cells: IndexMap<Block, Vec<u8>>,
@@ -520,10 +562,72 @@ impl AreaWalls {
         faces: &[Triangle],
         cell: f64,
         sides: Vec<Side>,
+        wet: &IndexMap<Cell, f64>,
+        shore: HashSet<Cell>,
     ) -> Result<AreaWalls> {
-        let mut walls = AreaWalls::made(side, cells, floors, barriers, sides, cell)?;
+        let mut walls = AreaWalls::made(side, cells, floors, barriers, sides, cell, wet, shore)?;
         walls.ledges = walls.ledges_of(faces, cell)?;
         Ok(walls)
+    }
+
+    /// Each patch of the water Lapras Paddle rides over: the cells side by side over water
+    /// (`WATER`), and the closed ones of its shore, which Lapras jumps, as ORAS's shore is part
+    /// of the sea it lies along (`chunk.SHORE`). A cell with a floor more than `STEP` above the
+    /// water is no water, as Kala'e Bay's sand 57 above the sea floor under it is not (spike
+    /// 338). A wall in the water does not part it: walls of the first mesh close cells across
+    /// Kala'e Bay's sea, which taken out made it eleven patches. A patch with no open water is
+    /// none, as a strip of sea floor at the foot of its western cliff, which nobody can be on;
+    /// nor is one with no shore, which Lapras is never called onto, as nine in Sun lie at a
+    /// map's edge or past its walls, among them Route 17's two and the pool west of Brooklet
+    /// Hill's pond. Python's `_waters`.
+    fn waters_of(&self, wet: &IndexMap<Cell, f64>, shore: HashSet<Cell>) -> Vec<Water> {
+        let water: HashSet<Cell> = wet
+            .iter()
+            .filter(|&(&cell, &height)| {
+                !self
+                    .under(cell)
+                    .iter()
+                    .any(|&(low, _high)| low as f64 > height + STEP as f64)
+            })
+            .map(|(&cell, _height)| cell)
+            .collect();
+        let shore: HashSet<Cell> = shore
+            .into_iter()
+            .filter(|&cell| self.open(cell) == Some(false))
+            .collect();
+        let mut left: HashSet<Cell> = water.union(&shore).copied().collect();
+        let mut out: Vec<Water> = Vec::new();
+        while let Some(&first) = left.iter().min() {
+            left.remove(&first);
+            let (mut patch, mut todo) = (vec![first], vec![first]);
+            while let Some((x, z)) = todo.pop() {
+                for near in [(x - 1, z), (x + 1, z), (x, z - 1), (x, z + 1)] {
+                    if left.remove(&near) {
+                        patch.push(near);
+                        todo.push(near);
+                    }
+                }
+            }
+            let inside: HashSet<Cell> = patch.into_iter().collect();
+            if inside.iter().any(|cell| shore.contains(cell))
+                && inside
+                    .iter()
+                    .any(|cell| water.contains(cell) && self.open(*cell) == Some(true))
+            {
+                let mut edge: Vec<Cell> = inside
+                    .iter()
+                    .copied()
+                    .filter(|&(x, z)| {
+                        ![(x - 1, z), (x + 1, z), (x, z - 1), (x, z + 1)]
+                            .iter()
+                            .all(|near| inside.contains(near))
+                    })
+                    .collect();
+                edge.sort();
+                out.push(Water { inside, edge });
+            }
+        }
+        out
     }
 
     /// These pockets and every one their ledges drop into, and theirs in turn: a player who
@@ -1271,37 +1375,50 @@ pub fn rasterize(
     let mut faces: Vec<Triangle> = Vec::new();
     // Python's `dict.fromkeys`: each side once, in the order first seen.
     let mut sides: IndexMap<[u64; 6], Side> = IndexMap::new();
-    for (floor, walls) in meshes.values() {
+    for (floor, _walls) in meshes.values() {
         for triangle in floor {
             let [a, b, c] = triangle.corners;
-            raster.floor([
+            let corners = [
                 (a.0 / cell, a.1, a.2 / cell),
                 (b.0 / cell, b.1, b.2 / cell),
                 (c.0 / cell, c.1, c.2 / cell),
-            ])?;
+            ];
+            raster.floor(corners)?;
+            if WATER.contains(&triangle.kind) {
+                raster.water(corners)?;
+            }
             let ys = [a.1, b.1, c.1];
             if triangle.normal.1 < SLANT && greatest_of(&ys) - least_of(&ys) >= STEP as f64 {
                 faces.push(triangle.clone());
             }
         }
-        for (index, wall) in walls.iter().enumerate() {
-            if index == BARRIERS {
-                barriers.extend(boxes(wall, cell)?);
-                continue;
-            }
-            for triangle in wall {
-                let ys = [
-                    triangle.corners[0].1,
-                    triangle.corners[1].1,
-                    triangle.corners[2].1,
-                ];
-                raster.wall(
-                    flat(triangle, cell),
-                    triangle.normal,
-                    (least_of(&ys), greatest_of(&ys)),
-                )?;
-                for side in sides_of(triangle) {
-                    sides.entry(side_key(side)).or_insert(side);
+    }
+    // Every block's shore first: a cell another wall reaches too is no shore (`AreaWalls`).
+    for shore in [true, false] {
+        for (_floor, walls) in meshes.values() {
+            for (index, wall) in walls.iter().enumerate() {
+                if (index == SHORE) != shore {
+                    continue;
+                }
+                if index == BARRIERS {
+                    barriers.extend(boxes(wall, cell)?);
+                    continue;
+                }
+                for triangle in wall {
+                    let ys = [
+                        triangle.corners[0].1,
+                        triangle.corners[1].1,
+                        triangle.corners[2].1,
+                    ];
+                    raster.wall(
+                        flat(triangle, cell),
+                        triangle.normal,
+                        (least_of(&ys), greatest_of(&ys)),
+                        shore,
+                    )?;
+                    for side in sides_of(triangle) {
+                        sides.entry(side_key(side)).or_insert(side);
+                    }
                 }
             }
         }
@@ -1322,6 +1439,8 @@ pub fn rasterize(
         if heights { &faces } else { &[] },
         cell,
         sides.into_values().collect(),
+        &raster.wet,
+        raster.shore.difference(&raster.walled).copied().collect(),
     )
 }
 
@@ -1630,6 +1749,13 @@ struct Raster {
     /// Each block's cells a wall closes, by their place in the block: the lowest and highest
     /// of those walls, overlapping ones as one.
     walls: IndexMap<Block, IndexMap<i64, Vec<(f64, f64)>>>,
+    /// The cells whose centre lies over water (`WATER`), each with the water's height there,
+    /// the highest where two lie over it.
+    wet: IndexMap<Cell, f64>,
+    /// The cells the shore's walls reach (`SHORE`).
+    shore: HashSet<Cell>,
+    /// Those of `shore` another wall reaches as well, marked after it.
+    walled: HashSet<Cell>,
 }
 
 impl Raster {
@@ -1640,6 +1766,9 @@ impl Raster {
             points: IndexMap::new(),
             more: IndexMap::new(),
             walls: IndexMap::new(),
+            wet: IndexMap::new(),
+            shore: HashSet::new(),
+            walled: HashSet::new(),
         }
     }
 
@@ -1707,12 +1836,13 @@ impl Raster {
     }
 
     /// A wall from `span`'s low to its high on every cell whose centre is nearer the
-    /// triangle, seen from above, than `REACH`.
+    /// triangle, seen from above, than `REACH`; noted in `shore` where it is the shore's.
     fn wall(
         &mut self,
         corners: [(f64, f64); 3],
         normal: (f64, f64, f64),
         span: (f64, f64),
+        shore: bool,
     ) -> Result<()> {
         let xs = [corners[0].0, corners[1].0, corners[2].0];
         let zs = [corners[0].1, corners[1].1, corners[2].1];
@@ -1730,6 +1860,42 @@ impl Raster {
                     <= 0.0;
                 if distance < REACH || (behind && distance < REACH + EXACT) {
                     self.wall_(row, column, span);
+                    if shore {
+                        self.shore.insert((column, row));
+                    } else if self.shore.contains(&(column, row)) {
+                        self.walled.insert((column, row));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The triangle's height at each cell's centre it covers, as water (`wet`): x and z in
+    /// cells, y in world units.
+    fn water(&mut self, corners: [(f64, f64, f64); 3]) -> Result<()> {
+        let [(ax, ay, az), (bx, by, bz), (cx, cy, cz)] = corners;
+        let area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+        if area == 0.0 {
+            return Ok(());
+        }
+        let east = ((by - ay) * (cz - az) - (bz - az) * (cy - ay)) / area;
+        let south = ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / area;
+        let flat = [(ax, az), (bx, bz), (cx, cz)];
+        let (low, high) = (least_of(&[az, bz, cz]), greatest_of(&[az, bz, cz]));
+        for row in py::ceil(low - 0.5)?..py::floor(high - 0.5)? + 1 {
+            let Some(across) = across(&flat, row as f64 + 0.5) else {
+                continue;
+            };
+            for column in py::ceil(across.0 - 0.5)?..py::floor(across.1 - 0.5)? + 1 {
+                let y = ay + east * (column as f64 + 0.5 - ax) + south * (row as f64 + 0.5 - az);
+                if y > self
+                    .wet
+                    .get(&(column, row))
+                    .copied()
+                    .unwrap_or(f64::NEG_INFINITY)
+                {
+                    self.wet.insert((column, row), y);
                 }
             }
         }

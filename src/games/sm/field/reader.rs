@@ -77,7 +77,7 @@ use crate::games::common::field::ground::{Ground, Of, ROCK_SMASH, STRENGTH};
 use crate::games::common::field::pad::{self, quarter};
 use crate::games::common::field::things::{
     CameraSettling, EDGE_SOURCE, FURNITURE_SOURCE, Field, Interactable, LeanAt, LeanHere, LeanRead,
-    OBSTACLES, WARP_SOURCE, place_source,
+    OBSTACLES, WARP_SOURCE, WATER_SOURCE, place_source,
 };
 use crate::games::sm::field::camera::{self, turned, turned_box, unturned};
 use crate::games::sm::field::camera_regions::{CameraSource, remainder};
@@ -86,7 +86,9 @@ use crate::games::sm::field::navmesh::Navmesh;
 use crate::games::sm::field::props;
 use crate::games::sm::field::walls::STEP as WALK_UP;
 use crate::games::sm::field::walls::{self, AreaWalls, Block, Point, RADIUS, SunWalls, nearest};
-use crate::games::sm::field::zones::{self as sm_zones, BOULDERS, Record, SunZones};
+use crate::games::sm::field::zones::{
+    self as sm_zones, BOULDERS, ENCLOSED, OUTDOORS, Record, SunZones,
+};
 use crate::games::sm::{SUN_LAYOUT, VersionLayout, heaps};
 use crate::py::{self, Result};
 
@@ -128,6 +130,16 @@ pub const STATIC_HEAD: i64 = 0x50;
 /// the pond's own sound and the music (sun_brooklet_hill_3). Listed while its model is shown
 /// (`STATIC_SHOWN`), the first gone once its Wishiwashi is beaten.
 pub const SPRAY: &str = "spray";
+/// A patch of the water Lapras Paddle rides over, said `kind-water` as gen 6's is: seen, and in no
+/// list, so a player stumbled round Brooklet Hill's pond looking for where to call Lapras
+/// (sun_brooklet_hill_2).
+pub const WATER_KIND: &str = "water";
+/// The kinds of zone whose water is listed: outdoors, and caves and trails, Seaward Cave's and
+/// the totem's den at Brooklet Hill among them, in parts or not. No area of Sun's with water is
+/// indoors (`B kinds`), so a room's listing never waits for its walls.
+///
+/// A `frozenset`, only tested.
+pub const WATERED: [i64; 2] = [OUTDOORS, ENCLOSED];
 /// A Pokémon Center's PC, said `kind-PC`: the game never names it where it stands.
 pub const PC: &str = "PC";
 /// A bed (`zones.BEDS`), said `kind-bed`: the game describes one and never names it.
@@ -1265,6 +1277,13 @@ impl SunFieldReader {
         items.extend(self.things(area, r#where.zone)?);
         items.extend(self.rocks(area, r#where.zone)?);
         items.extend(self.spray_list(area, r#where.zone)?);
+        if let Some(zones) = &self.zones
+            && zones
+                .zone_kind(r#where.zone)?
+                .is_some_and(|kind| WATERED.contains(&kind))
+        {
+            items.extend(self.water_list(area, r#where.cell)?);
+        }
         let parted = match &self.zones {
             Some(zones) if zones.one_ground(r#where.zone)? => zones.parts.get(&area),
             _ => None,
@@ -1704,6 +1723,51 @@ impl SunFieldReader {
                     .borrow()
                     .talked_from(x, z, &shapes, self.turn.get())?,
                 ..Interactable::new("people", "person", at)
+            });
+        }
+        Ok(out)
+    }
+
+    /// Each patch of the area's water (`walls.AreaWalls.waters`) but the one the player, in
+    /// `cell` (turned), is on, listed under obstacles at its edge nearest them, as gen 6's
+    /// water is; the whole edge is walked up to and faced, so P ends its way on the shore
+    /// facing the water, where Lapras Paddle is called. In an area in parts, in the zone of
+    /// that cell (ADR-0042). No read of its own: the walls are the area's as `prefetch` read
+    /// them, waited for, as `_reach` waits, so a listing is the same however fast they are read.
+    /// ponytail: the first listing on arriving outdoors or in a cave waits for the area's walls,
+    /// up to 2.7 s for Route 1's; read whether an area has water apart from its walls if that is
+    /// ever felt.
+    fn water_list(&self, area: i64, cell: (i64, i64)) -> Result<Vec<Interactable>> {
+        let walls = match &self.walls {
+            None => None,
+            Some(walls) => walls.area(area, None)?,
+        };
+        let mut out: Vec<Interactable> = Vec::new();
+        let Some(walls) = walls else {
+            return Ok(out);
+        };
+        let turn = self.turn.get();
+        let player = unturned(cell, turn);
+        for water in &walls.waters {
+            if water.inside.contains(&player) {
+                continue;
+            }
+            let at = *water
+                .edge
+                .iter()
+                .min_by_key(|edge| {
+                    (
+                        (edge.0 - player.0).abs() + (edge.1 - player.1).abs(),
+                        **edge,
+                    )
+                })
+                .expect("a patch has an edge");
+            let first = centre(*water.inside.iter().min().expect("a patch has a cell"));
+            out.push(Interactable {
+                shape: water.edge.iter().map(|&edge| turned(edge, turn)).collect(),
+                faced: true,
+                source: place_of(WATER_SOURCE, first.0, first.1)?,
+                ..Interactable::new(OBSTACLES, WATER_KIND, turned(at, turn))
             });
         }
         Ok(out)

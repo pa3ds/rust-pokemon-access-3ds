@@ -2162,6 +2162,72 @@ fn test_p_past_a_rock_says_the_ride_it_needs_and_shift_and_p_the_steps_through_i
     );
 }
 
+/// Brooklet Hill's pond was in no list, and a player stumbled round it looking for where to
+/// call Lapras (sun_brooklet_hill_2). Here the bedroom's floor runs south to a shore wall at
+/// z 62 and water past it: one patch, its shore with it, listed under obstacles at its edge
+/// nearest the player, and P's way ends on the floor before the shore, its last leg walked
+/// toward the water and so facing it, as a way to a door ends. Listed in a cave not in parts
+/// too, as Seaward Cave and the totem's den are; never indoors, where no water is.
+#[test]
+fn test_water_is_an_obstacle_walked_up_to_on_its_shore_and_faced() {
+    let side = 84;
+    let mut cells = vec![0u8; side * side];
+    for z in 56..67 {
+        if z != 62 {
+            cells[z * side + 44..z * side + 57].copy_from_slice(&[1u8; 13]);
+        }
+    }
+    let wet: IndexMap<(i64, i64), f64> = (44..57)
+        .flat_map(|x| (63..67).map(move |z| ((x, z), 0.0)))
+        .collect();
+    let shore: HashSet<(i64, i64)> = (44..57).map(|x| (x, 62)).collect();
+    let walls = || -> Option<Rc<dyn Walls>> {
+        Some(Rc::new(TestWalls::new(
+            AreaWalls::with_faces(
+                side as i64,
+                IndexMap::from([((0, 0), cells.clone())]),
+                None,
+                Vec::new(),
+                &[],
+                1.0,
+                Vec::new(),
+                &wet,
+                shore.clone(),
+            )
+            .unwrap(),
+        )))
+    };
+    let spoken = Bedroom::new().keys(&["o", "o", "o", "k", "p"], walls(), None, None, None);
+    assert_eq!(
+        spoken[spoken.len() - 3..],
+        ["obstacles, 1", "water, 1 of 1, 2 south", "1 south"]
+    );
+    let cave = Bedroom::new().keys(
+        &["o", "o", "o", "k"],
+        walls(),
+        None,
+        Some(kinded(rom(), zones::ENCLOSED)),
+        None,
+    );
+    assert_eq!(
+        cave[cave.len() - 2..],
+        ["obstacles, 1", "water, 1 of 1, 2 south"]
+    );
+    let indoors = Bedroom::new().keys(
+        &["o", "o", "o"],
+        walls(),
+        None,
+        Some(kinded(rom(), zones::INDOORS)),
+        None,
+    );
+    assert!(
+        !indoors
+            .iter()
+            .any(|line| line.contains("water") || line.contains("obstacles")),
+        "{indoors:?}"
+    );
+}
+
 /// Ten Carat Hill's boulder was listed as "person", and P to the paths west of it led off
 /// north and said "then can't continue" (sun/big_boulder, spike 339). The boulder is a model as a
 /// person is, drawn as the puzzle's own, with a solid box round it: an obstacle over the

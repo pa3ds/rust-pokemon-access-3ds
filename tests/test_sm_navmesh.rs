@@ -37,6 +37,8 @@ fn area() -> (Arc<AreaWalls>, Vec<Side>) {
         &[],
         1.0,
         sides.clone(),
+        &IndexMap::new(),
+        Default::default(),
     )
     .unwrap();
     (Arc::new(walls), sides)

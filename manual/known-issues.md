@@ -176,9 +176,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   to Hau'oli City's shuttered Shopping Mall. With `search_in_background` set to `false`,
   pa3ds says nothing and answers no key meanwhile. Either way `P` gives up after 10
   seconds: "no path found in time".
-- **Only the rocks Tauros Charge breaks and the boulders Machamp Shove pushes are obstacles.**
-  The water Lapras crosses, the rocks in it and the rocky ground Mudsdale walks are not listed
-  yet, and `P` says only "then can't continue" where one stops it.
+- **The rocks in the water and the rocky ground Mudsdale walks are not obstacles yet**: `P`
+  says only "then can't continue" where one stops it.
 - **Which way a big boulder is pushed is not said.** `Shift+P` goes through a boulder as
   through a rock, and pa3ds does not know yet where a push leaves it. Some boulders of another
   look are still listed as "person".
@@ -199,9 +198,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **A ladder is listed twice**, as in Professor Kukui's lab: "stairs up" is its foot and
   "stairs down" its top. `P` leads you to the end on your own floor, and says "no path" to the
   other.
-- **Water needs a ride pa3ds does not know of**: nothing lists the water or says where Lapras
-  Paddle can be called, and `P` says "no path" to anything across water, as in Kala'e Bay and
-  round Brooklet Hill's pond, with a ride or without.
+- **`P` does not cross water**: the water is listed, and `P` leads you to its shore, but it says
+  "no path" to anything across it, as in Kala'e Bay and round Brooklet Hill's pond, on Lapras or
+  not, and `Shift+P` does not ride Lapras Paddle over it.
 - **Most things are "object"**: the game names only its signs and boards, so books, diaries
   and the like are "object" until you face them and read what the game says, or name them
   yourself. A Pokémon Center's PC is "PC", every bed "bed", every house's TV "TV", the piles of

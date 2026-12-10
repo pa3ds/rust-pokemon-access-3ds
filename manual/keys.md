@@ -61,7 +61,9 @@ In Sun and Moon and the Ultra games the obstacles are the rocks Tauros Charge br
 with the ride: "Tauros Charge 3 east". Where a way round the rock is no more than five steps
 longer, `Shift+P` goes round it. A rock you break leaves the list. The boulders Machamp Shove
 pushes are obstacles too, each a "big heavy-looking boulder": `P` past one says "requires
-Machamp Shove".
+Machamp Shove". So is each patch of water Lapras Paddle rides over, "water" at the edge nearest
+you: `P` to it walks you up to the nearest of its shore you can get to, your last steps toward
+the water, so that you face it there. The water you are riding on is not listed.
 
 On Tauros, `P` gives a way Tauros fits, which needs more room than you do on foot. Where the
 way goes on through somewhere too narrow for it, `P` says where to get off: "10 northeast, 3
