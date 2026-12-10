@@ -1854,6 +1854,32 @@ fn test_a_crossing_reached_along_its_fence_says_the_way_to_face_it() {
     );
 }
 
+/// Verdant Cavern's tunnel puts the player at its mouth, in a cell the rock closes, and P
+/// went round by the ledges rather than back through it: the way goes on from the first open
+/// cell past where it puts them.
+#[test]
+fn test_a_crossing_putting_the_player_against_a_wall_goes_on_from_the_open_cell_past_it() {
+    let end = Interactable {
+        source: 1,
+        crosses: vec![((93, 172), 0.0)],
+        ..Interactable::new("signs", "object", (96, 172))
+    };
+    let r#where = Field {
+        interactables: vec![end, crossed().interactables[1].clone()],
+        ..crossed()
+    };
+    let mut blocked = fence();
+    blocked.extend([(95, 172), (94, 172), (93, 172)]);
+    let mut rig = navigator(Want {
+        blocked,
+        ..on(r#where.clone())
+    });
+    assert_eq!(
+        way_to_the_person(&mut rig, &r#where),
+        ["7 west, through the object, 3 west"]
+    );
+}
+
 #[test]
 fn test_without_turn_by_turn_the_way_is_said_once_and_p_says_it_again() {
     let mut rig = navigator(Want {

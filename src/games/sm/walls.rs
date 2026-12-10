@@ -62,8 +62,11 @@
 //! is further from the player's.
 //!
 //! **Ledges** (spike 318). A ledge is a floor triangle far steeper than a stair (`SLANT`), falling
-//! more than `STEP`, with a wall along its foot facing down: the cell under the face is closed, the
-//! floor above it is a pocket of its own and the floor below another. The player walks off it and
+//! `STEP` or more, with a wall along its foot facing down: the cell under the face is closed, the
+//! floor above it is a pocket of its own and the floor below another. Most fall about 70; Verdant
+//! Cavern's from its north-west chamber onto the terrace below falls 50, the only way onto it, and
+//! taken as none it left a den and an item ball no way led to (sun_verdant_cavern_pathfinding_glitch,
+//! spike D). The player walks off it and
 //! lands a cell past the face, and walking back up stops at its foot: on Route 1 south of the
 //! house, from (572, 404) down to (572, 413), and back up only as far as (575, 408). Each ledge's
 //! cell is laid out as ORAS's are, blocked and of the kind jumped its way, and a player's pockets
@@ -496,16 +499,19 @@ impl AreaWalls {
     }
 
     /// These pockets and every pocket of `joined`'s cells where one of the same cells is in
-    /// them, and every one those drop into, and theirs in turn (`_below`).
+    /// them, and every one those drop into, and theirs in turn (`_below`). A cell that is not
+    /// open counts as the open cells nearest round it (`_round`): Verdant Cavern's tunnel puts
+    /// the player at its mouth, nearer the rock than half a cell.
     pub fn joined(&self, pockets: HashSet<i64>, joined: &[Vec<Cell>]) -> HashSet<i64> {
+        let near = |cell: Cell| -> Vec<i64> {
+            match self.pocket(cell, None) {
+                None => self.round(cell, None, None).into_iter().collect(),
+                Some(found) => vec![found],
+            }
+        };
         let groups: Vec<HashSet<i64>> = joined
             .iter()
-            .map(|cells| {
-                cells
-                    .iter()
-                    .filter_map(|&cell| self.pocket(cell, None))
-                    .collect()
-            })
+            .map(|cells| cells.iter().flat_map(|&cell| near(cell)).collect())
             .collect();
         let mut out = pockets;
         let mut grew = !groups.is_empty();
@@ -522,9 +528,9 @@ impl AreaWalls {
     }
 
     /// The ledges, a closed cell each (`ledges`). A ledge's face is a floor triangle steeper
-    /// than `SLANT` that falls more than `STEP`, with a wall along its foot: the cell it covers
+    /// than `SLANT` that falls `STEP` or more, with a wall along its foot: the cell it covers
     /// is closed, and the cell above it, the way the face looks up, open on a floor higher than
-    /// the cell below it by more than `STEP`. On Route 1 the yard by the Advanced Tips sign is
+    /// the cell below it by `STEP` or more. On Route 1 the yard by the Advanced Tips sign is
     /// walled all round, and jumped into east from (440, 336) and out of it south from (449,
     /// 344) (spike 318). A face that leaves no closed cell between its two floors is not one.
     fn ledges_of(&self, faces: &[Triangle], cell: f64) -> Result<IndexMap<Cell, (Cell, Cell)>> {
@@ -553,7 +559,7 @@ impl AreaWalls {
                     let (before, after) = ((column - dx, row - dz), (column + dx, row + dz));
                     let (above, below) = (self.floors(before), self.floors(after));
                     if let (Some(top), Some(bottom)) = (above.last(), below.last())
-                        && top.0 - bottom.1 > STEP
+                        && top.0 - bottom.1 >= STEP
                     {
                         found.insert((column, row), (before, after));
                     }
@@ -643,6 +649,11 @@ impl AreaWalls {
         height: Option<f64>,
         at: Option<(f64, f64)>,
     ) -> HashSet<i64> {
+        self.below(self.round(standing, height, at))
+    }
+
+    /// The pockets of the cell, or of the open cells nearest round it (`reachable`).
+    fn round(&self, standing: Cell, height: Option<f64>, at: Option<(f64, f64)>) -> HashSet<i64> {
         let wanteds: Vec<Option<f64>> = match height {
             Some(height) => vec![Some(height), None],
             None => vec![None],
@@ -674,7 +685,7 @@ impl AreaWalls {
                     continue;
                 }
                 let Some(at) = at else {
-                    return self.below(found.iter().map(|&(pocket, _centre)| pocket).collect());
+                    return found.iter().map(|&(pocket, _centre)| pocket).collect();
                 };
                 let mut near: IndexMap<i64, f64> = IndexMap::new();
                 for (pocket, centre) in found {
@@ -689,12 +700,11 @@ impl AreaWalls {
                     .copied()
                     .reduce(|nearest, far| if far < nearest { far } else { nearest })
                     .unwrap_or(f64::INFINITY);
-                return self.below(
-                    near.into_iter()
-                        .filter(|&(_pocket, far)| far <= nearest + ACROSS)
-                        .map(|(pocket, _far)| pocket)
-                        .collect(),
-                );
+                return near
+                    .into_iter()
+                    .filter(|&(_pocket, far)| far <= nearest + ACROSS)
+                    .map(|(pocket, _far)| pocket)
+                    .collect();
             }
         }
         HashSet::new()
@@ -1004,7 +1014,7 @@ pub fn rasterize(
                 (c.0 / cell, c.1, c.2 / cell),
             ])?;
             let ys = [a.1, b.1, c.1];
-            if triangle.normal.1 < SLANT && greatest_of(&ys) - least_of(&ys) > STEP as f64 {
+            if triangle.normal.1 < SLANT && greatest_of(&ys) - least_of(&ys) >= STEP as f64 {
                 faces.push(triangle.clone());
             }
         }

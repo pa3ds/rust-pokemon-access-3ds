@@ -41,6 +41,10 @@ pub const HEADER: i64 = 0x2C;
 /// The hash a script names the message window's native by: every helper that shows a line of
 /// text comes to it, in every zone measured (spike 291).
 pub const MESSAGE: i64 = 0xFD1CF919;
+/// The hash Sun's scripts name the native by that puts the player at a place, facing an angle:
+/// x, y, z and the angle. Two things of Sun hand it a place themselves, the ends of Verdant
+/// Cavern's tunnel (spike D).
+pub const PUT: i64 = 0x33636F3B;
 
 pub const PROC: i64 = 46;
 pub const RET: i64 = 47;
@@ -184,11 +188,20 @@ impl ZoneScript {
         Ok(None)
     }
 
-    /// Where the case puts the player, the world's (x, y, z), where its function's first call
-    /// passes an angle and a place, four numbers or more: a crossing's (`zones.CROSSINGS`), the
-    /// Trainers' School's fence `(270.0, 896.1, 0.0, 725.36)`, the player put west of it facing
-    /// west. None for anything else.
-    pub fn moves_to(&self, case: i64) -> Result<Option<(f64, f64, f64)>> {
+    /// Where the case puts the player, the world's (x, y, z): the first place its function
+    /// hands on within `reach` of `near`, the thing's own x and z. A crossing's
+    /// (`zones.CROSSINGS`), handed three ways: to a helper after an angle, the Trainers'
+    /// School's fence `(270.0, 896.1, 0.0, 725.36)`, the player put west of it facing west; to
+    /// a helper after who is moved, Ultra Sun's tunnel in Verdant Cavern `(-1, 3043.56, 440.0,
+    /// 1492.24)`; and to the native `PUT` before an angle, Sun's tunnel `(3122.35, 440.0,
+    /// 1107.4, 180.0)`. A case hands other numbers on first, the tunnel's `(-1, 64, 500.0, 0)`,
+    /// which read as a place lie nowhere near the thing. None for anything else.
+    pub fn moves_to(
+        &self,
+        case: i64,
+        near: (f64, f64),
+        reach: f64,
+    ) -> Result<Option<(f64, f64, f64)>> {
         let start = self.cases.get(&case).copied();
         let function = match start {
             None => None,
@@ -199,23 +212,28 @@ impl ZoneScript {
         };
         let mut pushed: Vec<Option<i64>> = Vec::new();
         for (_address, op, args) in self.function(function) {
-            if *op == CALL {
-                let arguments = self::arguments(&pushed).unwrap_or_default();
-                let head = &arguments[..arguments.len().min(4)];
-                if head.len() < 4 || head.contains(&None) {
-                    return Ok(None);
-                }
-                let [_angle, x, y, z] = [0, 1, 2, 3].map(|i| float(head[i].unwrap_or(0)));
-                return Ok(if [x, y, z].iter().all(|value| value.is_finite()) {
-                    Some((x, y, z))
-                } else {
-                    None
-                });
-            }
-            if *op == SYSREQ_N {
-                pushed = Vec::new();
-            } else {
+            if *op != CALL && *op != SYSREQ_N {
                 pushed.extend(pushes(*op, args)?);
+                continue;
+            }
+            let handed: Vec<Option<i64>> = if *op == CALL {
+                py::slice(&self::arguments(&pushed).unwrap_or_default(), 1, 4).to_vec()
+            } else if arg(args, 0)? < self.natives.len() as i64
+                && self.natives[arg(args, 0)? as usize] == PUT
+            {
+                let mut with = pushed.clone();
+                with.push(Some(arg(args, 1)?));
+                py::slice(&self::arguments(&with).unwrap_or_default(), 0, 3).to_vec()
+            } else {
+                Vec::new()
+            };
+            pushed = Vec::new();
+            if handed.len() == 3 && !handed.contains(&None) {
+                let [x, y, z] = [0, 1, 2].map(|i| float(handed[i].unwrap_or(0)));
+                // A number that is no float reads as NaN, which is within reach of nothing.
+                if y.is_finite() && py::hypot(near.0 - x, near.1 - z) <= reach {
+                    return Ok(Some((x, y, z)));
+                }
             }
         }
         Ok(None)

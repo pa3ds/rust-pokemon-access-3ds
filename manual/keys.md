@@ -362,6 +362,11 @@ Two of Hau'oli City's have wet paint and let nobody through until later in the s
 game opens them, `P` goes round them. The list calls the school's "fence" and Hau'oli City's
 "object"; name one with `Shift+K` and `P` says your name.
 
+Verdant Cavern has a tunnel crossed the same way, from the top of the ramp on its east side
+onto a ledge, and back. It is the only way to the den on the terrace under that ledge: from
+the ledge you jump down to it. Each end is an "object" in the list, and `P` says "8 north,
+through the object": walk there and press A facing it.
+
 **Ramps.** In the Tower of Mastery, in X and Y, a ramp winds up round the tower twice, past the
 stairs on each landing to the top. `P` says each stretch of it as one step of the way, "8 west,
 up the ramp 22 east": hold that key and the ramp carries you round its curve to the next

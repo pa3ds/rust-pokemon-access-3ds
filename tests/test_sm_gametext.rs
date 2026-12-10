@@ -137,10 +137,19 @@ fn test_a_pack_reads_each_zone_s_script_and_none_for_one_it_cannot() {
     assert_eq!(read[0].as_ref().unwrap().line(3, None).unwrap(), Some(5));
 }
 
+/// Numbers a tunnel's case hands a helper before the place: read as one, (64, 0) on the ground.
+const OTHER: [f64; 4] = [-1.0, 64.0, 500.0, 0.0];
+
 /// A zone's script as the Trainers' School's: each case calls a function of its own handing
 /// a helper these numbers, the last pushed first, as Pawn passes them; the helper's code is
-/// `helper`, then a return.
-fn crossing_script(cases: &[(i64, Vec<f64>)], helper: &[i64]) -> Vec<u8> {
+/// `helper`, then a return. A case of `native` hands the helper `OTHER` first and then its
+/// numbers to the script's one native, whose hash is `named`, as Sun's tunnel does.
+fn crossing_script(
+    cases: &[(i64, Vec<f64>)],
+    helper: &[i64],
+    native: &[i64],
+    named: i64,
+) -> Vec<u8> {
     let rel = |at: i64, target: i64| (target - at) & 0xFFFFFFFF;
     let bits = |number: f64| (number as f32).to_bits() as i64;
 
@@ -148,14 +157,26 @@ fn crossing_script(cases: &[(i64, Vec<f64>)], helper: &[i64]) -> Vec<u8> {
     code.extend(helper);
     code.push(RETN); // 0x00 the helper
     let mut starts: Vec<i64> = Vec::new();
-    for (_case, numbers) in cases {
+    for (case, numbers) in cases {
         starts.push(4 * code.len() as i64);
         code.push(PROC);
-        for &number in numbers.iter().rev() {
+        let first: &[f64] = if native.contains(case) {
+            &OTHER
+        } else {
+            numbers
+        };
+        for &number in first.iter().rev() {
             code.extend([script::PUSH_C, bits(number)]);
         }
-        code.extend([push(4 * numbers.len() as i64), CALL]);
-        code.extend([rel(4 * (code.len() as i64 - 1), 0), RETN]);
+        code.extend([push(4 * first.len() as i64), CALL]);
+        code.push(rel(4 * (code.len() as i64 - 1), 0));
+        if native.contains(case) {
+            for &number in numbers.iter().rev() {
+                code.extend([script::PUSH_C, bits(number)]);
+            }
+            code.extend([SYSREQ_N, 0, 4 * numbers.len() as i64]);
+        }
+        code.push(RETN);
     }
     let main = 4 * code.len() as i64;
     code.extend([PROC, SWITCH, 0]);
@@ -194,7 +215,7 @@ fn crossing_script(cases: &[(i64, Vec<f64>)], helper: &[i64]) -> Vec<u8> {
         0x40,
     ]));
     head.resize(0x38, 0);
-    head.extend(le32(&[0, script::MESSAGE]));
+    head.extend(le32(&[0, named]));
     head.extend(body);
     head
 }
@@ -209,19 +230,94 @@ fn school() -> Vec<(i64, Vec<f64>)> {
     ]
 }
 
+const FENCE: (f64, f64) = (1056.0, 724.6);
+const REACH: f64 = zones::CROSSING_REACH;
+
+/// `found == pytest.approx(expected)`: within a millionth of each.
+fn approx(found: Option<(f64, f64, f64)>, expected: (f64, f64, f64)) -> bool {
+    found.is_some_and(|(x, y, z)| {
+        [(x, expected.0), (y, expected.1), (z, expected.2)]
+            .iter()
+            .all(|&(value, expected)| {
+                (value - expected).abs() <= f64::max(1e-6 * f64::abs(expected), 1e-12)
+            })
+    })
+}
+
 #[test]
 fn test_a_case_handing_an_angle_and_a_place_first_says_where_it_puts_the_player() {
-    let read = script::ZoneScript::new(&crossing_script(&school(), &[])).unwrap();
-    let (x, y, z) = read.moves_to(12).unwrap().unwrap();
-    // pytest.approx: within a millionth of each.
-    for (value, expected) in [(x, 896.1), (y, 0.0), (z, 725.36)] {
-        assert!(
-            (value - expected).abs() <= f64::max(1e-6 * f64::abs(expected), 1e-12),
-            "{value} {expected}"
-        );
-    }
-    assert_eq!(read.moves_to(14).unwrap(), None);
-    assert_eq!(read.moves_to(15).unwrap(), None);
+    let read =
+        script::ZoneScript::new(&crossing_script(&school(), &[], &[], script::MESSAGE)).unwrap();
+    let moved = read.moves_to(12, FENCE, REACH).unwrap();
+    assert!(moved.is_some() && approx(moved, (896.1, 0.0, 725.36)));
+    assert_eq!(
+        read.moves_to(12, (2000.0, 724.6), REACH).unwrap(),
+        None,
+        "a place far from the thing"
+    );
+    assert_eq!(read.moves_to(14, FENCE, REACH).unwrap(), None);
+    assert_eq!(read.moves_to(15, FENCE, REACH).unwrap(), None);
+}
+
+/// Verdant Cavern's tunnel: Sun's case of the end at the top of the east ramp, handing the native
+/// the place and an angle, and Ultra Sun's of the other end, handing a helper who is moved and the
+/// place.
+fn tunnel() -> Vec<(i64, Vec<f64>)> {
+    vec![
+        (3, vec![3122.35, 440.0, 1107.4, 180.0]),
+        (2, vec![-1.0, 3043.56, 440.0, 1492.24]),
+    ]
+}
+const RAMP: (f64, f64) = (3034.4, 1486.0);
+const LEDGE: (f64, f64) = (3123.5, 1121.3);
+
+/// Verdant Cavern's tunnel was two objects no way went through, and the den on the terrace
+/// past it had none (sun_verdant_cavern_pathfinding_glitch): each end's case hands on the place
+/// at the other, after numbers that are no place near it.
+#[test]
+fn test_a_tunnel_s_end_says_where_it_puts_the_player_handed_to_the_native_or_a_helper() {
+    let read =
+        script::ZoneScript::new(&crossing_script(&tunnel(), &[], &[3], script::PUT)).unwrap();
+    assert!(approx(
+        read.moves_to(3, RAMP, REACH).unwrap(),
+        (3122.35, 440.0, 1107.4)
+    ));
+    assert!(approx(
+        read.moves_to(2, LEDGE, REACH).unwrap(),
+        (3043.56, 440.0, 1492.24)
+    ));
+    let other =
+        script::ZoneScript::new(&crossing_script(&tunnel(), &[], &[3], script::MESSAGE)).unwrap();
+    assert_eq!(
+        other.moves_to(3, RAMP, REACH).unwrap(),
+        None,
+        "numbers handed to another native"
+    );
+
+    let end = |place: (f64, f64), code: i64| Record {
+        x: place.0,
+        z: place.1,
+        shape: None,
+        zone: Some(0x18),
+        kind: 0x3C,
+        code,
+        ..Default::default()
+    };
+    let area = Area {
+        warps: Vec::new(),
+        things: vec![vec![end(RAMP, 3), end(LEDGE, 2)]],
+        ..Default::default()
+    };
+    let crossed = zones::crossed(&area, &[Some(read)]).unwrap();
+    let [ramp, ledge] = &crossed.things[0][..] else {
+        panic!("two records");
+    };
+    assert_eq!(
+        [ramp.crosses.len(), ledge.crosses.len()],
+        [1, 1],
+        "an end holds its one place"
+    );
+    assert!(approx(Some(ramp.crosses[0]), (3122.35, 440.0, 1107.4)));
 }
 
 /// Hau'oli City's gates of wet paint hand their helper a 1 after the place, and the helper,
@@ -247,18 +343,16 @@ fn test_a_gate_handing_its_helper_a_fifth_number_opens_once_the_work_the_helper_
             school[0].clone(),
         ],
         &tests,
+        &[],
+        script::MESSAGE,
     ))
     .unwrap();
     assert_eq!(read.opens(40).unwrap(), Some((0x4143, 5)));
     assert!(read.opens(33).unwrap().is_none() && read.opens(12).unwrap().is_none());
-    let (x, y, z) = read.moves_to(40).unwrap().unwrap();
-    // pytest.approx: within a millionth of each.
-    for (value, expected) in [(x, 10301.9), (y, -1000.0), (z, 19497.1)] {
-        assert!(
-            (value - expected).abs() <= f64::max(1e-6 * f64::abs(expected), 1e-12),
-            "{value} {expected}"
-        );
-    }
+    assert!(approx(
+        read.moves_to(40, (10301.9, 19397.1), REACH).unwrap(),
+        (10301.9, -1000.0, 19497.1)
+    ));
 }
 
 /// The field lists two things at one place as one, so each of the pair holds where the
@@ -286,7 +380,7 @@ fn test_both_things_of_a_crossings_pair_carry_both_places() {
         ..Default::default()
     };
     let scripts = [Some(
-        script::ZoneScript::new(&crossing_script(&school(), &[])).unwrap(),
+        script::ZoneScript::new(&crossing_script(&school(), &[], &[], script::MESSAGE)).unwrap(),
     )];
     let read = zones::crossed(&area, &scripts).unwrap();
     let [first, second, sign, far] = &read.things[0][..] else {

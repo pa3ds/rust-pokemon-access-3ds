@@ -871,6 +871,11 @@ impl SunFieldReader {
             .filter(|&cell| cell != standing)
             .map(|cell| turned(cell, turn))
             .collect();
+        // ponytail: no cell's height is given the ground, so where a thing's own floor cannot
+        // be walked to the way ends on the nearest floor beside it, whatever its height. A
+        // thing's height is not its floor's here (a person not yet placed is at 0, an exit at
+        // the middle of its box, a shelf 108 over its floor), and checked against the floor's
+        // it took real ways away (spike D); compare the floors beside a thing if one misleads.
         let mut closed = ground.standing.clone();
         closed.extend(props.iter().copied());
         closed.extend(held);
@@ -2110,15 +2115,17 @@ fn made(
 }
 
 /// The world's cells each crossing of `items` puts the player in, one a side of what it
-/// stands in: their floors are one to the player (`AreaWalls.joined`).
-fn past(items: &[Interactable], turn: i64) -> Vec<Vec<(i64, i64)>> {
+/// stands in: their floors are one to the player (`AreaWalls.joined`). One that puts them in
+/// one place alone, an end of Verdant Cavern's tunnel, joins it to where it stands.
+pub(crate) fn past(items: &[Interactable], turn: i64) -> Vec<Vec<(i64, i64)>> {
     items
         .iter()
         .filter(|item| !item.crosses.is_empty())
         .map(|item| {
-            item.crosses
-                .iter()
-                .map(|&(lands, _height)| unturned(lands, turn))
+            let own = (item.crosses.len() == 1).then_some(item.cell);
+            own.into_iter()
+                .chain(item.crosses.iter().map(|&(lands, _height)| lands))
+                .map(|cell| unturned(cell, turn))
                 .collect()
         })
         .collect()

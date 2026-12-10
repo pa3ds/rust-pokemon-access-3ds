@@ -634,10 +634,11 @@ fn test_a_cliff_with_no_wall_is_walked_round_from_either_side() {
     );
 }
 
-/// A yard 100 above the ground from x 200 to 600 and z 200 to 500, walled west, north and
+/// A yard `rise` above the ground from x 200 to 600 and z 200 to 500, walled west, north and
 /// east, and on its south a ledge: a face falling to the ground by z 517, with a wall along its
-/// foot facing south, as Route 1's yard by the Advanced Tips sign has (spike 318).
-fn yard() -> Vec<u8> {
+/// foot facing south, as Route 1's yard by the Advanced Tips sign has (spike 318). Python's
+/// `rise` defaults to 100.
+fn yard(rise: f64) -> Vec<u8> {
     let face = (0.0, 0.17, 0.99);
     let size = SIZE as f64;
     block(
@@ -646,17 +647,17 @@ fn yard() -> Vec<u8> {
             floor(0.0, 517.0, size, size),
             floor(0.0, 200.0, 200.0, 517.0),
             floor(600.0, 200.0, size, 517.0),
-            floor_at(200.0, 200.0, 600.0, 500.0, 1, 100.0),
+            floor_at(200.0, 200.0, 600.0, 500.0, 1, rise),
             vec![
                 (
-                    (200.0, 100.0, 500.0),
-                    (600.0, 100.0, 500.0),
+                    (200.0, rise, 500.0),
+                    (600.0, rise, 500.0),
                     (200.0, 0.0, 517.0),
                     face,
                     5,
                 ),
                 (
-                    (600.0, 100.0, 500.0),
+                    (600.0, rise, 500.0),
                     (600.0, 0.0, 517.0),
                     (200.0, 0.0, 517.0),
                     face,
@@ -675,9 +676,18 @@ fn yard() -> Vec<u8> {
     )
 }
 
+/// One that falls a step and no more is a ledge too: Verdant Cavern's onto its west
+/// terrace falls 50, and taken as none it left the terrace's den and item ball no way
+/// (sun_verdant_cavern_pathfinding_glitch).
 #[test]
 fn test_a_ledge_is_jumped_down_and_never_up() {
-    let ground = area(&places(vec![((0, 0), yard())]));
+    for rise in [100.0, walls::STEP as f64] {
+        a_ledge_is_jumped_down_and_never_up(rise);
+    }
+}
+
+fn a_ledge_is_jumped_down_and_never_up(rise: f64) {
+    let ground = area(&places(vec![((0, 0), yard(rise))]));
 
     let way_of = |start: (i64, i64), goal: (i64, i64), height: f64| -> Option<Vec<(i64, i64)>> {
         let land = ground_of(
@@ -698,19 +708,47 @@ fn test_a_ledge_is_jumped_down_and_never_up() {
         found.map(|found| pathfind::cells(&found))
     };
 
-    let (down, up) = (way_of((6, 6), (6, 14), 100.0), way_of((6, 14), (6, 6), 0.0));
+    let (down, up) = (way_of((6, 6), (6, 14), rise), way_of((6, 14), (6, 6), 0.0));
 
-    assert_eq!(ground.ledges[&(6, 10)], ((6, 9), (6, 11)));
+    assert_eq!(ground.ledges[&(6, 10)], ((6, 9), (6, 11)), "rise {rise}");
     assert!(
         ground
-            .reachable((6, 6), Some(100.0), None)
-            .contains(&ground.pocket((6, 14), None).unwrap())
+            .reachable((6, 6), Some(rise), None)
+            .contains(&ground.pocket((6, 14), None).unwrap()),
+        "rise {rise}"
     );
     assert!(
         down.is_some_and(|down| down[down.len() - 1] == (6, 14)),
-        "jumped down"
+        "jumped down, rise {rise}"
     );
-    assert!(up.is_none(), "no way up into the yard");
+    assert!(up.is_none(), "no way up into the yard, rise {rise}");
+}
+
+/// Verdant Cavern's tunnel puts the player at its mouth, in a cell the rock closes: its
+/// floor is the one the open cells round it are on.
+#[test]
+fn test_a_place_past_a_crossing_nearer_a_wall_than_half_a_cell_joins_the_floor_beside_it() {
+    let ground = area(&places(vec![((0, 0), yard(100.0))]));
+    let (inside, outside) = (ground.pocket((6, 6), None), ground.pocket((1, 1), None));
+    let (Some(inside), Some(outside)) = (inside, outside) else {
+        panic!("both pockets");
+    };
+    assert_ne!(inside, outside);
+    assert_eq!(
+        ground.open((6, 3)),
+        Some(false),
+        "against the yard's north wall, inside it"
+    );
+    assert!(
+        !ground
+            .joined(HashSet::from([outside]), &[vec![(1, 1)]])
+            .contains(&inside)
+    );
+    assert!(
+        ground
+            .joined(HashSet::from([outside]), &[vec![(1, 1), (6, 3)]])
+            .contains(&inside)
+    );
 }
 
 /// A ROM's two archives by file number, counting what is read.

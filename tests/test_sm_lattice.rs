@@ -151,7 +151,7 @@ fn test_a_player_wedged_in_a_passage_walks_out_along_the_rows_half_a_node_over()
         )
         .unwrap()
         .expect("a way");
-    assert!(found.lattice().looked() <= lattice::WEDGED);
+    assert!(found.lattice().looked() as i64 <= lattice::WEDGED);
     // Said from where the player stands.
     assert_eq!(
         found.legs(&way, &[]).unwrap(),
@@ -478,6 +478,88 @@ fn test_a_ledge_is_jumped_down_from_the_cell_before_it_by_the_key_walking_off_it
     let legs = jumping.legs(&way, &[]).unwrap().expect("legs");
     let directions: Vec<&str> = legs.iter().map(|leg| leg.direction).collect();
     assert_eq!(directions, ["south"]);
+}
+
+#[test]
+fn test_a_ledge_is_jumped_from_a_node_within_reach_of_the_cell_before_it() {
+    // The same ledge with the wall along its top, at z -50: the body stands in the last 13
+    // units of the cell before it, z -100 to -87, and the player's rows at z -105 and -80 miss
+    // them. Verdant Cavern's ledge down to a den was not jumped from 5 of 25 places tried, the
+    // cave too wide for the rows half a node over to be searched (`WEDGED`).
+    let under = |point: Point| -> Result<Option<Vec<Level>>> {
+        Ok(Some(if point.1 < -50.0 {
+            vec![(240, 240)]
+        } else if point.1 < 0.0 {
+            vec![(120, 120)]
+        } else {
+            vec![(0, 0)]
+        }))
+    };
+
+    lattice::WEDGED_NOW.with(|wedged| wedged.set(-1));
+    let over = Lattice::new(
+        (25.0, -105.0),
+        (240, 240),
+        0.0,
+        Arc::new(Walls::new(&[wall(-400.0, -50.0, 400.0, -50.0)]).unwrap()),
+        Arc::new(under),
+    );
+    let walls = over.walls.clone();
+    let ledges = || IndexMap::from([((0, -2), vec![(0, 0)])]);
+    let cells_of = Search::new(
+        over,
+        Vec::new(),
+        HashSet::new(),
+        Arc::new(cell_of),
+        Arc::new(centre),
+        0,
+        0,
+        ledges(),
+        None,
+    );
+    let way = cells_of
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            r#box(-5, -5, 5, 5),
+            (0, -3),
+            &goals(&[((0, 3), None)]),
+            false,
+            &Hops::new(),
+        )
+        .unwrap();
+    let way = way.expect("a way");
+    let legs = cells_of.legs(&way, &[]).unwrap().expect("legs");
+    let directions: Vec<&str> = legs.iter().map(|leg| leg.direction).collect();
+    assert_eq!(directions, ["south"]);
+    // Behind the cell alone: not from beside it, past the ledge's end, where the cells west of
+    // x 0 are shut and the rows at z -105 and -80 lie as near the ledge's cell.
+    let beside = Search::new(
+        Lattice::new((-5.0, -105.0), (240, 240), 0.0, walls, Arc::new(under)),
+        Vec::new(),
+        HashSet::new(),
+        Arc::new(cell_of),
+        Arc::new(centre),
+        0,
+        0,
+        ledges(),
+        None,
+    );
+    let mut shut: Vec<Cell> = (-5..0).map(|z| (0, z)).collect();
+    shut.extend((-5..0).map(|z| (1, z)));
+    let found = beside
+        .find(
+            &cells(&shut),
+            &cells(&[]),
+            r#box(-5, -5, 5, 5),
+            (-1, -3),
+            &goals(&[((0, 3), None)]),
+            false,
+            &Hops::new(),
+        )
+        .unwrap();
+    lattice::WEDGED_NOW.with(|wedged| wedged.set(lattice::WEDGED));
+    assert!(found.is_none());
 }
 
 #[test]

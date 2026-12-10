@@ -1312,6 +1312,25 @@ fn test_a_barrier_is_closed_while_a_person_stands_beside_it_and_open_once_they_a
     assert!(!apart.iter().any(|cell| standing.contains(cell)));
 }
 
+/// A fence's pair holds a place each side of it; an end of Verdant Cavern's tunnel holds
+/// the one place past it, and the floor it is pressed from is its own cell's.
+#[test]
+fn test_a_tunnel_s_end_joins_where_it_stands_to_the_one_place_it_puts_the_player() {
+    let fence = Interactable {
+        crosses: vec![((17, 14), 0.0), ((24, 14), 0.0)],
+        ..Interactable::new("signs", "object", (21, 14))
+    };
+    let end = Interactable {
+        crosses: vec![((62, 22), 440.0)],
+        ..Interactable::new("signs", "object", (60, 29))
+    };
+    let sign = Interactable::new("signs", "sign", (5, 5));
+    assert_eq!(
+        field::past(&[fence, end, sign], 0),
+        vec![vec![(17, 14), (24, 14)], vec![(60, 29), (62, 22)]]
+    );
+}
+
 /// Two of Hau'oli City's gates say "Caution! Wet paint!" in place of moving the player while
 /// work 0x4143 holds under 5 (`zones.Record.opens`), and P led through one: its ground crosses
 /// it once the work holds 5, and where the work is not read, as before.

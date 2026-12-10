@@ -189,16 +189,19 @@ pub const NO_CASE: i64 = 0;
 /// until the player has the Zygarde Cube, far into the story, and Route 1's were listed as objects
 /// in play: not listed. Ultra Sun's not checked.
 pub const ZYGARDE: std::ops::Range<i64> = 5700..5706;
-/// The kinds of the things that, pressed A at, move the player past what they stand in: each a
-/// pair at one place, one a side, whose case's function first passes an angle and the place it puts
-/// the player (`script.ZoneScript.moves_to`). 0x2a is the Trainers' School's fence, at (21, 14) in
-/// both games, and 0x29 Hau'oli City's, eight pairs in Sun and six in Ultra Sun (a census of both,
-/// 2026-12-03). Things of these kinds elsewhere run a global script and move nobody.
+/// The kinds of the things that, pressed A at, move the player past what they stand in, whose
+/// case's function hands on the place it puts the player (`script.ZoneScript.moves_to`). 0x2a is
+/// the Trainers' School's fence, at (21, 14) in both games, and 0x29 Hau'oli City's, eight pairs in
+/// Sun and six in Ultra Sun, each a pair at one place, one a side (a census of both, 2026-12-03).
+/// Things of these kinds elsewhere run a global script and move nobody. 0x3c is the two ends of
+/// Verdant Cavern's tunnel, the only two of the kind in either game, each putting the player at the
+/// other: from the top of the east ramp, (60, 29), onto the ledge at (62, 22), the only way to the
+/// den on the terrace under it (spike D).
 ///
 /// A `frozenset`, only tested.
-pub const CROSSINGS: [i64; 2] = [0x29, 0x2A];
-/// World units, ten cells, a crossing's place may be from the thing and still be one: the
-/// furthest of both games' is four cells off.
+pub const CROSSINGS: [i64; 3] = [0x29, 0x2A, 0x3C];
+/// World units, ten cells, a crossing's place may be from the thing and still be one: a fence's
+/// furthest of both games' is four cells off, and the tunnel's ends 389 apart.
 pub const CROSSING_REACH: f64 = 500.0;
 /// How an item lies (`ITEM_LIES`) when it is a ball on the ground: 232 of them, the Potions and
 /// Poké Balls.
@@ -244,7 +247,8 @@ pub struct Record {
     /// Its number within its area.
     pub number: i64,
     /// For a crossing (`CROSSINGS`), the world's (x, y, z) each thing of its pair puts the
-    /// player, one a side, on both records: the field lists two things at one place as one.
+    /// player, one a side, on both records: the field lists two things at one place as one. A
+    /// tunnel's end stands alone at its place and holds the one place it puts them.
     pub crosses: Vec<(f64, f64, f64)>,
     /// For a crossing that moves the player only once the story has moved on, the event work it
     /// reads and the least that work holds then, on both records (`script.ZoneScript.opens`): two
@@ -573,10 +577,8 @@ pub(crate) fn crossed(area: &Area, scripts: &[Option<ZoneScript>]) -> Result<Are
             if !CROSSINGS.contains(&record.kind) || record.script != 0 {
                 continue;
             }
-            let Some(to) = found.moves_to(record.code)? else {
-                continue;
-            };
-            if py::hypot(record.x - to.0, record.z - to.2) <= CROSSING_REACH {
+            let to = found.moves_to(record.code, (record.x, record.z), CROSSING_REACH)?;
+            if let Some(to) = to {
                 let key = (record.x, record.z);
                 match places.iter_mut().find(|(at, _)| *at == key) {
                     Some((_, all)) => all.push(to),

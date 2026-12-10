@@ -86,12 +86,12 @@ pub const SEAL: usize = 4_000;
 /// fewer, or a pocket of 5,024 by the door, and those half a node over walked out to the goal;
 /// over four of the census's tapes every search half a node over that found nothing came after
 /// 10,727 or more (2026-12-07).
-pub const WEDGED: usize = 8_000;
+pub const WEDGED: i64 = 8_000;
 
 thread_local! {
     /// `WEDGED` as this thread has it: a test lowers it, where Python's monkeypatches the
     /// module's constant, and threads side by side keep their own.
-    pub(crate) static WEDGED_NOW: Slot<usize> = const { Slot::new(WEDGED) };
+    pub(crate) static WEDGED_NOW: Slot<i64> = const { Slot::new(WEDGED) };
 }
 /// The move a crossing makes, pressed A at, in place of a key: to where it puts the player.
 pub const CROSS: i64 = KEYS.len() as i64;
@@ -915,6 +915,10 @@ pub struct Search {
     turn: i64,
     lean: i64,
     ledges: IndexMap<Cell, Vec<Cell>>,
+    /// Each cell behind one a ledge is jumped from, on the side away from where it lands,
+    /// with that cell and where it lands: a node in it within `REACH` of the cell jumps the
+    /// ledge too (`find`). Not one beside it: past a ledge's end the face is rock.
+    brink: IndexMap<Cell, Vec<(Cell, Cell)>>,
 }
 
 impl Search {
@@ -931,6 +935,16 @@ impl Search {
         ledges: IndexMap<Cell, Vec<Cell>>,
         navmesh: Option<Arc<dyn Ways>>,
     ) -> Search {
+        let mut brink: IndexMap<Cell, Vec<(Cell, Cell)>> = IndexMap::new();
+        for (&(x, z), afters) in &ledges {
+            for &(to_x, to_z) in afters {
+                let behind = (
+                    x - (to_x > x) as i64 + (to_x < x) as i64,
+                    z - (to_z > z) as i64 + (to_z < z) as i64,
+                );
+                brink.entry(behind).or_default().push(((x, z), (to_x, to_z)));
+            }
+        }
         Search {
             lattice,
             navmesh,
@@ -942,6 +956,7 @@ impl Search {
             turn,
             lean,
             ledges,
+            brink,
         }
     }
 
@@ -1135,15 +1150,31 @@ impl Search {
         };
 
         let jumped = |point: Point| -> Result<Vec<(Point, i64)>> {
-            // Walked off by the key nearest the way from the ledge's cell before it to after it.
+            // Walked off by the key nearest the way from the ledge's cell before it to after it,
+            // from a node in that cell or behind it within reach, as a way ends at a goal's
+            // (`REACH`): the wall along a ledge's top leaves the body the cell's last 13 units,
+            // and from 5 of 25 places tried in Verdant Cavern no row of nodes fell in those of
+            // the ledge down to its den (spike D).
             let cell = (self.cell_of)(point)?;
-            let mut out: Vec<(Point, i64)> = Vec::new();
-            for &after in self
+            let mut pairs: Vec<(Cell, Cell)> = self
                 .ledges
                 .get(&cell)
                 .map_or(&[][..], |afters| afters.as_slice())
+                .iter()
+                .map(|&after| (cell, after))
+                .collect();
+            for &(before, after) in self
+                .brink
+                .get(&cell)
+                .map_or(&[][..], |found| found.as_slice())
             {
-                let ((ax, az), (bx, bz)) = ((self.centre_of)(cell), (self.centre_of)(after));
+                if off(point, (self.centre_of)(before)) <= REACH {
+                    pairs.push((before, after));
+                }
+            }
+            let mut out: Vec<(Point, i64)> = Vec::new();
+            for (before, after) in pairs {
+                let ((ax, az), (bx, bz)) = ((self.centre_of)(before), (self.centre_of)(after));
                 let bearing = (bx - ax).atan2(az - bz).to_degrees() - lattice.bearing(0);
                 out.push((
                     (bx, bz),
@@ -1193,7 +1224,7 @@ impl Search {
                 !goal(point, r#move.key)?
             }
         };
-        if missed && lattice.looked() <= WEDGED_NOW.with(Slot::get) {
+        if missed && lattice.looked() as i64 <= WEDGED_NOW.with(Slot::get) {
             // A player wedged where their own rows go nowhere may walk out along the rows half
             // a node over. Its way is said from where the player stands, half a node aside of
             // the rows that found it: no leg says a quarter of a step.

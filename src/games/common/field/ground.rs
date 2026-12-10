@@ -798,7 +798,9 @@ impl Ground {
     /// cell and how high it puts them: the first open cell before the thing, within `reach`, on
     /// the side away from where it puts them. Sun's Trainers' School's fence is two cells thick,
     /// and its pair at (21, 14) is pressed at from (22, 14), putting the player at (17, 14), and
-    /// from (19, 14), at (24, 14) (`cross`).
+    /// from (19, 14), at (24, 14) (`cross`). Where it puts them is a cell a way goes on from:
+    /// Verdant Cavern's tunnel puts them at its mouth, at (60, 29), nearer the rock than half a
+    /// cell, and the way goes on from the first open cell past it, (60, 30), within `reach`.
     pub fn crossed_from(&self) -> Result<Hops> {
         let mut found: Hops = IndexMap::new();
         for item in &self.crossings {
@@ -818,11 +820,19 @@ impl Ground {
                         break;
                     }
                 }
+                let mut on = lands;
+                for out in 0..self.reach + 1 {
+                    let cell = (lands.0 - back.0 * out, lands.1 - back.1 * out);
+                    if self.open(cell)? {
+                        on = cell;
+                        break;
+                    }
+                }
                 if let Some(before) = before {
                     found
                         .entry(before)
                         .or_default()
-                        .push((lands, item.cell, height));
+                        .push((on, item.cell, height));
                 }
             }
         }
