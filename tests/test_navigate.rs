@@ -99,7 +99,7 @@ const SNOW_FLAT: i64 = 0x33003820;
 /// The Mamoswine's character, waiting on flat ground to be ridden.
 const MAMOSWINE: i64 = 0x1007;
 /// The strips at the foot of the ledges of Y's Route 12's pasture, whose meadow is of
-/// `FLAT`'s kind (y_route12_skiddo, spike B).
+/// `FLAT`'s kind (y_route12_skiddo, spike 332).
 const STRIP: i64 = 0x35000020;
 /// A ledge going down west, as the pasture's do.
 const WEST_LEDGE: i64 = 0x73020021;
@@ -3351,7 +3351,7 @@ fn lane() -> Vec<Cell> {
     (100..105).map(|x| (x, 172)).collect()
 }
 
-/// Y's Route 12 (y_route12_skiddo, spike B): a Skiddo is got on by walking into it, keeps to
+/// Y's Route 12 (y_route12_skiddo, spike 332): a Skiddo is got on by walking into it, keeps to
 /// the pasture, and jumps a ledge up as well as down, its body's two cells and the ledge at
 /// once; B puts the player beside its rear, south of it facing east. The ball at (583, 522),
 /// walled in but for a ledge, was "no path".

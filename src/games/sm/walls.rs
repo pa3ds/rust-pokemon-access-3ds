@@ -66,7 +66,7 @@
 //! floor above it is a pocket of its own and the floor below another. Most fall about 70; Verdant
 //! Cavern's from its north-west chamber onto the terrace below falls 50, the only way onto it, and
 //! taken as none it left a den and an item ball no way led to (sun_verdant_cavern_pathfinding_glitch,
-//! spike D). The player walks off it and
+//! spike 334). The player walks off it and
 //! lands a cell past the face, and walking back up stops at its foot: on Route 1 south of the
 //! house, from (572, 404) down to (572, 413), and back up only as far as (575, 408). Each ledge's
 //! cell is laid out as ORAS's are, blocked and of the kind jumped its way, and a player's pockets

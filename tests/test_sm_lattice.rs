@@ -746,7 +746,7 @@ fn test_a_body_whose_cell_is_left_standing_in_is_walked_round_and_not_once_it_is
 #[test]
 fn test_a_ground_s_way_with_hms_goes_through_what_a_move_clears() {
     // A rock in a passage 160 wide, shut at both ends: its cell is stood in and a ride clears
-    // it, so the way with HMs alone is found (Verdant Cavern's last chamber, spike E).
+    // it, so the way with HMs alone is found (Verdant Cavern's last chamber, spike 335).
     let rock = Body::new(25.0, -125.0, 40.0);
     let over = laid_at(&[
         wall(-55.0, -400.0, -55.0, 100.0),

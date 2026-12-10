@@ -402,7 +402,7 @@ fn test_a_photo_spot_is_read_in_its_part_s_zone() {
     assert!(found.is_some_and(|found| found.zone == Some(ROUTE)));
 }
 
-/// Verdant Cavern's last chamber as its events have it, cut down (spike E): a rock is a model
+/// Verdant Cavern's last chamber as its events have it, cut down (spike 335): a rock is a model
 /// and a `BREAK` action under one number. A rock in the sea is drawn as another model, and an
 /// action of another type stands at no model: neither is a rock.
 #[test]

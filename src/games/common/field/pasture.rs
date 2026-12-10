@@ -1,5 +1,5 @@
 //! A pasture: open ground a Pokémon is ridden over that jumps its ledges, as Y's Route 12's
-//! Skiddo does (spike B). Unlike the ground only a ride crosses (`ride`), a pasture is walked on
+//! Skiddo does (spike 332). Unlike the ground only a ride crosses (`ride`), a pasture is walked on
 //! foot too: what the ride adds is its ledges, jumped either way, up as well as down, the body's
 //! width and the ledge in one. A traversal (`traversal`): its state is whether the player is on
 //! foot, riding and which way the Pokémon faces, or on foot by the Pokémon they got off.
@@ -35,8 +35,8 @@ pub const RIDE: i64 = 1;
 pub const OFF: i64 = 2;
 
 /// Where B puts the player, from their own cell, by the way a ridden Pokémon of 2 by 2 faces:
-/// beside its rear, west of it facing north or south and south of it facing east or west (spike B,
-/// eight times on Route 12).
+/// beside its rear, west of it facing north or south and south of it facing east or west (spike
+/// 332, eight times on Route 12).
 pub const LANDS: [(&str, Cell); 4] = [
     (pathfind::NORTH, (-1, 1)),
     (pathfind::SOUTH, (-1, 0)),
@@ -183,7 +183,7 @@ impl Pasture {
 
     /// Whether the ridden Pokémon's body fits with the player in `cell`: every cell of it
     /// open and the pasture's. On Route 12 the Skiddo's stepped onto nothing else, 1,930
-    /// cells, and stood still held at plain ground beside it (spike B).
+    /// cells, and stood still held at plain ground beside it (spike 332).
     pub fn fits(&self, ground: &Ground, cell: Cell) -> Result<bool> {
         if let Some(&fit) = self.fit.borrow().get(&cell) {
             return Ok(fit);
@@ -206,7 +206,7 @@ impl Pasture {
     /// Whether the ridden Pokémon at `cell` jumps a ledge `way`: every cell its body would
     /// step onto is a ledge's, running that way or back. On Route 12 the Skiddo jumped a ledge
     /// down and up, west up the one at x 597 that walls in the ball at (583, 522), and stood
-    /// still at a ledge with a wall beside it (spike B).
+    /// still at a ledge with a wall beside it (spike 332).
     pub fn jumps(&self, ground: &Ground, cell: Cell, way: &'static str) -> Result<bool> {
         if let Some(&jump) = self.jump.borrow().get(&(cell, way)) {
             return Ok(jump);

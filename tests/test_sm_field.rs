@@ -1644,7 +1644,7 @@ fn rocky(rock: Record) -> SunZones {
 }
 
 /// Verdant Cavern's last chamber has five rocks across the only way up to two items, and P
-/// said "then can't continue" with nothing listed to say why (spike E). A rock is the ROM's
+/// said "then can't continue" with nothing listed to say why (spike 335). A rock is the ROM's
 /// record of one with a solid prop still round its place, listed over the cells that prop
 /// closes, which the ground has as cleared by its ride; with the prop in no group it is
 /// neither listed nor cleared.
@@ -1719,7 +1719,7 @@ fn test_a_rock_a_ride_breaks_is_an_obstacle_while_its_body_stands_and_its_cells_
 }
 
 /// A corridor three cells wide from the player west to Meowth, a rock filling it two cells
-/// on. P said "then can't continue" alone (spike E); the ride is the game's own name for it.
+/// on. P said "then can't continue" alone (spike 335); the ride is the game's own name for it.
 #[test]
 fn test_p_past_a_rock_says_the_ride_it_needs_and_shift_and_p_the_steps_through_it() {
     let bedroom = Bedroom::new();

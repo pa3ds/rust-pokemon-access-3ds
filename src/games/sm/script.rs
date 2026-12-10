@@ -43,7 +43,7 @@ pub const HEADER: i64 = 0x2C;
 pub const MESSAGE: i64 = 0xFD1CF919;
 /// The hash Sun's scripts name the native by that puts the player at a place, facing an angle:
 /// x, y, z and the angle. Two things of Sun hand it a place themselves, the ends of Verdant
-/// Cavern's tunnel (spike D).
+/// Cavern's tunnel (spike 334).
 pub const PUT: i64 = 0x33636F3B;
 
 pub const PROC: i64 = 46;

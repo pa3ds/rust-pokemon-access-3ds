@@ -47,7 +47,7 @@
 //! 5  actions  0x3c, the section tagged 'EA': +0x24 u32 the flag that hides it, +0x30 u32 its
 //!             type, `BREAK` a rock a ride breaks, which a model stands at under the same
 //!             number, the flag its own too; 0 and 2, each a line, and 3 are not read
-//!             (findings, spike E)
+//!             (findings, spike 335)
 //! 7  trainers 0x54: +0x30 u32 the model it is drawn as, +0x34 u32 `TRAINER_FLAGS` plus its
 //!             number in the trainer table (Route 1's Lass Madison is 1001), +0x3c to +0x48
 //!             four offsets, two of them to boxes of 80 and 40 by 150 around it
@@ -126,7 +126,7 @@ pub const ACTION_RECORD: i64 = 0x3C;
 pub const MODEL_MODEL: i64 = 0x30;
 pub const ACTION_TYPE: i64 = 0x30;
 /// An action's type where a ride breaks what stands there: facing one without the ride, "It's a
-/// sturdy-looking rock. Maybe a powerful Pokémon could break it..." (findings, spike E).
+/// sturdy-looking rock. Maybe a powerful Pokémon could break it..." (findings, spike 335).
 pub const BREAK: i64 = 1;
 /// The models a rock on land is drawn as, a big one and a smaller, which Tauros Charge breaks.
 /// Every `BREAK` is drawn as one of these or as 0xd or 0xe, which are not listed: no save has
@@ -219,7 +219,7 @@ pub const ZYGARDE: std::ops::Range<i64> = 5700..5706;
 /// Things of these kinds elsewhere run a global script and move nobody. 0x3c is the two ends of
 /// Verdant Cavern's tunnel, the only two of the kind in either game, each putting the player at the
 /// other: from the top of the east ramp, (60, 29), onto the ledge at (62, 22), the only way to the
-/// den on the terrace under it (spike D).
+/// den on the terrace under it (spike 334).
 ///
 /// A `frozenset`, only tested.
 pub const CROSSINGS: [i64; 3] = [0x29, 0x2A, 0x3C];

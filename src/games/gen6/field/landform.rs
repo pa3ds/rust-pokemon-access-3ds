@@ -1035,7 +1035,7 @@ impl Landform for Rides {
 }
 
 /// A pasture, open ground a Pokémon is ridden over that keeps to it and jumps its ledges, as
-/// Y's Route 12's Skiddo (`Ground.pastured`, spike B): walked on foot too, and the Pokémon got
+/// Y's Route 12's Skiddo (`Ground.pastured`, spike 332): walked on foot too, and the Pokémon got
 /// off with B where the way on is on foot. Found only on a map with the strip at a ledge's
 /// foot, its other kinds being Route 9's flat ground and every route's tall grass; nothing of
 /// it is listed, the Pokémon being people.

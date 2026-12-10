@@ -496,7 +496,7 @@ pub fn rides() -> Rides {
 /// the strips at the foot of its ledges, 0x35, which Y's maps hold nowhere else, and the tall grass
 /// inside it, 0x21. The five asleep, `0x1011`, are not ridden; riding, the player's model's +0x59
 /// reads 6 from the poll that sets the riding bits, and 0 a poll or two after they clear (spike
-/// B).
+/// 332).
 ///
 /// Python's `SKIDDO` constant: a function, since a `HashSet` is no const.
 pub fn skiddo() -> Pastures {

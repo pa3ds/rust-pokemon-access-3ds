@@ -1210,7 +1210,7 @@ impl Search {
             // from a node in that cell or behind it within reach, as a way ends at a goal's
             // (`REACH`): the wall along a ledge's top leaves the body the cell's last 13 units,
             // and from 5 of 25 places tried in Verdant Cavern no row of nodes fell in those of
-            // the ledge down to its den (spike D).
+            // the ledge down to its den (spike 334).
             let cell = (self.cell_of)(point)?;
             let mut pairs: Vec<(Cell, Cell)> = self
                 .ledges

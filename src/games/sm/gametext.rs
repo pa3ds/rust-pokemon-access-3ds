@@ -113,7 +113,7 @@ pub const TOWN_MAP_LINE: i64 = 0x24;
 pub const MARKED_CENTER: i64 = 0x00;
 pub const MARKED_FACILITY: i64 = 0x0B;
 /// How a facility of a town is marked: 0x0b in Sun, 79 records, and 0x11 in Ultra Sun, 88, the
-/// same seven of them placed on the map in each. Neither game holds the other's mark (spike A).
+/// same seven of them placed on the map in each. Neither game holds the other's mark (spike 331).
 /// Python's is a `frozenset`, only tested.
 pub const FACILITY_MARKS: [i64; 2] = [MARKED_FACILITY, 0x11];
 pub const NO_ZONE: i64 = 0xFFFF;

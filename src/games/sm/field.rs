@@ -891,7 +891,7 @@ impl SunFieldReader {
         // be walked to the way ends on the nearest floor beside it, whatever its height. A
         // thing's height is not its floor's here (a person not yet placed is at 0, an exit at
         // the middle of its box, a shelf 108 over its floor), and checked against the floor's
-        // it took real ways away (spike D); compare the floors beside a thing if one misleads.
+        // it took real ways away (spike 334); compare the floors beside a thing if one misleads.
         let mut closed = ground.standing.clone();
         closed.extend(props.iter().copied());
         closed.extend(held);

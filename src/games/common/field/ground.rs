@@ -465,7 +465,7 @@ pub struct Ground {
     /// first reach it (`ride.fits`, `ride.bumps`, spike 272). 3 on a Rhyhorn, 2 on a Skiddo.
     pub body: i64,
     /// The cell kinds of a pasture, open ground a Pokémon is ridden over that keeps to it and
-    /// jumps its ledges (`pasture`, spike B); none on a ground without one. A `frozenset`, only
+    /// jumps its ledges (`pasture`, spike 332); none on a ground without one. A `frozenset`, only
     /// tested.
     pub pasture: HashSet<i64>,
     /// Each cell of a Pokémon waiting on a pasture to be ridden, with its own cell, where
