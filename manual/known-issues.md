@@ -172,6 +172,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **Hau'oli City's Shopping Mall** is shuttered early in the game. It is listed all the same,
   and `P` leads to the shutter and says "then can't continue"; nothing says it is shut. From
   far off `P` may say the whole way, as the shutter is not known until the game loads it.
+- **`P` to the Shopping Mall from across the city** once left pa3ds silent for a long while,
+  pressed beside the exit to Route 2. The cause is not found yet. If it happens, restarting
+  pa3ds brings speech back.
 - **Only the rocks Tauros Charge breaks are obstacles.** The water Lapras crosses, the rocks in
   it, the boulders Machamp pushes and the rocky ground Mudsdale walks are not listed yet, and
   `P` says only "then can't continue" where one stops it. Breaking a rock has not been tried
