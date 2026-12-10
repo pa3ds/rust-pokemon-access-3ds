@@ -325,8 +325,9 @@ and several in Hau'oli City are crossed by facing them and pressing A, and the g
 the other side. `P` takes one as a step of the way, "4 north, 3 west, through the fence, 4
 south": walk to where it says, press A, and the way goes on from where you land. Where you come
 along the fence, it tells you which way to face first, "7 south, face west, through the fence".
-The list calls the school's "fence" and Hau'oli City's "object"; name one with `Shift+K` and
-`P` says your name.
+Two of Hau'oli City's have wet paint and let nobody through until later in the story: until the
+game opens them, `P` goes round them. The list calls the school's "fence" and Hau'oli City's
+"object"; name one with `Shift+K` and `P` says your name.
 
 **Ramps.** In the Tower of Mastery, in X and Y, a ramp winds up round the tower twice, past the
 stairs on each landing to the top. `P` says each stretch of it as one step of the way, "8 west,

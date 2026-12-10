@@ -308,6 +308,9 @@ pub type Held = Rc<dyn Fn() -> Result<bool>>;
 /// last read it, with no read of its own.
 pub type Holding = Rc<dyn Fn() -> bool>;
 
+/// `works: Callable[[int], int | None]`: the save's event works (`savedata.EventWorks.work`).
+pub type Works = Rc<dyn Fn(i64) -> Result<Option<i64>>>;
+
 /// What the sweeps found.
 #[derive(Default)]
 struct Tracked {
@@ -337,6 +340,7 @@ pub struct SunFieldReader {
     /// In a cell so a test can stand one in, as Python's monkeypatches it.
     pub holding: RefCell<Option<Holding>>,
     camera_regions: Option<Rc<dyn CameraSource>>,
+    works: Option<Works>,
     clock: Rc<dyn Fn() -> f64>,
     zones: Option<Rc<SunZones>>,
     walls: Option<Rc<dyn Walls>>,
@@ -399,8 +403,10 @@ impl SunFieldReader {
     /// tried before the states a sweep found; `held` whether an event of the game's holds the
     /// player (`anchors.SunAnchors.held`), and `holding` the same as the chains last read it,
     /// with no read of its own (`anchors.SunAnchors.holding`); `cameras` the ROM's camera
-    /// regions, without which each leg of a way is said by the camera now; `clock` times the
-    /// camera's turns and the player's steps (`Field.camera_settling`).
+    /// regions, without which each leg of a way is said by the camera now; `works` the save's
+    /// event works (`savedata.EventWorks.work`), read as P lays out a way, without which every
+    /// crossing is crossed; `clock` times the camera's turns and the player's steps
+    /// (`Field.camera_settling`).
     ///
     /// `read_each` is `memory`'s own where it has one (see the field). Hidden items off
     /// (`with_hidden` says otherwise).
@@ -439,13 +445,14 @@ impl SunFieldReader {
             None,
             None,
             None,
+            None,
             Rc::new(py::time::monotonic),
         )
     }
 
     /// `with_hidden`, and `furniture` the shipped table's names for a thing by the shared script
-    /// it runs, `fieldmap`, `held`, `holding`, `cameras` and `clock` (`py::time::monotonic` in Python's
-    /// default).
+    /// it runs, `fieldmap`, `held`, `holding`, `cameras`, `works` and `clock`
+    /// (`py::time::monotonic` in Python's default).
     #[allow(clippy::too_many_arguments)]
     pub fn with_furniture(
         memory: Rc<dyn Memory>,
@@ -460,6 +467,7 @@ impl SunFieldReader {
         held: Option<Held>,
         holding: Option<Holding>,
         cameras: Option<Rc<dyn CameraSource>>,
+        works: Option<Works>,
         clock: Rc<dyn Fn() -> f64>,
     ) -> Self {
         // A move model's fields from +0x2f4 on are where its version keeps them
@@ -480,6 +488,7 @@ impl SunFieldReader {
             held,
             holding: RefCell::new(holding),
             camera_regions: cameras,
+            works,
             clock,
             zones,
             walls,
@@ -731,6 +740,31 @@ impl SunFieldReader {
         };
         let turn = self.turn.get();
         let standing = unturned(r#where.cell, turn);
+        // A gate whose paint is still wet moves nobody: it is pressed A at for its sign alone.
+        let wet = self.shut(found.1)?;
+        let dried;
+        let r#where = if wet.is_empty() {
+            r#where
+        } else {
+            dried = Field {
+                interactables: r#where
+                    .interactables
+                    .iter()
+                    .map(|item| {
+                        if !item.crosses.is_empty() && wet.contains(&unturned(item.cell, turn)) {
+                            Interactable {
+                                crosses: Vec::new(),
+                                ..item.clone()
+                            }
+                        } else {
+                            item.clone()
+                        }
+                    })
+                    .collect(),
+                ..r#where.clone()
+            };
+            &dried
+        };
         // The player's height says which of a cell's floors they are on: a deck over the ground,
         // the top of the hill outside the house or the path below it (spike 120).
         let height = self.height(found.2)?;
@@ -808,6 +842,38 @@ impl SunFieldReader {
                 ..ground
             },
         })
+    }
+
+    /// The world's cells of the area's crossings the story has not opened yet, by the works
+    /// they wait on, read now (`zones.Record.opens`); none where a work is not read. A set only
+    /// tested.
+    fn shut(&self, area: i64) -> Result<HashSet<(i64, i64)>> {
+        let (Some(zones), Some(works)) = (&self.zones, &self.works) else {
+            return Ok(HashSet::new());
+        };
+        let Some(found) = zones.areas.get(&area) else {
+            return Ok(HashSet::new());
+        };
+        // Python's `functools.cache(self._works)`.
+        let mut read: HashMap<i64, Option<i64>> = HashMap::new();
+        let mut out: HashSet<(i64, i64)> = HashSet::new();
+        for record in found.things.iter().flatten() {
+            let Some((work, least)) = record.opens else {
+                continue;
+            };
+            let held = match read.get(&work) {
+                Some(&held) => held,
+                None => {
+                    let held = works(work)?;
+                    read.insert(work, held);
+                    held
+                }
+            };
+            if held.is_some_and(|held| held < least) {
+                out.insert(cell(record.x, record.z)?);
+            }
+        }
+        Ok(out)
     }
 
     /// The way-finding of Sun's own over `walls`, from the player's `place` on the floor

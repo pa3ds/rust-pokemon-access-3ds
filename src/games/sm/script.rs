@@ -50,8 +50,10 @@ pub const PUSH_C: i64 = 39;
 pub const SWITCH: i64 = 129;
 pub const CASETBL: i64 = 130;
 pub const SYSREQ_N: i64 = 135;
+pub const JSGEQ: i64 = 64;
 /// Opcodes from here take their operand in the cell's high half.
 pub const PACKED: i64 = 0xA0;
+pub const CONST_P_ALT: i64 = 0xAC;
 pub const PUSH_P_C: i64 = 0xBC;
 /// Pawn's PUSH2_C to PUSH5_C, each pushing its operands in order.
 pub const PUSH_N_C: [(i64, i64); 4] = [(138, 2), (142, 3), (146, 4), (150, 5)];
@@ -214,6 +216,52 @@ impl ZoneScript {
                 pushed = Vec::new();
             } else {
                 pushed.extend(pushes(*op, args)?);
+            }
+        }
+        Ok(None)
+    }
+
+    /// For a case `moves_to` reads, the event work and the least it must hold for the case to
+    /// move the player, or None where it moves them whatever the story. Hau'oli City's gates hand
+    /// their helper a fifth number after the place, 1 where the paint is still wet; given it, the
+    /// helper reads a work and shows "Caution! Wet paint!" in place of moving the player while it
+    /// holds less than a constant, work 0x4143 under 5 in Sun and Ultra Sun alike.
+    pub fn opens(&self, case: i64) -> Result<Option<(i64, i64)>> {
+        let start = self.cases.get(&case).copied();
+        let function = match start {
+            None => None,
+            Some(start) => self.first_call(start)?,
+        };
+        let Some(function) = function else {
+            return Ok(None);
+        };
+        let mut pushed: Vec<Option<i64>> = Vec::new();
+        for (address, op, args) in self.function(function) {
+            if *op == CALL {
+                let arguments = self::arguments(&pushed).unwrap_or_default();
+                if arguments.len() < 5 || arguments[4].is_none_or(|fifth| fifth == 0) {
+                    return Ok(None);
+                }
+                return self.tested((address + signed(arg(args, 0)?)) & 0xFFFFFFFF);
+            }
+            if *op == SYSREQ_N {
+                pushed = Vec::new();
+            } else {
+                pushed.extend(pushes(*op, args)?);
+            }
+        }
+        Ok(None)
+    }
+
+    /// The first work the function reads through a native and goes on past where it holds a
+    /// constant or more: `push work, sysreq.n, const.alt least, jsgeq`.
+    fn tested(&self, function: i64) -> Result<Option<(i64, i64)>> {
+        for window in self.function(function).windows(4) {
+            let [push, sysreq, constant, jump] = window else {
+                continue;
+            };
+            if (push.1, sysreq.1, constant.1, jump.1) == (PUSH_P_C, SYSREQ_N, CONST_P_ALT, JSGEQ) {
+                return Ok(Some((arg(&push.2, 0)?, arg(&constant.2, 0)?)));
             }
         }
         Ok(None)

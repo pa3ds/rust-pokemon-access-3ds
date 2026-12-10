@@ -65,7 +65,8 @@ pub fn start(
     let raw: Rc<dyn Memory> = Rc::new(RpcMemory::new(rpc.clone()));
     let read_names = Rc::new(ClassNames::new(raw.clone(), CODE_SPAN));
     let save = savedata::SaveLanguage::new(raw.clone(), read_names.clone(), &exports, game.layout);
-    // Read when P lays out a way, and only then: a replay presses no keys.
+    // Read when P lays out a way, and only then: a replay presses no keys. The camera's regions
+    // count on some, and so do Hau'oli City's gates of wet paint.
     let works = Rc::new(savedata::EventWorks::new(
         raw.clone(),
         read_names,
@@ -248,6 +249,7 @@ pub fn start(
             game_manager: exports.get(savedata::INSTANCE).copied(),
             now: Some(raw),
             cameras,
+            works: Some(Rc::new(move |number| works.work(number))),
             ways: setup.ways.clone(),
         },
     ));

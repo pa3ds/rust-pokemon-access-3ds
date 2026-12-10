@@ -676,6 +676,7 @@ fn test_the_field_is_the_one_the_game_manager_holds_whatever_states_a_sweep_foun
             None,
             None,
             None,
+            None,
             Rc::new(py::time::monotonic),
         );
         reader.track(&unswept);
@@ -1273,6 +1274,67 @@ fn test_a_barrier_is_closed_while_a_person_stands_beside_it_and_open_once_they_a
     assert!(!apart.iter().any(|cell| standing.contains(cell)));
 }
 
+/// Two of Hau'oli City's gates say "Caution! Wet paint!" in place of moving the player while
+/// work 0x4143 holds under 5 (`zones.Record.opens`), and P led through one: its ground crosses
+/// it once the work holds 5, and where the work is not read, as before.
+#[test]
+fn test_a_gate_whose_paint_is_still_wet_is_crossed_only_once_the_story_opens_it() {
+    let gate = Record {
+        x: 52.5 * C,
+        z: 64.5 * C,
+        shape: None,
+        zone: Some(LIVING_ROOM),
+        kind: 0x29,
+        code: 40,
+        crosses: vec![(52.5 * C, 0.0, 62.5 * C), (52.5 * C, 0.0, 66.5 * C)],
+        opens: Some((0x4143, 5)),
+        ..Default::default()
+    };
+    let base = rom();
+    let area = base.areas[&AREA].clone();
+    let mut things = area.things.clone();
+    things.push(vec![gate]);
+    let gated = Rc::new(SunZones {
+        areas: IndexMap::from([(AREA, Area { things, ..area })]),
+        ..base
+    });
+
+    let crossings = |held: Option<i64>| -> usize {
+        let bedroom = Bedroom::new();
+        let emu = FakeEmulator::new(served(&bedroom.memory));
+        let memory: Rc<dyn Memory> = Rc::new(RpcMemory::new(connect(&emu)));
+        let reader = SunFieldReader::with_furniture(
+            memory.clone(),
+            names(&memory),
+            Some(gated.clone()),
+            Some(TestWalls::walls()),
+            None,
+            bedroom.layout,
+            "off",
+            IndexMap::new(),
+            None,
+            None,
+            None,
+            None,
+            Some(Rc::new(move |work| {
+                Ok(if work == 0x4143 { held } else { None })
+            })),
+            Rc::new(py::time::monotonic),
+        );
+        reader.track(&bedroom.found);
+        let r#where = reader.poll().unwrap().expect("the player placed");
+        reader
+            .ground(&reader.interactables(&r#where).unwrap())
+            .unwrap()
+            .crossings
+            .len()
+    };
+
+    assert_eq!(crossings(Some(4)), 0);
+    assert_eq!(crossings(Some(5)), 1);
+    assert_eq!(crossings(None), 1);
+}
+
 /// Mahalo Trail's two blocks were in variant 2 with the Plank Bridge broken, and P led across
 /// it read whole (spike 317): each loaded block's variant goes to the walls.
 #[test]
@@ -1830,6 +1892,7 @@ fn test_the_field_says_where_the_camera_regions_turn_up_at_a_cell() {
         None,
         None,
         Some(cameras.clone() as Rc<dyn CameraSource>),
+        None,
         Rc::new(py::time::monotonic),
     );
     reader.track(&found);
@@ -1909,6 +1972,7 @@ fn test_p_waits_for_a_camera_turning_against_its_regions_and_walking_says_where_
         Some(Rc::new(Here(TestCameras {
             asked: RefCell::new(Vec::new()),
         }))),
+        None,
         Rc::new(move || clock.get()),
     );
     reader.track(&found);

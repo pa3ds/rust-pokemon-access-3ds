@@ -239,6 +239,10 @@ pub struct Record {
     /// For a crossing (`CROSSINGS`), the world's (x, y, z) each thing of its pair puts the
     /// player, one a side, on both records: the field lists two things at one place as one.
     pub crosses: Vec<(f64, f64, f64)>,
+    /// For a crossing that moves the player only once the story has moved on, the event work it
+    /// reads and the least that work holds then, on both records (`script.ZoneScript.opens`): two
+    /// of Hau'oli City's gates, their paint wet until work 0x4143 holds 5.
+    pub opens: Option<(i64, i64)>,
 }
 
 /// One area's records, a list a zone of the area, in the area's order.
@@ -537,6 +541,7 @@ pub(crate) fn crossed(area: &Area, scripts: &[Option<ZoneScript>]) -> Result<Are
         let found = scripts.get(part).and_then(Option::as_ref);
         // Python's dict by (x, z), floats only compared: few records a part.
         let mut places: Vec<((f64, f64), Vec<(f64, f64, f64)>)> = Vec::new();
+        let mut opens: Vec<((f64, f64), (i64, i64))> = Vec::new();
         for record in records {
             let Some(found) = found else {
                 continue;
@@ -553,6 +558,12 @@ pub(crate) fn crossed(area: &Area, scripts: &[Option<ZoneScript>]) -> Result<Are
                     Some((_, all)) => all.push(to),
                     None => places.push((key, vec![to])),
                 }
+                if let Some(story) = found.opens(record.code)? {
+                    match opens.iter_mut().find(|(at, _)| *at == key) {
+                        Some((_, held)) => *held = story,
+                        None => opens.push((key, story)),
+                    }
+                }
             }
         }
         things.push(
@@ -563,6 +574,10 @@ pub(crate) fn crossed(area: &Area, scripts: &[Option<ZoneScript>]) -> Result<Are
                     match places.iter().find(|(at, _)| *at == key) {
                         Some((_, all)) if CROSSINGS.contains(&record.kind) => Record {
                             crosses: all.clone(),
+                            opens: opens
+                                .iter()
+                                .find(|(at, _)| *at == key)
+                                .map(|(_, story)| *story),
                             ..record.clone()
                         },
                         _ => record.clone(),

@@ -153,6 +153,7 @@ pub struct Options {
     pub game_manager: Option<i64>,
     pub now: Option<Rc<dyn Memory>>,
     pub cameras: Option<Rc<dyn CameraSource>>,
+    pub works: Option<field::Works>,
     pub ways: Option<Ways>,
 }
 
@@ -319,7 +320,8 @@ impl SunProfile {
     /// instance pointer, as `static.crs` names it, whose chains are followed (`anchors`). `now`
     /// reads memory as asked, never from a phase's fetch, as the Bag's frame is read (`bag`).
     /// `cameras` are the ROM's camera regions, which P says each leg of a way by
-    /// (`SunFieldReader`). `ways` is what P's ways at each listing are read inside, or None where
+    /// (`SunFieldReader`), and `works` the save's event works, which say whether a gate's paint
+    /// is still wet. `ways` is what P's ways at each listing are read inside, or None where
     /// they are not logged (`app.Settings.ways`).
     pub fn with(
         memory: Rc<dyn Memory>,
@@ -348,6 +350,7 @@ impl SunProfile {
             game_manager,
             now,
             cameras,
+            works,
             ways,
         } = options;
         // The layout readers follow pointers down each layout's tree to its words, a pointer out
@@ -740,6 +743,7 @@ impl SunProfile {
                 Rc::new(move || anchors.borrow().holding.get()) as field::Holding
             }),
             cameras,
+            works,
             {
                 let polled_at = polled_at.clone();
                 Rc::new(move || polled_at.get())

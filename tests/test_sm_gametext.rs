@@ -138,12 +138,15 @@ fn test_a_pack_reads_each_zone_s_script_and_none_for_one_it_cannot() {
 }
 
 /// A zone's script as the Trainers' School's: each case calls a function of its own handing
-/// a helper these numbers, the last pushed first, as Pawn passes them.
-fn crossing_script(cases: &[(i64, Vec<f64>)]) -> Vec<u8> {
+/// a helper these numbers, the last pushed first, as Pawn passes them; the helper's code is
+/// `helper`, then a return.
+fn crossing_script(cases: &[(i64, Vec<f64>)], helper: &[i64]) -> Vec<u8> {
     let rel = |at: i64, target: i64| (target - at) & 0xFFFFFFFF;
     let bits = |number: f64| (number as f32).to_bits() as i64;
 
-    let mut code: Vec<i64> = vec![PROC, RETN]; // 0x00 the helper
+    let mut code: Vec<i64> = vec![PROC];
+    code.extend(helper);
+    code.push(RETN); // 0x00 the helper
     let mut starts: Vec<i64> = Vec::new();
     for (_case, numbers) in cases {
         starts.push(4 * code.len() as i64);
@@ -208,7 +211,7 @@ fn school() -> Vec<(i64, Vec<f64>)> {
 
 #[test]
 fn test_a_case_handing_an_angle_and_a_place_first_says_where_it_puts_the_player() {
-    let read = script::ZoneScript::new(&crossing_script(&school())).unwrap();
+    let read = script::ZoneScript::new(&crossing_script(&school(), &[])).unwrap();
     let (x, y, z) = read.moves_to(12).unwrap().unwrap();
     // pytest.approx: within a millionth of each.
     for (value, expected) in [(x, 896.1), (y, 0.0), (z, 725.36)] {
@@ -219,6 +222,43 @@ fn test_a_case_handing_an_angle_and_a_place_first_says_where_it_puts_the_player(
     }
     assert_eq!(read.moves_to(14).unwrap(), None);
     assert_eq!(read.moves_to(15).unwrap(), None);
+}
+
+/// Hau'oli City's gates of wet paint hand their helper a 1 after the place, and the helper,
+/// given it, moves nobody while work 0x4143 holds under 5; the other gates hand a 0, and the
+/// Trainers' School's fence no fifth number at all.
+#[test]
+fn test_a_gate_handing_its_helper_a_fifth_number_opens_once_the_work_the_helper_tests_holds_enough()
+{
+    let tests = [
+        push(0x4143),
+        SYSREQ_N,
+        0,
+        4,
+        (5 << 16) | script::CONST_P_ALT,
+        script::JSGEQ,
+        8,
+    ];
+    let school = school();
+    let read = script::ZoneScript::new(&crossing_script(
+        &[
+            (40, vec![0.0, 10301.9, -1000.0, 19497.1, 1.0]),
+            (33, vec![0.0, 10300.7, -1000.0, 18747.5, 0.0]),
+            school[0].clone(),
+        ],
+        &tests,
+    ))
+    .unwrap();
+    assert_eq!(read.opens(40).unwrap(), Some((0x4143, 5)));
+    assert!(read.opens(33).unwrap().is_none() && read.opens(12).unwrap().is_none());
+    let (x, y, z) = read.moves_to(40).unwrap().unwrap();
+    // pytest.approx: within a millionth of each.
+    for (value, expected) in [(x, 10301.9), (y, -1000.0), (z, 19497.1)] {
+        assert!(
+            (value - expected).abs() <= f64::max(1e-6 * f64::abs(expected), 1e-12),
+            "{value} {expected}"
+        );
+    }
 }
 
 /// The field lists two things at one place as one, so each of the pair holds where the
@@ -246,7 +286,7 @@ fn test_both_things_of_a_crossings_pair_carry_both_places() {
         ..Default::default()
     };
     let scripts = [Some(
-        script::ZoneScript::new(&crossing_script(&school())).unwrap(),
+        script::ZoneScript::new(&crossing_script(&school(), &[])).unwrap(),
     )];
     let read = zones::crossed(&area, &scripts).unwrap();
     let [first, second, sign, far] = &read.things[0][..] else {
