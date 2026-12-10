@@ -18,11 +18,11 @@ const NORTH: i64 = 0x1;
 const TOWN: i64 = 0xA;
 const AREA: i64 = 0;
 
-fn u32le(value: i64) -> Vec<u8> {
+pub(crate) fn u32le(value: i64) -> Vec<u8> {
     (value as u32).to_le_bytes().to_vec()
 }
 
-fn f32s(values: &[f64]) -> Vec<u8> {
+pub(crate) fn f32s(values: &[f64]) -> Vec<u8> {
     values
         .iter()
         .flat_map(|&value| (value as f32).to_le_bytes())
@@ -30,7 +30,7 @@ fn f32s(values: &[f64]) -> Vec<u8> {
 }
 
 /// An 'ED' of 16 sections, each with the parts given, a zone each, or empty ones.
-fn event_data(parts: &IndexMap<i64, Vec<Vec<u8>>>) -> Vec<u8> {
+pub(crate) fn event_data(parts: &IndexMap<i64, Vec<Vec<u8>>>) -> Vec<u8> {
     let zone_count = parts.values().map(Vec::len).max().unwrap();
     let mut sections: Vec<Vec<u8>> = Vec::new();
     for number in 0..16 {
@@ -69,7 +69,7 @@ fn event_data(parts: &IndexMap<i64, Vec<Vec<u8>>>) -> Vec<u8> {
 
 /// A part: its count, its records, and each record's shape after them, the record's field at
 /// the given offset pointing at it.
-fn part(mut records: Vec<(Vec<u8>, Option<Vec<u8>>, Option<i64>)>) -> Vec<u8> {
+pub(crate) fn part(mut records: Vec<(Vec<u8>, Option<Vec<u8>>, Option<i64>)>) -> Vec<u8> {
     let body_length: usize = records.iter().map(|(record, _, _)| record.len()).sum();
     let mut tail: Vec<u8> = Vec::new();
     for (record, shape, at) in records.iter_mut() {
@@ -87,7 +87,7 @@ fn part(mut records: Vec<(Vec<u8>, Option<Vec<u8>>, Option<i64>)>) -> Vec<u8> {
     part
 }
 
-fn record(
+pub(crate) fn record(
     size: i64,
     what: i64,
     x: f64,
@@ -524,6 +524,58 @@ fn test_a_rock_on_land_is_its_action_with_the_model_under_its_number() {
             && (second.2, second.3) == (0xC, Some(0x19)),
         "{second:?}"
     );
+}
+
+/// Ten Carat Hill's cave as its events have it, cut down (spike A): the line along its
+/// shelf's edge, turned towards the shelf, and so down to the south-east. A line of another
+/// type, up the edge of a slope, and a rock are no ledge, and neither is a file that is no
+/// events.
+#[test]
+fn test_a_ledge_the_events_draw_a_line_along_is_its_two_ends_and_the_way_down() {
+    let action = |x: f64, z: f64, number: i64, kind: i64| -> Vec<u8> {
+        let mut data = record(
+            zones::ACTION_RECORD,
+            5,
+            x,
+            z,
+            number,
+            &[(zones::ACTION_TYPE, "<I", kind)],
+        );
+        let at = zones::ACTION_TURNED as usize;
+        data[at..at + 16].copy_from_slice(&f32s(&[0.0, -0.97, 0.0, 0.239]));
+        data
+    };
+    let line = |ends: &[f64]| -> Vec<u8> {
+        [u32le(1), u32le(zones::LINE), f32s(ends), f32s(&[200.0])].concat()
+    };
+
+    let data = event_data(&IndexMap::from([(
+        zones::ACTIONS,
+        vec![part(vec![
+            (
+                action(5048.0, 2681.0, 0x191, zones::LEDGE),
+                Some(line(&[5755.0, 77.8, 2309.6, 4340.9, 77.8, 3051.5])),
+                Some(zones::ACTION_SHAPE),
+            ),
+            (
+                action(1180.0, 3499.0, 0x195, 2),
+                Some(line(&[1237.0, 466.6, 3529.7, 1123.2, 466.6, 3467.3])),
+                Some(zones::ACTION_SHAPE),
+            ),
+            (action(7093.0, 1568.0, 0x1F5, zones::BREAK), None, None),
+        ])],
+    )]));
+
+    let found = zones::ledge_lines(&data).unwrap();
+    let [(one, other, down)] = found[..] else {
+        panic!("{found:?}")
+    };
+    // `pytest.approx`: within a millionth of each.
+    let approx = |value: f64, expected: f64| (value - expected).abs() <= 1e-6 * expected.abs();
+    assert!(approx(one.0, 5755.0) && approx(one.1, 77.8) && approx(one.2, 2309.6));
+    assert!(approx(other.0, 4340.9) && approx(other.1, 77.8) && approx(other.2, 3051.5));
+    assert!((down.0 - 0.4646).abs() <= 1e-3 && (down.1 - 0.8855).abs() <= 1e-3);
+    assert!(zones::ledge_lines(b"").unwrap().is_empty());
 }
 
 #[test]

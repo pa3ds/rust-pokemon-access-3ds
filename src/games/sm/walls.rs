@@ -92,7 +92,9 @@ use crate::core::rom::Rom;
 use crate::games::common::field::chunk::{BLOCKED, CHUNK, Chunk, KIND_SHIFT};
 use crate::games::common::garc::garc_spans;
 use crate::games::sm::camera::{turned, turned_box, unturned};
-use crate::games::sm::zones::{AREA_FILES, EVENTS, pack, pack_with, unpacked};
+use crate::games::sm::zones::{
+    AREA_FILES, EVENTS, LedgeLine, ledge_lines, pack, pack_with, unpacked,
+};
 use crate::py::hypot;
 use crate::py::{self, Error, Kind, Result};
 
@@ -425,6 +427,8 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// and which floors are joined side to side into one **pocket**, all of it walked to from any
 /// of it.
 pub struct AreaWalls {
+    /// Each two pockets that are one to a body, joined at a corner (`_corner_pockets`).
+    corners: Vec<(i64, i64)>,
     floors: Floors,
     labels: IndexMap<Block, Vec<i32>>,
     more: IndexMap<Cell, Vec<i64>>,
@@ -451,15 +455,30 @@ impl AreaWalls {
     /// `side` cells to a block's side; `cells` each block's cells, a byte each, a row at a
     /// time from the north-west, 1 where open; `floors` the heights of the open cells' floors,
     /// or None for one floor a cell, every one at the same height; `barriers` the cells of each
-    /// of the story's barriers, which `cells` leaves open. No ledges: `with_faces` gives them.
+    /// of the story's barriers, which `cells` leaves open. No ledges: `with_faces` gives them,
+    /// nor sides, and so no corners (`_corner_pockets`).
     pub fn new(
         side: i64,
         cells: IndexMap<Block, Vec<u8>>,
         floors: Option<Floors>,
         barriers: Vec<HashSet<Cell>>,
     ) -> AreaWalls {
+        AreaWalls::made(side, cells, floors, barriers, Vec::new(), 1.0)
+            .expect("no sides, so no corner is looked at, which alone may raise")
+    }
+
+    /// Python's `__init__` but for the ledges: the cells numbered into pockets, and with
+    /// `sides`, the pockets a corner joins.
+    fn made(
+        side: i64,
+        cells: IndexMap<Block, Vec<u8>>,
+        floors: Option<Floors>,
+        barriers: Vec<HashSet<Cell>>,
+        sides: Vec<Side>,
+        cell: f64,
+    ) -> Result<AreaWalls> {
         let floors = floors.unwrap_or_default();
-        let (labels, more, seams) = label(&cells, &floors, side);
+        let (labels, more, seams, corners) = label(&cells, &floors, side);
         let mut sizes: HashMap<i64, i64> = HashMap::new();
         for &pocket in labels.values().flatten() {
             *sizes.entry(pocket as i64).or_default() += 1;
@@ -467,10 +486,11 @@ impl AreaWalls {
         for &pocket in more.values().flatten() {
             *sizes.entry(pocket).or_default() += 1;
         }
-        AreaWalls {
+        let mut walls = AreaWalls {
+            corners: Vec::new(),
             barriers,
             ledges: IndexMap::new(),
-            sides: Vec::new(),
+            sides,
             floors,
             labels,
             more,
@@ -479,7 +499,9 @@ impl AreaWalls {
             side,
             sizes,
             tile_sets: Mutex::new(Lru::new(TILE_SETS)),
-        }
+        };
+        walls.corners = walls.corner_pockets(&corners, cell)?;
+        Ok(walls)
     }
 
     /// `AreaWalls(side, cells, floors, barriers, faces, cell, sides)`: `faces` the floor's
@@ -495,16 +517,16 @@ impl AreaWalls {
         cell: f64,
         sides: Vec<Side>,
     ) -> Result<AreaWalls> {
-        let mut walls = AreaWalls::new(side, cells, floors, barriers);
-        walls.sides = sides;
+        let mut walls = AreaWalls::made(side, cells, floors, barriers, sides, cell)?;
         walls.ledges = walls.ledges_of(faces, cell)?;
         Ok(walls)
     }
 
     /// These pockets and every one their ledges drop into, and theirs in turn: a player who
-    /// can walk to a ledge can be below it.
+    /// can walk to a ledge can be below it. And every pocket a corner joins to one of them
+    /// (`_corner_pockets`).
     fn below(&self, mut pockets: HashSet<i64>) -> HashSet<i64> {
-        let mut grew = !self.ledges.is_empty();
+        let mut grew = !self.ledges.is_empty() || !self.corners.is_empty();
         while grew {
             grew = false;
             for &(before, after) in self.ledges.values() {
@@ -520,8 +542,70 @@ impl AreaWalls {
                     grew = true;
                 }
             }
+            for &(one, other) in &self.corners {
+                if pockets.contains(&one) != pockets.contains(&other) {
+                    pockets.insert(one);
+                    pockets.insert(other);
+                    grew = true;
+                }
+            }
         }
         pockets
+    }
+
+    /// Each two pockets joined at a corner: two open cells diagonal to each other, the two
+    /// cells beside both closed, whose floors come within `STEP` and between whose centres a
+    /// body walks straight, its radius off every wall. The cells join floors side to side
+    /// alone, and close a cell a wall comes within half a cell of the centre of: a gap one cell
+    /// wide that runs across the cells is to them no gap.
+    ///
+    /// In Ten Carat Hill's cave the ramp up to a shelf 78 over the floor starts at such a gap,
+    /// (130, 34) to (129, 33) to (128, 32), every wall 37 or more from the line through their
+    /// centres: the shelf was a pocket of its own, and P said "no path" to its two item balls
+    /// (the save ten_carat_hill_pathfinding_glitch_maybe, spike A). Sun has 19,711 corners
+    /// between two pockets and Ultra Sun 23,362, and a body walks through those of 751 pairs of
+    /// pockets and of 873, most of them a cell or two along a wall that runs across the cells.
+    ///
+    /// Only cells of one floor each: which of two a corner is on, its cells do not say. None
+    /// where the walls' sides are not known, as nothing then says a wall is not in the way.
+    fn corner_pockets(&self, corners: &[(Cell, Cell)], cell: f64) -> Result<Vec<(i64, i64)>> {
+        if self.sides.is_empty() {
+            return Ok(Vec::new());
+        }
+        // The index of the walls' sides is the lattice's, which is built on this module.
+        use crate::games::sm::lattice::{RADIUS, Walls};
+
+        let mut found: HashSet<(i64, i64)> = HashSet::new();
+        let mut sided: Option<Walls> = None;
+        for &(a, b) in corners {
+            let (mine, theirs) = (self.levels(a), self.levels(b));
+            if mine.len() != 1 || theirs.len() != 1 {
+                continue;
+            }
+            let ((level, one), (there, other)) = (mine[0], theirs[0]);
+            let pair = (one.min(other), one.max(other));
+            if one == other
+                || found.contains(&pair)
+                || apart(whole_range(level), whole_range(there)) > STEP as f64
+            {
+                continue;
+            }
+            if sided.is_none() {
+                sided = Some(Walls::new(&self.sides)?);
+            }
+            let sided = sided.as_ref().expect("made above");
+            if sided.clear(
+                ((a.0 as f64 + 0.5) * cell, (a.1 as f64 + 0.5) * cell),
+                ((b.0 as f64 + 0.5) * cell, (b.1 as f64 + 0.5) * cell),
+                level,
+                RADIUS,
+            )? {
+                found.insert(pair);
+            }
+        }
+        let mut found: Vec<(i64, i64)> = found.into_iter().collect();
+        found.sort();
+        Ok(found)
     }
 
     /// These pockets and every pocket of `joined`'s cells where one of the same cells is in
@@ -1043,12 +1127,14 @@ impl AreaWalls {
 /// An area's walls from its block table and each block's file (`MAPS`), a block whose file
 /// is empty left unknown. A RomError where a block is not one. With `heights` False, a cell's
 /// floors are one and every wall near it closes it, as spike 114 read them, which is what
-/// spike 120 measures heights against.
+/// spike 120 measures heights against. `lines` are the ledges the area's events draw a line
+/// along (`zones.ledge_lines`). Python's `heights` defaults to True and `lines` to none.
 pub fn rasterize(
     table: &BlockTable,
     blocks: &IndexMap<Block, Vec<u8>>,
     cell: f64,
     heights: bool,
+    lines: &[LedgeLine],
 ) -> Result<AreaWalls> {
     if cell == 0.0 {
         return Err(Error::new(Kind::ZeroDivisionError, "division by zero"));
@@ -1112,6 +1198,13 @@ pub fn rasterize(
             }
         }
     }
+    // The game's own line along a ledge's top is a face with no area that looks the way down:
+    // a ledge whose face is wall and no floor has no other (`AreaWalls._ledges`).
+    faces.extend(lines.iter().map(|&(one, other, (east, south))| Triangle {
+        corners: [one, other, other],
+        normal: (east, 0.0, south),
+        kind: 0,
+    }));
     let (cells, floors) = raster.cells()?;
     AreaWalls::with_faces(
         raster.side,
@@ -1373,15 +1466,22 @@ impl Shared {
     }
 
     fn load(&self, area: i64, variants: &IndexMap<Block, i64>) -> Result<AreaWalls> {
-        let mut read = (self.read)(EVENTS, &[area * AREA_FILES + BLOCK_TABLE])?;
-        if read.len() != 1 {
-            return Err(Error::value(if read.is_empty() {
-                "not enough values to unpack (expected 1, got 0)".to_string()
+        let mut read = (self.read)(
+            EVENTS,
+            &[area * AREA_FILES, area * AREA_FILES + BLOCK_TABLE],
+        )?;
+        if read.len() != 2 {
+            return Err(Error::value(if read.len() < 2 {
+                format!(
+                    "not enough values to unpack (expected 2, got {})",
+                    read.len()
+                )
             } else {
-                format!("too many values to unpack (expected 1, got {})", read.len())
+                format!("too many values to unpack (expected 2, got {})", read.len())
             }));
         }
-        let packed = read.remove(0);
+        let packed = read.remove(1);
+        let events = read.remove(0);
         let table = block_table(&unpacked(&packed)?)?;
         let chosen = table.files_in(variants);
         let mut files: Vec<i64> = chosen.values().copied().collect();
@@ -1403,7 +1503,8 @@ impl Shared {
             .iter()
             .map(|(&block, file)| (block, data[file].clone()))
             .collect();
-        rasterize(&table, &blocks, self.cell, true)
+        let lines = ledge_lines(&unpacked(&events)?)?;
+        rasterize(&table, &blocks, self.cell, true, &lines)
     }
 }
 
@@ -1742,6 +1843,7 @@ fn label(
     IndexMap<Block, Vec<i32>>,
     IndexMap<Cell, Vec<i64>>,
     Vec<(Cell, Cell)>,
+    Vec<(Cell, Cell)>,
 ) {
     let mut labels: IndexMap<Block, Vec<i32>> = cells
         .keys()
@@ -1753,6 +1855,7 @@ fn label(
         .map(|(&cell, levels)| (cell, vec![0; levels.len()]))
         .collect();
     let mut seams: HashSet<(Cell, Cell)> = HashSet::new();
+    let mut corners: HashSet<(Cell, Cell)> = HashSet::new();
     let mut blocks: Vec<(&Block, &Vec<u8>)> = cells.iter().collect();
     blocks.sort_by_key(|(block, _)| **block);
     let mut seeds: Vec<(i64, i64, i64)> = Vec::new();
@@ -1804,14 +1907,22 @@ fn label(
                     None => (0, 0),
                 }
             };
-            for (sx, sz) in [(cx + 1, cz), (cx - 1, cz), (cx, cz + 1), (cx, cz - 1)] {
+            let mut shut = 0;
+            for (bit, sx, sz) in [
+                (1, cx + 1, cz),
+                (2, cx - 1, cz),
+                (4, cx, cz + 1),
+                (0, cx, cz - 1),
+            ] {
                 let (bx, bz) = (py::floordiv(sx, side), py::floordiv(sz, side));
                 let block = cells.get(&(bx, bz));
                 let at = ((sz - bz * side) * side + sx - bx * side) as usize;
                 let Some(block) = block else {
+                    shut |= bit;
                     continue;
                 };
                 if block[at] == 0 {
+                    shut |= bit;
                     continue;
                 }
                 let there = match lows.get(&(bx, bz)) {
@@ -1838,11 +1949,21 @@ fn label(
                     }
                 }
             }
+            if shut & 4 != 0 {
+                if shut & 1 != 0 {
+                    corners.insert(((cx, cz), (cx + 1, cz + 1)));
+                }
+                if shut & 2 != 0 {
+                    corners.insert(((cx, cz), (cx - 1, cz + 1)));
+                }
+            }
         }
     }
     let mut seams: Vec<(Cell, Cell)> = seams.into_iter().collect();
     seams.sort();
-    (labels, more, seams)
+    let mut corners: Vec<(Cell, Cell)> = corners.into_iter().collect();
+    corners.sort();
+    (labels, more, seams, corners)
 }
 
 /// The triangle seen from above, in cells.

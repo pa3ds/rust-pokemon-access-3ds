@@ -46,8 +46,11 @@
 //!             rock's model alone (`ROCKS`)
 //! 5  actions  0x3c, the section tagged 'EA': +0x24 u32 the flag that hides it, +0x30 u32 its
 //!             type, `BREAK` a rock a ride breaks, which a model stands at under the same
-//!             number, the flag its own too; 0 and 2, each a line, and 3 are not read
-//!             (findings, spike 335)
+//!             number, the flag its own too (findings, spike 335); `LEDGE` a line along a
+//!             ledge's top (`ledge_lines`, spike A): +0x10 a quaternion turned about the
+//!             upright towards the higher floor, +0x38 u32 the offset of its shape, a `LINE`
+//!             with f32 how tall it stands after its two ends; 2 and 3, lines as well, are
+//!             not read
 //! 7  trainers 0x54: +0x30 u32 the model it is drawn as, +0x34 u32 `TRAINER_FLAGS` plus its
 //!             number in the trainer table (Route 1's Lass Madison is 1001), +0x3c to +0x48
 //!             four offsets, two of them to boxes of 80 and 40 by 150 around it
@@ -130,6 +133,13 @@ pub const ACTION_TYPE: i64 = 0x30;
 /// An action's type where a ride breaks what stands there: facing one without the ride, "It's a
 /// sturdy-looking rock. Maybe a powerful Pokémon could break it..." (findings, spike 335).
 pub const BREAK: i64 = 1;
+/// An action's type where the player jumps down a ledge: all 78 of Sun's and all of Ultra Sun's
+/// are lines with a floor 50 to 93 higher on the side they are turned towards (spike A).
+pub const LEDGE: i64 = 0;
+pub const ACTION_TURNED: i64 = 0x10;
+pub const ACTION_SHAPE: i64 = 0x38;
+/// A ledge's line: its two ends, and the way down it seen from above (`ledge_lines`).
+pub type LedgeLine = ((f64, f64, f64), (f64, f64, f64), (f64, f64));
 /// The models a rock on land is drawn as, a big one and a smaller, which Tauros Charge breaks.
 /// Every `BREAK` is drawn as one of these or as 0xd or 0xe, which are not listed: no save has
 /// reached one, so what they are and what breaks them is not known.
@@ -533,6 +543,46 @@ pub(crate) fn area(data: &[u8]) -> Result<Area> {
         spots: section(SPOTS, SPOT_RECORD, spot)?,
         rocks,
     })
+}
+
+/// Each ledge an area's events draw a line along, a `LEDGE` action: the line's two ends in
+/// world units, and the way down it seen from above, east and south. None where `data`, the
+/// area's events unpacked, is not events.
+///
+/// The way down is away from where the record is turned: about the upright by twice the angle
+/// its quaternion's y and w make, 0 looking south and a quarter turn east, which is towards
+/// the higher floor on every one (spike A).
+pub fn ledge_lines(data: &[u8]) -> Result<Vec<LedgeLine>> {
+    let mut found: Vec<LedgeLine> = Vec::new();
+    let parts = if py::slice(data, 0, 2) == ED {
+        parts(data, ACTIONS)?
+    } else {
+        Vec::new()
+    };
+    for part in parts {
+        let count = if part.len() >= 4 { u32(&part, 0)? } else { 0 };
+        let mut at = 4;
+        while at < 4 + count * ACTION_RECORD {
+            let shape = u32(&part, at + ACTION_SHAPE)?;
+            let skip = u32(&part, at + ACTION_TYPE)? != LEDGE
+                || shape == 0
+                || shape + 0x20 > part.len() as i64
+                || u32(&part, shape + 4)? != LINE;
+            if !skip {
+                let turned = binary::take::<16>(&part, at + ACTION_TURNED)?;
+                let (y, w) = (float(&turned, 1), float(&turned, 3));
+                let ends = binary::take::<24>(&part, shape + 8)?;
+                let turn = 2.0 * y.atan2(w);
+                found.push((
+                    (float(&ends, 0), float(&ends, 1), float(&ends, 2)),
+                    (float(&ends, 3), float(&ends, 4), float(&ends, 5)),
+                    (-turn.sin(), -turn.cos()),
+                ));
+            }
+            at += ACTION_RECORD;
+        }
+    }
+    Ok(found)
 }
 
 /// A section's parts, one a zone of the area, or none for a section the file does not have.

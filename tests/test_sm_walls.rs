@@ -9,8 +9,11 @@ use indexmap::IndexMap;
 use crate::core::pathfind::{self, Options};
 use crate::games::common::field::chunk::{CHUNK, Chunk};
 use crate::games::common::field::ground::Ground;
-use crate::games::sm::walls::{self, AreaWalls, SunWalls};
-use crate::games::sm::zones::{AREA_FILES, EVENTS};
+use super::test_sm_zones::{event_data, f32s, part, record, u32le};
+use crate::games::sm::walls::{self, AreaWalls, Side, SunWalls};
+use crate::games::sm::zones::{
+    ACTION_RECORD, ACTION_SHAPE, ACTION_TYPE, ACTIONS, AREA_FILES, EVENTS, LEDGE, LINE, LedgeLine,
+};
 use crate::py::{Error, Kind, Result};
 
 const CELL: f64 = 50.0;
@@ -208,11 +211,15 @@ fn room() -> Vec<u8> {
 }
 
 fn area(files: &IndexMap<(i64, i64), Vec<u8>>) -> AreaWalls {
-    area_with(files, true)
+    area_with(files, true, &[])
 }
 
-/// `area(files, heights=...)`.
-fn area_with(files: &IndexMap<(i64, i64), Vec<u8>>, heights: bool) -> AreaWalls {
+/// `area(files, heights=..., lines=...)`.
+fn area_with(
+    files: &IndexMap<(i64, i64), Vec<u8>>,
+    heights: bool,
+    lines: &[LedgeLine],
+) -> AreaWalls {
     let numbered: IndexMap<(i64, i64), i64> = files
         .keys()
         .enumerate()
@@ -224,7 +231,7 @@ fn area_with(files: &IndexMap<(i64, i64), Vec<u8>>, heights: bool) -> AreaWalls 
         .keys()
         .map(|&place| (place, files[&place].clone()))
         .collect();
-    walls::rasterize(&grid, &blocks, CELL, heights).unwrap()
+    walls::rasterize(&grid, &blocks, CELL, heights, lines).unwrap()
 }
 
 fn ground_of(chunks: Vec<Chunk>) -> Ground {
@@ -462,6 +469,64 @@ fn test_a_player_off_the_area_s_blocks_keeps_the_ground_nearest_them() {
     );
 }
 
+/// Ten Carat Hill's ramp up to its shelf starts at a gap one cell wide that runs across the
+/// cells, two open cells touching at a corner with every wall 37 or more from the line through
+/// their centres: the shelf was a pocket of its own, and P said "no path" to its two item balls
+/// (spike A). A wall across the corner keeps them two, and so do walls nobody knows the sides
+/// of.
+#[test]
+fn test_two_pockets_meeting_at_a_corner_are_one_where_a_body_walks_between_them() {
+    let side = 6;
+    let mut cells = vec![0u8; side * side];
+    for (x, z) in [(0, 0), (1, 0), (0, 1), (1, 1), (2, 2), (3, 2), (2, 3), (3, 3)] {
+        cells[z * side + x] = 1;
+    }
+
+    let ground = |sides: &[Side]| -> AreaWalls {
+        AreaWalls::with_faces(
+            side as i64,
+            IndexMap::from([((0, 0), cells.clone())]),
+            None,
+            Vec::new(),
+            &[],
+            50.0,
+            sides.to_vec(),
+        )
+        .unwrap()
+    };
+
+    let gap = ground(&[
+        (160.0, 0.0, 160.0, 60.0, -10.0, 300.0),
+        (0.0, 160.0, 60.0, 160.0, -10.0, 300.0),
+    ]);
+    assert_ne!(gap.pocket((1, 1), None), gap.pocket((2, 2), None));
+    let both: HashSet<i64> = [gap.pocket((1, 1), None), gap.pocket((2, 2), None)]
+        .into_iter()
+        .map(|pocket| pocket.expect("a pocket"))
+        .collect();
+    assert_eq!(gap.reachable((0, 0), None, None), both);
+    assert_eq!(gap.reachable((3, 3), None, None), both);
+    assert!(
+        ground_of(
+            gap.chunks(None, 0, Some((0, 0)), 0, None, None, &[])
+                .unwrap()
+        )
+        .open((3, 3))
+        .unwrap()
+    );
+    let walled = ground(&[(120.0, 80.0, 80.0, 120.0, -10.0, 300.0)]);
+    assert!(
+        walled
+            .reachable((0, 0), None, None)
+            .is_disjoint(&walled.reachable((3, 3), None, None))
+    );
+    assert!(
+        ground(&[])
+            .reachable((0, 0), None, None)
+            .is_disjoint(&ground(&[]).reachable((3, 3), None, None))
+    );
+}
+
 #[test]
 fn test_chunks_near_cells_are_only_those_round_them() {
     let ground = area(&places(vec![((0, 0), room()), ((2, 2), room())]));
@@ -510,7 +575,7 @@ fn bridge() -> Vec<u8> {
 #[test]
 fn test_a_path_under_a_bridge_is_not_closed_by_the_bridges_railings() {
     let ground = area(&places(vec![((0, 0), bridge())]));
-    let flat = area_with(&places(vec![((0, 0), bridge())]), false);
+    let flat = area_with(&places(vec![((0, 0), bridge())]), false, &[]);
 
     assert_eq!(ground.floors((5, 9)), [(0, 0), (200, 200)]);
     let under = ground.pocket((5, 9), Some(0.0));
@@ -581,7 +646,7 @@ fn test_the_ground_under_a_porch_is_not_stood_on() {
 #[test]
 fn test_a_way_off_a_porch_goes_down_its_stairs() {
     let ground = area(&places(vec![((0, 0), porch())]));
-    let flat = area_with(&places(vec![((0, 0), porch())]), false);
+    let flat = area_with(&places(vec![((0, 0), porch())]), false, &[]);
 
     let path = way(&ground, (5, 8), (5, 17), 80.0).expect("a way");
     let straight = way(&flat, (5, 8), (5, 17), 80.0);
@@ -777,6 +842,58 @@ fn test_a_ledge_whose_walls_close_two_cells_lands_past_the_second() {
     );
 }
 
+/// A shelf `rise` above the ground from x 200 to 600 and z 200 to 517, walled all round: its
+/// south edge is wall and no face, as Ten Carat Hill's is (spike A). Python's `rise` defaults
+/// to 78.
+fn shelf(rise: f64) -> Vec<u8> {
+    let size = SIZE as f64;
+    block(
+        &[
+            floor(0.0, 0.0, size, 200.0),
+            floor(0.0, 517.0, size, size),
+            floor(0.0, 200.0, 200.0, 517.0),
+            floor(600.0, 200.0, size, 517.0),
+            floor_at(200.0, 200.0, 600.0, 517.0, 1, rise),
+        ]
+        .concat(),
+        &[
+            wall_over((200.0, 200.0), (600.0, 200.0), SOUTH, -200.0, 600.0),
+            wall_over((200.0, 200.0), (200.0, 517.0), EAST, -200.0, 600.0),
+            wall_over((600.0, 200.0), (600.0, 517.0), WEST, -200.0, 600.0),
+            wall_over((200.0, 517.0), (600.0, 517.0), SOUTH, -200.0, 600.0),
+        ]
+        .concat(),
+    )
+}
+
+/// The line the game draws along the shelf's south edge, and the way down it.
+const EDGE: LedgeLine = ((200.0, 78.0, 510.0), (600.0, 78.0, 510.0), (0.0, 1.0));
+
+/// Ten Carat Hill's shelf ends in a wall 78 over the cave's floor, with no floor steep
+/// enough to be a ledge's face, and pa3ds knew no ledge there, as at 6 more of Sun's 78: the
+/// game's own line along its top says it is one, jumped down the way the line looks.
+#[test]
+fn test_a_ledge_with_no_face_is_the_line_the_game_draws_along_its_top() {
+    let (bare, drawn) = (
+        area(&places(vec![((0, 0), shelf(78.0))])),
+        area_with(&places(vec![((0, 0), shelf(78.0))]), true, &[EDGE]),
+    );
+
+    assert!(bare.open((6, 10)) == Some(false) && bare.ledges.is_empty());
+    assert_eq!(drawn.ledges[&(6, 10)], ((6, 9), (6, 11)));
+    assert!(
+        drawn
+            .reachable((6, 6), Some(78.0), None)
+            .contains(&drawn.pocket((6, 14), None).unwrap())
+    );
+    assert!(
+        !drawn
+            .reachable((6, 14), Some(0.0), None)
+            .contains(&drawn.pocket((6, 6), None).unwrap()),
+        "never jumped up"
+    );
+}
+
 /// Verdant Cavern's tunnel puts the player at its mouth, in a cell the rock closes: its
 /// floor is the one the open cells round it are on.
 #[test]
@@ -846,7 +963,7 @@ fn reader(archives: &Arc<Archives>) -> walls::Read {
 }
 
 fn rom(areas: &[i64]) -> Arc<Archives> {
-    let events = areas
+    let mut events: HashMap<i64, Vec<u8>> = areas
         .iter()
         .map(|area| {
             (
@@ -855,7 +972,19 @@ fn rom(areas: &[i64]) -> Arc<Archives> {
             )
         })
         .collect();
+    events.extend(areas.iter().map(|area| (area * AREA_FILES, Vec::new())));
     Arc::new(Archives::new(events, HashMap::from([(7, room())])))
+}
+
+/// What area 21 is read from: its events, for their ledges' lines, its block table, its blocks.
+fn reads() -> Vec<(String, Vec<i64>)> {
+    vec![
+        (
+            EVENTS.to_string(),
+            vec![21 * AREA_FILES, 21 * AREA_FILES + walls::BLOCK_TABLE],
+        ),
+        (walls::MAPS.to_string(), vec![7]),
+    ]
 }
 
 #[test]
@@ -868,16 +997,7 @@ fn test_an_area_is_read_the_first_time_it_is_asked_for_and_then_kept() {
 
     let (first, again) = (first.expect("walls"), again.expect("walls"));
     assert!(Arc::ptr_eq(&first, &again));
-    assert_eq!(
-        archives.reads(),
-        [
-            (
-                EVENTS.to_string(),
-                vec![21 * AREA_FILES + walls::BLOCK_TABLE]
-            ),
-            (walls::MAPS.to_string(), vec![7]),
-        ]
-    );
+    assert_eq!(archives.reads(), reads());
     assert_eq!(first.open((6, 12)), Some(true));
 }
 
@@ -906,15 +1026,18 @@ fn test_only_the_areas_asked_for_last_are_kept() {
 #[test]
 fn test_a_block_in_a_variant_is_read_from_that_variant_s_file() {
     let size = SIZE as f64;
-    let events = HashMap::from([(
-        9 * AREA_FILES + walls::BLOCK_TABLE,
-        table_with(
-            1,
-            1,
-            &IndexMap::from([((0, 0), 7)]),
-            &IndexMap::from([(((0, 0), 2), 8)]),
+    let events = HashMap::from([
+        (9 * AREA_FILES, Vec::new()),
+        (
+            9 * AREA_FILES + walls::BLOCK_TABLE,
+            table_with(
+                1,
+                1,
+                &IndexMap::from([((0, 0), 7)]),
+                &IndexMap::from([(((0, 0), 2), 8)]),
+            ),
         ),
-    )]);
+    ]);
     let archives = Arc::new(Archives::new(
         events,
         HashMap::from([(7, room()), (8, block(&floor(0.0, 0.0, size, size), &[]))]),
@@ -944,6 +1067,46 @@ fn test_a_block_in_a_variant_is_read_from_that_variant_s_file() {
 }
 
 #[test]
+fn test_an_area_s_ledges_are_those_its_events_draw_a_line_along_too() {
+    let mut action = record(
+        ACTION_RECORD,
+        5,
+        400.0,
+        510.0,
+        0x191,
+        &[(ACTION_TYPE, "<I", LEDGE)],
+    );
+    // Turned north, up the shelf.
+    action[0x10..0x20].copy_from_slice(&f32s(&[0.0, 1.0, 0.0, 0.0]));
+    let ((ax, ay, az), (bx, by, bz), _down) = EDGE;
+    let line = [
+        u32le(1),
+        u32le(LINE),
+        f32s(&[ax, ay, az, bx, by, bz, 200.0]),
+    ]
+    .concat();
+    let events = HashMap::from([
+        (
+            21 * AREA_FILES,
+            event_data(&IndexMap::from([(
+                ACTIONS,
+                vec![part(vec![(action, Some(line), Some(ACTION_SHAPE))])],
+            )])),
+        ),
+        (
+            21 * AREA_FILES + walls::BLOCK_TABLE,
+            table(1, 1, &IndexMap::from([((0, 0), 7)])),
+        ),
+    ]);
+
+    let archives = Arc::new(Archives::new(events, HashMap::from([(7, shelf(78.0))])));
+    let found = SunWalls::new(reader(&archives), CELL).area(21).unwrap();
+
+    let found = found.expect("walls");
+    assert_eq!(found.ledges[&(6, 10)], ((6, 9), (6, 11)));
+}
+
+#[test]
 fn test_an_area_the_rom_cannot_give_has_no_walls_and_says_why() {
     let walls_ = SunWalls::new(reader(&rom(&[21])), CELL);
 
@@ -959,16 +1122,7 @@ fn test_an_area_read_ahead_is_read_once_when_p_asks_for_it_meanwhile() {
     let walls_ = SunWalls::new(reader(&archives), CELL);
     walls_.prefetch(21);
     assert!(walls_.area(21).unwrap().is_some());
-    assert_eq!(
-        archives.reads(),
-        [
-            (
-                EVENTS.to_string(),
-                vec![21 * AREA_FILES + walls::BLOCK_TABLE]
-            ),
-            (walls::MAPS.to_string(), vec![7]),
-        ]
-    );
+    assert_eq!(archives.reads(), reads());
 }
 
 #[test]
