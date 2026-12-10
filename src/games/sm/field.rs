@@ -828,18 +828,15 @@ impl SunFieldReader {
         let height = self.height(found.2)?;
         let at = (found.3.0 / CELL, found.3.1 / CELL);
         // The floor past a crossing is the player's too, though no walk reaches it (`cross`).
-        let joined: Vec<Vec<(i64, i64)>> = r#where
-            .interactables
-            .iter()
-            .filter(|item| !item.crosses.is_empty())
-            .map(|item| {
-                item.crosses
-                    .iter()
-                    .map(|&(lands, _height)| unturned(lands, turn))
-                    .collect()
-            })
-            .collect();
-        let chunks = walls.chunks(None, 0, Some(standing), turn, height, Some(at), &joined)?;
+        let chunks = walls.chunks(
+            None,
+            0,
+            Some(standing),
+            turn,
+            height,
+            Some(at),
+            &past(&r#where.interactables, turn),
+        )?;
         let ground = Ground::of(
             r#where,
             Of {
@@ -1262,7 +1259,7 @@ impl SunFieldReader {
                 ..r#where.clone()
             });
         };
-        let reach = self.reach(area, r#where.cell, at)?;
+        let reach = self.reach(area, r#where.cell, at, &items)?;
         for &zone in parted.zones.keys() {
             items.extend(self.part_exits(area, zone, &reach)?);
         }
@@ -1289,17 +1286,23 @@ impl SunFieldReader {
         })
     }
 
-    /// Whether the player, standing in `cell` (turned) at `at`, can walk to a world's cell,
-    /// by the area's walls (`AreaWalls.reachable`); every cell where they are not read. No
+    /// Whether the player, standing in `cell` (turned) at `at`, can get to a world's cell:
+    /// by the area's walls (`AreaWalls.reachable`) and through the crossings of `items`, as
+    /// the ground P walks has them (`ground`); every cell where the walls are not read.
+    /// Between two of Hau'oli City's gates the walls alone reach no line, and the Marina's
+    /// path was "gone" once P had led the player through the first (sun_parts_glitch). No
     /// read of its own: the walls are the area's as `prefetch` read them, every block in its
     /// first variant, and the height the one `where` read.
     /// ponytail: a block the story has changed (Mahalo Trail's Plank Bridge) counts as it first
-    /// was; read the variants (`variants`) if a part's line ever crosses one.
+    /// was; read the variants (`variants`) if a part's line ever crosses one. A gate whose
+    /// paint is still wet counts as crossed; read `shut` if a line is ever reached only
+    /// through one: Hau'oli City's is walked to from its streets.
     fn reach(
         &self,
         area: i64,
         cell: (i64, i64),
         at: (f64, f64),
+        items: &[Interactable],
     ) -> Result<Box<dyn Fn((i64, i64)) -> bool>> {
         let walls = match &self.walls {
             None => None,
@@ -1308,10 +1311,13 @@ impl SunFieldReader {
         let Some(walls) = walls else {
             return Ok(Box::new(|_cell| true));
         };
-        let pockets = walls.reachable(
-            unturned(cell, self.turn.get()),
-            self.standing_height.get(),
-            Some((at.0 / CELL, at.1 / CELL)),
+        let pockets = walls.joined(
+            walls.reachable(
+                unturned(cell, self.turn.get()),
+                self.standing_height.get(),
+                Some((at.0 / CELL, at.1 / CELL)),
+            ),
+            &past(items, self.turn.get()),
         );
         Ok(Box::new(move |cell| {
             walls
@@ -2101,6 +2107,21 @@ fn made(
         },
         ..Interactable::new("signs", &thing(record, furniture), first)
     }))
+}
+
+/// The world's cells each crossing of `items` puts the player in, one a side of what it
+/// stands in: their floors are one to the player (`AreaWalls.joined`).
+fn past(items: &[Interactable], turn: i64) -> Vec<Vec<(i64, i64)>> {
+    items
+        .iter()
+        .filter(|item| !item.crosses.is_empty())
+        .map(|item| {
+            item.crosses
+                .iter()
+                .map(|&(lands, _height)| unturned(lands, turn))
+                .collect()
+        })
+        .collect()
 }
 
 /// What a warp is, in ORAS's words, by its type: a door, the mat out of a building, stairs, or

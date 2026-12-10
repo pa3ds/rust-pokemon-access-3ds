@@ -2648,6 +2648,65 @@ fn test_outdoors_a_zone_of_an_area_in_parts_is_listed_alone_with_a_path_into_the
     assert_eq!(paths, [(Some(LIVING_ROOM), Some(BEDROOM), (46, 60))]);
 }
 
+/// Between two of Hau'oli City's gates no walk reaches the Marina's line, and its path, which
+/// P was leading to, was "gone" once the player was through the first (sun_parts_glitch): a
+/// part's line is reached through a gate, as P's ground is.
+#[test]
+fn test_a_path_into_a_part_is_listed_where_only_a_gate_leads_to_its_line() {
+    let side = 84;
+    let mut cells = vec![1u8; side * side];
+    for z in 0..side {
+        cells[z * side + 48] = 0;
+    }
+    let fenced: Rc<dyn Walls> = Rc::new(TestWalls::new(AreaWalls::new(
+        side as i64,
+        IndexMap::from([((0, 0), cells)]),
+        None,
+        Vec::new(),
+    )));
+    let gate = Record {
+        zone: Some(LIVING_ROOM),
+        kind: 0x29,
+        code: 40,
+        crosses: vec![(49.5 * C, 0.0, 60.5 * C), (46.5 * C, 0.0, 60.5 * C)],
+        ..record(48.5 * C, 60.5 * C, None)
+    };
+    let base = parted(rom());
+    let mut area = base.areas[&AREA].clone();
+    area.things.push(vec![gate]);
+    let gated = SunZones {
+        areas: IndexMap::from([(AREA, area)]),
+        ..base.clone()
+    };
+
+    let paths = |zones_rom: SunZones| -> Vec<Option<i64>> {
+        let bedroom = Bedroom::new();
+        let emu = FakeEmulator::new(served(&bedroom.memory));
+        let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
+        let reader = SunFieldReader::with(
+            memory.clone(),
+            names(&memory),
+            Some(Arc::new(zones_rom)),
+            Some(fenced.clone()),
+            None,
+            bedroom.layout,
+        );
+        reader.track(&bedroom.found);
+        let r#where = reader.poll().unwrap().expect("the player placed");
+        reader
+            .interactables(&r#where)
+            .unwrap()
+            .of("exits")
+            .iter()
+            .filter(|item| item.kind == "path")
+            .map(|item| item.zone)
+            .collect()
+    };
+
+    assert_eq!(paths(base), [], "the fence alone shuts the line off");
+    assert_eq!(paths(gated), [Some(LIVING_ROOM)]);
+}
+
 /// "path to Route 1 Hau'oli Outskirts": the place names' line after a place's is its part,
 /// which the sign shows walking in (ADR-0042).
 #[test]

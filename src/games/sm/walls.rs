@@ -497,7 +497,7 @@ impl AreaWalls {
 
     /// These pockets and every pocket of `joined`'s cells where one of the same cells is in
     /// them, and every one those drop into, and theirs in turn (`_below`).
-    fn joined(&self, pockets: HashSet<i64>, joined: &[Vec<Cell>]) -> HashSet<i64> {
+    pub fn joined(&self, pockets: HashSet<i64>, joined: &[Vec<Cell>]) -> HashSet<i64> {
         let groups: Vec<HashSet<i64>> = joined
             .iter()
             .map(|cells| {
