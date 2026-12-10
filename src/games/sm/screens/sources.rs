@@ -41,6 +41,7 @@ use crate::games::common::cursors::reader::CursorReader;
 use crate::games::common::cursors::shared::{CursorPoll, cursors_off};
 use crate::games::common::layout::Layouts;
 use crate::games::common::screen::{ScreenPoll, ScreenText, ScreenTextReader};
+use crate::games::sm::VersionLayout;
 use crate::games::sm::anchors::{NAME_ENTRY, SunAnchors};
 use crate::games::sm::apps::{self, RunningApp};
 use crate::games::sm::heaps::InMemory;
@@ -50,7 +51,6 @@ use crate::games::sm::screens::r#box::{self, BoxReader};
 use crate::games::sm::screens::moved::{self, Moved, Word, Words};
 use crate::games::sm::screens::shop::{self, ShopReader};
 use crate::games::sm::screens::{battle, lists, party, summary};
-use crate::games::sm::VersionLayout;
 use crate::py::{Log, Result};
 
 /// What the cursor sources make of one screen poll.
@@ -189,7 +189,8 @@ impl CursorSources {
             Rc::new(move || bag.borrow().carrying())
         });
         let bag_rows = bag::BagRows::new();
-        let plate = bag::PartyPlate::new(memory.clone(), names.clone(), layouts.clone(), bag.clone());
+        let plate =
+            bag::PartyPlate::new(memory.clone(), names.clone(), layouts.clone(), bag.clone());
         let lists = Rc::new(RefCell::new(lists::ListSource::new(
             panes.clone(),
             names.clone(),

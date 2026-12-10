@@ -57,22 +57,22 @@ use crate::games::common::screen_order;
 use crate::games::common::session::{Profile, Ways};
 use crate::games::sm::anchors::{NAME_ENTRY, SunAnchors};
 use crate::games::sm::apps::{self, RunningApp};
+use crate::games::sm::field::camera_regions::CameraSource;
+use crate::games::sm::field::reader::{self as field, Fieldmap, SunFieldReader, Walls};
+use crate::games::sm::field::zones::SunZones;
+use crate::games::sm::heaps::InMemory;
+use crate::games::sm::rom::gametext::{MACHAMP_SHOVE, SunGameText, TAUROS_CHARGE};
+use crate::games::sm::rom::text::SunText;
 use crate::games::sm::screens::bag;
 use crate::games::sm::screens::battle::{self, SunBattleReader, SunOpponentsParty};
 use crate::games::sm::screens::r#box;
-use crate::games::sm::field::camera_regions::CameraSource;
-use crate::games::sm::field::reader::{self as field, Fieldmap, SunFieldReader, Walls};
-use crate::games::sm::rom::gametext::{MACHAMP_SHOVE, SunGameText, TAUROS_CHARGE};
-use crate::games::sm::heaps::InMemory;
 use crate::games::sm::screens::langselect::{self, LangSelectReader};
 use crate::games::sm::screens::moved::CHASE;
 use crate::games::sm::screens::shop;
 use crate::games::sm::screens::sources::CursorSources;
+use crate::games::sm::screens::summary;
 use crate::games::sm::screens::{lists, party};
 use crate::games::sm::talk::{self, Speakers};
-use crate::games::sm::rom::text::SunText;
-use crate::games::sm::field::zones::SunZones;
-use crate::games::sm::screens::summary;
 use crate::games::sm::{SUN_LAYOUT, VersionLayout, lyt, msgwin};
 use crate::py::{self, Kind, Log, Result};
 
@@ -981,10 +981,10 @@ impl SunProfile {
                 } else {
                     texts
                 };
-                let mut texts = summary::labelled_rows(&summary::types_after_moves(
-                    &texts,
-                    |r#box| self.pictures.move_name(r#box),
-                )?);
+                let mut texts =
+                    summary::labelled_rows(&summary::types_after_moves(&texts, |r#box| {
+                        self.pictures.move_name(r#box)
+                    })?);
                 if app.as_deref() == Some(r#box::PROCESS) {
                     // The top screen is the panel alone, the slot's details, said once written
                     // whole (`box.BoxReader.details`).

@@ -16,8 +16,8 @@ use crate::games::common::cursors::reader::CursorReader;
 use crate::games::common::lyt;
 use crate::games::common::screen::{ScreenText, ScreenTextReader};
 use crate::games::common::screen_order::join;
-use crate::games::sm::lyt::SHAPE;
 use crate::games::sm::field::reader as field;
+use crate::games::sm::lyt::SHAPE;
 use crate::games::sm::msgwin;
 
 const MENU: i64 = 0x08200000;

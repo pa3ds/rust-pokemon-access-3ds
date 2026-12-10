@@ -73,8 +73,8 @@ use crate::games::common::screen::ScreenText;
 use crate::games::common::screen_order::by_rows;
 use crate::games::sm::SPECIES_MAX;
 use crate::games::sm::heaps::readable;
-use crate::games::sm::screens::moved::{Word, Words};
 use crate::games::sm::rom::text::SunText;
+use crate::games::sm::screens::moved::{Word, Words};
 use crate::py::Result;
 
 pub const PROCESS: &str = "N3app3bag7BagProcE";
@@ -476,7 +476,9 @@ impl BagRows {
                         && words.iter().any(|text| {
                             self.rows.get(&item.cursor).is_some_and(|last| {
                                 last.iter().any(|was| {
-                                    !text.is_empty() && text != was && was.starts_with(text.as_str())
+                                    !text.is_empty()
+                                        && text != was
+                                        && was.starts_with(text.as_str())
                                 })
                             })
                         });
@@ -489,11 +491,11 @@ impl BagRows {
                 out.push(item);
                 continue;
             };
-            let (last, last_cut, left) = self
-                .words
-                .get(&item.cursor)
-                .cloned()
-                .unwrap_or((Vec::new(), false, name.clone()));
+            let (last, last_cut, left) =
+                self.words
+                    .get(&item.cursor)
+                    .cloned()
+                    .unwrap_or((Vec::new(), false, name.clone()));
             if item.pieces.iter().any(|piece| {
                 !piece.text.is_empty()
                     && piece.text != *name

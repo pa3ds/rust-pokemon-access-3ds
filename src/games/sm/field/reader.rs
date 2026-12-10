@@ -80,11 +80,11 @@ use crate::games::common::field::things::{
 };
 use crate::games::sm::field::camera::{self, turned, turned_box, unturned};
 use crate::games::sm::field::camera_regions::{CameraSource, remainder};
+use crate::games::sm::field::lattice;
 use crate::games::sm::field::navmesh::Navmesh;
 use crate::games::sm::field::walls::STEP as WALK_UP;
 use crate::games::sm::field::walls::{AreaWalls, Block, SunWalls};
 use crate::games::sm::field::zones::{self as sm_zones, BOULDERS, Record, SunZones};
-use crate::games::sm::field::lattice;
 use crate::games::sm::{SUN_LAYOUT, VersionLayout, heaps};
 use crate::py::{self, Result};
 

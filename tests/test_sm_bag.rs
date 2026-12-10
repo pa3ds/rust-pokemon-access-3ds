@@ -245,10 +245,7 @@ fn bag_said(polls: &[(&str, &[&str])]) -> Vec<String> {
     let mut reader = sources();
     let mut out: Vec<String> = Vec::new();
     for (name, words) in polls {
-        let found = reader.items(cursors(words).items,
-            &chosen(name),
-            &HashSet::new(),
-        );
+        let found = reader.items(cursors(words).items, &chosen(name), &HashSet::new());
         out.extend(found.iter().map(|each| {
             each.pieces
                 .iter()
@@ -320,10 +317,7 @@ fn test_the_plate_chosen_is_its_partys_while_the_keys_choose() {
     let classes = FakeClasses::new(memory.clone());
     let (plates, data, party, params) = (0x303D2FFC, 0x32DE33FC, 0x33F7F9B8, 0x30500000);
     memory.u32(PROCESS, &[classes.add(bag::PROCESS)]);
-    memory.u32(
-        PROCESS + ULTRA_LAYOUT.bag_frame.0,
-        &[FRAME],
-    );
+    memory.u32(PROCESS + ULTRA_LAYOUT.bag_frame.0, &[FRAME]);
     memory.u32(FRAME, &[classes.add(bag::FRAME)]);
     memory.u32(FRAME + bag::PLATES, &[plates]);
     memory.u32(plates, &[classes.add(bag::PLATES_CLASS)]);

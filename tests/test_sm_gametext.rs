@@ -7,10 +7,10 @@ use indexmap::IndexMap;
 
 use crate::games::common::field::things::{FURNITURE_SOURCE, WARP_SOURCE};
 use crate::games::sm::field::reader::place_of;
+use crate::games::sm::field::zones::{self, Area, Record, SunZones};
 use crate::games::sm::rom::gametext::{self, Sign};
 use crate::games::sm::rom::script;
 use crate::games::sm::rom::text::SunText;
-use crate::games::sm::field::zones::{self, Area, Record, SunZones};
 use crate::py;
 
 const PROC: i64 = 46;

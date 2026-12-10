@@ -606,8 +606,7 @@ impl Pictures {
         let Some(text) = &self.text else {
             return Ok(None);
         };
-        if !name.starts_with(STAT_PANE) || tail.is_empty() || !tail.iter().all(u8::is_ascii_digit)
-        {
+        if !name.starts_with(STAT_PANE) || tail.is_empty() || !tail.iter().all(u8::is_ascii_digit) {
             return Ok(None);
         }
         let index = tail

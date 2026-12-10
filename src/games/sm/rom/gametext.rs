@@ -68,10 +68,10 @@ use crate::games::common::garc::{garc_files, garc_spans, message_lines, plain};
 use crate::games::common::species_tags::{model_tags, tagged_species_with};
 use crate::games::common::text::{Token, tokens};
 use crate::games::sm::field::reader::{CELL, place_of};
-use crate::games::sm::rom::text::TEXT_ARCHIVES;
 use crate::games::sm::field::zones::{self as sm_zones, Record, SunZones};
 use crate::games::sm::layout_of;
 use crate::games::sm::rom::script;
+use crate::games::sm::rom::text::TEXT_ARCHIVES;
 use crate::py::{self, Error, Kind, Result};
 
 /// The story text, a language an archive beside its system text's: `a/0/4/2` English.

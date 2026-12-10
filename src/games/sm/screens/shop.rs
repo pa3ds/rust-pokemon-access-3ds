@@ -200,7 +200,11 @@ impl ShopReader {
             return Ok(None);
         };
         Ok(Some(
-            match self.prices.get(&item.label).filter(|price| !price.is_empty()) {
+            match self
+                .prices
+                .get(&item.label)
+                .filter(|price| !price.is_empty())
+            {
                 None => item,
                 Some(price) => Focus {
                     label: format!("{} {price}", item.label),

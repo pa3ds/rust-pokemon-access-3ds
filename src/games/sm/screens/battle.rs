@@ -772,11 +772,7 @@ impl BattleMenus {
     /// The chains were followed, and found a screen the action menu stays under, or none
     /// (`anchors.SunAnchors.over_action`).
     pub fn followed(&mut self, over_action: bool) {
-        self.over_since = if over_action {
-            0
-        } else {
-            self.over_since + 1
-        };
+        self.over_since = if over_action { 0 } else { self.over_since + 1 };
     }
 
     /// The cursors as the action menu, `act_view`, and the item's confirmation,
