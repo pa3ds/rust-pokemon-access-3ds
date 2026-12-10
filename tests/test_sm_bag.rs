@@ -1,6 +1,7 @@
 //! The Bag's cursor source in Sun and Ultra Sun: the item and pocket its frame has chosen
 //! (`sm.bag`).
 
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -10,7 +11,7 @@ use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
 use crate::games::common::screen::ScreenText;
-use crate::games::sm::sources::{BagWords, bag_items};
+use crate::games::sm::sources::{BagKept, bag_items};
 use crate::games::sm::text::SunText;
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, bag, shop};
 
@@ -26,6 +27,9 @@ const POCKETS: [&str; 7] = [
     "Key Items",
     "Free Space",
 ];
+
+/// The layout of the Bag's list, its rows' root.
+const LIST: i64 = 0x309AC1A4;
 
 fn items() -> Vec<String> {
     let mut items: Vec<String> = vec![String::new(); 23];
@@ -44,7 +48,10 @@ pub(crate) fn cursors(words: &[&str]) -> CursorPoll {
             words
                 .iter()
                 .enumerate()
-                .map(|(i, word)| ScreenText::new(0x3000 + i as i64, *word, false))
+                .map(|(i, word)| ScreenText {
+                    root: LIST,
+                    ..ScreenText::new(0x3000 + i as i64, *word, false)
+                })
                 .collect(),
             false,
         )]
@@ -57,6 +64,12 @@ pub(crate) fn cursors(words: &[&str]) -> CursorPoll {
 
 fn chosen(name: &str) -> IndexMap<i64, String> {
     IndexMap::from([(CURSOR, name.to_string())])
+}
+
+/// The cursor sources with nothing of a Bag said yet, for `_bag_items` alone: here what the
+/// function keeps.
+fn sources() -> BagKept {
+    BagKept::default()
 }
 
 fn names_as_it_turns(layout: &VersionLayout) {
@@ -179,15 +192,15 @@ fn test_the_frame_s_choice_is_read_as_the_poll_comes_to_it() {
 
 /// us_party's pocket turns read "Poké Ball, Work Up" and "Oran Berry, Work Up" a poll, the
 /// frame on TM01 as its row says "Work Up"; us_bag moved a Potion carried with Y, "Potion" again. Python makes a `CursorSources` with nothing
-/// but its `_bag_words`: here the function it calls, given a `_bag_words` of its own.
+/// of a Bag said (`sources`): here the function it calls, given what it keeps.
 #[test]
 fn test_a_pocket_s_slide_says_no_two_items_and_a_carried_item_is_said_as_it_moves() {
-    let mut bag_words = BagWords::new();
+    let mut reader = sources();
     let mut said = |polls: &[(&str, &[&str])]| -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
         for (name, words) in polls {
             let items = cursors(words).items;
-            let found = bag_items(&mut bag_words, items, &chosen(name));
+            let found = bag_items(&mut reader, items, &chosen(name), &HashSet::new());
             out.extend(found.iter().map(|each| {
                 each.pieces
                     .iter()
@@ -228,12 +241,17 @@ fn test_a_pocket_s_slide_says_no_two_items_and_a_carried_item_is_said_as_it_move
 }
 
 /// What `bag_items` says over the polls, each the frame's name and the cursor's words, from a
-/// `_bag_words` of its own.
+/// `sources` of its own.
 fn bag_said(polls: &[(&str, &[&str])]) -> Vec<String> {
-    let mut bag_words = BagWords::new();
+    let mut reader = sources();
     let mut out: Vec<String> = Vec::new();
     for (name, words) in polls {
-        let found = bag_items(&mut bag_words, cursors(words).items, &chosen(name));
+        let found = bag_items(
+            &mut reader,
+            cursors(words).items,
+            &chosen(name),
+            &HashSet::new(),
+        );
         out.extend(found.iter().map(|each| {
             each.pieces
                 .iter()
@@ -352,4 +370,48 @@ fn test_the_plate_chosen_is_its_partys_while_the_keys_choose() {
     battle.extend((0..6).map(|i| params + 0x10 * i));
     memory.u32(data, &battle);
     assert_eq!(chosen(2, true), Some((plates, 2, params + 0x20)));
+}
+
+/// sun_battle_and_z_moves: the pocket turned with the cursor on its fourth row, Super
+/// Potion, to a pocket whose fourth is Awakening, nine letters, and the row read "Super Pot",
+/// "Antidote" the poll after. A battle's Bag names no item, so the row waits on its own last
+/// words; a name that is all there, and only looks cut, is said a poll late.
+#[test]
+fn test_a_battle_s_bag_s_row_caught_half_written_waits_a_poll() {
+    // Python's `rows` defaults to `{LIST}`.
+    let said = |polls: &[&[&str]], rows: &HashSet<i64>| -> Vec<String> {
+        let mut reader = sources();
+        let mut out: Vec<String> = Vec::new();
+        for words in polls {
+            for each in bag_items(&mut reader, cursors(words).items, &IndexMap::new(), rows) {
+                out.push(
+                    each.pieces
+                        .iter()
+                        .map(|p| p.text.as_str())
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                );
+            }
+        }
+        out
+    };
+    let list = HashSet::from([LIST]);
+
+    assert_eq!(
+        said(&[&["Super Potion"], &["Super Pot"], &["Antidote"]], &list),
+        ["Super Potion", "Antidote"]
+    );
+    assert_eq!(
+        said(&[&["Super Potion"], &["Super Pot"], &[], &[]], &list),
+        ["Super Potion", "Super Pot"]
+    );
+    assert_eq!(
+        said(&[&["Potion"], &["Super Potion"], &["Potion"]], &list),
+        ["Potion", "Super Potion", "Potion"]
+    );
+    // Another screen's cursor, or the field's Bag before it names its item, waits for nothing.
+    assert_eq!(
+        said(&[&["Super Potion"], &["Super Pot"]], &HashSet::new()),
+        ["Super Potion", "Super Pot"]
+    );
 }

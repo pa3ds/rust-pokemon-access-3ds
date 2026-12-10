@@ -166,6 +166,8 @@ pub struct BagSource {
     /// The layouts of a battle's Bag's list while its pocket is empty, which then shows its
     /// empty word with no cursor over it. A set only tested and subtracted from.
     pub empty: HashSet<i64>,
+    /// Whether the Bag the last poll found is a battle's, which names no item.
+    pub battle: bool,
 }
 
 impl BagSource {
@@ -204,6 +206,7 @@ impl BagSource {
             viewed: false,
             lists: HashSet::new(),
             empty: HashSet::new(),
+            battle: false,
         }
     }
 
@@ -242,6 +245,7 @@ impl BagSource {
         }
         self.lists = HashSet::new();
         self.empty = HashSet::new();
+        self.battle = false;
         let frame = self.frame_at()?;
         self.at = frame;
         let (Some(frame), Some(text), Some((_at, item_at, pocket_at))) =
@@ -270,6 +274,7 @@ impl BagSource {
             }
         }
         let battle = self.battle(frame)?;
+        self.battle = battle;
         if self.cursor.is_none() && !battle {
             return Ok((IndexMap::new(), None));
         }

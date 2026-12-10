@@ -160,8 +160,10 @@ pub struct CursorSources {
     /// The Pokédex's cursors' latest items and the polls each has stood (`_settled`).
     held: Held,
     /// The words of the Bag list's cursor's item last, by cursor, and whether they were cut
-    /// from more (`_bag_items`).
-    bag_words: BagWords,
+    /// from more; the words a battle's Bag's row last said, by cursor, as it names no item; and
+    /// a battle's Bag's row that read as its last words cut short, waiting a poll for others
+    /// (`_bag_items`).
+    bag_words: BagKept,
     /// The layout, by its root, of each Pokédex cursor's item last said (`_settled`).
     pages: IndexMap<i64, i64>,
     /// The layout, by its root, of each cursor's item last said since the Pokédex last
@@ -326,7 +328,7 @@ impl CursorSources {
             name_entries: Vec::new(),
             places: IndexMap::new(),
             held: Held::new(),
-            bag_words: BagWords::new(),
+            bag_words: BagKept::default(),
             pages: IndexMap::new(),
             before: IndexMap::new(),
             since_scroll: SCROLL_POLLS,
@@ -738,7 +740,15 @@ impl CursorSources {
             cursors.rows.extend(rows);
         }
         let items = std::mem::take(&mut cursors.items);
-        cursors.items = bag_items(&mut self.bag_words, items, &chosen);
+        let rows = {
+            let bag = self.bag.borrow();
+            if bag.battle {
+                bag.lists.clone()
+            } else {
+                HashSet::new()
+            }
+        };
+        cursors.items = bag_items(&mut self.bag_words, items, &chosen, &rows);
         let cursors = self._plate(cursors, &screen.on_screen)?;
         let pocket = self.bag.borrow().pocket.clone();
         Ok(Polled {
@@ -1242,6 +1252,19 @@ pub fn settled(
 /// the item the frame had chosen.
 pub type BagWords = IndexMap<i64, (Vec<String>, bool, String)>;
 
+/// What `bag_items` keeps between polls: `CursorSources`'s `_bag_words`, `_bag_rows` and
+/// `_bag_torn`.
+#[derive(Default)]
+pub struct BagKept {
+    /// The words of the Bag list's cursor's item last, by cursor, and whether they were cut
+    /// from more.
+    pub words: BagWords,
+    /// The words a battle's Bag's row last said, by cursor: it names no item.
+    pub rows: IndexMap<i64, Vec<String>>,
+    /// A battle's Bag's row that read as its last words cut short, waiting a poll for others.
+    pub torn: IndexMap<i64, CursorItem>,
+}
+
 /// `CursorSources._bag_items`, a function of what it keeps, which its test reaches without the
 /// sources.
 ///
@@ -1259,15 +1282,53 @@ pub type BagWords = IndexMap<i64, (Vec<String>, bool, String)>;
 /// cursor said "Potion" for most of a second, the frame on Awakening, the item dropped and the
 /// next key's step up from it (sun_bag, 103.33 s). So a drop says the item dropped, which gen 6's
 /// says nothing of (`common.bag_sort`): its row is said as no other's would be.
+///
+/// A battle's Bag names no item, and `rows` are its list's layouts. A row caught as the game
+/// writes it there is the words its cursor last had, cut to the new row's length: "Super Pot" as
+/// the pocket turned with the cursor on its fourth row, Super Potion, to a pocket whose fourth is
+/// Awakening, nine letters, and "Antidote" the poll after (sun_battle_and_z_moves). Such a row
+/// waits a poll, and is said then where no other words have come for its cursor: nothing tells
+/// it from a name that is all there.
+///
+/// Python's `rows` defaults to none.
 pub fn bag_items(
-    bag_words: &mut BagWords,
+    kept: &mut BagKept,
     items: Vec<CursorItem>,
     chosen: &IndexMap<i64, String>,
+    rows: &HashSet<i64>,
 ) -> Vec<CursorItem> {
+    let waiting = std::mem::take(&mut kept.torn);
+    let moved: HashSet<i64> = items.iter().map(|item| item.cursor).collect();
     let mut out: Vec<CursorItem> = Vec::new();
+    for (cursor, item) in &waiting {
+        if !moved.contains(cursor) {
+            kept.rows.insert(
+                *cursor,
+                item.pieces.iter().map(|piece| piece.text.clone()).collect(),
+            );
+            out.push(item.clone());
+        }
+    }
+    let bag_words = &mut kept.words;
     for item in items {
         let Some(name) = chosen.get(&item.cursor) else {
             bag_words.shift_remove(&item.cursor);
+            if item.pieces.iter().any(|piece| rows.contains(&piece.root)) {
+                let words: Vec<String> = item.pieces.iter().map(|piece| piece.text.clone()).collect();
+                let torn = !waiting.contains_key(&item.cursor)
+                    && words.iter().any(|text| {
+                        kept.rows.get(&item.cursor).is_some_and(|last| {
+                            last.iter().any(|was| {
+                                !text.is_empty() && text != was && was.starts_with(text.as_str())
+                            })
+                        })
+                    });
+                if torn {
+                    kept.torn.insert(item.cursor, item);
+                    continue;
+                }
+                kept.rows.insert(item.cursor, words);
+            }
             out.push(item);
             continue;
         };
