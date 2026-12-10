@@ -39,6 +39,7 @@ use std::collections::HashSet;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use indexmap::IndexMap;
 
@@ -81,6 +82,9 @@ pub struct Rom {
     pub path: PathBuf,
     pub title_id: i64,
     file: File,
+    /// Held from a seek to the read after it: P searches on a thread of its own, and reads
+    /// the chunks of a map as it goes while the main loop reads text.
+    lock: Mutex<()>,
     entries: IndexMap<String, Entry>,
 }
 
@@ -92,6 +96,7 @@ impl Rom {
                 path: path.to_path_buf(),
                 title_id,
                 file,
+                lock: Mutex::new(()),
                 entries,
             }),
             Err(error) => {
@@ -170,6 +175,7 @@ impl Rom {
 
     /// The body of `title`'s `try`: the SMDH's bytes, or None where the ExeFS has no `icon`.
     fn smdh(&self) -> Result<Option<Vec<u8>>> {
+        let _held = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut file = &self.file;
         seek(&mut file, 0)?;
         let partition = binary::u32(&read(&mut file, UNIT)?, 0x120)? * UNIT;
@@ -220,9 +226,12 @@ impl Rom {
                 ),
             ));
         }
-        let mut file = &self.file;
-        seek(&mut file, entry.at + start)?;
-        let data = read(&mut file, size)?;
+        let data = {
+            let _held = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut file = &self.file;
+            seek(&mut file, entry.at + start)?;
+            read(&mut file, size)?
+        };
         if data.len() as i64 != size {
             return Err(Error::new(
                 Kind::RomError,

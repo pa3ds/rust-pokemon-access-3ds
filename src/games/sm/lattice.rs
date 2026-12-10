@@ -27,7 +27,7 @@ use std::rc::Rc;
 
 use indexmap::{IndexMap, IndexSet};
 
-use crate::core::pathfind::{Box, Cell, EIGHTHS, Leg, Step};
+use crate::core::pathfind::{Box, Cell, EIGHTHS, Leg, Step, check_stopped};
 use crate::games::common::field::cross::Hops;
 use crate::games::common::field::ground;
 use crate::games::sm::walls::{HEADROOM, Level, STEP, Side};
@@ -70,6 +70,9 @@ pub const KEYS: [(i64, i64); 8] = [
 /// Nodes either way of the way found over the nodes alone that the search over each node and
 /// its key looks at (`Lattice.search`).
 pub const NEAR: i64 = 3;
+/// Nodes a search looks at between looks at whether it has been given up (`check_stopped`):
+/// looking at every node cost 3% over Hau'oli City, at this a fiftieth of a second at most.
+pub const STOP_EVERY: i64 = 256;
 /// Nodes a search looks at before it asks whether its goals are walled in, and the most those
 /// walled in may join (`Lattice.search`): a house's floor is a few hundred cells, four nodes each.
 /// ponytail: a goal walled in with more takes the whole search to find so; the plan's step 2.5
@@ -611,6 +614,9 @@ impl Lattice {
                     continue;
                 }
                 looked += 1;
+                if looked % STOP_EVERY == 0 {
+                    check_stopped()?;
+                }
                 if looked == SEAL as i64
                     && !closest
                     && near_way.is_none()

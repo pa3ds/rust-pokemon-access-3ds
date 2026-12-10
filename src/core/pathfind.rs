@@ -26,13 +26,15 @@ use std::cmp::{Ordering, Reverse};
 use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::fmt;
 use std::hash::Hash;
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::time::Duration;
 
 use indexmap::IndexMap;
 
 use crate::core::words::{own, said};
 use crate::games::common::field::climb::Held;
 use crate::games::common::field::things::{TELEPORTER, kind_said};
-use crate::py::{self, Error, Result};
+use crate::py::{self, Error, Kind, Result};
 
 pub type Cell = (i64, i64);
 
@@ -300,6 +302,59 @@ pub struct Step {
 type Node<'a> = (Cell, &'a str, State);
 /// Where every goal leads once facing its way is paid for.
 const ARRIVED: Node<'static> = ((0, 0), "arrived", Vec::new());
+
+/// `threading.Event`: a flag one thread sets and others look at, or wait on.
+#[derive(Default)]
+pub struct Event {
+    set: Mutex<bool>,
+    changed: Condvar,
+}
+
+impl Event {
+    pub fn new() -> Self {
+        Event::default()
+    }
+
+    pub fn set(&self) {
+        *self.set.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        self.changed.notify_all();
+    }
+
+    pub fn is_set(&self) -> bool {
+        *self.set.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Wait up to `timeout` seconds; whether the flag is set.
+    pub fn wait(&self, timeout: f64) -> bool {
+        let set = self.set.lock().unwrap_or_else(PoisonError::into_inner);
+        let (set, _) = self
+            .changed
+            .wait_timeout_while(set, Duration::from_secs_f64(timeout), |set| !*set)
+            .unwrap_or_else(PoisonError::into_inner);
+        *set
+    }
+}
+
+thread_local! {
+    /// `_stops.flag`: this thread's searches are given up once it is set (`stopping`).
+    static STOPS: RefCell<Option<Arc<Event>>> = const { RefCell::new(None) };
+}
+
+/// Give up every search this thread makes, raising `StoppedError`, once `flag` is set: P's
+/// searches run on a thread of their own, which nothing else can stop.
+pub fn stopping(flag: Arc<Event>) {
+    STOPS.with(|stops| *stops.borrow_mut() = Some(flag));
+}
+
+/// Raise `StoppedError` where this thread's searches have been given up (`stopping`): every
+/// search looks, at each place it goes on from.
+pub fn check_stopped() -> Result<()> {
+    let set = STOPS.with(|stops| stops.borrow().as_ref().is_some_and(|flag| flag.is_set()));
+    if set {
+        return Err(Error::new(Kind::StoppedError, ""));
+    }
+    Ok(())
+}
 
 /// `find`'s arguments after `box`, each as the Python defaults it: pass what differs with
 /// `..Options::default()`. A callable that is None is the Python's default lambda.
@@ -613,6 +668,7 @@ pub fn find(
     // Python's `math.inf`: none found yet.
     let mut best: Option<i64> = None;
     while let Some(Entry { key, node }) = frontier.pop() {
+        check_stopped()?;
         let priced = key.0;
         if best.is_some_and(|best| priced > best) {
             break;
@@ -1170,6 +1226,7 @@ pub fn reached(
     while at < todo.len() {
         let (cell, now, sliding) = todo[at].clone();
         at += 1;
+        check_stopped()?;
         if cell != start && !walk(cell)? {
             continue;
         }

@@ -50,6 +50,8 @@ pub enum Kind {
     /// `pa3ds.debug.gdb.GdbError` and `GdbTimeoutError`.
     GdbError,
     GdbTimeoutError,
+    /// `pa3ds.core.pathfind.StoppedError`: a search given up from outside it.
+    StoppedError,
 }
 
 impl Kind {
@@ -59,7 +61,7 @@ impl Kind {
         match self {
             Exception => None,
             RuntimeError | ValueError | LookupError | ArithmeticError | TypeError | StructError
-            | OsError | QueueEmpty | RomError => Some(Exception),
+            | OsError | QueueEmpty | RomError | StoppedError => Some(Exception),
             ZeroDivisionError | OverflowError => Some(ArithmeticError),
             UnicodeDecodeError | UnicodeEncodeError | TomlDecodeError => Some(ValueError),
             IndexError | KeyError => Some(LookupError),
@@ -100,6 +102,7 @@ impl Kind {
             RpcLostError => "RpcLostError",
             GdbError => "GdbError",
             GdbTimeoutError => "GdbTimeoutError",
+            StoppedError => "StoppedError",
         }
     }
 }
