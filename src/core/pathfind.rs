@@ -1600,6 +1600,37 @@ thread_local! {
     static APART: Slot<&'static str> = const { Slot::new(" ") };
 }
 
+/// The compass as a thread says it (`walked`, `leaning`, `pausing`): Python's is the module's,
+/// every thread's, and here P's thread says ways as the main loop does (`Compass::here`,
+/// `Compass::put`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Compass {
+    turned: i64,
+    lean: i64,
+    past: Option<f64>,
+    apart: &'static str,
+}
+
+impl Compass {
+    /// This thread's.
+    pub fn here() -> Compass {
+        Compass {
+            turned: TURNED.with(Slot::get),
+            lean: LEAN.with(Slot::get),
+            past: PAST.with(Slot::get),
+            apart: APART.with(Slot::get),
+        }
+    }
+
+    /// Made this thread's from here on.
+    pub fn put(self) {
+        TURNED.with(|held| held.set(self.turned));
+        LEAN.with(|held| held.set(self.lean));
+        PAST.with(|held| held.set(self.past));
+        APART.with(|held| held.set(self.apart));
+    }
+}
+
 /// Say a bearing's two ways a comma apart from here on, "4 northeast, 1 north", under
 /// `[pa3ds.ui] pauses`, or a space apart, "4 northeast 1 north".
 pub fn pausing(pauses: bool) {

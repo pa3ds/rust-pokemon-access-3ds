@@ -267,6 +267,10 @@ pub const SLOW_REPLY: f64 = 0.001;
 /// The longest the work that can wait is put off for, so an emulator slow all the time is read
 /// as it was before.
 pub const PATIENCE: f64 = 1.5;
+/// How long Python lets a thread run before handing over to another waiting for it, in a
+/// player's run: 5 ms unasked (`sys.setswitchinterval`). Rust's threads run side by side, with no
+/// lock to hand over, so it is kept and set nowhere.
+pub const SWITCH_SECONDS: f64 = 0.0005;
 /// Said once as pa3ds starts without `<pa3ds>/data` beside it, as when only `pa3ds.exe` was copied
 /// somewhere: pa3ds runs on, but every word of its own, the shipped names and the scenes are gone.
 pub const MISSING_DATA: &str = "pa3ds data folder not found";
@@ -678,6 +682,13 @@ fn session(
             feedback_sounds: 0.0,
         }
     };
+    // Python sets `sys.setswitchinterval(SWITCH_SECONDS)` here in a player's run: P searches on a
+    // thread of its own (`Guide.seek`), and every reply from the emulator the poll waited for
+    // waited again for the thread to give Python back, 5 ms each time unasked: a reply from
+    // another process took 16 ms, a poll of 50 most of a second, and pa3ds said nothing until P
+    // had found its way. Given back at once (anything under 1 ms on Windows), a poll took its 4 ms
+    // and the search 5% longer (Hau'oli City's way to the ferry terminal, 3.1 s). Rust's threads
+    // share no such lock, so there is nothing to set.
     // `max(...)` of the four, keeping the first of equals as Python's does.
     let loudest = [audio.footsteps, audio.ticks, audio.feedback_sounds]
         .into_iter()
@@ -709,6 +720,7 @@ fn session(
             names_home: settings.names_home.clone(),
             census: settings.census,
             ways: settings.ways.clone(),
+            threaded: settings.keys.is_some(),
             rom: settings.rom.clone(),
             emulator: settings.emulator.clone(),
             sweep_chunk: settings.sweep_chunk,

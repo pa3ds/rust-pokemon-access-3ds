@@ -173,7 +173,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **`P` can stop short of a thing at the end of a narrow nook**, an item ball that fills it or
   the stairs in the professor's lab: walk on towards it.
 - **`P` takes a few seconds** to find a long way across a large place such as Hau'oli City, and
-  longer to find there is none; pa3ds says nothing while it looks.
+  longer to find there is none. Everything else goes on being read while it looks, and pa3ds
+  plays a pair of tones until it answers. With `Ctrl+P` leaving things out, the first list key
+  after each step waits the same way.
 - **`P` during a scene**: a scene moves the camera as the game's own map of its camera never
   says. `P` waits up to a second for a scene's camera to hold still and says the way by it,
   which can be wrong once the scene gives the camera back: press `P` again then.

@@ -395,6 +395,43 @@ pub fn placed_last() -> Result<Option<Rc<Words>>> {
     )?)))
 }
 
+/// The words in place on a thread, to put the same in place on another (`InPlace::put`): P's,
+/// whose ways are said as the main loop's are. Python's are the module's, every thread's.
+#[derive(Debug, Clone, PartialEq)]
+pub struct InPlace(Option<Option<(String, Option<PathBuf>)>>);
+
+impl InPlace {
+    /// This thread's.
+    pub fn here() -> InPlace {
+        InPlace(PLACED.with(|placed| {
+            placed.borrow().as_ref().map(|words| {
+                words
+                    .as_ref()
+                    .map(|words| (words.language.clone(), words.game.clone()))
+            })
+        }))
+    }
+
+    /// Made this thread's, read again: without the functions a message may call, which close
+    /// over the thread that put them in place, and logging nothing, as `placed_last`'s are.
+    pub fn put(&self) -> Result<()> {
+        let Some(placed) = &self.0 else {
+            return Ok(());
+        };
+        let words = match placed {
+            None => None,
+            Some((language, game)) => Some(Rc::new(Words::new(
+                language,
+                game.as_deref(),
+                IndexMap::new(),
+                Rc::new(|_line: &str| {}),
+            )?)),
+        };
+        PLACED.with(|held| *held.borrow_mut() = Some(words));
+        Ok(())
+    }
+}
+
 /// The words in place, or every game's English where none has been put.
 pub fn current() -> Rc<Words> {
     if let Some(Some(words)) = PLACED.with(|placed| placed.borrow().clone()) {

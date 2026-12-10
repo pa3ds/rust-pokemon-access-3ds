@@ -5,16 +5,18 @@
 //! - ADR-0024: P's way is said as legs and guided turn by turn; a player who leaves it is given a
 //!   new one quietly.
 
+use std::any::Any;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
 
 use crate::core::config::Navigation;
-use crate::core::pathfind::{self, Cell, Leg, Step};
-use crate::core::words::{listed, own};
+use crate::core::lock;
+use crate::core::pathfind::{self, Cell, Compass, Event, Leg, Step};
+use crate::core::words::{InPlace, listed, own};
 use crate::games::common::field::arrow::ARROW;
 use crate::games::common::field::chunk::ANY_FLOOR;
 use crate::games::common::field::climb;
@@ -25,7 +27,7 @@ use crate::games::common::field::ground::{
 };
 use crate::games::common::field::ride;
 use crate::games::common::field::things::{self as field, Field, Interactable};
-use crate::py::{self, Error, Log, Result};
+use crate::py::{self, Error, Kind, Log, Result};
 
 /// How far from a room of thin ice's exits a way may stop short and be taken over the ice
 /// instead: Sootopolis Gym's shut corridors stop it two cells up from the first room's exit, one up
@@ -399,6 +401,179 @@ struct After {
 
 /// Seconds between looks, while a way waits at the switch, at whether it has been pressed.
 pub const AFTER_EVERY: f64 = 0.5;
+
+/// Seconds a search on P's thread runs before it is given up, saying no path was found in time
+/// (`Guide.searched`).
+pub const SEARCH_LIMIT: f64 = 10.0;
+
+/// `NotReadyError`: an answer still being worked out on P's thread (`Guide.later`): the key that
+/// asked for it waits, pressed again each poll until it comes (`Navigator.press`).
+pub fn not_ready() -> Error {
+    Error::new(Kind::NotReadyError, "")
+}
+
+/// Work on P's thread, given up when `stop` is set (`pathfind.stopping`).
+pub(crate) struct Job<T> {
+    /// What it answers: asked anything else, it is given up (`Guide.later`).
+    asked: Box<dyn Any>,
+    pub(crate) stop: Arc<Event>,
+    pub(crate) done: Arc<Event>,
+    /// What it answered or raised, raised again on the main loop, where a reader's errors are
+    /// caught; None, given up. Python's `value` and `error`.
+    answer: Arc<Mutex<Option<Result<T>>>>,
+}
+
+/// Sets its event once dropped: Python's `finally`, the work answering, raising or panicking.
+struct SetOnDrop(Arc<Event>);
+
+impl Drop for SetOnDrop {
+    fn drop(&mut self) {
+        self.0.set();
+    }
+}
+
+impl<T: Send + 'static> Job<T> {
+    /// `_job(asked)`.
+    fn new(asked: Box<dyn Any>) -> Self {
+        Job {
+            asked,
+            stop: Arc::new(Event::new()),
+            done: Arc::new(Event::new()),
+            answer: Arc::new(Mutex::new(None)),
+        }
+    }
+
+    /// Run `work` on a thread of its own, named P, keeping what it answers or raises.
+    fn start(&self, work: impl FnOnce() -> Result<T> + Send + 'static) -> Result<()> {
+        let (stop, done, answer) = (self.stop.clone(), self.done.clone(), self.answer.clone());
+        std::thread::Builder::new()
+            .name("P".to_string())
+            .spawn(move || {
+                let _done = SetOnDrop(done);
+                pathfind::stopping(stop);
+                match work() {
+                    Err(error) if error.is(Kind::StoppedError) => {}
+                    answered => *lock(&answer) = Some(answered),
+                }
+            })?;
+        Ok(())
+    }
+
+    /// What it answered, or raised, once it is done: none where it was given up, or panicked,
+    /// which Python's `value` of None would have raised over in its asker.
+    fn taken(&self) -> Result<T> {
+        lock(&self.answer)
+            .take()
+            .unwrap_or_else(|| Err(Error::new(Kind::RuntimeError, "P's thread gave no answer")))
+    }
+}
+
+/// A search on P's thread (`Guide.seek`), taken up by the first poll after it finishes.
+pub(crate) struct Search {
+    say: Rc<dyn Fn(&str)>,
+    /// The field's `visit` as it began: a way found on a map the player has warped off is
+    /// dropped.
+    visit: Option<(i64, i64)>,
+    since: f64,
+    pub(crate) job: Job<Searched>,
+    /// Whether a key waits on it, the working sound playing (`Guide.searched`).
+    waited: bool,
+}
+
+/// What a search on P's thread leaves: Python's `_Search.worker`, the copy of the guide it ran in,
+/// whose way is followed once it has finished, and `said`, what it said, to say once it has
+/// finished.
+pub(crate) struct Searched {
+    guidance: Option<Guidance>,
+    after: Option<After>,
+    said: Vec<String>,
+}
+
+/// A copy of the guide to work on P's thread (`Guide._worker`): Python's `copy.copy(self)`, made
+/// again on the thread out of what can go there. The field stays on the main loop: the copy is
+/// handed the `visit` it had and the ground read there, all that `to`, `_pushes` and
+/// `_reachable` ask of it. What it tells and logs goes nowhere, as they do neither, and the way
+/// walked and what waits at the switch start empty, as `to` drops both first.
+struct Worker {
+    visit: Option<(i64, i64)>,
+    place: Place,
+    label: Label,
+    name_of: NameOf,
+    wording: Navigation,
+    clock: Clock,
+    moves: IndexMap<i64, String>,
+    words: StepWords,
+    routes: bool,
+    slack: i64,
+    ground: Ground,
+    /// The main loop's words and compass, put in place on P's thread, which has its own.
+    in_place: InPlace,
+    compass: Compass,
+}
+
+/// The field P's thread is handed: the `visit` it had, and nothing it can read.
+struct Visited(Option<(i64, i64)>);
+
+impl Visited {
+    fn unread() -> Error {
+        Error::new(Kind::RuntimeError, "the field is read on the main loop")
+    }
+}
+
+impl FieldSource for Visited {
+    fn visit(&self) -> Option<(i64, i64)> {
+        self.0
+    }
+
+    fn poll(&self) -> Result<Option<Field>> {
+        Err(Visited::unread())
+    }
+
+    fn interactables(&self, _where: &Field) -> Result<Field> {
+        Err(Visited::unread())
+    }
+
+    fn ground(&self, _where: &Field) -> Result<Ground> {
+        Err(Visited::unread())
+    }
+
+    fn held(&self) -> Result<bool> {
+        Err(Visited::unread())
+    }
+}
+
+impl Worker {
+    /// The copy, on P's thread, with the main loop's words and compass.
+    fn guide(self) -> Result<Guide> {
+        self.in_place.put()?;
+        self.compass.put();
+        Ok(Guide {
+            threaded: false,
+            search: None,
+            jobs: RefCell::new(IndexMap::new()),
+            #[cfg(test)]
+            instead_of_to: None,
+            field: Rc::new(Visited(self.visit)),
+            place: self.place,
+            label: self.label,
+            name_of: self.name_of,
+            tell: Rc::new(|_text: &str| {}),
+            log: Rc::new(|_line: &str| {}),
+            wording: self.wording,
+            clock: self.clock,
+            moves: self.moves,
+            words: self.words,
+            routes: self.routes,
+            slack: self.slack,
+            guidance: None,
+            drift: Vec::new(),
+            reached: RefCell::new(None),
+            after: None,
+            after_next: 0.0,
+            ground: Some(self.ground),
+        })
+    }
+}
 
 /// What the navigator reads the map through: ORAS's `field.FieldReader`, or Sun's reader.
 pub trait FieldSource {
@@ -1054,6 +1229,17 @@ pub type Place = Arc<dyn Fn(i64) -> Result<Option<String>> + Send + Sync>;
 /// P and guiding: the way on foot to a thing, said as its legs, and the player followed along
 /// it, the next leg said at each turn and the thing on arriving.
 pub struct Guide {
+    /// Whether P searches on a thread of its own (`seek`): in a player's run. A replay presses
+    /// no keys, and finds what ways it finds where they are asked for, so that it says the same
+    /// whatever the machine (ADR-0041).
+    threaded: bool,
+    /// The search running on P's thread, or None.
+    pub(crate) search: Option<Search>,
+    /// The other work on P's thread, by its kind, until its answer is taken (`later`).
+    pub(crate) jobs: RefCell<IndexMap<&'static str, Job<Box<dyn Any + Send>>>>,
+    /// What P's thread does in place of `to`, as Python's tests monkeypatch `Guide.to`.
+    #[cfg(test)]
+    pub(crate) instead_of_to: Option<Arc<dyn Fn() + Send + Sync>>,
     field: Rc<dyn FieldSource>,
     /// What the game calls the place a zone is in.
     place: Place,
@@ -1089,24 +1275,30 @@ pub struct Guide {
     /// Where the player was last looked at on the water and every cell a current carries them
     /// through from there, so it is said once (`swept`).
     drift: Vec<Cell>,
-    /// What `reachable` was last asked and found.
-    reached: RefCell<Option<(Asked, HashSet<Key>)>>,
+    /// What `reachable` last answered, where and on which visit, with the things it judged:
+    /// the keys walk the list a category at a time, and asked again for every listing, whose
+    /// people walk about, each press judged it all again.
+    reached: RefCell<Option<(Asked, HashSet<Key>, HashSet<Key>)>>,
     /// The thing a way through the belts' switch goes on to once it is pressed, or None.
     after: Option<After>,
     /// When to look next at whether the switch has been pressed.
     after_next: f64,
-    /// The ground the census reads once for every way it finds (`ways`), or None, where each
-    /// way reads the field's afresh.
+    /// The ground the census reads once for every way it finds (`ways`), and a search on P's
+    /// thread reads before it starts (`seek`); None, where each way reads the field's afresh.
     ground: Option<Ground>,
 }
 
-/// What `reachable` is asked: the zone, the player's cell, what is listed and the visit.
-type Asked = (i64, Cell, Vec<Interactable>, Option<(i64, i64)>);
+/// What `reachable` is asked: the zone, the player's cell and the visit.
+type Asked = (i64, Cell, Option<(i64, i64)>);
+
+/// What `pushes` is asked: the zone, the player's cell, the visit, and the boulder's key and cell.
+type PushesAsked = (i64, Cell, Option<(i64, i64)>, Key, Cell);
 
 impl Guide {
     /// `label` and `name_of` say a thing as the navigator does; `tell` says what is said
     /// unasked, as the player walks; `place` what the game calls the place a zone is in.
-    /// Python's `clock` defaults to `time.monotonic`, `routes` to True and `slack` to 0.
+    /// Python's `clock` defaults to `time.monotonic`, `routes` to True, `slack` to 0 and
+    /// `threaded` to False.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         field: Rc<dyn FieldSource>,
@@ -1122,6 +1314,7 @@ impl Guide {
         bike: Option<String>,
         acro: Option<String>,
         place: Option<Place>,
+        threaded: bool,
     ) -> Self {
         let mut own: IndexMap<i64, String> = OWN_MOVE_WORDS
             .iter()
@@ -1129,6 +1322,11 @@ impl Guide {
             .collect();
         own.extend(moves.unwrap_or_default());
         Guide {
+            threaded,
+            search: None,
+            jobs: RefCell::new(IndexMap::new()),
+            #[cfg(test)]
+            instead_of_to: None,
             field,
             place: place.unwrap_or_else(|| Arc::new(|_zone| Ok(None))),
             label,
@@ -1164,6 +1362,193 @@ impl Guide {
         }
     }
 
+    /// Find the way as `to` does; where P searches on a thread of its own (`threaded`), on
+    /// that thread, giving up any search still running there. Keys, dialogue and menus are
+    /// answered however long it takes, and what it says is said, and its way followed, by the
+    /// first poll after it finishes (`searched`). `waited` where a key waits on it, with the
+    /// working sound: a way found again as the player walked off it sounded each time in
+    /// Hau'oli City, so it, the DexNav's find and the way on past the belts' switch are looked
+    /// for unheard.
+    ///
+    /// Python's `heading`, `hm`, `held`, `named`, `asked`, `push` and `waited` default to "",
+    /// False, None, False, True, None and False.
+    #[allow(clippy::too_many_arguments)]
+    pub fn seek(
+        &mut self,
+        r#where: &Field,
+        item: &Interactable,
+        say: Rc<dyn Fn(&str)>,
+        heading: &str,
+        hm: bool,
+        held: Option<Rc<RefCell<Guidance>>>,
+        named: bool,
+        asked: bool,
+        push: Option<&str>,
+        waited: bool,
+    ) -> Result<()> {
+        if !self.threaded {
+            return self.to(r#where, item, &*say, heading, hm, held, named, asked, push);
+        }
+        self.stop();
+        let worker = self.worker(r#where)?;
+        let search = Search {
+            say,
+            visit: self.field.visit(),
+            since: (self.clock)(),
+            job: Job::new(Box::new(())),
+            waited,
+        };
+        let (r#where, item, heading) = (r#where.clone(), item.clone(), heading.to_string());
+        let held = held.map(|held| held.borrow().clone());
+        let push = push.map(str::to_string);
+        #[cfg(test)]
+        let instead = self.instead_of_to.clone();
+        let started = search.job.start(move || {
+            #[cfg(test)]
+            if let Some(instead) = instead {
+                instead();
+                return Ok(Searched {
+                    guidance: None,
+                    after: None,
+                    said: Vec::new(),
+                });
+            }
+            let mut worker = worker.guide()?;
+            let said: RefCell<Vec<String>> = RefCell::new(Vec::new());
+            worker.to(
+                &r#where,
+                &item,
+                &|text| said.borrow_mut().push(text.to_string()),
+                &heading,
+                hm,
+                held.map(|held| Rc::new(RefCell::new(held))),
+                named,
+                asked,
+                push.as_deref(),
+            )?;
+            Ok(Searched {
+                guidance: worker.guidance.map(|guidance| {
+                    Rc::try_unwrap(guidance)
+                        .map(RefCell::into_inner)
+                        .unwrap_or_else(|shared| shared.borrow().clone())
+                }),
+                after: worker.after,
+                said: said.into_inner(),
+            })
+        });
+        self.search = Some(search);
+        started
+    }
+
+    /// A copy of this guide to work on P's thread, the ground of `where` read here, on the
+    /// main loop, with every event work the camera's regions there may ask for. What the thread
+    /// still reads, the place a leg goes into and an exit's, waits for the poll's phase to end
+    /// (`memory.PageCache`).
+    fn worker(&self, r#where: &Field) -> Result<Worker> {
+        let ground = self.field.ground(r#where)?;
+        if let Some(lean_read) = &r#where.lean_read {
+            (lean_read.0)()?;
+        }
+        Ok(Worker {
+            visit: self.field.visit(),
+            place: self.place.clone(),
+            label: self.label.clone(),
+            name_of: self.name_of.clone(),
+            wording: self.wording.clone(),
+            clock: self.clock.clone(),
+            moves: self.moves.clone(),
+            words: self.words.clone(),
+            routes: self.routes,
+            slack: self.slack,
+            ground,
+            in_place: InPlace::here(),
+            compass: Compass::here(),
+        })
+    }
+
+    /// `work`'s answer for `asked`, worked out by a guide over the ground of `where`: this
+    /// one, at once, where P searches inline; and otherwise a copy on P's thread
+    /// (`_worker`), `NotReadyError` raised until it has finished, the key that asked held and
+    /// pressed again each poll. One job of a `kind` at a time: asked anything else, the one
+    /// running is given up.
+    fn later<A: PartialEq + 'static, T: Send + 'static>(
+        &self,
+        kind: &'static str,
+        asked: A,
+        r#where: &Field,
+        work: impl FnOnce(&Guide, &Field) -> Result<T> + Send + 'static,
+    ) -> Result<T> {
+        if !self.threaded {
+            return work(self, r#where);
+        }
+        {
+            let mut jobs = self.jobs.borrow_mut();
+            if let Some(job) = jobs.get(kind)
+                && job.asked.downcast_ref::<A>() == Some(&asked)
+            {
+                if !job.done.is_set() {
+                    return Err(not_ready());
+                }
+                let job = jobs.shift_remove(kind).expect("just found");
+                let value = job.taken()?;
+                return Ok(*value
+                    .downcast::<T>()
+                    .expect("a kind's work answers one type"));
+            }
+            if let Some(job) = jobs.get(kind) {
+                job.stop.set();
+            }
+        }
+        let worker = self.worker(r#where)?;
+        let job = Job::new(Box::new(asked));
+        let r#where = r#where.clone();
+        let started = job.start(move || {
+            let worker = worker.guide()?;
+            work(&worker, &r#where).map(|value| Box::new(value) as Box<dyn Any + Send>)
+        });
+        self.jobs.borrow_mut().insert(kind, job);
+        started?;
+        Err(not_ready())
+    }
+
+    /// Whether a search runs on P's thread (`seek`).
+    pub fn searching(&self) -> bool {
+        self.search.is_some()
+    }
+
+    /// Take up the search on P's thread once it has finished: what it found said, and its way
+    /// followed, unless the player has warped off the map it was found on; or give it up once it
+    /// has run `SEARCH_LIMIT` seconds, saying so. Whether one a key waits on is still running.
+    /// Every poll; with none, nothing is read and the clock is not asked.
+    pub fn searched(&mut self) -> Result<bool> {
+        let Some(search) = &self.search else {
+            return Ok(false);
+        };
+        if !search.job.done.is_set() {
+            if (self.clock)() - search.since < SEARCH_LIMIT {
+                return Ok(search.waited);
+            }
+            let say = search.say.clone();
+            self.stop();
+            say(&own("p-too-long", &[]));
+            return Ok(false);
+        }
+        let search = self.search.take().expect("just found");
+        let found = search.job.taken()?;
+        if self.field.visit() != search.visit {
+            (self.log)("path: a warp as P searched, its way is left");
+            return Ok(false);
+        }
+        self.guidance = found
+            .guidance
+            .map(|guidance| Rc::new(RefCell::new(guidance)));
+        self.after = found.after;
+        for text in &found.said {
+            (search.say)(text);
+        }
+        Ok(false)
+    }
+
     /// What P and Shift and P say of the way to each thing listed in `where`, from where the
     /// player stands, as `to` would: the ground read once for them all, and the way being
     /// walked, if any, left as it was (ADR-0041's census). Python yields each thing with what is
@@ -1183,7 +1568,8 @@ impl Guide {
     /// The ways a big boulder can be pushed that the player can get to the side of, without
     /// going through it: from the east side of a boulder filling a path, "moveable west", though
     /// it would move east too for someone west of it (or_boulder_pathfinding_glitch). Every way
-    /// it moves where they can get to no side of it, or no way can be found here.
+    /// it moves where they can get to no side of it, or no way can be found here. Worked out on
+    /// P's thread in a player's run (`later`).
     pub fn pushes(
         &self,
         r#where: &Field,
@@ -1193,6 +1579,26 @@ impl Guide {
         if ways.is_empty() || !self.routes || r#where.on_rail || r#where.steer.is_some() {
             return Ok(ways);
         }
+        let asked: PushesAsked = (
+            r#where.zone,
+            r#where.cell,
+            self.field.visit(),
+            item.key(),
+            item.cell,
+        );
+        let item = item.clone();
+        self.later("pushes", asked, r#where, move |guide, r#where| {
+            guide.pushes_of(r#where, &item, ways)
+        })
+    }
+
+    /// `_pushes`: `pushes`' answer, worked out.
+    fn pushes_of(
+        &self,
+        r#where: &Field,
+        item: &Interactable,
+        ways: Vec<(&'static str, bool)>,
+    ) -> Result<Vec<(&'static str, bool)>> {
         let ground = round_it(self.ground(r#where, true)?, item);
         let sides = aimed(
             ground.goals(item)?,
@@ -1260,6 +1666,10 @@ impl Guide {
     /// most of them in rooms the player was not in. Walked a cell at a time, any floor of it,
     /// Victory Road's stacked 1F kept all 13 things listed, 8 of them short of Shift and P's
     /// reach (movie47, spike 215).
+    ///
+    /// Judged again once the player has moved a cell, and in a player's run on P's thread
+    /// (`later`); kept while they stand there, though people walk about, and anything listed
+    /// since shown.
     pub fn reachable(&self, r#where: &Field) -> Result<HashSet<Key>> {
         let everything: HashSet<Key> = r#where
             .interactables
@@ -1269,22 +1679,31 @@ impl Guide {
         if !self.routes || r#where.on_rail || r#where.steer.is_some() {
             return Ok(everything);
         }
-        let asked: Asked = (
-            r#where.zone,
-            r#where.cell,
-            r#where.interactables.clone(),
-            self.field.visit(),
-        );
-        if let Some((last, keys)) = &*self.reached.borrow()
-            && *last == asked
-        {
-            return Ok(keys.clone());
+        let asked: Asked = (r#where.zone, r#where.cell, self.field.visit());
+        let known = matches!(&*self.reached.borrow(), Some((last, _, _)) if *last == asked);
+        if !known {
+            let all = everything.clone();
+            let (judged, out) =
+                self.later("reachable", asked, r#where, move |guide, r#where| {
+                    Ok((all, guide.reachable_of(r#where)?))
+                })?;
+            *self.reached.borrow_mut() = Some((asked, judged, out));
         }
+        let reached = self.reached.borrow();
+        let (_asked, judged, out) = reached.as_ref().expect("just judged");
+        Ok(out
+            .iter()
+            .chain(everything.iter().filter(|key| !judged.contains(*key)))
+            .cloned()
+            .collect())
+    }
+
+    /// `_reachable`: `reachable`'s answer, worked out.
+    fn reachable_of(&self, r#where: &Field) -> Result<HashSet<Key>> {
         let mut out: HashSet<Key> = HashSet::new();
         let ground = self.ground(r#where, true)?;
-        // ponytail: a walk over the whole matrix each time the player has moved, 0.9 s on one of
-        // 8 by 8 chunks and tens of milliseconds in a cave; keep it while they stay where it
-        // reached, if a route's wait is heard.
+        // ponytail: a walk over the whole matrix each time the player has moved a cell, 0.9 s on
+        // one of 8 by 8 chunks and tens of milliseconds in a cave.
         let mut goals: Vec<(&Interactable, IndexMap<Cell, Option<&'static str>>)> = Vec::new();
         for item in &r#where.interactables {
             goals.push((item, aims(&ground, item, None)?));
@@ -1353,7 +1772,6 @@ impl Guide {
             }
             out.extend(over);
         }
-        *self.reached.borrow_mut() = Some((asked, out.clone()));
         Ok(out)
     }
 
@@ -1406,10 +1824,13 @@ impl Guide {
         })
     }
 
-    /// Walk no way, and wait at no switch.
+    /// Walk no way, wait at no switch, and give up a search on P's thread.
     pub fn stop(&mut self) {
         self.guidance = None;
         self.after = None;
+        if let Some(search) = self.search.take() {
+            search.job.stop.set();
+        }
     }
 
     /// Whether a way waits at the belts' switch for it to be pressed (`_pressed`).
@@ -1443,16 +1864,8 @@ impl Guide {
             .cloned();
         if let Some(item) = item {
             let tell = self.tell.clone();
-            self.to(
-                &listed,
-                &item,
-                &|text| tell(text),
-                "",
-                after.hm,
-                None,
-                false,
-                true,
-                None,
+            self.seek(
+                &listed, &item, tell, "", after.hm, None, false, true, None, false,
             )?;
         }
         Ok(())
@@ -2493,11 +2906,15 @@ impl Guide {
             let guidance = guidance.borrow();
             (guidance.hm, guidance.asked, guidance.push)
         };
-        let log = self.log.clone();
-        let quietly = move |text: &str| log(&format!("path, quietly: {text}"));
-        let tell = self.tell.clone();
-        let say: &dyn Fn(&str) = if asked { &*tell } else { &quietly };
-        self.to(&listed, &item, say, heading, hm, None, false, asked, push)
+        let say: Rc<dyn Fn(&str)> = if asked {
+            self.tell.clone()
+        } else {
+            let log = self.log.clone();
+            Rc::new(move |text: &str| log(&format!("path, quietly: {text}")))
+        };
+        self.seek(
+            &listed, &item, say, heading, hm, None, false, asked, push, false,
+        )
     }
 
     /// The field's ground, crossing water for a way with HMs and for a player already on it:

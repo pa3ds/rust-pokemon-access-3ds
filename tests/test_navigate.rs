@@ -493,6 +493,8 @@ struct Want {
     door_sign: Option<DoorSign>,
     place: Option<Place>,
     part: Option<Part>,
+    threaded: bool,
+    working: Option<Rc<dyn Fn()>>,
 }
 
 impl Default for Want {
@@ -513,6 +515,8 @@ impl Default for Want {
             door_sign: None,
             place: None,
             part: None,
+            threaded: false,
+            working: None,
         }
     }
 }
@@ -570,6 +574,8 @@ fn navigator(want: Want) -> Rig {
             door_sign: want.door_sign,
             place: want.place,
             part: want.part,
+            threaded: want.threaded,
+            working: want.working,
             moves: Some(IndexMap::from([
                 (SURF, "Surf".to_string()),
                 (CUT, "Cut".to_string()),
@@ -1832,6 +1838,164 @@ fn test_a_turn_is_said_without_interrupting_and_logged_as_the_path() {
         ]
     );
     assert_eq!(*rig.log.borrow(), ["key: 5 east, 2 north", "path: 2 north"]);
+}
+
+#[test]
+fn test_p_searching_on_a_thread_says_its_way_at_the_first_poll_after_it_finishes() {
+    let mut rig = navigator(Want {
+        blocked: house_front(),
+        threaded: true,
+        ..on(street())
+    });
+    rig.press(PATHFIND);
+    let search = rig.nav.guide.search.as_ref().expect("a search");
+    assert!(search.job.done.wait(10.0));
+    assert!(said(&rig.backend).is_empty() && !rig.nav.guiding());
+    rig.nav.poll_waits().unwrap();
+    assert_eq!(said(&rig.backend), ["5 east, 2 north"]);
+    assert!(rig.nav.guiding());
+    step(
+        &mut rig,
+        &[(91, 175), (92, 175), (93, 175), (94, 175), (95, 175)],
+    );
+    assert_eq!(said(&rig.backend), ["5 east, 2 north", "2 north"]);
+}
+
+/// A navigator on the street searching on P's thread, its clock `now` and every working sound
+/// kept in `sounds` at the time it sounded.
+fn timed(now: &Arc<SyncCell<f64>>, sounds: &Rc<RefCell<Vec<f64>>>) -> Rig {
+    let (clock, heard, at) = (now.clone(), sounds.clone(), now.clone());
+    navigator(Want {
+        blocked: house_front(),
+        threaded: true,
+        clock: Arc::new(move || clock.get()),
+        working: Some(Rc::new(move || heard.borrow_mut().push(at.get()))),
+        ..on(street())
+    })
+}
+
+/// `monkeypatch.setattr(Guide, "to", searching)`: P's thread waits on `let_go` in place of
+/// finding a way.
+fn searching(rig: &mut Rig, let_go: &Arc<pathfind::Event>) {
+    let waiting = let_go.clone();
+    rig.nav.guide.instead_of_to = Some(Arc::new(move || {
+        waiting.wait(10.0);
+    }));
+}
+
+#[test]
+fn test_p_waiting_on_its_search_sounds_and_gives_up_after_ten_seconds() {
+    let now = Arc::new(SyncCell::new(0.0));
+    let sounds: Rc<RefCell<Vec<f64>>> = Rc::default();
+    let let_go = Arc::new(pathfind::Event::new());
+    let mut rig = timed(&now, &sounds);
+    searching(&mut rig, &let_go);
+    rig.press(PATHFIND);
+    let stop = rig
+        .nav
+        .guide
+        .search
+        .as_ref()
+        .expect("a search")
+        .job
+        .stop
+        .clone();
+    for at in [0.0, 0.3, 0.5, 0.8, 1.1, 1.2, 9.9] {
+        now.set(at);
+        rig.nav.poll_waits().unwrap();
+    }
+    assert_eq!(*sounds.borrow(), [0.5, 1.1, 9.9]);
+    assert!(said(&rig.backend).is_empty());
+    now.set(10.0);
+    rig.nav.poll_waits().unwrap();
+    assert_eq!(said(&rig.backend), ["no path found in time"]);
+    assert!(stop.is_set());
+    assert!(!rig.nav.guide.searching());
+    let_go.set();
+    rig.press(PATHFIND_OFF);
+    assert_eq!(last(&rig.backend), "no path");
+}
+
+/// Only a key waiting sounds: found again each time the player walked off it in Hau'oli
+/// City, the way sounded at every one.
+#[test]
+fn test_a_way_found_again_off_it_is_looked_for_without_the_working_sound() {
+    let now = Arc::new(SyncCell::new(0.0));
+    let sounds: Rc<RefCell<Vec<f64>>> = Rc::default();
+    let mut rig = timed(&now, &sounds);
+    rig.press(PATHFIND);
+    let search = rig.nav.guide.search.as_ref().expect("a search");
+    assert!(search.job.done.wait(10.0));
+    rig.nav.poll_waits().unwrap();
+    let let_go = Arc::new(pathfind::Event::new());
+    searching(&mut rig, &let_go);
+    step(&mut rig, &[(90, 176)]);
+    assert!(rig.nav.guide.searching());
+    for at in [0.0, 0.5, 1.1, 1.7] {
+        now.set(at);
+        rig.nav.poll_waits().unwrap();
+    }
+    let_go.set();
+    assert!(sounds.borrow().is_empty());
+    assert_eq!(said(&rig.backend), ["5 east, 2 north"]);
+}
+
+/// Let P's thread finish its work, and press again the key that waited on it, as the next
+/// poll does.
+fn answered(rig: &mut Rig) {
+    for job in rig.nav.guide.jobs.borrow().values() {
+        assert!(job.done.wait(10.0));
+    }
+    let action = rig.nav.held().expect("a key waiting");
+    rig.press(&action);
+}
+
+/// The ways a big boulder is pushed are worked out on P's thread, the key held meanwhile:
+/// answered, it has moved the list on one, as it would have at once.
+#[test]
+fn test_a_key_waiting_on_a_big_boulder_s_pushes_moves_on_once_when_they_are_worked_out() {
+    let mut rig = navigator(Want {
+        threaded: true,
+        ..on(boulders())
+    });
+    rig.press(CATEGORY_NEXT);
+    rig.press(ITEM_NEXT);
+    rig.press(ITEM_NEXT);
+    assert_eq!(
+        said(&rig.backend),
+        ["obstacles, 3", "object, 2 of 3, 3 east 9 north, immoveable"]
+    );
+    assert_eq!(rig.nav.held().as_deref(), Some(ITEM_NEXT));
+    answered(&mut rig);
+    assert_eq!(
+        last(&rig.backend),
+        "object, 3 of 3, 3 west 10 north, moveable north into a hole, east or south"
+    );
+    assert_eq!(rig.nav.held(), None);
+}
+
+/// Judged once from where the player stands, on P's thread: the next key is answered at
+/// once.
+#[test]
+fn test_a_key_waiting_on_what_is_reachable_is_answered_once_p_s_thread_has_judged_it() {
+    let mut walls = pen(None);
+    walls.extend([(95, 177), (96, 177)]);
+    let mut rig = navigator(Want {
+        blocked: walled(walls),
+        threaded: true,
+        ..on(pen_field())
+    });
+    rig.press_key("ctrl+p");
+    rig.press(CATEGORY_PREVIOUS);
+    assert_eq!(said(&rig.backend), ["unreachable hidden"]);
+    assert_eq!(rig.nav.held().as_deref(), Some(CATEGORY_PREVIOUS));
+    answered(&mut rig);
+    rig.press(CATEGORY_NEXT);
+    assert_eq!(
+        said(&rig.backend),
+        ["unreachable hidden", "obstacles, 1", "all, 2"]
+    );
+    assert_eq!(rig.nav.held(), None);
 }
 
 #[test]

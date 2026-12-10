@@ -1910,6 +1910,86 @@ fn test_the_field_says_where_the_camera_regions_turn_up_at_a_cell() {
     assert_eq!(*cameras.asked.borrow(), [0x40A8]);
 }
 
+/// The bedroom's region, and another over no cell, with a work of its own.
+struct Two(TestCameras);
+
+impl CameraSource for Two {
+    fn works(&self, number: i64) -> Result<Option<i64>> {
+        self.0.works(number)
+    }
+
+    fn regions(&self, _area: i64) -> Result<Option<Arc<Regions>>> {
+        Ok(Some(Arc::new(Regions {
+            views: vec![
+                View::new(FOLLOW, 0, 0x40A8, 1, Some(50.0)),
+                View::new(FOLLOW, 0, 0x40B0, 1, Some(90.0)),
+            ],
+            circles: vec![Circle {
+                x: 100.5 * field::CELL,
+                y: 0.0,
+                z: 100.5 * field::CELL,
+                radius: 30.0,
+                region: 0,
+                inner: 0.0,
+            }],
+            triangles: vec![],
+        })))
+    }
+
+    fn default(&self, rows: &[u8], zone: i64) -> Option<View> {
+        self.0.default(rows, zone)
+    }
+}
+
+/// P's thread asks where up walks at each leg's start, and reads nothing of the game: the
+/// main loop has read every work the area's regions may ask for first (`Field.lean_read`).
+#[test]
+fn test_the_main_loop_reads_every_work_the_camera_regions_ask_for_before_p_s_thread() {
+    let bedroom = Bedroom::new();
+    bedroom
+        .memory
+        .u32(TRANSLATOR, &[bedroom.vtables[camera::CLASS]]);
+    floats(
+        &bedroom.memory,
+        TRANSLATOR + camera::ANGLE,
+        &[std::f64::consts::PI],
+    );
+    bedroom.memory.u32(TRANSLATOR + camera::SET, &[1]);
+    let found = with_heap(&bedroom, &[(TRANSLATOR, camera::CLASS)]);
+    let cameras = Arc::new(Two(TestCameras {
+        asked: SyncRefCell::new(Vec::new()),
+    }));
+    let emu = FakeEmulator::new(served(&bedroom.memory));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
+    let reader = SunFieldReader::with_furniture(
+        memory.clone(),
+        names(&memory),
+        Some(Arc::new(rom())),
+        None,
+        None,
+        SUN_LAYOUT,
+        "off",
+        IndexMap::new(),
+        None,
+        None,
+        None,
+        Some(cameras.clone() as Arc<dyn CameraSource>),
+        None,
+        Rc::new(py::time::monotonic),
+    );
+    reader.track(&found);
+    let r#where = reader.poll().unwrap().unwrap();
+    let (Some(lean_read), Some(lean_at)) = (r#where.lean_read, r#where.lean_at) else {
+        panic!("a lean_read and a lean_at");
+    };
+    (lean_read.0)().unwrap();
+    let mut asked = cameras.0.asked.borrow().clone();
+    asked.sort();
+    assert_eq!(asked, [0x40A8, 0x40B0]);
+    assert_eq!((lean_at.0)((100, 100)).unwrap(), Some(-1));
+    assert_eq!(cameras.0.asked.borrow().len(), 2);
+}
+
 /// The region over the player's own cell, (50, 60): `_Here(_Cameras)`, the rest its base's.
 struct Here(TestCameras);
 

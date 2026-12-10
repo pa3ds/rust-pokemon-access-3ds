@@ -249,6 +249,28 @@ pub fn ticking(tones: Option<Rc<Tones>>) -> Option<Rc<dyn Fn()>> {
     }))
 }
 
+/// Where the working sound's second tone sounds: D5, 587.33 Hz, seven semitones under the top's
+/// A5 of the 24 from top to bottom.
+pub const WORKING_HIGH: f64 = 7.0 / 24.0;
+/// Seconds the working sound's first tone sounds before the second takes over from it.
+pub const WORKING_GAP: f64 = 0.05;
+
+/// P's working sound, while it waits on a search, the camera or a zone's models: A4 (440 Hz)
+/// for a twentieth of a second, then D5 for a tone's length, in the middle, triangles. Nothing
+/// like a clock's tick, which is 440 Hz alone (`ticking`).
+pub fn working(tones: Option<Rc<Tones>>) -> Option<Rc<dyn Fn()>> {
+    let tones = tones?;
+    Some(Rc::new(move || {
+        let _ = tones.play(0.5, 0.5, triangle);
+        // Python's `threading.Timer`, as `beeps`' are: one that cannot start is dropped.
+        let tones = (*tones).clone();
+        let _ = std::thread::Builder::new().spawn(move || {
+            py::time::sleep(WORKING_GAP);
+            let _ = tones.play(0.5, WORKING_HIGH, triangle);
+        });
+    }))
+}
+
 /// Seconds from one beep of a count to the next: far enough apart to be counted.
 pub const BEEP_GAP: f64 = 0.25;
 

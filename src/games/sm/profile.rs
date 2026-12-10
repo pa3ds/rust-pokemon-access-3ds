@@ -36,7 +36,7 @@ use crate::core::names::{FURNITURE, Names};
 use crate::core::pathfind::EIGHTHS;
 use crate::core::rtti::{ClassNames, demangle};
 use crate::core::speech::{Category, Speech};
-use crate::core::tones::{Tones, beeps, triangle};
+use crate::core::tones::{Tones, beeps, triangle, working};
 use crate::core::words::own;
 use crate::games::common::announce::Announcements;
 use crate::games::common::battle::{MAX_ASKS, REASK};
@@ -156,6 +156,8 @@ pub struct Options {
     pub cameras: Option<Arc<dyn CameraSource>>,
     pub works: Option<field::Works>,
     pub ways: Option<Ways>,
+    /// Whether P searches on a thread of its own (`Guide.seek`).
+    pub threaded: bool,
 }
 
 /// Sun's readers, and what each sweep and poll does with them.
@@ -353,6 +355,7 @@ impl SunProfile {
             cameras,
             works,
             ways,
+            threaded,
         } = options;
         // The layout readers follow pointers down each layout's tree to its words, a pointer out
         // of Sun's memory read as zeros.
@@ -789,6 +792,8 @@ impl SunProfile {
                 door_sign: game_text.map(|game_text| -> navigate::DoorSign {
                     Rc::new(move |zone, slot| game_text.door_sign(zone, slot))
                 }),
+                threaded,
+                working: working(tones.clone()),
                 ..navigate::Options::default()
             },
         );
@@ -2234,7 +2239,7 @@ impl Profile for SunProfile {
         if let Some(action) = held {
             self.phase("keys", || self.navigator.borrow_mut().press(&action))?;
         }
-        Ok(())
+        self.navigator.borrow_mut().poll_waits()
     }
 
     /// Whether a reader needs something only a sweep finds: the gauge behind an HP box on

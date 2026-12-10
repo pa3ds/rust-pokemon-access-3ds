@@ -534,6 +534,10 @@ pub struct Field {
     /// into another of Sun's camera regions and the camera eases to it, which their held key does
     /// not follow; None, by the camera now. Asked only as P is pressed.
     pub lean_here: Option<LeanHere>,
+    /// Reads now every event work Sun's camera regions here may ask for, so that `lean_at` and
+    /// `lean_here` read nothing more of the game: they are asked on P's thread, after the main loop
+    /// has called this (`Guide.seek`). None in gen 6.
+    pub lean_read: Option<LeanRead>,
     /// Whether Sun's camera turns with the player standing still, other than its regions say, as
     /// a scene's does: P waits for it to hold still (`Navigator.press_key`). Asked only as P is
     /// pressed.
@@ -562,6 +566,7 @@ impl Default for Field {
             climb: None,
             lean_at: None,
             lean_here: None,
+            lean_read: None,
             camera_settling: None,
         }
     }
@@ -596,6 +601,23 @@ impl fmt::Debug for LeanHere {
 }
 
 impl PartialEq for LeanHere {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+/// `Callable[[], None]`, a `Field.lean_read`, compared as `LeanAt` is. It can raise, as the
+/// Python's reads the save's event works.
+#[derive(Clone)]
+pub struct LeanRead(pub Arc<dyn Fn() -> Result<()> + Send + Sync>);
+
+impl fmt::Debug for LeanRead {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("LeanRead(..)")
+    }
+}
+
+impl PartialEq for LeanRead {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }

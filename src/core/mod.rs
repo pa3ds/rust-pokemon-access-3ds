@@ -163,3 +163,65 @@ impl<T: Copy + PartialEq> PartialEq for SyncCell<T> {
         self.get() == other.get()
     }
 }
+
+/// `threading.RLock`: held by one thread at a time, as many times over as that thread takes it,
+/// and let go once it has given it back as many times.
+#[derive(Default)]
+pub struct RLock {
+    /// The thread holding it and how many times over, or None.
+    held: std::sync::Mutex<Option<(std::thread::ThreadId, usize)>>,
+    freed: std::sync::Condvar,
+}
+
+impl RLock {
+    /// `acquire()`: wait until no other thread holds it.
+    pub fn acquire(&self) {
+        let me = std::thread::current().id();
+        let mut held = lock(&self.held);
+        loop {
+            match &mut *held {
+                None => {
+                    *held = Some((me, 1));
+                    return;
+                }
+                Some((owner, times)) if *owner == me => {
+                    *times += 1;
+                    return;
+                }
+                Some(_) => {
+                    held = self
+                        .freed
+                        .wait(held)
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                }
+            }
+        }
+    }
+
+    /// `release()`, by the thread holding it.
+    pub fn release(&self) {
+        let mut held = lock(&self.held);
+        if let Some((_, times)) = &mut *held {
+            *times -= 1;
+            if *times == 0 {
+                *held = None;
+                self.freed.notify_all();
+            }
+        }
+    }
+
+    /// `with lock:`, until what it gives is dropped.
+    pub fn hold(&self) -> RLockHeld<'_> {
+        self.acquire();
+        RLockHeld(self)
+    }
+}
+
+/// An `RLock` held until this is dropped (`RLock::hold`).
+pub struct RLockHeld<'a>(&'a RLock);
+
+impl Drop for RLockHeld<'_> {
+    fn drop(&mut self) {
+        self.0.release();
+    }
+}

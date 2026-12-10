@@ -252,6 +252,7 @@ pub fn start(
             cameras,
             works: Some(Rc::new(move |number| works.work(number))),
             ways: setup.ways.clone(),
+            threaded: setup.threaded,
         },
     ));
 

@@ -21,7 +21,7 @@
 //! Bound by:
 //! - ADR-0001: the game is read over Azahar's RPC, and nothing patches the ROM.
 
-use crate::core::{SyncCell, SyncRefCell};
+use crate::core::{RLock, SyncCell, SyncRefCell};
 use std::net::{SocketAddr, UdpSocket};
 use std::time::Duration;
 
@@ -169,6 +169,9 @@ pub struct UdpRpc {
     last_reply: SyncCell<f64>,
     sock: UdpSocket,
     buffer: SyncRefCell<Vec<u8>>,
+    /// Held through each request and its replies: P's thread reads too, and a reply taken by
+    /// the other thread's wait is dropped there, its own read timing out.
+    lock: RLock,
 }
 
 #[track_caller]
@@ -219,6 +222,7 @@ impl UdpRpc {
             last_reply: SyncCell::new(0.0),
             sock,
             buffer: SyncRefCell::new(vec![0; HEADER_SIZE + MAX_READ as usize]),
+            lock: RLock::default(),
         })
     }
 
@@ -282,6 +286,7 @@ impl UdpRpc {
     }
 
     fn call(&self, packet_type: PacketType, payload: &[u8]) -> Result<Vec<u8>> {
+        let _held = self.lock.hold();
         let began = time::perf_counter();
         let sent = self.send(packet_type, payload)?;
         loop {
@@ -379,6 +384,8 @@ impl Rpc for UdpRpc {
     }
 
     fn read_each(&self, reads: &[(i64, i64)]) -> Result<IndexMap<i64, Vec<u8>>> {
+        // Python's `_read_each`, inside `with self._lock`.
+        let _held = self.lock.hold();
         let mut todo: Vec<(i64, i64)> = reads.to_vec();
         let (began, count) = (time::perf_counter(), todo.len());
         for &(_address, size) in &todo {

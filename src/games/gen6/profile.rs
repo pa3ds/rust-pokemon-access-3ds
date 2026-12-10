@@ -38,7 +38,7 @@ use crate::core::names::{FURNITURE, GamePlace, GameSprite, Names, TILES};
 use crate::core::pathfind::{COMPASS, walked};
 use crate::core::rtti::{ClassNames, demangle};
 use crate::core::speech::{Category, Speech};
-use crate::core::tones::{Tones, beeps, sine, ticking, triangle};
+use crate::core::tones::{Tones, beeps, sine, ticking, triangle, working};
 use crate::core::touch::TouchScreen;
 use crate::core::words::own;
 use crate::games::common::announce::{Announcements, Speaker};
@@ -199,6 +199,8 @@ pub struct Options {
     pub title: Option<i64>,
     pub census: bool,
     pub ways: Option<Ways>,
+    /// Whether P searches on a thread of its own (`Guide.seek`).
+    pub threaded: bool,
     /// None is `DEFAULT_CONTEXTS`.
     pub contexts: Option<Contexts>,
     /// None is `Tables()`.
@@ -413,6 +415,7 @@ impl Gen6Profile {
             title,
             census,
             ways,
+            threaded,
             contexts,
             tables,
             drawn,
@@ -1067,7 +1070,7 @@ impl Gen6Profile {
         let map_cursor = MapCursor::new(
             layouts.clone(),
             image_of,
-            tones.map(|tones| {
+            tones.clone().map(|tones| {
                 Rc::new(move |start: (f64, f64), end: (f64, f64)| {
                     // The sound thread not starting, raised to the screen's poll in Python.
                     let _ = tones.glide(start, end);
@@ -1164,6 +1167,8 @@ impl Gen6Profile {
                     })
                 }),
                 toggle: touch_settings.drag == DRAG_TOGGLE,
+                threaded,
+                working: working(tones.clone()),
                 ..NavigatorOptions::default()
             },
         );
@@ -2055,7 +2060,7 @@ impl Gen6Profile {
                 self.navigator.borrow_mut().press(&action)
             })?;
         }
-        Ok(())
+        self.navigator.borrow_mut().poll_waits()
     }
 
     /// Poll where the player is, and log what is around them when it changes.

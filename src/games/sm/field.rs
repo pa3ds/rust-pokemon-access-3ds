@@ -72,7 +72,7 @@ use crate::core::rtti::ClassNames;
 use crate::games::common::field::ground::{Ground, Of};
 use crate::games::common::field::pad::{self, quarter};
 use crate::games::common::field::things::{
-    CameraSettling, FURNITURE_SOURCE, Field, Interactable, LeanAt, LeanHere, WARP_SOURCE,
+    CameraSettling, FURNITURE_SOURCE, Field, Interactable, LeanAt, LeanHere, LeanRead, WARP_SOURCE,
     place_source,
 };
 use crate::games::sm::camera::{self, turned, turned_box, unturned};
@@ -259,6 +259,8 @@ pub const WALKING: f64 = 0.2;
 /// `Callable[[float, float], int | None]`: the lean the camera's regions give a place of the
 /// world's (`SunFieldReader.leaner`).
 type LeanOf = Arc<dyn Fn(f64, f64) -> Result<Option<i64>> + Send + Sync>;
+/// What reads every work an area's camera regions may ask for (`Field.lean_read`).
+type ReadWorks = Arc<dyn Fn() -> Result<()> + Send + Sync>;
 
 /// What the reader asks of Sun's walls: `SunWalls`, or a stand-in in a test (Python's tests hand
 /// it any object with these two methods).
@@ -611,7 +613,11 @@ impl SunFieldReader {
         let walking = now - self.moved_at.get() < WALKING;
         let turning = now - self.turned_at.get() < STILL;
         let (turn, lean) = (self.turn.get(), self.lean.get());
-        let lean_of = self.leaner(zone, area, height);
+        let leaner = self.leaner(zone, area, height);
+        let (lean_of, lean_read) = match leaner {
+            None => (None, None),
+            Some((lean_of, read)) => (Some(lean_of), Some(LeanRead(read))),
+        };
 
         let lean_at = lean_of.clone().map(|lean_of| {
             LeanAt(Arc::new(move |cell| {
@@ -663,6 +669,7 @@ impl SunFieldReader {
             },
             lean_at,
             lean_here: Some(lean_here),
+            lean_read,
             camera_settling: Some(camera_settling),
             ..Field::new(zone, at)
         }))
@@ -671,42 +678,62 @@ impl SunFieldReader {
     /// Where the camera's regions say the pad's up will walk at a place of the world's, in
     /// eighths past the quarter of this poll (`Field.lean_at`): kept to the lean now while the
     /// angle is within its hysteresis, so a way under one camera says one key. Each work a
-    /// region asks for is read once a press. The player's height stands in for the place's,
-    /// choosing between regions one above the other.
-    fn leaner(&self, zone: i64, area: i64, height: Option<f64>) -> Option<LeanOf> {
+    /// region asks for is read once a press. With it, what reads every work the area's regions
+    /// may ask for, called on the main loop before P's thread asks (`Field.lean_read`). The
+    /// player's height stands in for the place's, choosing between regions one above the
+    /// other.
+    fn leaner(&self, zone: i64, area: i64, height: Option<f64>) -> Option<(LeanOf, ReadWorks)> {
         let (Some(cameras), Some(zones)) = (&self.camera_regions, &self.zones) else {
             return None;
         };
         let (cameras, zones) = (cameras.clone(), zones.clone());
         let (turn, lean) = (self.turn.get(), self.lean.get());
         // Python's `functools.cache(cameras.works)`.
-        let read: SyncRefCell<HashMap<i64, Option<i64>>> = SyncRefCell::new(HashMap::new());
-
-        Some(Arc::new(move |x, z| -> Result<Option<i64>> {
-            let Some(regions) = cameras.regions(area)? else {
-                return Ok(None);
-            };
-            let works = |number: i64| -> Result<Option<i64>> {
-                let known = read.borrow().get(&number).copied();
-                if let Some(held) = known {
+        let works = {
+            let cameras = cameras.clone();
+            let known: SyncRefCell<HashMap<i64, Option<i64>>> = SyncRefCell::new(HashMap::new());
+            Arc::new(move |number: i64| -> Result<Option<i64>> {
+                let held = known.borrow().get(&number).copied();
+                if let Some(held) = held {
                     return Ok(held);
                 }
                 let held = cameras.works(number)?;
-                read.borrow_mut().insert(number, held);
+                known.borrow_mut().insert(number, held);
                 Ok(held)
-            };
-            let angle = regions.angle(
-                x,
-                z,
-                height,
-                &works,
-                cameras.default(&zones.rows, zone).as_ref(),
-            )?;
-            Ok(match angle {
-                None => None,
-                Some(angle) => Some(pad::lean(pad::past(angle, turn), Some(lean))?),
             })
-        }))
+        };
+
+        let lean_of: LeanOf = {
+            let (cameras, works) = (cameras.clone(), works.clone());
+            Arc::new(move |x, z| -> Result<Option<i64>> {
+                let Some(regions) = cameras.regions(area)? else {
+                    return Ok(None);
+                };
+                let angle = regions.angle(
+                    x,
+                    z,
+                    height,
+                    &*works,
+                    cameras.default(&zones.rows, zone).as_ref(),
+                )?;
+                Ok(match angle {
+                    None => None,
+                    Some(angle) => Some(pad::lean(pad::past(angle, turn), Some(lean))?),
+                })
+            })
+        };
+
+        let read: ReadWorks = Arc::new(move || -> Result<()> {
+            let regions = cameras.regions(area)?;
+            for view in regions.iter().flat_map(|regions| regions.views.iter()) {
+                if view.work != 0 {
+                    works(view.work)?;
+                }
+            }
+            Ok(())
+        });
+
+        Some((lean_of, read))
     }
 
     /// Whether an event of the game's holds the player (`guide.FieldSource.held`).

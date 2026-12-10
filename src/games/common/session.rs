@@ -131,6 +131,9 @@ pub struct Setup {
     pub census: bool,
     /// Log P's ways at each listing, read inside this (`app.Settings.ways`).
     pub ways: Option<Ways>,
+    /// Whether P searches on a thread of its own (`Guide.seek`): where pa3ds takes keys. A replay
+    /// takes none, and finds every way where it is asked, so that it says the same on any machine.
+    pub threaded: bool,
     pub rom: Option<PathBuf>,
     /// Azahar's `qt-config.ini`, where `rom_path` finds the ROMs it opened; None is AppData's.
     pub emulator: Option<PathBuf>,
@@ -170,6 +173,7 @@ impl Setup {
             names_home: None,
             census: false,
             ways: None,
+            threaded: false,
             rom: None,
             emulator: None,
             sweep_chunk: 512,

@@ -82,7 +82,7 @@ use crate::games::common::touch::ACTIONS as TOUCH_ACTIONS;
 use crate::games::common::touch::NOTHING as TOUCH_NOTHING;
 use crate::games::common::touch::TouchMode;
 use crate::games::common::touch::{DRAG, NO_DRAG, TAP};
-use crate::py::{self, Error, Log, Result};
+use crate::py::{self, Error, Kind, Log, Result};
 use crate::ux::dialog::Asker;
 
 /// `(ALL, *things.CATEGORIES)`.
@@ -119,6 +119,10 @@ pub const SETTLING: f64 = 0.5;
 /// How long P waits, at most, for Sun's camera to stop turning (`Field.camera_settling`): a
 /// region's turn eases over 15 or 25 frames.
 pub const CAMERA_SETTLING: f64 = 1.0;
+/// Seconds P waits before the working sound says it is still at it (`poll_waits`).
+pub const WORKING_AFTER: f64 = 0.5;
+/// Seconds from one working sound to the next.
+pub const WORKING_EVERY: f64 = 0.6;
 /// How far direction mode looks, in cells each way: a box, so a thing 10 north and 10 east is
 /// in. The top screen shows about 13 cells across and 9 deep (measured from a rig screenshot,
 /// 2026-09-21), so this is a little over a screen sideways and two screens ahead; chosen
@@ -197,6 +201,10 @@ pub struct Options {
     /// The part of the player's place in parts a thing stands in, from the player's zone, where
     /// it is another part's (ADR-0042).
     pub part: Option<Part>,
+    /// Whether P searches on a thread of its own (`Guide.seek`).
+    pub threaded: bool,
+    /// Sounds while P waits (`poll_waits`).
+    pub working: Option<Rc<dyn Fn()>>,
 }
 
 impl Default for Options {
@@ -223,6 +231,8 @@ impl Default for Options {
             drags: None,
             toggle: false,
             part: None,
+            threaded: false,
+            working: None,
         }
     }
 }
@@ -353,6 +363,9 @@ pub struct Navigator {
     /// A key's action, pressed before the game set up the models of the zone the player
     /// arrived in, and when (`held`).
     held: Option<(String, f64)>,
+    working: Option<Rc<dyn Fn()>>,
+    /// When the working sound next sounds, while P waits, or None while it does not.
+    sound_at: Option<f64>,
 }
 
 impl Navigator {
@@ -361,7 +374,8 @@ impl Navigator {
     /// there, which the list leaves out with `[pa3ds.navigation] hide_door_signs`. `place` is
     /// what the game calls the place a zone is in, which a leg of P's way into another says.
     /// `part` is the part of the player's place in parts a thing stands in, from the player's
-    /// zone, where it is another part's (ADR-0042).
+    /// zone, where it is another part's (ADR-0042). `threaded` has P search on a thread of
+    /// its own (`Guide.seek`), and `working` sounds while it waits (`poll_waits`).
     pub fn new(field: Rc<dyn FieldSource>, speech: Rc<Speech>, log: Log, options: Options) -> Self {
         let Options {
             bindings,
@@ -385,6 +399,8 @@ impl Navigator {
             drags,
             toggle,
             part,
+            threaded,
+            working,
         } = options;
         let wording = navigation.unwrap_or_default();
         let clock = clock.unwrap_or_else(|| Arc::new(py::time::monotonic));
@@ -421,6 +437,7 @@ impl Navigator {
             bike,
             acro,
             place,
+            threaded,
         );
         Navigator {
             field,
@@ -453,6 +470,8 @@ impl Navigator {
             guide,
             clock,
             held: None,
+            working,
+            sound_at: None,
         }
     }
 
@@ -556,7 +575,7 @@ impl Navigator {
         // Off the map too: a way kept from before a menu or a warp is still the player's to drop.
         if action == PATHFIND_OFF {
             self.say(&own(
-                if self.guiding() {
+                if self.guiding() || self.guide.searching() {
                     "key-path-off"
                 } else {
                     "key-no-path"
@@ -657,8 +676,28 @@ impl Navigator {
             return Ok(());
         }
         let r#where = self.field.interactables(&r#where)?;
+        let kept = (
+            self.chosen.clone(),
+            self.facing.clone(),
+            self.category,
+            self.pushing.clone(),
+        );
+        match self.answer(action, &r#where) {
+            Err(error) if error.is(Kind::NotReadyError) => {
+                // What is reachable, or a boulder's pushes, worked out on P's thread: the key is
+                // pressed again each poll until it is, as though not pressed yet.
+                (self.chosen, self.facing, self.category, self.pushing) = kept;
+                self.held = Some((action.to_string(), since));
+                Ok(())
+            }
+            answered => answered,
+        }
+    }
+
+    /// Answer a key on the map, with what is listed now.
+    fn answer(&mut self, action: &str, r#where: &Field) -> Result<()> {
         if action == ITEM_COORDINATES {
-            let item = self.chosen_item(&r#where)?;
+            let item = self.chosen_item(r#where)?;
             let said = match item {
                 None => own(NOTHING_HERE, &[]),
                 Some(item) => coordinates(&item.cells(), item.height, self.wording.show_y)?,
@@ -667,14 +706,14 @@ impl Navigator {
             return Ok(());
         }
         if action == RENAME {
-            return self.rename(&r#where);
+            return self.rename(r#where);
         }
         if action == PATHFIND || action == PATHFIND_HM {
             if !r#where.walkable {
                 self.say(&own("key-cant-walk-now", &[]));
                 return Ok(());
             }
-            let Some(item) = self.chosen_item(&r#where)? else {
+            let Some(item) = self.chosen_item(r#where)? else {
                 self.say(&own(NOTHING_HERE, &[]));
                 return Ok(());
             };
@@ -689,24 +728,26 @@ impl Navigator {
             }
             let held = self.guide.guidance.clone();
             let (speech, log) = (self.speech.clone(), self.log.clone());
-            let say = move |text: &str| {
+            let say: Rc<dyn Fn(&str)> = Rc::new(move |text: &str| {
                 log(&format!("key: {text}"));
                 speech.say(text, Category::Key);
-            };
-            return self.guide.to(
-                &r#where,
+            });
+            let push = self.push(&item);
+            return self.guide.seek(
+                r#where,
                 &item,
-                &say,
+                say,
                 "",
                 action == PATHFIND_HM,
                 held,
                 false,
                 true,
-                self.push(&item),
+                push,
+                true,
             );
         }
         if action == PATH_PREVIOUS || action == PATH_NEXT {
-            return self.choose_push(&r#where, if action == PATH_PREVIOUS { -1 } else { 1 });
+            return self.choose_push(r#where, if action == PATH_PREVIOUS { -1 } else { 1 });
         }
         if action == CATEGORY_PREVIOUS || action == CATEGORY_NEXT {
             let step = if action == CATEGORY_PREVIOUS { -1 } else { 1 };
@@ -715,7 +756,7 @@ impl Navigator {
             let was = self.category;
             for _ in 0..self.categories.len() - 1 {
                 self.category = py::modulo(self.category + step, self.categories.len() as i64);
-                let items = self.items(&r#where, false)?;
+                let items = self.items(r#where, false)?;
                 if !items.is_empty() {
                     self.chosen = Some(items[0].key());
                     self.say(&own(
@@ -738,9 +779,9 @@ impl Navigator {
             return Ok(());
         }
         if DIRECTIONS.contains(&action) {
-            return self.look(&r#where, action);
+            return self.look(r#where, action);
         }
-        let items = self.items(&r#where, false)?;
+        let items = self.items(r#where, false)?;
         if items.is_empty() {
             self.say(&own(NOTHING_HERE, &[]));
             return Ok(());
@@ -755,7 +796,7 @@ impl Navigator {
             at = py::modulo(at + step, items.len() as i64);
         }
         self.chosen = Some(keys[at as usize].clone());
-        self.said(&r#where, &items, at)
+        self.said(r#where, &items, at)
     }
 
     /// Say the next item on `direction`'s side of the player, nearest first.
@@ -1046,11 +1087,13 @@ impl Navigator {
             return Ok(());
         }
         let key = item.key();
-        if !self
-            .items(r#where, false)?
-            .iter()
-            .any(|listed| listed.key() == key)
-        {
+        let listed = match self.items(r#where, false) {
+            Ok(items) => items.iter().any(|listed| listed.key() == key),
+            // What is reachable is still being judged on P's thread: the category of all.
+            Err(error) if error.is(Kind::NotReadyError) => false,
+            Err(error) => return Err(error),
+        };
+        if !listed {
             self.category = self
                 .categories
                 .iter()
@@ -1061,8 +1104,9 @@ impl Navigator {
         self.chosen = Some(key);
         self.facing = None;
         let tell = self.guide.tell.clone();
-        self.guide
-            .to(r#where, item, &*tell, "", false, None, true, false, None)
+        self.guide.seek(
+            r#where, item, tell, "", false, None, true, false, None, false,
+        )
     }
 
     /// Put the rename dialog up for whatever is chosen.
@@ -1153,8 +1197,34 @@ impl Navigator {
         Ok(())
     }
 
-    /// The action of a key waiting for the game to set up the zone the player arrived in, to
-    /// `press` again on the next poll, or None.
+    /// Every poll of a player's run: a search's answer as it comes (`Guide.searched`), and
+    /// while P waits on its search, or a key on the camera, on the models of a zone just
+    /// arrived in or on what P's thread works out for it (`held`), the working sound every
+    /// `WORKING_EVERY` seconds once it has waited `WORKING_AFTER`. While nothing waits, the
+    /// clock is not asked.
+    pub fn poll_waits(&mut self) -> Result<()> {
+        let waiting = self.guide.searched()? || self.held.is_some();
+        if !waiting {
+            self.sound_at = None;
+            return Ok(());
+        }
+        let now = (self.clock)();
+        match self.sound_at {
+            None => self.sound_at = Some(now + WORKING_AFTER),
+            Some(at) if now >= at => {
+                self.sound_at = Some(now + WORKING_EVERY);
+                if let Some(working) = &self.working {
+                    working();
+                }
+            }
+            Some(_) => {}
+        }
+        Ok(())
+    }
+
+    /// The action of a key waiting for the game to set up the zone the player arrived in,
+    /// for Sun's camera to hold still, or for what P's thread works out for it, to `press`
+    /// again on the next poll, or None.
     pub fn held(&self) -> Option<String> {
         self.held.as_ref().map(|(action, _)| action.clone())
     }
