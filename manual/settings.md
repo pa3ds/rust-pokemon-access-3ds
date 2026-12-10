@@ -19,7 +19,7 @@ pa3ds now for them to take effect; otherwise they take effect the next time pa3d
 | `azahar_folder` | `""` | The folder of a portable Azahar. Empty, pa3ds uses the open Azahar's folder or its own where either is a portable Azahar. pa3ds fills it in when you choose the folder it asks for. |
 | `hide_window` | `true` | Hide the window a double-clicked pa3ds opens while Azahar is open, so it is not in Alt+Tab. `false` keeps it in sight, for OBS to record pa3ds's sounds through it. |
 | **`[pa3ds.ui]`** | | |
-| `pauses` | `false` | Pause between pieces of screen text said together, such as a label and what follows it. |
+| `pauses` | `false` | Pause between pieces of screen text said together, such as a label and what follows it, and between the two ways to something: "4 east, 1 north". |
 | `interrupt` | `false` | Cut off speech when a menu's cursor moves, instead of queueing. pa3ds's own keys always cut off speech. |
 | `unfocused` | `false` | Keep saying what the game shows while another window is in front. |
 | `language` | `""` | The language of pa3ds's own words: `en`, `fr`, `de`, `es`, `it`, `ja`, `ko`, `zh-CN` or `zh-TW`. Empty follows your save. See [Languages](languages.md). |

@@ -12,6 +12,7 @@ use crate::core::discovery::{CODE_SPAN, Walk};
 use crate::core::heaps::{Block, Heaps};
 use crate::core::memory::{Cache, ExactCache, Memory, RpcMemory};
 use crate::core::names::Names;
+use crate::core::pathfind;
 use crate::core::rpc::Rpc;
 use crate::core::rtti::ClassNames;
 use crate::core::speech::Speech;
@@ -54,6 +55,7 @@ pub fn start(
         IndexMap::new(),
         setup.log.clone(),
     )?)));
+    pathfind::pausing(setup.tables.ui.pauses);
     let exports = setup.words(
         |image, _language| cro::exports(&image.read(CRS)?),
         "the save's language is not read",

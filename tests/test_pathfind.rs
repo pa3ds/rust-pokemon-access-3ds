@@ -987,3 +987,24 @@ fn test_a_way_of_the_compass_is_said_as_the_key_that_walks_it() {
     assert_eq!(said.1, "northwest");
     assert_eq!(way("north"), "north");
 }
+
+/// ADR-0013: "4 east, 1 north" under `[pa3ds.ui] pauses`, as screen text is; a space apart
+/// without, as it ships.
+#[test]
+fn test_a_bearing_s_two_ways_are_a_comma_apart_under_pauses() {
+    use crate::core::pathfind::{facing, pausing};
+    use crate::games::common::field::things::bearing;
+
+    assert_eq!(bearing((0, 0), (4, -1)), "4 east 1 north");
+    pausing(true);
+    // Python's `finally`: the pauses are turned back off before anything is asserted.
+    let said = (
+        bearing((0, 0), (4, -1)),
+        facing((0, 0), (1, -9), "north"),
+        bearing((0, 0), (0, 0)),
+    );
+    pausing(false);
+    assert_eq!(said.0, "4 east, 1 north");
+    assert_eq!(said.1.unwrap(), "9 ahead, 1 right");
+    assert_eq!(said.2, "here");
+}

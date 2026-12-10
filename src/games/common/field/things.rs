@@ -7,7 +7,7 @@
 use std::fmt;
 use std::rc::Rc;
 
-use crate::core::pathfind::{self, Cell, EAST, NORTH, SOUTH, WEST, way};
+use crate::core::pathfind::{self, Cell, EAST, NORTH, SOUTH, WEST, apart, way};
 use crate::core::words::{own, said};
 use crate::py::{Error, Result};
 
@@ -681,7 +681,8 @@ fn detail(item: &Interactable, place: Option<&str>) -> String {
     String::new()
 }
 
-/// Direction and distance from `origin` to `cell`, as "3 east 2 north", or "here".
+/// Direction and distance from `origin` to `cell`, as "3 east 2 north", or "here"; a comma
+/// apart under `pauses` (`pathfind.pausing`).
 pub fn bearing(origin: (i64, i64), cell: (i64, i64)) -> String {
     let (dx, dz) = (cell.0 - origin.0, cell.1 - origin.1);
     let mut parts: Vec<String> = Vec::new();
@@ -706,7 +707,7 @@ pub fn bearing(origin: (i64, i64), cell: (i64, i64)) -> String {
     if parts.is_empty() {
         own("here", &[])
     } else {
-        parts.join(" ")
+        apart(&parts)
     }
 }
 

@@ -15,6 +15,7 @@ use crate::core::discovery::{Found, HEAP_SPAN};
 use crate::core::heaps::{Block, Heaps};
 use crate::core::memory::{Cache, Memory, PageCache, RpcMemory};
 use crate::core::names::Names;
+use crate::core::pathfind;
 use crate::core::rpc::Rpc;
 use crate::core::rtti::ClassNames;
 use crate::core::speech::Speech;
@@ -53,6 +54,7 @@ pub fn start(
         IndexMap::new(),
         setup.log.clone(),
     )?)));
+    pathfind::pausing(setup.tables.ui.pauses);
     // The game's own words come from the game; these are for what it never names at all.
     let title = window::game_title(window::EMULATOR);
     let named = Rc::new(Names::load(

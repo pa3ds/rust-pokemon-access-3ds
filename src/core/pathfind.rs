@@ -16,6 +16,7 @@
 //! does, and a leg a word to say it by: "Surf 12 south".
 //!
 //! Bound by:
+//! - ADR-0013: a bearing's two ways a comma apart only under `pauses` (`pausing`).
 //! - ADR-0024: a turn costs as much as a step, and of ways as cheap the one whose legs run longest
 //!   first is said.
 //! - ADR-0042: of ways as cheap, the one crossing fewest zones comes first (`fewest`).
@@ -1509,6 +1510,19 @@ thread_local! {
     /// thread's, as `core::words`' words are, so tests running side by side do not turn each
     /// other's compass. The runtime has one thread.
     static TURNED: Slot<i64> = const { Slot::new(0) };
+    /// What a bearing's two ways are said apart by (`pausing`).
+    static APART: Slot<&'static str> = const { Slot::new(" ") };
+}
+
+/// Say a bearing's two ways a comma apart from here on, "4 northeast, 1 north", under
+/// `[pa3ds.ui] pauses`, or a space apart, "4 northeast 1 north".
+pub fn pausing(pauses: bool) {
+    APART.with(|held| held.set(if pauses { ", " } else { " " }));
+}
+
+/// A bearing's ways said together (`pausing`).
+pub fn apart(ways: &[String]) -> String {
+    ways.join(APART.with(Slot::get))
 }
 
 /// Say every way of the compass from here on as the pad key that walks it, where up walks the
@@ -1641,7 +1655,7 @@ pub fn facing(origin: Cell, cell: Cell, heading: &str) -> Result<String> {
     Ok(if parts.is_empty() {
         own("here", &[])
     } else {
-        parts.join(" ")
+        apart(&parts)
     })
 }
 
