@@ -990,6 +990,18 @@ fn test_a_way_of_the_compass_is_said_as_the_key_that_walks_it() {
     assert_eq!(way("north"), "north");
 }
 
+/// X left up walking west and Sun's camera leaning: the next game's ways are the compass's.
+#[test]
+fn test_a_session_starts_with_ways_by_the_compass_whatever_the_last_game_left() {
+    use crate::core::pathfind::{leaning, start};
+
+    walked(3);
+    leaning(-1, Some(-41.4));
+    start(false);
+    assert_eq!(way("north"), "north");
+    assert_eq!(spoken(&[Leg::new("north", 39, 39)]), "39 north");
+}
+
 /// ADR-0013: "4 east, 1 north" under `[pa3ds.ui] pauses`, as screen text is; a space apart
 /// without, as it ships.
 #[test]

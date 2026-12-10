@@ -55,9 +55,7 @@ pub fn start(
         IndexMap::new(),
         setup.log.clone(),
     )?)));
-    pathfind::pausing(setup.tables.ui.pauses);
-    // Ways by the compass, as a Sun played before in the same run may have left them leaning.
-    pathfind::leaning(0, None);
+    pathfind::start(setup.tables.ui.pauses);
     // The game's own words come from the game; these are for what it never names at all.
     let title = window::game_title(window::EMULATOR);
     let named = Arc::new(Names::load(

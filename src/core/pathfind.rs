@@ -1708,6 +1708,16 @@ impl Compass {
     }
 }
 
+/// Say every way by the compass, north up, and a bearing's two ways apart as `pauses` says
+/// (`pausing`), whatever the game played before in this run left: as a game's session starts. A
+/// pa3ds that played X with up walking west, Parfum Palace's garden, then Sun said every Sun way
+/// turned three quarters: gen 6's session put back the lean alone, Sun's neither.
+pub fn start(pauses: bool) {
+    walked(0);
+    leaning(0, None);
+    pausing(pauses);
+}
+
 /// Say a bearing's two ways a comma apart from here on, "4 northeast, 1 north", under
 /// `[pa3ds.ui] pauses`, or a space apart, "4 northeast 1 north".
 pub fn pausing(pauses: bool) {

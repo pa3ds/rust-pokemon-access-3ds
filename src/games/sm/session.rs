@@ -57,7 +57,7 @@ pub fn start(
         IndexMap::new(),
         setup.log.clone(),
     )?)));
-    pathfind::pausing(setup.tables.ui.pauses);
+    pathfind::start(setup.tables.ui.pauses);
     let exports = setup.words(
         |image, _language| cro::exports(&image.read(CRS)?),
         "the save's language is not read",
