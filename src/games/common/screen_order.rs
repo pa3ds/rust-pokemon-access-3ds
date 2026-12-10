@@ -182,9 +182,13 @@ pub fn join(pieces: &[ScreenText], pauses: bool) -> String {
                     && !before.plain
                     && !piece.label
                     && (before.label || labels_value(before, piece));
+                // Nor a comma after a sentence, which ends with its own: "What would you like to
+                // do with Puka?, Magnet" (heard in play).
+                let ended = SENTENCE_ENDS.iter().any(|end| before.text.ends_with(end))
+                    || (before.text.ends_with('.') && sentence(before));
                 out.push_str(if labelled {
                     ": "
-                } else if abbreviates(before, piece) {
+                } else if ended || abbreviates(before, piece) {
                     " "
                 } else {
                     ", "

@@ -817,6 +817,50 @@ fn test_with_pauses_a_label_is_followed_by_a_colon() {
     );
 }
 
+/// Ultra Sun's party, a Pokémon chosen, drew its held item under the question: "What would you
+/// like to do with Puka?, Magnet" (heard in play). An abbreviation keeps its comma
+/// where it ends no sentence.
+#[test]
+fn test_with_pauses_no_comma_follows_a_sentence() {
+    let question = ScreenText::placed(
+        1,
+        "What would you like to do with Puka?",
+        false,
+        -154.0,
+        40.0,
+        96.0,
+        15.0,
+    );
+    let item = ScreenText::placed(2, "Magnet", false, -123.0, -80.0, 53.0, 15.0);
+    let told = ScreenText::placed(
+        3,
+        "It's thrown like a ball.",
+        false,
+        -154.0,
+        40.0,
+        96.0,
+        15.0,
+    );
+    assert_eq!(
+        join(&[question, item.clone()], true),
+        "What would you like to do with Puka? Magnet"
+    );
+    assert_eq!(
+        join(&[told, item.clone()], true),
+        "It's thrown like a ball. Magnet"
+    );
+    assert_eq!(
+        join(
+            &[
+                ScreenText::placed(4, "Sp. Atk", false, -154.0, -100.0, 96.0, 15.0),
+                item
+            ],
+            true
+        ),
+        "Sp. Atk, Magnet"
+    );
+}
+
 /// Pieces where spike 148 measured them: words, left, right, row, glyph.
 fn measured(pieces: &[(&str, f64, f64, f64, f64)]) -> Vec<ScreenText> {
     pieces

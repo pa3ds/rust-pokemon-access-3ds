@@ -184,8 +184,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **Zygarde Cells and Cores are never listed**, even once you have the Zygarde Cube and the game
   shows them.
 - **Leaving a summary says the whole party again.**
-- **Choosing a Pokémon in the party can say its held item** after the question, "What would you
-  like to do with Puka?, Magnet".
+- **Choosing a Pokémon in the party says its held item** after the question, "What would you
+  like to do with Puka? Magnet": the game draws the item below the question.
 
 ## Ultra Sun and Ultra Moon
 
