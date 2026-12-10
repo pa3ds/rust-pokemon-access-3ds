@@ -683,6 +683,53 @@ fn test_a_ledge_is_jumped_from_a_node_within_reach_of_the_cell_before_it() {
     assert!(found.is_none());
 }
 
+/// What a ride left at the end of its way is walked on from, and a fill of the mesh goes on
+/// from (`Lattice.floor`): only nodes walked into had a floor, and the foot of a ledge had none,
+/// so the ride's walk on was laid on the floor the ride set off from.
+#[test]
+fn test_the_floor_a_way_ends_on_is_the_one_a_ledge_put_the_player_on() {
+    let under = |point: Point| -> Result<Option<Vec<Level>>> {
+        Ok(Some(vec![if point.1 < -50.0 {
+            (240, 240)
+        } else if point.1 < 0.0 {
+            (120, 120)
+        } else {
+            (0, 0)
+        }]))
+    };
+    let (start, foot) = ((25.0, -75.0), (25.0, 25.0));
+    let over = Lattice::new(
+        start,
+        (240, 240),
+        0.0,
+        Arc::new(Walls::new(&[], lattice::RADIUS).unwrap()),
+        Arc::new(under),
+    );
+    let way = over
+        .search(
+            &[],
+            &|_point| Ok(true),
+            &|point, _key| Ok(lattice::dist(point, foot) < 1.0),
+            &|point| lattice::dist(point, foot),
+            false,
+            &|_point| Ok(Vec::new()),
+            &[],
+            &|_point| Ok(false),
+            &|point| {
+                Ok(if lattice::dist(point, start) < 1.0 {
+                    vec![(foot, 4)]
+                } else {
+                    Vec::new()
+                })
+            },
+            lattice::LIMIT,
+        )
+        .unwrap();
+    let way = way.expect("a way");
+    assert!(lattice::dist(way[way.len() - 1].0, foot) < 1.0);
+    assert_eq!(over.floor(foot).unwrap(), Some((0, 0)));
+}
+
 #[test]
 fn test_ground_no_block_holds_runs_on_at_the_floor_walked_from() {
     let over = Lattice::new(

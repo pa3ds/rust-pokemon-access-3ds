@@ -341,6 +341,9 @@ pub struct Lattice {
     /// Each move looked at, from a node by a key, with whether the floor and the walls let the
     /// body walk it, but off the start or where a crossing puts the player.
     walled: SyncRefCell<HashMap<State, bool>>,
+    /// The node each way found ends at, with the floor it ends on: a crossing or a ledge puts
+    /// the player on a floor no move walks into (`floor`).
+    ends: SyncRefCell<HashMap<Node, Level>>,
 }
 
 /// One entry of a search's frontier, `(f, cost, state)`, popped least first as `heapq` pops its
@@ -385,8 +388,9 @@ impl Ord for Entry {
     }
 }
 
-/// A way over the nodes, each with the key walked into it, and whether it reaches a goal.
-type Walked = (Vec<(Node, i64)>, bool);
+/// A way over the nodes, each with the key walked into it, whether it reaches a goal, and the
+/// floor it ends on.
+type Walked = (Vec<(Node, i64)>, bool, Level);
 
 impl Lattice {
     pub fn new(start: Point, level: Level, up: f64, walls: Arc<Walls>, under: Under) -> Lattice {
@@ -398,6 +402,7 @@ impl Lattice {
             under,
             floors: SyncRefCell::new(HashMap::new()),
             walled: SyncRefCell::new(HashMap::new()),
+            ends: SyncRefCell::new(HashMap::new()),
         }
     }
 
@@ -623,9 +628,9 @@ impl Lattice {
             Ok(!seen.is_empty())
         };
 
-        // The way, each node with the key walked into it, and whether it reaches a goal: over
-        // the nodes, or over each node and that key (`keyed`), only through those `near`; None as
-        // `search` says.
+        // The way, each node with the key walked into it, whether it reaches a goal, and the
+        // floor it ends on: over the nodes, or over each node and that key (`keyed`), only
+        // through those `near`; None as `search` says.
         let walk = |keyed: bool, near_way: Option<&HashSet<Node>>| -> Result<Option<Walked>> {
             let into = |node: Node, there: Point, way: i64| -> Result<State> {
                 // Over the nodes alone, a move ending a way is a state of its own: kept as the
@@ -833,11 +838,12 @@ impl Lattice {
                     })
                     .collect(),
                 reached,
+                levels[&(found.0, found.1)],
             )))
         };
 
         stand((0, 0), self.level)?;
-        let Some((mut chain, reached)) = walk(false, None)? else {
+        let Some((mut chain, reached, mut ends_on)) = walk(false, None)? else {
             return Ok(None);
         };
         if reached {
@@ -850,10 +856,13 @@ impl Lattice {
                     }
                 }
             }
-            if let Some((keyed, true)) = walk(true, Some(&near_way))? {
-                chain = keyed;
+            if let Some((keyed, true, on)) = walk(true, Some(&near_way))? {
+                (chain, ends_on) = (keyed, on);
             }
         }
+        self.ends
+            .borrow_mut()
+            .insert(chain[chain.len() - 1].0, ends_on);
         let way: Vec<(Point, i64)> = chain
             .iter()
             .map(|&(node, key)| (self.point(node), key))
@@ -866,9 +875,13 @@ impl Lattice {
         self.floors.borrow().len()
     }
 
-    /// The floor the node nearest `point` was walked on, or None where none was.
+    /// The floor a way found ends on at the node nearest `point`, else the floor that node
+    /// was walked on, or None where it was neither.
     pub fn floor(&self, point: Point) -> Result<Option<Level>> {
         let node = self.node(point)?;
+        if let Some(&ends) = self.ends.borrow().get(&node) {
+            return Ok(Some(ends));
+        }
         Ok(self.floors.borrow().get(&node).copied().flatten())
     }
 
@@ -1354,23 +1367,20 @@ impl Search {
                 (nodes, ends) = (rode, &rides);
             } else {
                 // Got off where the ride is left, in place, and walked on from there: the way
-                // found again from it, or where that falls short of the walker's, the walker's
-                // whole.
-                let left = rode[rode.len() - 1].0;
-                let on = if rode.len() > 1 {
-                    rider.floor(left)?
-                } else {
-                    None
+                // found again from it, or where that falls short of the walker's, or the ride
+                // goes nowhere, the walker's whole.
+                let mut rest = None;
+                if rode.len() > 1 {
+                    let left = rode[rode.len() - 1].0;
+                    let afoot = Lattice::new(
+                        left,
+                        rider.floor(left)?.unwrap_or(rider.level),
+                        lattice.up,
+                        lattice.walls.clone(),
+                        lattice.under.clone(),
+                    );
+                    rest = walk(&afoot, &OnceLock::new())?;
                 }
-                .unwrap_or(rider.level);
-                let afoot = Lattice::new(
-                    left,
-                    on,
-                    lattice.up,
-                    lattice.walls.clone(),
-                    lattice.under.clone(),
-                );
-                let mut rest = walk(&afoot, &OnceLock::new())?;
                 let short = match &rest {
                     None => true,
                     Some(rest) => {
