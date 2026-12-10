@@ -1,5 +1,58 @@
 # Changelog
 
+## [0.17.0] - 2026-12-11
+
+### Added
+
+- In Sun and Moon, `P` pathfinds in 8 directions (4 cardinal + 4 ordinal), as these games allow
+  diagonal movement, and characters move freely instead of being aligned to grids. The player's
+  collision box is taken into account during pathfinding to hopefully make it more accurate,
+  especially on narrower paths or while using Poké Rides.
+- Pathfinding now runs on its own thread by default so that pa3ds can continue responding to
+  dialog text, menus and other keypresses even while searching. If pathfinding takes longer than
+  about half a second, a two-tone sequence is played regularly to let you know it is still
+  working on it in the background. In addition, to prevent pa3ds from stalling and constantly
+  retrying pathfinding, the mod gives up after 10 seconds if it still hasn't found a way by then.
+- In Sun and Moon, `P` should now guide you to doors and other exits more precisely. If an exit
+  requires player interaction instead of being something you can just walk through, it should
+  inform you accordingly.
+- In Sun and Moon, certain exits or barriers, like the fences in the Trainers' School, the gates
+  in Hau'oli City, and the tunnels in Verdant Cavern now work correctly with pathfinding. pa3ds
+  says "Through the fence", "Through the tunnel", or "Through the object", which indicates that
+  the object needs to be interacted with in order to move you to the other side. The mod also
+  tries to bypass unpassable gates or fences, like the ones with wet paint in Hau'oli City before
+  the first trial's completion.
+- Some of Sun and Moon's Poké Rides, namely the Tauros Charge and Lapras Paddle, have been made
+  accessible. Obstacles like the sturdy rocks and rippling water are listed and guided through
+  properly. The boulders requiring Machamp Shove are listed, but not guided through yet.
+- In Sun and Moon, areas that are split into parts (like Route 1, Hau'oli City and Brooklet Hill)
+  are now named, and objects/NPCs from different parts should no longer clutter up the
+  pathfinding list.
+- More objects have been named in Sun and Moon, such as beds, fishing spots, the dens and tunnels
+  in Verdant Cavern, and the sprays of water in Lana's trial.
+- A few items in X and Y, such as the item ball under the slope in Snowbelle City, the Frost
+  Breath TM and a hidden item in Frost Cavern, and some others now work correctly with
+  pathfinding. The mod can now guide you through the slopes, diagonal slides on ice, and riding
+  Skiddo across ledges in Route 12.
+- With `pauses` on, the two ways to something are paused between: "4 east, 1 north".
+
+### Changed
+
+- Diagonals are said as one word, "northeast", and a thing a corner away is said by the corner,
+  "hidden item, 1 northwest".
+- `P` says "dismount" where it said "get off", as on Rhyhorn and Mamoswine.
+
+### Fixed
+
+- Fixed a few issues with pathfinding through waterfalls. The mod now takes into account that
+  you need the Waterfall move from either side of the obstacle, instead of just one side.
+- The Poké Finder's tutorial says to press R, so the story goes on past it with buttons alone.
+- In X and Y, `P` knows you are surfing, not on the bike, while you are on the water. With the
+  National Pokédex, the Pokédex says its fourth region.
+- Switching to another game after X or Y without restarting pa3ds no longer leaves its ways
+  turned as the last place's camera was.
+- Azahar 2127, whose title has no ".0", is no longer said to be too old.
+
 ## [0.16.0] - 2026-12-03
 
 ### Added
