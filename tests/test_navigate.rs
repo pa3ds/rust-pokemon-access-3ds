@@ -1960,6 +1960,32 @@ fn test_someone_walled_in_is_walked_to_where_their_talk_range_reaches() {
     assert!(said(&rig.backend).last().unwrap().starts_with("no path"));
 }
 
+/// At a Pokémon Center's counter, in the nurse's range, P said "1 south" to the cell straight
+/// before her (us_pokemon_center_pathfinding_glitch): where the game's own range reaches, the
+/// player has arrived.
+#[test]
+fn test_a_player_in_someone_s_talk_range_is_already_there() {
+    let nurse = Interactable {
+        source: 0x08D1E9A8,
+        move_model: true,
+        talked_from: vec![((99, 181), pathfind::NORTH)],
+        ..Interactable::new("people", "person", (100, 179))
+    };
+    let field = |nurse: Interactable| Field {
+        interactables: vec![nurse],
+        ..Field::new(0x6, (99, 181))
+    };
+    let mut rig = navigator(on(field(nurse.clone())));
+    rig.press(PATHFIND);
+    assert!(said(&rig.backend)[0].starts_with("person, "));
+    let mut rig = navigator(on(field(Interactable {
+        talked_from: Vec::new(),
+        ..nurse
+    })));
+    rig.press(PATHFIND);
+    assert!(!said(&rig.backend)[0].starts_with("person, "));
+}
+
 #[test]
 fn test_alt_p_drops_the_way_and_nothing_more_of_it_is_said() {
     let mut rig = navigator(Want {

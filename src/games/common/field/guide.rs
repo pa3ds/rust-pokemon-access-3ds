@@ -1438,6 +1438,18 @@ impl Guide {
             return Ok(None);
         }
         let mut goals = aims(&ground, item, push)?;
+        // `dict(item.talked_from)`: the last way given for a cell.
+        if let Some(&(_cell, way)) = item
+            .talked_from
+            .iter()
+            .rev()
+            .find(|(cell, _way)| *cell == r#where.cell)
+        {
+            // Where the game's own range for talking to them reaches, the player is there: at a
+            // Pokémon Center's counter, in the nurse's range, P said "1 south" to the cell
+            // straight before her (us_pokemon_center_pathfinding_glitch).
+            goals.insert(r#where.cell, Some(way));
+        }
         let mut path = ground.find(r#where.cell, &goals, heading, Some(item), true, None)?;
         let mut short = !reached(&ground, item, &goals, &path)?;
         if short && !item.talked_from.is_empty() {
