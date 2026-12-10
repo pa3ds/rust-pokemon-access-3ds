@@ -12,7 +12,12 @@
 //! (`langselect`, `text`). A battle's HP box is said a side at a time from the gauges behind it,
 //! the enemy's as a percentage (`battle`). The field is read from its actors and move models and
 //! the ROM's event data (`field`, `zones`), and pa3ds's keys walk it as in ORAS, P finding the
-//! way on foot through the walls out of the ROM (`walls`).
+//! way on foot through the walls out of the ROM (`walls`). What each screen's own objects say of its
+//! cursor is asked of `sources` alone.
+//!
+//! Bound by:
+//! - ADR-0044: the screens' cursor sources are built and asked in `sources`, in the order its
+//!   docstring keeps, and not wired in here.
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
