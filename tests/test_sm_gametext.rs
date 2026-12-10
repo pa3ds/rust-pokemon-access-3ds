@@ -463,6 +463,64 @@ fn test_a_mark_far_from_every_door_names_none() {
     assert!(!named.contains_key(&(TOWN, place_of(WARP_SOURCE, 3000.0, 1000.0).unwrap())));
 }
 
+/// Hau'oli City's Shopping Mall is walked into where no door is, and the Town Map marks it in
+/// no zone, 1.3 cells from its entrance, as Ultra Sun marks every facility: listed "path" with
+/// no name, the one way a player could not walk through led nobody knew where
+/// (sun_parts_glitch). A cave's mouth nearer the mark is no building, and with no town of the
+/// mark's island on the map it names nothing.
+#[test]
+fn test_a_facility_of_no_zone_names_the_opening_into_a_room_its_mark_is_at() {
+    let (mall, cave) = (0x14, 0x15);
+    let base = doors_rom();
+    let mut rows = base.rows.clone();
+    for (zone, kind) in [(mall, zones::INDOORS), (cave, zones::ENCLOSED)] {
+        pack_u16(&mut rows, zone * zones::ZONE_ROW + zones::ROW_KIND, kind);
+    }
+
+    let opening = |x: f64, to: i64| Record {
+        x,
+        z: 1000.0,
+        shape: None,
+        zone: Some(TOWN),
+        leads_to: Some(to),
+        kind: zones::WARP_OPENING,
+        ..Default::default()
+    };
+    let mut town = base.areas[&0].warps[0].clone();
+    town.extend([opening(7000.0, mall), opening(7100.0, cave)]);
+    let mut areas = base.areas.clone();
+    areas.insert(
+        0,
+        Area {
+            warps: vec![town],
+            things: vec![],
+            ..Default::default()
+        },
+    );
+    let rom = SunZones {
+        rows,
+        areas,
+        ..base
+    };
+    let mut facilities: Vec<String> = vec![String::new(); 21];
+    facilities.extend(["Battle Buffet".to_string(), "Shopping Mall".to_string()]);
+    let loose = (gametext::NO_ZONE, 0x11, 7060, 1000, 22);
+    let (named, _signs) = gametext::doors(
+        &rom,
+        &town_map(&[(TOWN, gametext::MARKED_FACILITY, 0, 0, 21), loose]),
+        &facilities,
+        &[],
+    )
+    .unwrap();
+    assert_eq!(
+        named[&(TOWN, place_of(WARP_SOURCE, 7000.0, 1000.0).unwrap())],
+        "Shopping Mall"
+    );
+    assert!(!named.contains_key(&(TOWN, place_of(WARP_SOURCE, 7100.0, 1000.0).unwrap())));
+    let (named, _signs) = gametext::doors(&rom, &town_map(&[loose]), &facilities, &[]).unwrap();
+    assert!(named.is_empty());
+}
+
 #[test]
 fn test_a_model_trainers_of_one_class_stand_as_is_that_class_and_each_trainer_their_own() {
     let trainer = |number: i64, model: i64, record: i64| Record {

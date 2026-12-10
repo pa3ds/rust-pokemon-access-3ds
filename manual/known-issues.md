@@ -166,6 +166,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   loads is said without its name: pa3ds learns where Rotom speaks a moment after.
 - **Some doors are only "door"**: every plain house, which the game never names, and a few
   buildings its map does not place, such as the Trainers' School and the Thrifty Megamart.
+- **Hau'oli City's Shopping Mall** is listed, and `P` leads to its entrance, but you may not
+  be able to walk in early in the game. Why is not known yet.
 - **Most things are "object"**: the game names only its signs and boards, so books, diaries
   and the like are "object" until you face them and read what the game says, or name them
   yourself. A Pokémon Center's PC is "PC", every bed "bed", every house's TV "TV", the piles of

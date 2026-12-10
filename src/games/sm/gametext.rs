@@ -20,7 +20,8 @@
 //!
 //! ```text
 //! +0x00 u32 the island    +0x04 u32 the zone (0xffff none)    +0x08 u32 how it is marked: 0 a
-//! Pokémon Center on the map, 0x0b a facility of the town, 3 a place to fly to
+//! Pokémon Center on the map, 0x0b a facility of the town (0x11 in Ultra Sun), 3 a place to
+//! fly to
 //! +0x0c u32 x, +0x10 u32 z, where the map marks it, in the world's units, or both 0
 //! +0x24 u16 its line of system text file 100: "Pokémon Center", "Apparel Shop", "Salon"
 //! ```
@@ -31,7 +32,9 @@
 //! 1. A **marked** facility is the door into a building of its town nearest its mark, where that
 //!    door is within `AT` cells (a Pokémon Center's mark is its door's place to the unit, 12 of 16)
 //!    or within `MARKED` cells with no other nearly as near (`APART`): the Hau'oli shops' marks are
-//!    1.2 to 3.9 cells from their doors.
+//!    1.2 to 3.9 cells from their doors. A building walked into where no door is counts, an
+//!    opening into a room (`into_building`), and a facility of no zone is one of its island's:
+//!    Hau'oli City's Shopping Mall is both, its mark 1.3 cells from an entrance eight cells wide.
 //! 2. A **kind** of building, its zone's music (`ROW_MUSIC`), behind doors in two towns or more, is
 //!    the one facility every one of those towns lists that a kind in more towns has not taken, and
 //!    the one its marked doors were, where any were: X's rule (spike 86). 14 is every Pokémon
@@ -104,6 +107,10 @@ pub const TOWN_MAP_RECORD: i64 = 0x2C;
 pub const TOWN_MAP_LINE: i64 = 0x24;
 pub const MARKED_CENTER: i64 = 0x00;
 pub const MARKED_FACILITY: i64 = 0x0B;
+/// How a facility of a town is marked: 0x0b in Sun, 79 records, and 0x11 in Ultra Sun, 88, the
+/// same seven of them placed on the map in each. Neither game holds the other's mark (spike A).
+/// Python's is a `frozenset`, only tested.
+pub const FACILITY_MARKS: [i64; 2] = [MARKED_FACILITY, 0x11];
 pub const NO_ZONE: i64 = 0xFFFF;
 /// A zone-table row's +0x00 u16, the music the zone plays: shops of one kind share theirs, and a
 /// town's plain houses play the town's.
@@ -773,9 +780,11 @@ pub(crate) fn doors(
     }
     let mut listed: HashMap<Option<i64>, HashSet<i64>> = HashMap::new();
     let mut marks: Vec<(i64, i64, i64, i64, i64)> = Vec::new();
+    let mut islands: HashMap<Option<i64>, i64> = HashMap::new();
+    let mut loose: Vec<(i64, i64, i64, i64)> = Vec::new();
     let records = (town_map.len() as i64 - TOWN_MAP_RECORD + 1).max(0);
     for at in (0..records).step_by(TOWN_MAP_RECORD as usize) {
-        let (_island, zone, marked, x, z) = (
+        let (island, zone, marked, x, z) = (
             u32(town_map, at)?,
             u32(town_map, at + 4)?,
             u32(town_map, at + 8)?,
@@ -784,11 +793,18 @@ pub(crate) fn doors(
         );
         let line = u16(town_map, at + TOWN_MAP_LINE)?;
         let zone = zone & 0xFFFF;
-        if !(marked == MARKED_CENTER || marked == MARKED_FACILITY)
-            || zone == NO_ZONE
-            || zone >= zones.zones()
+        if zone < zones.zones() {
+            islands.insert(zones.place_index(zone)?, island);
+        }
+        if (marked != MARKED_CENTER && !FACILITY_MARKS.contains(&marked))
             || !facility(facilities, line)
         {
+            continue;
+        }
+        if zone == NO_ZONE && (x != 0 || z != 0) {
+            loose.push((line, island, x, z));
+        }
+        if zone >= zones.zones() {
             continue;
         }
         listed
@@ -809,6 +825,18 @@ pub(crate) fn doors(
         }
         let within = if marked == MARKED_CENTER { AT } else { MARKED };
         for door in nearest(&here, x as f64, z as f64, within) {
+            named.entry(door.slot()?).or_insert(line);
+        }
+    }
+    // A facility of no zone is in a town of its island, whichever its mark is at.
+    for &(line, island, x, z) in &loose {
+        let mut here: Vec<&Door> = Vec::new();
+        for door in &doors {
+            if islands.get(&town[&door.slot()?]) == Some(&island) {
+                here.push(door);
+            }
+        }
+        for door in nearest(&here, x as f64, z as f64, MARKED) {
             named.entry(door.slot()?).or_insert(line);
         }
     }
@@ -917,11 +945,20 @@ pub(crate) fn doors(
     Ok((out, door_signs))
 }
 
+/// Whether the warp leads from outdoors into a building: a door, or an opening into a room,
+/// walked into where no door is, as Hau'oli City's Shopping Mall's is, 6 in Sun and 7 in Ultra
+/// Sun. An opening into a cave is its mouth, where a door into one is counted.
 fn into_building(zones: &SunZones, record: &Record) -> Result<bool> {
     let (Some(zone), Some(leads_to)) = (record.zone, record.leads_to) else {
         return Ok(false);
     };
-    Ok(record.kind == sm_zones::WARP_DOOR && zones.outdoors(zone)? && !zones.outdoors(leads_to)?)
+    if !zones.outdoors(zone)? {
+        return Ok(false);
+    }
+    if record.kind == sm_zones::WARP_OPENING {
+        return Ok(zones.zone_kind(leads_to)? == Some(sm_zones::INDOORS));
+    }
+    Ok(record.kind == sm_zones::WARP_DOOR && !zones.outdoors(leads_to)?)
 }
 
 fn music(zones: &SunZones, zone: Option<i64>) -> Result<i64> {
