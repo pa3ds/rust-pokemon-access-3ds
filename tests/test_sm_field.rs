@@ -34,7 +34,7 @@ use crate::games::sm::heaps::{self, Heaps};
 use crate::games::sm::parts::{self, AreaParts};
 use crate::games::sm::profile::{Options, SunProfile};
 use crate::games::sm::text::SunText;
-use crate::games::sm::walls::{AreaWalls, Block};
+use crate::games::sm::walls::{AreaWalls, Block, Floors};
 use crate::games::sm::zones::{self, Area, Record, Shape, SunZones};
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, camera};
 use crate::py::{self, PySet, Result};
@@ -1439,6 +1439,43 @@ fn test_p_finds_the_way_round_the_walls_out_of_the_rom() {
     let spoken = Bedroom::new().keys(&["l", "l", "p"], Some(TestWalls::walls()), None, None, None);
     assert_eq!(spoken[2], "person, 3 of 3, 4 west");
     assert_eq!(spoken[3..], ["1 south, 3 southwest, 3 northwest"]);
+}
+
+/// Against Route 3's southern wall the player stood in a pocket of three cells, shut from
+/// the route by cells a wall closes and a body walks through, and P had "no path" to every
+/// path, sign and item on it (the save route3_pathfinding_glitch). Here the nook is the
+/// player's one cell, the cell east of it closed with floor under it: what Sun's own walk
+/// reaches out of a nook is theirs too.
+#[test]
+fn test_p_finds_the_way_out_of_a_nook_the_cells_close_off() {
+    let side = 84;
+    let mut cells = vec![1u8; side * side];
+    for (x, z) in [(49, 60), (51, 60), (50, 59), (50, 61)] {
+        cells[z * side + x] = 0;
+    }
+    let rooms = TestWalls::new(AreaWalls::new(
+        side as i64,
+        IndexMap::from([((0, 0), cells)]),
+        Some(Floors {
+            walled: IndexMap::from([((51, 60), vec![(0, 0)])]),
+            ..Floors::default()
+        }),
+        Vec::new(),
+    ));
+    assert!(
+        rooms.walls.nook((50, 60), None, None)
+            && !TestWalls::bedroom().walls.nook((50, 60), None, None)
+    );
+    let spoken = Bedroom::new().keys(&["k", "p", "l", "p"], Some(Rc::new(rooms)), None, None, None);
+    assert_eq!(
+        spoken[1..],
+        [
+            "door to Iki Town, 1 of 3, 2 east",
+            "1 east",
+            "object, 2 of 3, 3 north",
+            "1 northeast, 2 north"
+        ]
+    );
 }
 
 /// Beside Hau'oli City's way out to Route 2 the player stands in the next area's blocks,

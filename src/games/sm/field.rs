@@ -243,6 +243,11 @@ pub const SAME_PLACE: f64 = 5.0;
 /// Cells out from a thing a path may end (`Ground.reach`): a flower pot's box is 104 units a
 /// side round a record of a unit, and the player stood 42 units from its box to check it.
 pub const REACH: i64 = 3;
+/// Nodes the walk out of a nook looks at for the ground it joins (`SunFieldReader._out`): the
+/// nook is 16 cells at the most, four nodes each.
+/// ponytail: a way out longer than this through cells the walls close reaches no pocket; raise it,
+/// at about 20 ms a 400 nodes, if a corridor that narrow turns up.
+pub const NOOK_WALK: i64 = 400;
 /// An item ball's source: `ITEM_SOURCE | x << 16 | z` of its cell, as a thing's is its cell under
 /// `FURNITURE_SOURCE`.
 pub const ITEM_SOURCE: i64 = 4 << 32;
@@ -389,6 +394,10 @@ pub struct SunFieldReader {
     /// navigation mesh, drawn when the first way is looked for: made once an area
     /// (`search`).
     sided: RefCell<Option<(Arc<AreaWalls>, Arc<lattice::Walls>, Arc<Navmesh>)>>,
+    /// The walls and the cell the player last stood in a nook of, with the cells their walk
+    /// out of it reached (`out`).
+    #[allow(clippy::type_complexity)]
+    nook: RefCell<Option<(Arc<AreaWalls>, (i64, i64), Vec<(i64, i64)>)>>,
     /// When the angle up is turned by last moved (`TURNED`).
     turned_at: Cell<f64>,
     stood_at: Cell<Option<(f64, f64)>>,
@@ -532,6 +541,7 @@ impl SunFieldReader {
             angle: Cell::new(None),
             lean: Cell::new(0),
             sided: RefCell::new(None),
+            nook: RefCell::new(None),
             turned_at: Cell::new(f64::NEG_INFINITY),
             stood_at: Cell::new(None),
             moved_at: Cell::new(f64::NEG_INFINITY),
@@ -836,7 +846,10 @@ impl SunFieldReader {
         // the top of the hill outside the house or the path below it (spike 120).
         let height = self.height(found.2)?;
         let at = (found.3.0 / CELL, found.3.1 / CELL);
-        // The floor past a crossing is the player's too, though no walk reaches it (`cross`).
+        // The floor past a crossing is the player's too, though no walk reaches it (`cross`),
+        // and what the walk out of a nook reaches, which the cells close off (`_out`).
+        let mut joined = past(&r#where.interactables, turn);
+        joined.extend(self.out(&walls, standing, found.3, height, turn)?);
         let chunks = walls.chunks(
             None,
             0,
@@ -844,7 +857,7 @@ impl SunFieldReader {
             turn,
             height,
             Some(at),
-            &past(&r#where.interactables, turn),
+            &joined,
         )?;
         let ground = Ground::of(
             r#where,
@@ -1004,6 +1017,46 @@ impl SunFieldReader {
         shaped: HashSet<(i64, i64)>,
         spots: IndexMap<(i64, i64), (lattice::Point, lattice::Point)>,
     ) -> Result<Option<lattice::Search>> {
+        let laid = self.laid(walls, place, height, turn)?;
+        let navmesh = self
+            .sided
+            .borrow()
+            .as_ref()
+            .map(|(_walls, _sides, navmesh)| navmesh.clone());
+        let (Some(laid), Some(navmesh)) = (laid, navmesh) else {
+            return Ok(None);
+        };
+        let mut ledges: IndexMap<(i64, i64), Vec<(i64, i64)>> = IndexMap::new();
+        for &(before, after) in walls.ledges.values() {
+            ledges
+                .entry(turned(before, turn))
+                .or_default()
+                .push(turned(after, turn));
+        }
+        Ok(Some(lattice::Search::new(
+            laid,
+            bodies,
+            shaped,
+            Arc::new(move |point| Ok(turned(cell(point.0, point.1)?, turn))),
+            Arc::new(move |at| centre(unturned(at, turn))),
+            turn,
+            self.lean.get(),
+            ledges,
+            Some(navmesh),
+            spots,
+        )))
+    }
+
+    /// Sun's lattice over `walls` from the player's `place`, on the floor nearest `height`,
+    /// the pad's up as the camera turns it now; None where no floor is known under them
+    /// (`_search`).
+    fn laid(
+        &self,
+        walls: &Arc<AreaWalls>,
+        place: (f64, f64),
+        height: Option<f64>,
+        turn: i64,
+    ) -> Result<Option<lattice::Lattice>> {
         let at = cell(place.0, place.1)?;
         let mut levels = walls.under(at);
         if let Some(height) = height
@@ -1051,11 +1104,11 @@ impl SunFieldReader {
             let navmesh = Arc::new(Navmesh::new(walls.clone()));
             *self.sided.borrow_mut() = Some((walls.clone(), sides, navmesh));
         }
-        let (sides, navmesh) = self
+        let sides = self
             .sided
             .borrow()
             .as_ref()
-            .map(|(_walls, sides, navmesh)| (sides.clone(), navmesh.clone()))
+            .map(|(_walls, sides, _navmesh)| sides.clone())
             .expect("made above");
         let past = match self.angle.get() {
             None => 0.0,
@@ -1068,32 +1121,93 @@ impl SunFieldReader {
                 Ok(walls.open(cell).map(|_open| walls.under(cell)))
             })
         };
-        let laid = lattice::Lattice::new(
+        Ok(Some(lattice::Lattice::new(
             place,
             level,
             ((turn * 90) as f64 + past).to_radians(),
             sides,
             under,
-        );
-        let mut ledges: IndexMap<(i64, i64), Vec<(i64, i64)>> = IndexMap::new();
-        for &(before, after) in walls.ledges.values() {
-            ledges
-                .entry(turned(before, turn))
-                .or_default()
-                .push(turned(after, turn));
-        }
-        Ok(Some(lattice::Search::new(
-            laid,
-            bodies,
-            shaped,
-            Arc::new(move |point| Ok(turned(cell(point.0, point.1)?, turn))),
-            Arc::new(move |at| centre(unturned(at, turn))),
-            turn,
-            self.lean.get(),
-            ledges,
-            Some(navmesh),
-            spots,
         )))
+    }
+
+    /// Where the cells put the player in a nook (`AreaWalls.nook`), the open cells Sun's own
+    /// walk reaches from their place, as one more group of cells whose pockets are one to them
+    /// (`AreaWalls.chunks`); nothing anywhere else.
+    ///
+    /// Against Route 3's southern wall, by its path to Route 1, the player's pocket was three
+    /// cells, and with every other closed P said "no path" to the route's paths, signs, Berry
+    /// tree and items: all but its people, whom a way is found to by their bodies. A few steps
+    /// east or north it found them (the save route3_pathfinding_glitch). The walk out went
+    /// north through a cell the walls close, and `NOOK_WALK` nodes of it reached 141 cells,
+    /// all the route's or the nook's and none of the 495 past the wall beside it, in 20 to
+    /// 30 ms; a room that is all a nook is walked whole in less. Kept for the cell stood in:
+    /// the ground is asked for at every poll while P guides.
+    ///
+    /// Only a cell with one floor under it is given: which of two the walk was on, the cell
+    /// does not say.
+    fn out(
+        &self,
+        walls: &Arc<AreaWalls>,
+        standing: (i64, i64),
+        place: (f64, f64),
+        height: Option<f64>,
+        turn: i64,
+    ) -> Result<Vec<Vec<(i64, i64)>>> {
+        let at = (place.0 / CELL, place.1 / CELL);
+        if !walls.nook(standing, height, Some(at)) {
+            return Ok(Vec::new());
+        }
+        let stale = match &*self.nook.borrow() {
+            None => true,
+            Some((kept, stood, _cells)) => !Arc::ptr_eq(kept, walls) || *stood != standing,
+        };
+        if stale {
+            let laid = self.laid(walls, place, height, turn)?;
+            let cells: RefCell<HashSet<(i64, i64)>> = RefCell::new(HashSet::new());
+            // `estimate` cannot raise here, where Python's `_cell` may: the first error is kept
+            // and raised once the walk is done.
+            let failed: RefCell<Option<py::Error>> = RefCell::new(None);
+            let reached = |point: lattice::Point| -> f64 {
+                match cell(point.0, point.1) {
+                    Ok(cell) => {
+                        if walls.open(cell) == Some(true) && walls.under(cell).len() == 1 {
+                            cells.borrow_mut().insert(cell);
+                        }
+                    }
+                    Err(error) => {
+                        failed.borrow_mut().get_or_insert(error);
+                    }
+                }
+                0.0
+            };
+            if let Some(laid) = laid {
+                laid.search(
+                    &[],
+                    &|_point| Ok(true),
+                    &|_point, _key| Ok(false),
+                    &reached,
+                    false,
+                    &|_point| Ok(Vec::new()),
+                    &[],
+                    &|_point| Ok(false),
+                    &|_point| Ok(Vec::new()),
+                    NOOK_WALK,
+                )?;
+                if let Some(error) = failed.into_inner() {
+                    return Err(error);
+                }
+            }
+            let mut sorted: Vec<(i64, i64)> = cells.into_inner().into_iter().collect();
+            sorted.sort();
+            *self.nook.borrow_mut() = Some((walls.clone(), standing, sorted));
+        }
+        let nook = self.nook.borrow();
+        let cells = &nook.as_ref().expect("kept above").2;
+        Ok(if cells.is_empty() {
+            Vec::new()
+        } else {
+            vec![cells.clone()]
+        })
     }
 
     /// The cells a solid prop's body stands in: those whose centre is less than half a cell

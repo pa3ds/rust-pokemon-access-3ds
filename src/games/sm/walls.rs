@@ -71,9 +71,17 @@
 //! house, from (572, 404) down to (572, 413), and back up only as far as (575, 408). Each ledge's
 //! cell is laid out as ORAS's are, blocked and of the kind jumped its way, and a player's pockets
 //! take in every pocket their ledges drop into. Route 1's yard by the Advanced Tips sign is walled
-//! all round and jumped into from the west and out of to the south.
+//! all round and jumped into from the west and out of to the south. A ledge has a wall along its
+//! top too, and where the two walls close two cells it lands two past the first: half of every
+//! ledge's cells, Route 1's south of the house among them, whose foot at (575, 408) is two past
+//! (575, 406) (`_ledges`).
+//!
+//! **A nook** (`NOOK`). Pockets join side to side, and a wall within half a cell of a cell's centre
+//! closes it where a body 37 across walks by, so a few cells against a wall may be a pocket of
+//! their own, shut from the ground they are part of. The cells cannot say which ground that is;
+//! `nook` says where to ask the walls' sides (`field.SunFieldReader._out`).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use indexmap::IndexMap;
@@ -128,6 +136,13 @@ pub const REACH: f64 = 0.5;
 /// the open cells across the face are at least half a cell further from them than their own side's.
 /// At that counter they were 0.70 from the floor on their side and 1.36 from the floor behind it.
 pub const ACROSS: f64 = 0.5;
+/// The most cells the pockets a player can walk to may hold in all and be a nook
+/// (`AreaWalls.nook`). Pockets join side to side, and a wall within half a cell of a cell's centre
+/// closes it, where a body 37 across walks by: against Route 3's southern wall, by its path to
+/// Route 1, the player stood in a pocket of three cells that touches the route's 17,892 at a corner
+/// alone, and walked north out of it through a cell the walls close (the save
+/// route3_pathfinding_glitch).
+pub const NOOK: i64 = 16;
 /// Cells within which a wall counts as lying exactly on the line between two cells.
 pub const EXACT: f64 = 1e-6;
 /// Where in a cell, each way, floor is looked for: nine points, any of which will do.
@@ -416,6 +431,8 @@ pub struct AreaWalls {
     open: IndexMap<Block, Vec<u8>>,
     seams: Vec<(Cell, Cell)>,
     side: i64,
+    /// How many floors each pocket holds. Python's `Counter`, a missing pocket holding none.
+    sizes: HashMap<i64, i64>,
     /// The tiles made, by the pockets they leave open (None for all) and the quarter they are
     /// turned by, the last used kept.
     tile_sets: Mutex<TileSets>,
@@ -443,6 +460,13 @@ impl AreaWalls {
     ) -> AreaWalls {
         let floors = floors.unwrap_or_default();
         let (labels, more, seams) = label(&cells, &floors, side);
+        let mut sizes: HashMap<i64, i64> = HashMap::new();
+        for &pocket in labels.values().flatten() {
+            *sizes.entry(pocket as i64).or_default() += 1;
+        }
+        for &pocket in more.values().flatten() {
+            *sizes.entry(pocket).or_default() += 1;
+        }
         AreaWalls {
             barriers,
             ledges: IndexMap::new(),
@@ -453,6 +477,7 @@ impl AreaWalls {
             open: cells,
             seams,
             side,
+            sizes,
             tile_sets: Mutex::new(Lru::new(TILE_SETS)),
         }
     }
@@ -675,6 +700,20 @@ impl AreaWalls {
             self.side + 1
         };
         self.below(self.round(standing, height, at, rings))
+    }
+
+    /// Whether the pockets a player standing in the cell can walk to (`reachable`) are a
+    /// nook, `NOOK` cells or fewer in all: too few to say the cells have it right that nothing
+    /// else is theirs, where a body may walk out by a cell a wall closes. Whoever holds the
+    /// walls' sides can say what the walk out reaches, and join it (`chunks`' `joined`).
+    /// Python's `height` and `at` default to None.
+    pub fn nook(&self, standing: Cell, height: Option<f64>, at: Option<(f64, f64)>) -> bool {
+        let total: i64 = self
+            .reachable(standing, height, at)
+            .iter()
+            .map(|pocket| self.sizes.get(pocket).copied().unwrap_or(0))
+            .sum();
+        0 < total && total <= NOOK
     }
 
     /// The pockets of the cell, or of the open cells nearest round it, looked for in `rings`
