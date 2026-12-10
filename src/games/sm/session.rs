@@ -248,6 +248,7 @@ pub fn start(
             game_manager: exports.get(savedata::INSTANCE).copied(),
             now: Some(raw),
             cameras,
+            ways: setup.ways.clone(),
         },
     ));
 

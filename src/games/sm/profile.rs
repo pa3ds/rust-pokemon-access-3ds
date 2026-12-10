@@ -53,7 +53,7 @@ use crate::games::common::scenes::{Scene, Scenes};
 use crate::games::common::screen::{self, Pictures, ScreenPoll, ScreenText, ScreenTextReader};
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer, one_line};
 use crate::games::common::screen_order;
-use crate::games::common::session::Profile;
+use crate::games::common::session::{Profile, Ways};
 use crate::games::sm::anchors::{NAME_ENTRY, SunAnchors};
 use crate::games::sm::apps::{self, RunningApp};
 use crate::games::sm::bag;
@@ -73,7 +73,7 @@ use crate::games::sm::talk::{self, Speakers};
 use crate::games::sm::text::SunText;
 use crate::games::sm::zones::SunZones;
 use crate::games::sm::{SUN_LAYOUT, VersionLayout, lyt, msgwin, summary};
-use crate::py::{self, Log, Result};
+use crate::py::{self, Kind, Log, Result};
 
 /// Message windows, the talk windows and utils that name their speakers, the script event that
 /// names whoever was spoken to with A and the field menu Rotom speaks in, the language choice, and
@@ -153,6 +153,7 @@ pub struct Options {
     pub game_manager: Option<i64>,
     pub now: Option<Rc<dyn Memory>>,
     pub cameras: Option<Rc<dyn CameraSource>>,
+    pub ways: Option<Ways>,
 }
 
 /// Sun's readers, and what each sweep and poll does with them.
@@ -167,6 +168,9 @@ pub struct Options {
 /// the profile.
 pub struct SunProfile {
     memory: Rc<dyn Memory>,
+    /// What P's ways at each listing are read inside, or None where they are not logged
+    /// (`app.Settings.ways`).
+    ways: Option<Ways>,
     phase: Option<Rc<dyn Cache>>,
     names: Rc<ClassNames>,
     speech: Rc<Speech>,
@@ -315,7 +319,8 @@ impl SunProfile {
     /// instance pointer, as `static.crs` names it, whose chains are followed (`anchors`). `now`
     /// reads memory as asked, never from a phase's fetch, as the Bag's frame is read (`bag`).
     /// `cameras` are the ROM's camera regions, which P says each leg of a way by
-    /// (`SunFieldReader`).
+    /// (`SunFieldReader`). `ways` is what P's ways at each listing are read inside, or None where
+    /// they are not logged (`app.Settings.ways`).
     pub fn with(
         memory: Rc<dyn Memory>,
         names: Rc<ClassNames>,
@@ -343,6 +348,7 @@ impl SunProfile {
             game_manager,
             now,
             cameras,
+            ways,
         } = options;
         // The layout readers follow pointers down each layout's tree to its words, a pointer out
         // of Sun's memory read as zeros.
@@ -784,6 +790,7 @@ impl SunProfile {
         let _ = naming.set(navigator.naming());
         SunProfile {
             memory,
+            ways,
             phase: phases,
             names,
             speech,
@@ -2157,6 +2164,24 @@ impl Profile for SunProfile {
         let destination = |item: &Interactable| self.navigator.borrow().destination(item, zone);
         for line in describe(&at, Some(&called), Some(&destination)) {
             (self.log)(&format!("field {}", line?));
+        }
+        if let Some(ways) = &self.ways {
+            // A replay presses no key of pa3ds's, so what P says is logged for its tape's diff to
+            // show (ADR-0041), outside any phase, which would read its pages every poll after.
+            ways(&mut || {
+                match self.navigator.borrow_mut().ways(&at) {
+                    Ok(lines) => {
+                        for line in lines {
+                            (self.log)(&format!("field {line}"));
+                        }
+                    }
+                    Err(error) if error.is(Kind::RpcError) => {
+                        (self.log)(&format!("field ways: not read, {error}"));
+                    }
+                    Err(error) => return Err(error),
+                }
+                Ok(())
+            })?;
         }
         Ok(())
     }
