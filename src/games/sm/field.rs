@@ -101,6 +101,8 @@ pub const SPOT: &str = "N5Field20FieldPokeFinderActorE";
 pub const PHOTO_SPOT: &str = "photo spot";
 /// A Pokémon Center's PC, said `kind-PC`: the game never names it where it stands.
 pub const PC: &str = "PC";
+/// A bed (`zones.BEDS`), said `kind-bed`: the game describes one and never names it.
+pub const BED: &str = "bed";
 /// An item's actor where nothing lies, listed as gen 6 lists what the Dowsing Machine finds.
 pub const HIDDEN_ITEM: &str = "hidden item";
 /// A byte, 1 while an item's ball is still on the ground: picking one up set it 0 and left the actor
@@ -1936,9 +1938,10 @@ fn exit(record: Option<&Record>) -> &'static str {
     }
 }
 
-/// A signpost as a sign, a Pokémon Center's PC as the PC, a thing running one of the game's
-/// shared scripts as the shipped table calls it (`names.FURNITURE`), every house's TV one of
-/// them, and anything else read by facing it as an object, as ORAS says them.
+/// A signpost as a sign, a Pokémon Center's PC as the PC, a bed as a bed, a thing running one
+/// of the game's shared scripts as the shipped table calls it (`names.FURNITURE`), every
+/// house's TV one of them, and anything else read by facing it as an object, as ORAS says
+/// them.
 pub(crate) fn thing(record: Option<&Record>, furniture: &IndexMap<i64, String>) -> String {
     if let Some(record) = record
         && record.script == 0
@@ -1951,6 +1954,11 @@ pub(crate) fn thing(record: Option<&Record>, furniture: &IndexMap<i64, String>) 
         && record.kind == sm_zones::PC
     {
         return PC.to_string();
+    }
+    if let Some(record) = record
+        && sm_zones::BEDS.contains(&record.kind)
+    {
+        return BED.to_string();
     }
     if let Some(record) = record
         && let Some(said) = furniture.get(&record.code)

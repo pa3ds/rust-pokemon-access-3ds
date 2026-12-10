@@ -1158,6 +1158,38 @@ fn test_a_town_s_sign_a_direction_sign_and_a_challenge_marker_are_signs() {
     );
 }
 
+/// Konikoni City's beds and the others are things of kinds 0x16 to 0x18 running their zones'
+/// own cases, said "object" before 2026-12-07; a chair is not one.
+#[test]
+fn test_a_thing_of_a_bed_s_kind_is_a_bed() {
+    let none = IndexMap::new();
+    let things: Vec<String> = [0x16, 0x17, 0x18]
+        .into_iter()
+        .map(|kind| {
+            field::thing(
+                Some(&Record {
+                    kind,
+                    code: 2,
+                    ..record(0.0, 0.0, None)
+                }),
+                &none,
+            )
+        })
+        .collect();
+    assert_eq!(things, [field::BED; 3]);
+    assert_eq!(
+        field::thing(
+            Some(&Record {
+                kind: 0x1A,
+                code: 3,
+                ..record(0.0, 0.0, None)
+            }),
+            &none,
+        ),
+        "object"
+    );
+}
+
 /// Every house's TV runs shared case 5042, and the shipped table calls it "TV"; a thing
 /// running its zone's own script is an object, and a sign is a sign whatever it runs.
 #[test]

@@ -162,6 +162,12 @@ pub const WARP_OUT: i64 = 9;
 /// two in Aether Paradise, and nowhere else, 19 in Sun and 21 in Ultra Sun; facing Route 1's and
 /// pressing A opened the Box (spike 318).
 pub const PC: i64 = 0x08;
+/// The kinds of the beds, 11 in Sun and the same 11 in Ultra Sun and nothing else, each running
+/// its zone's own case: the player lies down, "... ... ...", and gets up again with a line of its
+/// own ("It is a surprisingly firm mattress." in Konikoni City), or the story's in the player's
+/// house, Lily's room and Ancient Poni Path. Every one reaches the same natives and no other
+/// thing does (a census of their cases, 2026-12-07). Python's is a `frozenset`, only tested.
+pub const BEDS: [i64; 3] = [0x16, 0x17, 0x18];
 /// The kinds of the things that are signs (script 0), each showing a line of story text file 21,
 /// the game's signs: 0x0e a route's (18 in Sun, "Route 1"), 0x10 a direction sign (16, "↓ Iki
 /// Town"), 0x11 a town's (7, "Iki Town"), 0x12 a building's or a place's (38, "Pokémon Research
