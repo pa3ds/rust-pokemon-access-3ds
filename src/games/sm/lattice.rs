@@ -976,22 +976,38 @@ impl Search {
             Ok(off <= 45.0 + 1e-6)
         };
 
-        // Python's `max(reach.values())`, the first of the greatest.
-        let farthest = reach
-            .values()
-            .copied()
-            .reduce(|most, value| if value > most { value } else { most })
-            .unwrap_or(f64::NAN);
+        // How far at the least to the goals' cells and their reach, by the crow's flight to a box
+        // round them all: one sum a node, where the nearest of every centre was looked for at
+        // each. Measured instead as the keys walk, the long way along one and the rest
+        // diagonally, it was no faster over Hau'oli City and left more ways tied, and the first
+        // taken of those was the longer in 53 of the census's ways and turned more in 50
+        // (2026-12-05).
+        // Python's `max(reach.values())`, `min` and `max` of the centres: the first of the
+        // least or greatest, never empty here.
+        let slack = CELL / 2.0 + reach.values().copied().reduce(more).unwrap_or(f64::NAN);
+        let (west, east) = (
+            least(centres.iter().map(|&(x, _z)| x)) - slack,
+            centres
+                .iter()
+                .map(|&(x, _z)| x)
+                .reduce(more)
+                .unwrap_or(f64::NAN)
+                + slack,
+        );
+        let (north, south) = (
+            least(centres.iter().map(|&(_x, z)| z)) - slack,
+            centres
+                .iter()
+                .map(|&(_x, z)| z)
+                .reduce(more)
+                .unwrap_or(f64::NAN)
+                + slack,
+        );
         let estimate = |point: Point| -> f64 {
-            if centres.is_empty() {
-                return 0.0;
-            }
-            let nearest = least(
-                centres
-                    .iter()
-                    .map(|centre| py::hypot(point.0 - centre.0, point.1 - centre.1)),
-            );
-            more(0.0, nearest - CELL / 2.0 - farthest)
+            py::hypot(
+                more(more(west - point.0, 0.0), point.0 - east),
+                more(more(north - point.1, 0.0), point.1 - south),
+            )
         };
 
         let landings = |point: Point| -> Result<Vec<(Point, f64)>> {
