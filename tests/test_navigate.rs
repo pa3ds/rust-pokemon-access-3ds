@@ -147,6 +147,8 @@ struct FakeField {
     shore: RefCell<HashSet<Cell>>,
     /// Cells of a waterfall, each climbed north.
     falls: RefCell<HashSet<Cell>>,
+    /// Whether Waterfall goes down them too, as in X and Y.
+    falls_both: Slot<bool>,
     /// Cells of a current carrying the player west.
     currents: RefCell<HashSet<Cell>>,
     /// Cells of a conveyor belt, each with the way it carries the player on foot.
@@ -209,6 +211,7 @@ impl FakeField {
             rails: RefCell::new(IndexMap::new()),
             shore: RefCell::new(HashSet::new()),
             falls: RefCell::new(HashSet::new()),
+            falls_both: Slot::new(false),
             currents: RefCell::new(HashSet::new()),
             conveyors: RefCell::new(IndexMap::new()),
             arrows: RefCell::new(IndexMap::new()),
@@ -398,6 +401,7 @@ impl FieldSource for FakeField {
             .iter()
             .map(|&cell| (cell, pathfind::NORTH))
             .collect::<IndexMap<_, _>>();
+        ground.falls_both = self.falls_both.get();
         ground.surfaces = self.surfaces.borrow().clone();
         ground.walls = self.walls.borrow().clone();
         ground.cliffs = self
@@ -3960,6 +3964,45 @@ fn test_shift_p_climbs_a_waterfall_and_goes_down_it_and_p_keeps_off_it() {
     let spoken = said(&rig.backend).len();
     step(&mut rig, &[(100, 178)]);
     assert_eq!(said(&rig.backend).len(), spoken);
+}
+
+/// Y: the player surfing down a waterfall bumped into it until they had the badge that lets
+/// Waterfall be used (y_hm_mixup). Where a ground's waterfalls are gone down with the move too,
+/// Shift and P says it going down, and P names it among what the way requires.
+#[test]
+fn test_shift_p_says_waterfall_going_down_one_where_the_move_goes_down_it_too() {
+    let falls: HashSet<Cell> = (81..119).map(|x| (x, 178)).collect();
+    let sea: Vec<Cell> = (81..119)
+        .flat_map(|x| (174..186).map(move |z| (x, z)))
+        .filter(|cell| !falls.contains(cell))
+        .collect();
+    let above = Field {
+        interactables: vec![Interactable {
+            source: 0x08D1E9A8,
+            move_model: true,
+            ..Interactable::new("people", "person", (100, 187))
+        }],
+        on_bike: true,
+        surfing: true,
+        ..Field::new(0x15, (100, 175))
+    };
+    let rim: Vec<Cell> = [80, 119]
+        .into_iter()
+        .flat_map(|x| (160..200).map(move |z| (x, z)))
+        .chain((80..120).flat_map(|x| [160, 199].into_iter().map(move |z| (x, z))))
+        .collect();
+    let mut rig = navigator(Want {
+        sea,
+        blocked: rim,
+        ..on(above)
+    });
+    *rig.field.falls.borrow_mut() = falls;
+    rig.field.falls_both.set(true);
+    rig.press(CATEGORY_PREVIOUS);
+    rig.press_key("shift+p");
+    assert_eq!(last(&rig.backend), "2 south, Waterfall 2 south, 7 south");
+    rig.press(PATHFIND);
+    assert!(last(&rig.backend).contains("requires Waterfall"));
 }
 
 fn current_sea() -> HashSet<Cell> {

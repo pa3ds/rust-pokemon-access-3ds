@@ -375,6 +375,11 @@ pub struct Ground {
     /// The waterfalls, each cell with the way it is climbed: jumped over either way as the shore
     /// is, where the ground is one with HMs, and a wall to any other (`over`, spike 170).
     pub falls: IndexMap<Cell, &'static str>,
+    /// Whether Waterfall is needed going down a waterfall as well as up it (`climbing`). In Y the
+    /// player surfing east down zone 0x139's, by Dendemille Town, bumped into it until they had the
+    /// badge that lets Waterfall be used, and then went down it (y_hm_mixup); in Omega Ruby they go
+    /// down with nothing (spike 170).
+    pub falls_both: bool,
     /// Fortree Gym's rotating doors, as they stand now: walked through by turning them, a step
     /// into an arm turning its door (`rotating.Doors`, spike 161).
     pub doors: Vec<RotatingDoor>,
@@ -534,6 +539,7 @@ impl Default for Ground {
             hops: IndexMap::new(),
             rails: IndexMap::new(),
             falls: IndexMap::new(),
+            falls_both: false,
             doors: Vec::new(),
             ice: Vec::new(),
             surfaces: IndexMap::new(),
@@ -1339,17 +1345,22 @@ impl Ground {
         }
     }
 
-    /// Whether the move from `cell` to `step` is onto, off or over a waterfall going up: a
-    /// search's move over one lands two cells on.
+    /// Whether the move from `cell` to `step` is onto, off or over a waterfall going up, or
+    /// going either way where Waterfall goes down one too (`falls_both`): a search's move over
+    /// one lands two cells on.
     pub fn climbing(&self, cell: Cell, step: Cell) -> bool {
-        let way = pathfind::towards(cell, step);
+        // Python's is a set of strings, only tested.
+        let mut ways = vec![pathfind::towards(cell, step)];
+        if self.falls_both {
+            ways.push(pathfind::towards(step, cell));
+        }
         let over = (
             py::floordiv(cell.0 + step.0, 2),
             py::floordiv(cell.1 + step.1, 2),
         );
         [cell, step, over]
             .iter()
-            .any(|one| self.falls.get(one) == Some(&way))
+            .any(|one| self.falls.get(one).is_some_and(|way| ways.contains(way)))
     }
 
     /// What a move from `cell` to `step` costs on top of its steps: going onto water,

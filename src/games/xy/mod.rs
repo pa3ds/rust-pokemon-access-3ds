@@ -20,7 +20,8 @@ use crate::games::gen6::anchors::Chain;
 use crate::games::gen6::apps::FIELD;
 use crate::games::gen6::field::footsteps::{RUN, Steps, WALK};
 use crate::games::gen6::field::landform::{
-    ArrowTiles, Climbing, Conveyors, Grinding, Landform, Rides, Strands, TurningFloor, Vining, gen6,
+    ArrowTiles, Climbing, Conveyors, Grinding, Landform, Rides, Strands, TurningFloor, Vining,
+    Waterfalls, as_form, gen6,
 };
 use crate::games::gen6::field::{camera, mapblock, mmodel};
 use crate::games::gen6::game::{CursorShapes, Data, FurnitureKind, Game};
@@ -446,6 +447,10 @@ pub const PROPS: [i64; 6] = [0x203F, 0x2040, 0x2041, 0x2043, 0x2044, 0x2045];
 /// ordinary walls, 177 in X and 307 in ORAS, and stay shut. ORAS uses the bit for other things, so
 /// it is X's alone (spike 223).
 pub const STRAND: i64 = 0x8;
+
+/// X and Y's waterfalls, gone down with Waterfall as well as up (`Ground.falls_both`), in place of
+/// gen 6's (`GEN6`).
+pub const WATERFALLS: Waterfalls = Waterfalls { both: true };
 
 /// Route 9 crossed on a Rhyhorn, and Route 17 on a Mamoswine, the same way: each zone has the
 /// ground one Pokémon crosses and flat ground of its own, never the other's. Route 9 (zone 0x10b,
@@ -1032,7 +1037,16 @@ pub fn game() -> &'static Game {
         models: Some((Some(MODELS.0), MODELS.1)),
         features: vec![FurfrouChase::of],
         landforms: [
-            gen6(),
+            gen6()
+                .into_iter()
+                .map(|form| {
+                    if as_form::<Waterfalls>(&form).is_some() {
+                        Arc::new(WATERFALLS) as Arc<dyn Landform>
+                    } else {
+                        form
+                    }
+                })
+                .collect(),
             vec![
                 Arc::new(rides()) as Arc<dyn Landform>,
                 Arc::new(ArrowTiles {
