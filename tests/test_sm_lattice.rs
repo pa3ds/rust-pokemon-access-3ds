@@ -10,8 +10,8 @@ use crate::core::pathfind::{self, Box, Cell, EAST, Leg, NORTH};
 use crate::games::common::field::cross::Hops;
 use crate::games::common::field::ground::{Ground, ROCK_SMASH};
 use crate::games::common::field::things::{Interactable, OBSTACLES};
-use crate::games::sm::field::lattice::{self, Body, Lattice, Move, Point, Search, Walls};
-use crate::games::sm::field::walls::{Level, Side};
+use crate::games::sm::field::lattice::{self, Body, Lattice, Move, Search};
+use crate::games::sm::field::walls::{Level, Point, RADIUS, Side, Walls};
 use crate::py::{self, Result};
 
 const FLOOR: Level = (0, 0);
@@ -40,7 +40,7 @@ fn laid(sides: &[Side], start: Point, up: f64) -> Lattice {
         start,
         FLOOR,
         up,
-        Arc::new(Walls::new(sides, lattice::RADIUS).unwrap()),
+        Arc::new(Walls::new(sides, RADIUS).unwrap()),
         Arc::new(|_point| Ok(Some(vec![FLOOR]))),
     )
 }
@@ -261,7 +261,7 @@ fn test_a_way_keeps_a_body_s_radius_and_its_own_off_a_person() {
     assert!(
         points
             .windows(2)
-            .all(|pair| person.apart(pair[0], pair[1]) >= lattice::RADIUS)
+            .all(|pair| person.apart(pair[0], pair[1]) >= RADIUS)
     );
 }
 
@@ -546,7 +546,7 @@ fn test_a_ledge_is_jumped_down_from_the_cell_before_it_by_the_key_walking_off_it
             (25.0, -75.0),
             (240, 240),
             0.0,
-            Arc::new(Walls::new(&[], lattice::RADIUS).unwrap()),
+            Arc::new(Walls::new(&[], RADIUS).unwrap()),
             Arc::new(under),
         )
     };
@@ -616,7 +616,7 @@ fn test_a_ledge_is_jumped_from_a_node_within_reach_of_the_cell_before_it() {
         (25.0, -105.0),
         (240, 240),
         0.0,
-        Arc::new(Walls::new(&[wall(-400.0, -50.0, 400.0, -50.0)], lattice::RADIUS).unwrap()),
+        Arc::new(Walls::new(&[wall(-400.0, -50.0, 400.0, -50.0)], RADIUS).unwrap()),
         Arc::new(under),
     );
     let walls = over.walls.clone();
@@ -702,7 +702,7 @@ fn test_the_floor_a_way_ends_on_is_the_one_a_ledge_put_the_player_on() {
         start,
         (240, 240),
         0.0,
-        Arc::new(Walls::new(&[], lattice::RADIUS).unwrap()),
+        Arc::new(Walls::new(&[], RADIUS).unwrap()),
         Arc::new(under),
     );
     let way = over
@@ -736,7 +736,7 @@ fn test_ground_no_block_holds_runs_on_at_the_floor_walked_from() {
         (25.0, 25.0),
         FLOOR,
         0.0,
-        Arc::new(Walls::new(&[], lattice::RADIUS).unwrap()),
+        Arc::new(Walls::new(&[], RADIUS).unwrap()),
         Arc::new(|point: Point| Ok((point.1 > -50.0).then(|| vec![FLOOR]))),
     );
     let way = plain(over)
@@ -1023,7 +1023,7 @@ fn riding(sides: &[Side], bodies: Vec<(Body, Cell)>, start: Point) -> Search {
             start,
             FLOOR,
             0.0,
-            Arc::new(Walls::new(sides, lattice::RADIUS).unwrap()),
+            Arc::new(Walls::new(sides, RADIUS).unwrap()),
             under.clone(),
         ),
         bodies,

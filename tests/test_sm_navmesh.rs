@@ -9,9 +9,9 @@ use indexmap::{IndexMap, IndexSet};
 use crate::core::SyncRefCell;
 use crate::core::pathfind::{Box, Cell};
 use crate::games::common::field::cross::Hops;
-use crate::games::sm::field::lattice::{self, Body, Lattice, Point, Search, Walls};
+use crate::games::sm::field::lattice::{self, Body, Lattice, Search};
 use crate::games::sm::field::navmesh::{self, Navmesh, Ways};
-use crate::games::sm::field::walls::{AreaWalls, Level, Side};
+use crate::games::sm::field::walls::{AreaWalls, Level, Point, RADIUS, Side, Walls};
 use crate::py::{self, Result};
 
 const SIDE: i64 = 20;
@@ -125,7 +125,7 @@ fn searched(start: Cell) -> (Lattice, Arc<Spy>, Search, Vec<Side>) {
             ((start.0 as f64 + 0.5) * 50.0, (start.1 as f64 + 0.5) * 50.0),
             FLOOR,
             0.0,
-            Arc::new(Walls::new(&sides, lattice::RADIUS).unwrap()),
+            Arc::new(Walls::new(&sides, RADIUS).unwrap()),
             under.clone(),
         )
     };
@@ -183,7 +183,7 @@ fn test_a_way_round_a_wall_is_found_over_the_mesh_and_walked_as_the_lattice_walk
         );
     }
     // Round the wall's open end, east of x 750, and never through the closed row.
-    assert!(points.iter().any(|&(x, _z)| x > 750.0 + lattice::RADIUS));
+    assert!(points.iter().any(|&(x, _z)| x > 750.0 + RADIUS));
 }
 
 /// Beside Hau'oli City's way out to Route 2 the player stands 10 cells north of the city's

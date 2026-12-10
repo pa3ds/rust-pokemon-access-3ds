@@ -105,6 +105,7 @@ pub type Level = (i64, i64);
 /// One side of a wall's triangle seen from above, in world units: x and z of one end, x and z of
 /// the other, and the lowest and highest the triangle reaches (`AreaWalls.sides`).
 pub type Side = (f64, f64, f64, f64, f64, f64);
+pub type Point = (f64, f64);
 
 pub const MAPS: &str = "a/0/8/6";
 /// The area's file in `EVENTS` that is its block table, counted from its events.
@@ -182,6 +183,11 @@ pub fn ledge_kind(step: Cell) -> Result<i64> {
 pub const KEEP: i64 = 4;
 /// Sets of an area's tiles kept, each for the pockets a player stood in (`AreaWalls.chunks`).
 pub const TILE_SETS: i64 = 4;
+/// The player's body, in world units: all six of the player's collision actors are 37 round
+/// (spike 325, sun_boutique).
+pub const RADIUS: f64 = 37.0;
+/// World units square a bucket of wall sides covers (`Walls`).
+pub const BUCKET: f64 = 50.0;
 
 /// One triangle of a mesh, in world units.
 #[derive(Debug, Clone, PartialEq)]
@@ -572,9 +578,6 @@ impl AreaWalls {
         if self.sides.is_empty() {
             return Ok(Vec::new());
         }
-        // The index of the walls' sides is the lattice's, which is built on this module.
-        use crate::games::sm::field::lattice::{RADIUS, Walls};
-
         let mut found: HashSet<(i64, i64)> = HashSet::new();
         let mut sided: Option<Walls> = None;
         for &(a, b) in corners {
@@ -760,7 +763,7 @@ impl AreaWalls {
         if levels.is_empty() {
             None
         } else {
-            Some(nearest(&levels, height).1)
+            Some(nearest_with(&levels, height).1)
         }
     }
 
@@ -1026,7 +1029,10 @@ impl AreaWalls {
             if ours.is_empty() || theirs.is_empty() {
                 continue;
             }
-            let (first, second) = (nearest(&ours, height).0, nearest(&theirs, height).0);
+            let (first, second) = (
+                nearest_with(&ours, height).0,
+                nearest_with(&theirs, height).0,
+            );
             if apart(whole_range(first), whole_range(second)) <= STEP as f64 {
                 continue;
             }
@@ -1135,6 +1141,96 @@ impl AreaWalls {
             found.extend(more.iter().copied().zip(pockets.iter().copied()));
         }
         found
+    }
+}
+
+/// An area's wall sides seen from above (`AreaWalls.sides`), each in every bucket within the
+/// body's `radius` of it, so a move looks at only those in the buckets it crosses: the
+/// player's on foot, or a ride's.
+pub struct Walls {
+    buckets: HashMap<(i64, i64), Vec<usize>>,
+    sides: Vec<Side>,
+    /// How far off a wall, and off another's body, the body walked over these keeps: every
+    /// lattice over them is that body's (`lattice.Lattice.search`).
+    pub radius: f64,
+}
+
+impl Walls {
+    /// Python's `radius` defaults to `RADIUS`.
+    pub fn new(sides: &[Side], radius: f64) -> Result<Walls> {
+        let mut buckets: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+        for (number, &(ax, az, bx, bz, _low, _high)) in sides.iter().enumerate() {
+            for gx in py::floor((least(ax, bx) - radius) / BUCKET)?
+                ..py::floor((greatest(ax, bx) + radius) / BUCKET)? + 1
+            {
+                for gz in py::floor((least(az, bz) - radius) / BUCKET)?
+                    ..py::floor((greatest(az, bz) + radius) / BUCKET)? + 1
+                {
+                    buckets.entry((gx, gz)).or_default().push(number);
+                }
+            }
+        }
+        Ok(Walls {
+            buckets,
+            sides: sides.to_vec(),
+            radius,
+        })
+    }
+
+    /// How near the segment from `p` to `q` comes to a wall standing in the way on `level`, a
+    /// floor: one rising above it and starting under `HEADROOM` over it, as the cells' walls
+    /// close a floor (`closes`). The body's `radius` where none comes nearer.
+    pub fn apart(&self, p: Point, q: Point, level: Level) -> Result<f64> {
+        let mut near = self.radius;
+        for (ax, az, bx, bz) in self.standing(p, q, level, near)? {
+            near = least(near, segments_apart(p, q, (ax, az), (bx, bz)));
+        }
+        Ok(near)
+    }
+
+    /// Whether the segment from `p` to `q` keeps `keep` off every wall standing in the way on
+    /// `level` (`apart`).
+    pub fn clear(&self, p: Point, q: Point, level: Level, keep: f64) -> Result<bool> {
+        Ok(self
+            .standing(p, q, level, keep)?
+            .into_iter()
+            .all(|(ax, az, bx, bz)| segments_apart(p, q, (ax, az), (bx, bz)) >= keep))
+    }
+
+    /// The sides of walls standing in the way on `level` whose bounds come within `keep` of
+    /// the segment's, some twice: a move crosses a bucket's edge now and then.
+    fn standing(
+        &self,
+        p: Point,
+        q: Point,
+        level: Level,
+        keep: f64,
+    ) -> Result<Vec<(f64, f64, f64, f64)>> {
+        let (west, east) = (least(p.0, q.0) - keep, greatest(p.0, q.0) + keep);
+        let (north, south) = (least(p.1, q.1) - keep, greatest(p.1, q.1) + keep);
+        let mut out = Vec::new();
+        for gx in py::floor(least(p.0, q.0) / BUCKET)?..py::floor(greatest(p.0, q.0) / BUCKET)? + 1
+        {
+            for gz in
+                py::floor(least(p.1, q.1) / BUCKET)?..py::floor(greatest(p.1, q.1) / BUCKET)? + 1
+            {
+                let Some(numbers) = self.buckets.get(&(gx, gz)) else {
+                    continue;
+                };
+                for &number in numbers {
+                    let (ax, az, bx, bz, low, high) = self.sides[number];
+                    if closes((low, high), whole_range(level))
+                        && greatest(ax, bx) >= west
+                        && least(ax, bx) <= east
+                        && greatest(az, bz) >= north
+                        && least(az, bz) <= south
+                    {
+                        out.push((ax, az, bx, bz));
+                    }
+                }
+            }
+        }
+        Ok(out)
     }
 }
 
@@ -1820,17 +1916,38 @@ fn whole(level: (f64, f64)) -> Result<Level> {
 }
 
 /// A floor's two heights as the floats `apart` compares.
-fn whole_range(level: Level) -> (f64, f64) {
+pub fn whole_range(level: Level) -> (f64, f64) {
     (level.0 as f64, level.1 as f64)
 }
 
-/// How far apart two ranges of heights are, 0 where they overlap.
-fn apart(a: (f64, f64), b: (f64, f64)) -> f64 {
+/// How far apart two ranges of heights are, two floors or a floor and a height (h, h), 0
+/// where they overlap.
+pub fn apart(a: (f64, f64), b: (f64, f64)) -> f64 {
     greatest(greatest(0.0, a.0 - b.1), b.0 - a.1)
 }
 
-/// Of floors each with something, the one nearest `height`, or the highest.
-fn nearest<T: Copy>(levels: &[(Level, T)], height: Option<f64>) -> (Level, T) {
+/// Of `floors`, the first of those nearest `to`, a floor or a height (h, h); the last, the
+/// highest, where `to` is None; None where there are none. Python's is of any floors; every
+/// caller's are `Level`s.
+pub fn nearest(floors: &[Level], to: Option<(f64, f64)>) -> Option<Level> {
+    if floors.is_empty() {
+        return None;
+    }
+    let Some(to) = to else {
+        return Some(floors[floors.len() - 1]);
+    };
+    let mut best = floors[0];
+    for &floor in &floors[1..] {
+        if apart(whole_range(floor), to) < apart(whole_range(best), to) {
+            best = floor;
+        }
+    }
+    Some(best)
+}
+
+/// Of floors each with something, the one nearest `height`, or the highest. Python's `_nearest`,
+/// beside `nearest`.
+fn nearest_with<T: Copy>(levels: &[(Level, T)], height: Option<f64>) -> (Level, T) {
     let Some(height) = height else {
         return levels[levels.len() - 1];
     };
@@ -2033,7 +2150,8 @@ fn distance(point: (f64, f64), corners: &[(f64, f64); 3]) -> f64 {
     )
 }
 
-fn to_segment(point: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
+/// How far `point` is from the segment `a` to `b`.
+pub fn to_segment(point: Point, a: Point, b: Point) -> f64 {
     let (dx, dz) = (b.0 - a.0, b.1 - a.1);
     let length = dx * dx + dz * dz;
     let t = if length == 0.0 {
@@ -2045,4 +2163,19 @@ fn to_segment(point: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
         )
     };
     hypot(point.0 - a.0 - t * dx, point.1 - a.1 - t * dz)
+}
+
+/// How near the segments `a` to `b` and `c` to `d` come: 0 where they cross.
+pub fn segments_apart(a: Point, b: Point, c: Point, d: Point) -> f64 {
+    let side = |p: Point, q: Point, r: Point| (q.0 - p.0) * (r.1 - p.1) - (q.1 - p.1) * (r.0 - p.0);
+    if side(a, b, c) * side(a, b, d) < 0.0 && side(c, d, a) * side(c, d, b) < 0.0 {
+        return 0.0;
+    }
+    least(
+        least(
+            least(to_segment(c, a, b), to_segment(d, a, b)),
+            to_segment(a, c, d),
+        ),
+        to_segment(b, c, d),
+    )
 }

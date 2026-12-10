@@ -84,7 +84,7 @@ use crate::games::sm::field::lattice::{self, cell_of, centre};
 use crate::games::sm::field::navmesh::Navmesh;
 use crate::games::sm::field::props;
 use crate::games::sm::field::walls::STEP as WALK_UP;
-use crate::games::sm::field::walls::{AreaWalls, Block, SunWalls};
+use crate::games::sm::field::walls::{self, AreaWalls, Block, Point, RADIUS, SunWalls, nearest};
 use crate::games::sm::field::zones::{self as sm_zones, BOULDERS, Record, SunZones};
 use crate::games::sm::{SUN_LAYOUT, VersionLayout, heaps};
 use crate::py::{self, Result};
@@ -303,7 +303,7 @@ pub type Works = Rc<dyn Fn(i64) -> Result<Option<i64>>>;
 /// (`SunFieldReader.search`).
 struct Sided {
     walls: Arc<AreaWalls>,
-    sides: Arc<lattice::Walls>,
+    sides: Arc<walls::Walls>,
     mesh: Arc<Navmesh>,
 }
 
@@ -311,7 +311,7 @@ struct Sided {
 /// (`SunFieldReader.search`).
 struct Ridden {
     walls: Arc<AreaWalls>,
-    sides: Arc<lattice::Walls>,
+    sides: Arc<walls::Walls>,
 }
 
 /// What the sweeps found.
@@ -927,7 +927,7 @@ impl SunFieldReader {
             reach: REACH,
             stands_off: match self.ride.get() {
                 None => 0,
-                Some(ride) => py::ceil((ride - lattice::RADIUS) / CELL)?,
+                Some(ride) => py::ceil((ride - RADIUS) / CELL)?,
             },
             cleared,
             ..ground
@@ -944,7 +944,7 @@ impl SunFieldReader {
             }));
         }
         // A way to a door ends at the place before it, walked there towards the door.
-        let mut spots: IndexMap<(i64, i64), (lattice::Point, lattice::Point)> = IndexMap::new();
+        let mut spots: IndexMap<(i64, i64), (Point, Point)> = IndexMap::new();
         if let Some(area) = area {
             for record in area.warps.iter().flatten() {
                 if let Some(front) = record.front {
@@ -1025,7 +1025,7 @@ impl SunFieldReader {
         turn: i64,
         bodies: Vec<(lattice::Body, (i64, i64))>,
         shaped: HashSet<(i64, i64)>,
-        spots: IndexMap<(i64, i64), (lattice::Point, lattice::Point)>,
+        spots: IndexMap<(i64, i64), (Point, Point)>,
     ) -> Result<Option<lattice::Search>> {
         let laid = self.laid(walls, place, height, turn)?;
         let navmesh = self.sided.borrow().as_ref().map(|sided| sided.mesh.clone());
@@ -1048,7 +1048,7 @@ impl SunFieldReader {
             if made {
                 *self.rode.borrow_mut() = Some(Ridden {
                     walls: walls.clone(),
-                    sides: Arc::new(lattice::Walls::new(&walls.sides, ride)?),
+                    sides: Arc::new(walls::Walls::new(&walls.sides, ride)?),
                 });
             }
             let sides = self
@@ -1098,42 +1098,15 @@ impl SunFieldReader {
         {
             levels = vec![(py::round(height)?, py::round(height)?)];
         }
-        if levels.is_empty() {
+        let Some(level) = nearest(&levels, height.map(|height| (height, height))) else {
             return Ok(None);
-        }
-        let level = match height {
-            None => levels[levels.len() - 1],
-            Some(height) => {
-                // Python's `max(0.0, low - height, height - high)`, and `min` the first of
-                // the least.
-                let off = |level: &(i64, i64)| {
-                    let mut off = 0.0;
-                    for value in [level.0 as f64 - height, height - level.1 as f64] {
-                        if value > off {
-                            off = value;
-                        }
-                    }
-                    off
-                };
-                levels
-                    .iter()
-                    .copied()
-                    .reduce(|least, level| {
-                        if off(&level) < off(&least) {
-                            level
-                        } else {
-                            least
-                        }
-                    })
-                    .expect("levels is not empty")
-            }
         };
         let made = match &*self.sided.borrow() {
             Some(sided) => !Arc::ptr_eq(&sided.walls, walls),
             None => true,
         };
         if made {
-            let sides = Arc::new(lattice::Walls::new(&walls.sides, lattice::RADIUS)?);
+            let sides = Arc::new(walls::Walls::new(&walls.sides, RADIUS)?);
             let mesh = Arc::new(Navmesh::new(walls.clone()));
             *self.sided.borrow_mut() = Some(Sided {
                 walls: walls.clone(),
@@ -1204,7 +1177,7 @@ impl SunFieldReader {
             // `estimate` cannot raise here, where Python's `cell_of` may: the first error is kept
             // and raised once the walk is done.
             let failed: RefCell<Option<py::Error>> = RefCell::new(None);
-            let reached = |point: lattice::Point| -> f64 {
+            let reached = |point: Point| -> f64 {
                 match cell_of(point) {
                     Ok(cell) => {
                         if walls.open(cell) == Some(true) && walls.under(cell).len() == 1 {

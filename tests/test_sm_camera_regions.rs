@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use crate::games::sm::field::camera_regions::{self, BLEND, FOLLOW, Regions, SINE, View};
+use crate::games::sm::field::walls;
 use crate::games::sm::field::zones::ZONE_ROW;
 use crate::py::{self, Kind, Result};
 
@@ -92,7 +93,8 @@ fn circles(found: &[(f64, f64, f64, i64, f64)]) -> Vec<u8> {
 type Corner = (f64, f64, f64);
 
 fn mesh(found: &[([Corner; 3], i64, (u8, u8, u8))]) -> Vec<u8> {
-    let mut data = u32s(&[camera_regions::MESH, found.len() as i64]);
+    let mut data = walls::MESH.to_vec();
+    data.extend(u32s(&[found.len() as i64]));
     for &(corners, region, weights) in found {
         for (x, y, z) in corners {
             data.extend(f32s(&[x, y, z, 1.0]));

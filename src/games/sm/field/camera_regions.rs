@@ -50,6 +50,7 @@ use indexmap::IndexMap;
 use crate::core::binary::{f32, s32, u32};
 use crate::core::rom::Rom;
 use crate::games::common::garc::{garc_files, garc_spans};
+use crate::games::sm::field::walls::{TRIANGLE, mesh};
 use crate::games::sm::field::zones::{AREA_FILES, EVENTS, ZONE_ROW, pack_with, unpacked};
 use crate::games::sm::layout_of;
 use crate::py::{self, Error, Kind, Result};
@@ -77,9 +78,10 @@ pub const YAW: i64 = 0x10;
 pub const DEFAULT_FLAG: i64 = 0x20;
 pub const CIRCLE: i64 = 0x18;
 pub const CIRCLES_FROM: i64 = 0x0C;
-pub const TRIANGLE: i64 = 0x48;
 pub const TRIANGLES_FROM: i64 = 0x08;
-pub const MESH: i64 = 0x14120500;
+pub const REGION: i64 = 0x40;
+/// A triangle's region (s32) and its three weights (u8), past what `walls.mesh` reads.
+pub const WEIGHTS: i64 = 0x44;
 pub const EVEN: i64 = 0;
 pub const SINE: i64 = 3;
 /// A triangle's region where it is in none.
@@ -501,23 +503,11 @@ fn circles(data: &[u8]) -> Result<Vec<Circle>> {
 }
 
 fn triangles(data: &[u8]) -> Result<Vec<Triangle>> {
-    if u32(data, 0)? != MESH {
-        return Err(Error::new(Kind::RomError, "not a camera mesh"));
-    }
     let mut found: Vec<Triangle> = Vec::new();
-    for i in 0..u32(data, 4)? {
-        let at = TRIANGLES_FROM + TRIANGLE * i;
-        let mut corners: Vec<(f64, f64, f64)> = Vec::new();
-        for k in 0..3 {
-            need(data, at + 16 * k, 12)?;
-            corners.push((
-                f32(data, at + 16 * k)?,
-                f32(data, at + 16 * k + 4)?,
-                f32(data, at + 16 * k + 8)?,
-            ));
-        }
-        let region = s32(data, at + 0x40)?;
-        let weights = py::slice(data, at + 0x44, at + 0x47);
+    for (i, triangle) in mesh(data)?.into_iter().enumerate() {
+        let at = TRIANGLES_FROM + TRIANGLE * i as i64;
+        let region = s32(data, at + REGION)?;
+        let weights = py::slice(data, at + WEIGHTS, at + WEIGHTS + 3);
         let &[w0, w1, w2] = weights else {
             return Err(Error::new(
                 Kind::ValueError,
@@ -528,7 +518,7 @@ fn triangles(data: &[u8]) -> Result<Vec<Triangle>> {
             ));
         };
         found.push(Triangle {
-            corners,
+            corners: triangle.corners.to_vec(),
             region,
             weights: (w0 as i64, w1 as i64, w2 as i64),
         });

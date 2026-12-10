@@ -32,9 +32,9 @@ use crate::core::SyncRefCell;
 use crate::core::clips::sum;
 use crate::core::pathfind::{Cell, check_stopped};
 use crate::games::sm::field::lattice::{
-    Body, CELL, CROSS, KEYS, Lattice, PITCH, Point, RADIUS, cell_of, centre, dist, less, more,
+    Body, CELL, CROSS, KEYS, Lattice, PITCH, cell_of, centre, dist, less, more,
 };
-use crate::games::sm::field::walls::{AreaWalls, Level};
+use crate::games::sm::field::walls::{AreaWalls, Level, Point, RADIUS, nearest, whole_range};
 use crate::py::{self, PySet, Result};
 
 /// Nodes a fill looks at before it gives up: `lattice.SEAL`'s, a house's floor.
@@ -411,17 +411,11 @@ impl<'a> Way<'a> {
         let end = found[found.len() - 1].0;
         let on = match sub.floor(end)? {
             Some(on) => on,
-            None => match (laid.under)(end)? {
-                Some(floors) if !floors.is_empty() => {
-                    // Python's `min` with a key, the first of the least.
-                    let off = |floor: Level| 0.max(floor.0 - level.1).max(level.0 - floor.1);
-                    floors
-                        .into_iter()
-                        .reduce(|best, floor| if off(floor) < off(best) { floor } else { best })
-                        .expect("floors is not empty")
-                }
-                _ => level,
-            },
+            None => nearest(
+                &(laid.under)(end)?.unwrap_or_default(),
+                Some(whole_range(level)),
+            )
+            .unwrap_or(level),
         };
         Ok(Some(Filled {
             nodes: py::slice_from(&found, 1)

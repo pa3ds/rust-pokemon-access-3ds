@@ -22,7 +22,8 @@ use indexmap::IndexSet;
 use crate::core::binary::{self, f32, u32};
 use crate::core::pathfind::{self, Cell};
 use crate::games::sm::field::camera::turned;
-use crate::games::sm::field::lattice::{Body, CELL, Point, cell_of};
+use crate::games::sm::field::lattice::{Body, CELL, cell_of};
+use crate::games::sm::field::walls::Point;
 use crate::games::sm::field::zones::Record;
 use crate::py::{self, Result};
 
