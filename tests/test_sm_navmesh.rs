@@ -122,10 +122,7 @@ fn searched(start: Cell) -> (Lattice, Arc<Spy>, Search, Vec<Side>) {
     };
     let laid = || {
         Lattice::new(
-            (
-                (start.0 as f64 + 0.5) * 50.0,
-                (start.1 as f64 + 0.5) * 50.0,
-            ),
+            ((start.0 as f64 + 0.5) * 50.0, (start.1 as f64 + 0.5) * 50.0),
             FLOOR,
             0.0,
             Arc::new(Walls::new(&sides).unwrap()),

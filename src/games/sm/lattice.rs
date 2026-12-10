@@ -961,7 +961,10 @@ impl Search {
                     x - (to_x > x) as i64 + (to_x < x) as i64,
                     z - (to_z > z) as i64 + (to_z < z) as i64,
                 );
-                brink.entry(behind).or_default().push(((x, z), (to_x, to_z)));
+                brink
+                    .entry(behind)
+                    .or_default()
+                    .push(((x, z), (to_x, to_z)));
             }
         }
         Search {

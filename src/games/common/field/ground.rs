@@ -2188,13 +2188,14 @@ impl Ground {
                 None => HashSet::new(),
                 Some(item) => item.cells().into_iter().collect(),
             };
-            let through: Option<IndexSet<Cell>> = (self.hm && !self.cleared.is_empty()).then(|| {
-                self.standing
-                    .iter()
-                    .filter(|cell| !self.cleared.contains_key(*cell) || own.contains(*cell))
-                    .copied()
-                    .collect()
-            });
+            let through: Option<IndexSet<Cell>> =
+                (self.hm && !self.cleared.is_empty()).then(|| {
+                    self.standing
+                        .iter()
+                        .filter(|cell| !self.cleared.contains_key(*cell) || own.contains(*cell))
+                        .copied()
+                        .collect()
+                });
             let r#box = self.r#box(start, goals.keys().copied())?;
             let hops = if self.crossings.is_empty() {
                 Hops::new()

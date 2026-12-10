@@ -1314,7 +1314,8 @@ pub fn bag_items(
         let Some(name) = chosen.get(&item.cursor) else {
             bag_words.shift_remove(&item.cursor);
             if item.pieces.iter().any(|piece| rows.contains(&piece.root)) {
-                let words: Vec<String> = item.pieces.iter().map(|piece| piece.text.clone()).collect();
+                let words: Vec<String> =
+                    item.pieces.iter().map(|piece| piece.text.clone()).collect();
                 let torn = !waiting.contains_key(&item.cursor)
                     && words.iter().any(|text| {
                         kept.rows.get(&item.cursor).is_some_and(|last| {
