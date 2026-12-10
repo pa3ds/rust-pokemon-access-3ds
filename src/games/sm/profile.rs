@@ -1030,8 +1030,16 @@ impl SunProfile {
                     .collect();
                 texts.retain(|text| !gaining.contains(&text.parent));
             }
+            // Nor are a Mart's rows the screen's when its count or money comes back: they came
+            // with them, the list said whole, "Paralyze Heal Awakening … Quit $300 …"
+            // (sun_pokemart, moving up from Quit; us_pokemart, after a purchase).
+            let mut on_screen: Vec<ScreenText> = screen
+                .on_screen
+                .iter()
+                .filter(|p| !polled.unsaid.contains(&p.r#box))
+                .cloned()
+                .collect();
             // The summary's memo covers its stats and moves, none of them shown (`sources`).
-            let mut on_screen = screen.on_screen.clone();
             if let Some(shown) = &polled.shown {
                 let mut kept: Vec<ScreenText> = Vec::new();
                 for p in on_screen {
