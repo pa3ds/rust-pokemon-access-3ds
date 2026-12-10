@@ -1203,6 +1203,7 @@ impl Ground {
         let mut out = vec![Step {
             cell: first,
             state: now.clone(),
+            moved: None,
         }];
         for pair in path.windows(2) {
             let (cell, step) = (pair[0], pair[1]);
@@ -1220,6 +1221,7 @@ impl Ground {
             out.push(Step {
                 cell: step,
                 state: now.clone(),
+                moved: None,
             });
         }
         Ok(out)

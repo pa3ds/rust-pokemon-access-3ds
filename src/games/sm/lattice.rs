@@ -1,0 +1,1249 @@
+//! Sun's ways as the pad walks them: a **lattice** of the pad's eight ways at the camera's angle
+//! (docs/plans/sun-navigation.md, step 2; docs/findings/sun-maps.md).
+//!
+//! Sun has no cells. Its walls are triangles at any angle, the player a body 37 units round walked
+//! by the circle pad, and the cells pa3ds lays over the field are a model of its own: a cell is open
+//! by its centre, not by the body, so a search over cells misses passages the player walks and takes
+//! some they cannot, and a leg along the map is walked by a key up to 22.5 degrees off it. So a way
+//! is searched for over the moves the player makes: from where they stand, a node every half step
+//! (`PITCH`) along each of the pad's eight ways at the angle the camera turns them (`KEYS`). A node
+//! is kept where a floor lies under it within a step of the last one's (`walls.STEP`), and a move
+//! between two where the body, walked along it, comes no nearer a wall standing over that floor than
+//! its radius (`RADIUS`), nor nearer another's body than the two together. A turn costs a step. Each
+//! leg is a run of moves along one key, said in the game's steps, rounded up: half a step is "1
+//! east".
+//!
+//! What the player stands in and walks round is still the field's cells (`Ground`): a node in a
+//! cell something stands in, a scene spot or a warp's, is not walked to, but a body the field keeps
+//! the shape of is walked round by that shape (`Body`), for as long as its cell is in
+//! `Ground.standing`: the way to the sightseer in Hau'oli City's boutique goes past his Pyukumuku a
+//! body's width off, not a cell round it.
+
+use std::cell::RefCell;
+use std::cmp::Ordering;
+use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::rc::Rc;
+
+use indexmap::{IndexMap, IndexSet};
+
+use crate::core::pathfind::{Box, Cell, EIGHTHS, Leg, Step};
+use crate::games::common::field::cross::Hops;
+use crate::games::common::field::ground;
+use crate::games::sm::walls::{HEADROOM, Level, STEP, Side};
+use crate::py::{self, Error, Result};
+
+/// World units between two nodes along a key's way: half the game's step.
+pub const PITCH: f64 = 25.0;
+/// World units the game's step, which a leg is counted in.
+pub const CELL: f64 = 50.0;
+/// The player's body, in world units: all six of the player's collision actors are 37 round
+/// (spike 325, sun_boutique).
+pub const RADIUS: f64 = 37.0;
+/// What a turn costs, in nodes walked: a step.
+pub const TURN: f64 = 2.0;
+/// World units square a bucket of wall sides covers (`Walls`).
+pub const BUCKET: f64 = 50.0;
+/// World units nearer than they stand that a player already closer to a wall or a body than
+/// their radius may come along the first move: pressed against a counter, they are 37 from it to
+/// the float's last digit, and every move off it would be refused.
+pub const EDGE: f64 = 0.5;
+/// Nodes a search looks at before it gives up: at half a step Route 1 is about 450,000 nodes,
+/// and a search that finds nothing would take a minute. Hau'oli City from its boutique's door is
+/// 46,000 of them walls alone, and with its fences crossed more than the 60,000 this was: the way to
+/// the path to Route 2, 157 steps, was not found.
+/// ponytail: a search that finds nothing is cut short here, and says as near as it got; the plan's
+/// step 2.5 knows which nodes join beforehand and makes none.
+pub const LIMIT: i64 = 150_000;
+/// Each of the pad's eight ways, clockwise from up, as a step across the lattice: along the way
+/// right walks, then the way down walks.
+pub const KEYS: [(i64, i64); 8] = [
+    (0, -1),
+    (1, -1),
+    (1, 0),
+    (1, 1),
+    (0, 1),
+    (-1, 1),
+    (-1, 0),
+    (-1, -1),
+];
+/// Nodes either way of the way found over the nodes alone that the search over each node and
+/// its key looks at (`Lattice.search`).
+pub const NEAR: i64 = 3;
+/// Nodes a search looks at before it asks whether its goals are walled in, and the most those
+/// walled in may join (`Lattice.search`): a house's floor is a few hundred cells, four nodes each.
+/// ponytail: a goal walled in with more takes the whole search to find so; the plan's step 2.5
+/// knows which nodes join beforehand.
+pub const SEAL: usize = 4_000;
+/// The move a crossing makes, pressed A at, in place of a key: to where it puts the player.
+pub const CROSS: i64 = KEYS.len() as i64;
+/// What a crossing costs, in nodes walked.
+pub const CROSSING: f64 = 2.0;
+/// World units outside a goal's cell a node may lie and end a way there (`Search.find`): every
+/// point is that near a node, and of a cell beside a wall the body stands in only the last 13 units,
+/// which nodes 25 apart miss about half the time: the door of a house in Iki Town, the shelves of
+/// the professor's lab and the Meowth in the player's room had none. A goal walked onto, a warp's
+/// cell, is reached where the body comes within half a node of touching it (`ONTO`), and walking on
+/// goes in. Python's `PITCH * math.sqrt(2) / 2`, multiplied as it does.
+pub const REACH: f64 = PITCH * std::f64::consts::SQRT_2 / 2.0;
+/// World units outside a goal's cell walked onto, a warp's, a node may lie and end a way there
+/// (`REACH`): the stairs of the player's house lie in a well narrower than the body by the walls
+/// pa3ds reads, and those of the player's room at the end of a pocket 85 across, in whose middle 11
+/// units the body stands, and which neither row of nodes beside it, 25 apart, lay in.
+pub const ONTO: f64 = RADIUS + PITCH / 2.0;
+
+pub type Point = (f64, f64);
+/// A node of the lattice: steps along the way right walks, then down.
+type Node = (i64, i64);
+/// A search's state: a node, and over the nodes alone whether a move ending a way there was
+/// made, or over each node and its key, that key.
+type State = (i64, i64, i64);
+
+/// How a node of a way is walked into: by which of the pad's keys (`KEYS`), -1 at the start, in
+/// which leg of the way, from 0, and how far along that leg it lies, in world units.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Move {
+    pub key: i64,
+    pub leg: i64,
+    pub along: f64,
+}
+
+/// Something the player walks round by its shape, in world units: a cylinder `radius` round
+/// (x, z), or, with `axes`, a box round it, `halves` along each of its two axes on the ground.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Body {
+    pub x: f64,
+    pub z: f64,
+    pub radius: f64,
+    pub axes: Option<(Point, Point)>,
+    pub halves: Point,
+}
+
+impl Body {
+    /// `Body(x, z, radius)`: a cylinder. Python's `radius` defaults to 0.0.
+    pub fn new(x: f64, z: f64, radius: f64) -> Body {
+        Body {
+            x,
+            z,
+            radius,
+            axes: None,
+            halves: (0.0, 0.0),
+        }
+    }
+
+    /// How far from (x, z) the body reaches, at the most.
+    pub fn reach(&self) -> f64 {
+        if self.axes.is_none() {
+            self.radius
+        } else {
+            py::hypot(self.halves.0, self.halves.1)
+        }
+    }
+
+    /// How near the segment from `p` to `q` comes to this body.
+    pub fn apart(&self, p: Point, q: Point) -> f64 {
+        let Some(((ux, uz), (vx, vz))) = self.axes else {
+            return more(0.0, to_point(p, q, (self.x, self.z)) - self.radius);
+        };
+        let (hu, hv) = self.halves;
+        let local = |point: Point| -> Point {
+            let (dx, dz) = (point.0 - self.x, point.1 - self.z);
+            (dx * ux + dz * uz, dx * vx + dz * vz)
+        };
+        let (a, b) = (local(p), local(q));
+        let corners = [(-hu, -hv), (hu, -hv), (hu, hv), (-hu, hv)];
+        if [a, b]
+            .iter()
+            .any(|end| end.0.abs() <= hu && end.1.abs() <= hv)
+        {
+            return 0.0;
+        }
+        least((0..4).map(|i| apart(a, b, corners[i], corners[(i + 1) % 4])))
+    }
+}
+
+/// An area's wall sides seen from above (`AreaWalls.sides`), each in every bucket within the
+/// player's radius of it, so a move looks at only those in the buckets it crosses.
+pub struct Walls {
+    buckets: HashMap<(i64, i64), Vec<usize>>,
+    sides: Vec<Side>,
+}
+
+impl Walls {
+    pub fn new(sides: &[Side]) -> Result<Walls> {
+        let mut buckets: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+        for (number, &(ax, az, bx, bz, _low, _high)) in sides.iter().enumerate() {
+            for gx in py::floor((less(ax, bx) - RADIUS) / BUCKET)?
+                ..py::floor((more(ax, bx) + RADIUS) / BUCKET)? + 1
+            {
+                for gz in py::floor((less(az, bz) - RADIUS) / BUCKET)?
+                    ..py::floor((more(az, bz) + RADIUS) / BUCKET)? + 1
+                {
+                    buckets.entry((gx, gz)).or_default().push(number);
+                }
+            }
+        }
+        Ok(Walls {
+            buckets,
+            sides: sides.to_vec(),
+        })
+    }
+
+    /// How near the segment from `p` to `q` comes to a wall standing in the way on `level`, a
+    /// floor: one rising above it and starting under `HEADROOM` over it, as the cells' walls
+    /// close a floor (`walls._closes`). `RADIUS` where none comes nearer.
+    pub fn apart(&self, p: Point, q: Point, level: Level) -> Result<f64> {
+        let mut near = RADIUS;
+        for (ax, az, bx, bz) in self.standing(p, q, level, RADIUS)? {
+            near = less(near, apart(p, q, (ax, az), (bx, bz)));
+        }
+        Ok(near)
+    }
+
+    /// Whether the segment from `p` to `q` keeps `keep` off every wall standing in the way on
+    /// `level` (`apart`).
+    pub fn clear(&self, p: Point, q: Point, level: Level, keep: f64) -> Result<bool> {
+        Ok(self
+            .standing(p, q, level, keep)?
+            .into_iter()
+            .all(|(ax, az, bx, bz)| apart(p, q, (ax, az), (bx, bz)) >= keep))
+    }
+
+    /// The sides of walls standing in the way on `level` whose bounds come within `keep` of
+    /// the segment's, some twice: a move crosses a bucket's edge now and then.
+    fn standing(
+        &self,
+        p: Point,
+        q: Point,
+        level: Level,
+        keep: f64,
+    ) -> Result<Vec<(f64, f64, f64, f64)>> {
+        let (west, east) = (less(p.0, q.0) - keep, more(p.0, q.0) + keep);
+        let (north, south) = (less(p.1, q.1) - keep, more(p.1, q.1) + keep);
+        let mut out = Vec::new();
+        for gx in py::floor(less(p.0, q.0) / BUCKET)?..py::floor(more(p.0, q.0) / BUCKET)? + 1 {
+            for gz in py::floor(less(p.1, q.1) / BUCKET)?..py::floor(more(p.1, q.1) / BUCKET)? + 1
+            {
+                let Some(numbers) = self.buckets.get(&(gx, gz)) else {
+                    continue;
+                };
+                for &number in numbers {
+                    let (ax, az, bx, bz, low, high) = self.sides[number];
+                    if high > level.0 as f64
+                        && low < (level.1 + HEADROOM) as f64
+                        && more(ax, bx) >= west
+                        && less(ax, bx) <= east
+                        && more(az, bz) >= north
+                        && less(az, bz) <= south
+                    {
+                        out.push((ax, az, bx, bz));
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// `Callable[[Point], tuple[Level, ...] | None]`: every floor under a point (`Lattice.under`).
+pub type Under = Rc<dyn Fn(Point) -> Result<Option<Vec<Level>>>>;
+
+/// What a way is searched over from where the player stands, in world units: `start` on the
+/// floor `level`, the pad's up walking `up` radians clockwise from north. What it finds of the
+/// walls is kept for every search over it: P's searches on one ground are many, and the
+/// census's are scores (`Guide.ways`).
+pub struct Lattice {
+    pub start: Point,
+    pub level: Level,
+    pub up: f64,
+    pub walls: Rc<Walls>,
+    /// Every floor under a point, lowest first, open or not (`AreaWalls.under`); None where no
+    /// block of the area holds it, where the ground runs on at the floor walked from, as the cells
+    /// take it: Hau'oli City's way north to Route 2 crosses 13 cells of the next area's blocks.
+    pub under: Under,
+    /// Each node looked at, with the floor it is walked on, None where none is near enough the
+    /// floor of the node it was first walked to from.
+    floors: RefCell<HashMap<Node, Option<Level>>>,
+    /// Each move looked at, from a node by a key, with whether the floor and the walls let the
+    /// body walk it, but off the start or where a crossing puts the player.
+    walled: RefCell<HashMap<State, bool>>,
+}
+
+/// One entry of a search's frontier, `(f, cost, state)`, popped least first as `heapq` pops its
+/// tuples: by `f`, then `cost`, then the state.
+struct Entry {
+    f: f64,
+    cost: f64,
+    state: State,
+}
+
+impl Entry {
+    fn order(&self, other: &Self) -> Ordering {
+        self.f
+            .partial_cmp(&other.f)
+            .unwrap_or(Ordering::Equal)
+            .then(
+                self.cost
+                    .partial_cmp(&other.cost)
+                    .unwrap_or(Ordering::Equal),
+            )
+            .then(self.state.cmp(&other.state))
+    }
+}
+
+impl PartialEq for Entry {
+    fn eq(&self, other: &Self) -> bool {
+        self.order(other) == Ordering::Equal
+    }
+}
+
+impl Eq for Entry {}
+
+impl PartialOrd for Entry {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Entry {
+    fn cmp(&self, other: &Self) -> Ordering {
+        other.order(self)
+    }
+}
+
+/// A way over the nodes, each with the key walked into it, and whether it reaches a goal.
+type Walked = (Vec<(Node, i64)>, bool);
+
+impl Lattice {
+    pub fn new(start: Point, level: Level, up: f64, walls: Rc<Walls>, under: Under) -> Lattice {
+        Lattice {
+            start,
+            level,
+            up,
+            walls,
+            under,
+            floors: RefCell::new(HashMap::new()),
+            walled: RefCell::new(HashMap::new()),
+        }
+    }
+
+    /// Where a node lies: `node` steps of `PITCH` along the way right walks, then down.
+    pub fn point(&self, node: Node) -> Point {
+        let (cos, sin) = (self.up.cos(), self.up.sin());
+        let (i, j) = (node.0 as f64, node.1 as f64);
+        (
+            self.start.0 + PITCH * (i * cos - j * sin),
+            self.start.1 + PITCH * (i * sin + j * cos),
+        )
+    }
+
+    /// Degrees clockwise from north the pad's `key` walks.
+    pub fn bearing(&self, key: i64) -> f64 {
+        self.up.to_degrees() + (45 * key) as f64
+    }
+
+    /// The node nearest a point.
+    pub fn node(&self, point: Point) -> Result<Node> {
+        let (cos, sin) = (self.up.cos(), self.up.sin());
+        let (dx, dz) = (point.0 - self.start.0, point.1 - self.start.1);
+        Ok((
+            py::round((dx * cos + dz * sin) / PITCH)?,
+            py::round((dz * cos - dx * sin) / PITCH)?,
+        ))
+    }
+
+    /// The way from `start` to a node `goal` says a way may end at, walked into by its key,
+    /// each node with how it is walked into, `estimate` the world units left at the least. Only
+    /// nodes `walkable` says may be stood on are walked to, round `bodies`; from a node `hops`
+    /// gives places a crossing puts the player, with how high, the node nearest each is a move
+    /// (`CROSS`), and `jumps` places a ledge drops them, each with the key walking off it, the
+    /// node nearest each a move by that key, on the floor there nearest theirs; and `landed`
+    /// says whether a point is in a place either puts them. With
+    /// `closest`, where none is reached, the way to the node nearest a goal by `estimate`; else
+    /// None. The start is a goal by its place alone.
+    ///
+    /// Two A*s: over the nodes, a turn costing from the key each was walked into by its
+    /// cheapest way there, which finds the way or that there is none; then over each node and
+    /// the key walked into it, `NEAR` nodes or less from that way, which turns no more than it
+    /// must: on its own the first said "8 south, 3 southwest, 2 south" where "3 southwest, 10
+    /// south" was as short, and the second, over all Hau'oli City from its boutique, looks at
+    /// eight times as many.
+    ///
+    /// A goal walled in is known for one before long: once the first has looked at `SEAL`
+    /// nodes, every node the goals' own, round `ends`, join is looked for, and where they are
+    /// `SEAL` or fewer and the start is not among them, it ends (`sealed`). Not with `closest`,
+    /// whose way goes as near as the player gets: ended at the start, P said "no path" for 23
+    /// things on Route 1 it had led to "1 east, 5 south, 31 east, then can't continue".
+    ///
+    /// Python's `closest`, `hops`, `ends`, `landed` and `jumps` default to False, none, none,
+    /// False and none.
+    #[allow(clippy::too_many_arguments)]
+    pub fn search(
+        &self,
+        bodies: &[Body],
+        walkable: &dyn Fn(Point) -> Result<bool>,
+        goal: &dyn Fn(Point, i64) -> Result<bool>,
+        estimate: &dyn Fn(Point) -> f64,
+        closest: bool,
+        hops: &dyn Fn(Point) -> Result<Vec<(Point, f64)>>,
+        ends: &[Point],
+        landed: &dyn Fn(Point) -> Result<bool>,
+        jumps: &dyn Fn(Point) -> Result<Vec<(Point, i64)>>,
+    ) -> Result<Option<Vec<(Point, Move)>>> {
+        // How far each key's move goes, in world units.
+        let steps: Vec<Point> = KEYS
+            .iter()
+            .map(|&key| {
+                let at = self.point(key);
+                (at.0 - self.start.0, at.1 - self.start.1)
+            })
+            .collect();
+        // How near a wall and each body the player stands at the start and where a crossing
+        // puts them, which the first move off may come as near (`keep`).
+        let stood: RefCell<HashMap<Node, (f64, Vec<f64>)>> = RefCell::new(HashMap::new());
+        // Each body, in every bucket from which a move may come within `RADIUS` of it: a
+        // listing's searches walk round a score of people and props, and a move is near one or
+        // two.
+        let mut nearby: HashMap<(i64, i64), Vec<&Body>> = HashMap::new();
+        for body in bodies {
+            let margin = body.reach() + RADIUS + PITCH * std::f64::consts::SQRT_2;
+            for gx in py::floor((body.x - margin) / BUCKET)?
+                ..py::floor((body.x + margin) / BUCKET)? + 1
+            {
+                for gz in py::floor((body.z - margin) / BUCKET)?
+                    ..py::floor((body.z + margin) / BUCKET)? + 1
+                {
+                    nearby.entry((gx, gz)).or_default().push(body);
+                }
+            }
+        }
+        // Each node looked at, with whether `walkable` lets it be walked to.
+        let open: RefCell<HashMap<Node, bool>> = RefCell::new(HashMap::new());
+        // Each node looked at, with whether a way may end there by its place alone.
+        let placed: RefCell<HashMap<Node, bool>> = RefCell::new(HashMap::new());
+
+        let stand = |node: Node, level: Level| -> Result<()> {
+            let at = self.point(node);
+            let near = self.walls.apart(at, at, level)?;
+            let each: Vec<f64> = bodies.iter().map(|body| body.apart(at, at)).collect();
+            stood.borrow_mut().insert(node, (near, each));
+            Ok(())
+        };
+
+        // The floor of the node the move from (i, j), at `here`, by `way` walks to, from the
+        // floor `was`, or None where it is not walked.
+        let walks = |i: i64, j: i64, here: Point, way: usize, was: Level| -> Result<Option<Level>> {
+            let node = (i + KEYS[way].0, j + KEYS[way].1);
+            let there = (here.0 + steps[way].0, here.1 + steps[way].1);
+            let known = open.borrow().get(&node).copied();
+            let walked = match known {
+                Some(walked) => walked,
+                None => {
+                    let walked = walkable(there)?;
+                    open.borrow_mut().insert(node, walked);
+                    walked
+                }
+            };
+            if !walked {
+                return Ok(None);
+            }
+            let known = self.floors.borrow().get(&node).copied();
+            let level = match known {
+                Some(level) => level,
+                None => {
+                    let level = floor((self.under)(there)?, was);
+                    self.floors.borrow_mut().insert(node, level);
+                    level
+                }
+            };
+            let Some(level) = level else {
+                return Ok(None);
+            };
+            if near(level, was) > STEP {
+                return Ok(None);
+            }
+            let first = stood.borrow().get(&(i, j)).cloned();
+            if let Some(first) = first {
+                return Ok(if self.clear(here, there, was, level, bodies, Some(&first))? {
+                    Some(level)
+                } else {
+                    None
+                });
+            }
+            let known = self.walled.borrow().get(&(i, j, way as i64)).copied();
+            let walled = match known {
+                Some(walled) => walled,
+                None => {
+                    let walled = self.clear(here, there, was, level, &[], None)?;
+                    self.walled.borrow_mut().insert((i, j, way as i64), walled);
+                    if !stood.borrow().contains_key(&node) {
+                        // The same move back, but off the start or where a crossing puts the
+                        // player, which one nearer a wall than their radius walks off and not
+                        // onto.
+                        let back = py::modulo(way as i64 + 4, KEYS.len() as i64);
+                        self.walled
+                            .borrow_mut()
+                            .insert((node.0, node.1, back), walled);
+                    }
+                    walled
+                }
+            };
+            let bucket = (py::floor(here.0 / BUCKET)?, py::floor(here.1 / BUCKET)?);
+            let close: &[&Body] = nearby.get(&bucket).map_or(&[], |close| close.as_slice());
+            if !walled || !close.iter().all(|body| body.apart(here, there) >= RADIUS) {
+                return Ok(None);
+            }
+            Ok(Some(level))
+        };
+
+        // Whether every node the goals' own join is known, `SEAL` or fewer, and no move
+        // from one of them comes to the start or where a crossing puts the player: none would
+        // then reach them. A goal whose floor is not one alone is not looked at.
+        let sealed = || -> Result<bool> {
+            let mut seen: IndexMap<Node, Level> = IndexMap::new();
+            for &end in ends {
+                let (ci, cj) = self.node(end)?;
+                for di in [-1, 0, 1] {
+                    for dj in [-1, 0, 1] {
+                        let node = (ci + di, cj + dj);
+                        let at = self.point(node);
+                        if seen.contains_key(&node) || !goal(at, -1)? {
+                            continue;
+                        }
+                        let floors = (self.under)(at)?;
+                        match floors {
+                            Some(floors) if floors.len() == 1 => {
+                                seen.insert(node, floors[0]);
+                            }
+                            _ => return Ok(false),
+                        }
+                    }
+                }
+            }
+            let mut todo: Vec<Node> = seen.keys().copied().collect();
+            while let Some((i, j)) = todo.pop() {
+                let (was, here) = (seen[&(i, j)], self.point((i, j)));
+                for (way, (di, dj)) in KEYS.iter().enumerate() {
+                    let node = (i + di, j + dj);
+                    if seen.contains_key(&node) {
+                        continue;
+                    }
+                    if node.0.abs().max(node.1.abs()) <= 1 || landed(self.point(node))? {
+                        return Ok(false);
+                    }
+                    let Some(level) = walks(i, j, here, way, was)? else {
+                        continue;
+                    };
+                    seen.insert(node, level);
+                    if seen.len() > SEAL {
+                        return Ok(false);
+                    }
+                    todo.push(node);
+                }
+            }
+            Ok(!seen.is_empty())
+        };
+
+        // The way, each node with the key walked into it, and whether it reaches a goal: over
+        // the nodes, or over each node and that key (`keyed`), only through those `near`; None as
+        // `search` says.
+        let walk = |keyed: bool, near_way: Option<&HashSet<Node>>| -> Result<Option<Walked>> {
+            let into = |node: Node, there: Point, way: i64| -> Result<State> {
+                // Over the nodes alone, a move ending a way is a state of its own: kept as the
+                // node's, a goal faced from one way and first walked to from another was never
+                // found, as the Meowth in the player's room, from its side.
+                if keyed {
+                    return Ok((node.0, node.1, way));
+                }
+                let known = placed.borrow().get(&node).copied();
+                let place = match known {
+                    Some(place) => place,
+                    None => {
+                        let place = goal(there, -1)?;
+                        placed.borrow_mut().insert(node, place);
+                        place
+                    }
+                };
+                Ok((node.0, node.1, i64::from(place && goal(there, way)?)))
+            };
+            let outside = |node: &Node| near_way.is_some_and(|near_way| !near_way.contains(node));
+
+            let start: State = (0, 0, if keyed { -1 } else { 0 });
+            let mut spent: HashMap<State, f64> = HashMap::from([(start, 0.0)]);
+            // Each state walked to, with the state before it on its cheapest way there and the
+            // key walked from it, or `CROSS`.
+            let mut came: HashMap<State, (State, i64)> = HashMap::new();
+            // Each node walked to, with the floor it is walked on.
+            let mut levels: HashMap<Node, Level> = HashMap::from([((0, 0), self.level)]);
+            let mut frontier: BinaryHeap<Entry> = BinaryHeap::from([Entry {
+                f: estimate(self.start) / PITCH,
+                cost: 0.0,
+                state: start,
+            }]);
+            let mut best = (f64::INFINITY, start);
+            let mut looked: i64 = 0;
+            let mut found: Option<State> = None;
+            let push = |frontier: &mut BinaryHeap<Entry>,
+                            spent: &mut HashMap<State, f64>,
+                            came: &mut HashMap<State, (State, i64)>,
+                            state: State,
+                            to: State,
+                            price: f64,
+                            way: i64,
+                            there: Point| {
+                if price < spent.get(&to).copied().unwrap_or(f64::INFINITY) {
+                    spent.insert(to, price);
+                    came.insert(to, (state, way));
+                    frontier.push(Entry {
+                        f: price + estimate(there) / PITCH,
+                        cost: price,
+                        state: to,
+                    });
+                }
+            };
+            while looked < LIMIT {
+                let Some(Entry { cost, state, .. }) = frontier.pop() else {
+                    break;
+                };
+                if cost > spent.get(&state).copied().unwrap_or(f64::INFINITY) {
+                    continue;
+                }
+                looked += 1;
+                if looked == SEAL as i64
+                    && !closest
+                    && near_way.is_none()
+                    && !ends.is_empty()
+                    && sealed()?
+                {
+                    return Ok(None);
+                }
+                let (i, j, _key) = state;
+                let key = came.get(&state).map_or(-1, |came| came.1);
+                let here = self.point((i, j));
+                if goal(here, key)? {
+                    found = Some(state);
+                    break;
+                }
+                let left = estimate(here);
+                if left < best.0 {
+                    best = (left, state);
+                }
+                let was = *levels
+                    .get(&(i, j))
+                    .ok_or_else(|| Error::key(format!("({i}, {j})")))?;
+                for (lands, height) in hops(here)? {
+                    let node = self.node(lands)?;
+                    let there = self.point(node);
+                    if !levels.contains_key(&node) {
+                        if !walkable(there)? || outside(&node) {
+                            continue;
+                        }
+                        // On the floor nearest how high it puts them, however far: Hau'oli City's
+                        // gate at (237, 428) puts them 123 above the ground, which they fall to.
+                        let put = (py::round(height)?, py::round(height)?);
+                        let level = match (self.under)(there)? {
+                            None => Some(put),
+                            Some(floors) => floors.into_iter().min_by_key(|&f| near(f, put)),
+                        };
+                        let Some(level) = level else {
+                            continue;
+                        };
+                        levels.insert(node, level);
+                        if !stood.borrow().contains_key(&node) {
+                            stand(node, level)?;
+                        }
+                    }
+                    let to = into(node, there, CROSS)?;
+                    let price = cost + CROSSING + if key != -1 { TURN } else { 0.0 };
+                    push(
+                        &mut frontier,
+                        &mut spent,
+                        &mut came,
+                        state,
+                        to,
+                        price,
+                        CROSS,
+                        there,
+                    );
+                }
+                for (lands, way) in jumps(here)? {
+                    let node = self.node(lands)?;
+                    let there = self.point(node);
+                    if !levels.contains_key(&node) {
+                        if !walkable(there)? || outside(&node) {
+                            continue;
+                        }
+                        let level = match (self.under)(there)? {
+                            None => Some(was),
+                            Some(floors) => floors.into_iter().min_by_key(|&f| near(f, was)),
+                        };
+                        let Some(level) = level else {
+                            continue;
+                        };
+                        levels.insert(node, level);
+                        if !stood.borrow().contains_key(&node) {
+                            stand(node, level)?;
+                        }
+                    }
+                    let to = into(node, there, way)?;
+                    // `math.dist`, which is `hypot` of the differences.
+                    let price = cost
+                        + py::hypot(here.0 - there.0, here.1 - there.1) / PITCH
+                        + if key != -1 && key != way { TURN } else { 0.0 };
+                    push(
+                        &mut frontier,
+                        &mut spent,
+                        &mut came,
+                        state,
+                        to,
+                        price,
+                        way,
+                        there,
+                    );
+                }
+                for (way, (di, dj)) in KEYS.iter().enumerate() {
+                    let node = (i + di, j + dj);
+                    if outside(&node) {
+                        continue;
+                    }
+                    let Some(level) = walks(i, j, here, way, was)? else {
+                        continue;
+                    };
+                    levels.entry(node).or_insert(level);
+                    let there = (here.0 + steps[way].0, here.1 + steps[way].1);
+                    let way = way as i64;
+                    let to = into(node, there, way)?;
+                    let price = cost
+                        + if way % 2 != 0 {
+                            std::f64::consts::SQRT_2
+                        } else {
+                            1.0
+                        }
+                        + if key != -1 && key != way { TURN } else { 0.0 };
+                    push(
+                        &mut frontier,
+                        &mut spent,
+                        &mut came,
+                        state,
+                        to,
+                        price,
+                        way,
+                        there,
+                    );
+                }
+            }
+            let reached = found.is_some();
+            let found = match found {
+                Some(found) => found,
+                None if !closest => return Ok(None),
+                None => best.1,
+            };
+            let mut chain = vec![found];
+            while let Some(&(before, _way)) = came.get(&chain[chain.len() - 1]) {
+                chain.push(before);
+            }
+            Ok(Some((
+                chain
+                    .iter()
+                    .rev()
+                    .map(|state| {
+                        let key = came.get(state).map_or(-1, |came| came.1);
+                        ((state.0, state.1), key)
+                    })
+                    .collect(),
+                reached,
+            )))
+        };
+
+        stand((0, 0), self.level)?;
+        let Some((mut chain, reached)) = walk(false, None)? else {
+            return Ok(None);
+        };
+        if reached {
+            // Where no goal is reached, the way as near as the first got is said as it is.
+            let mut near_way: HashSet<Node> = HashSet::new();
+            for &((i, j), _key) in &chain {
+                for di in -NEAR..=NEAR {
+                    for dj in -NEAR..=NEAR {
+                        near_way.insert((i + di, j + dj));
+                    }
+                }
+            }
+            if let Some((keyed, true)) = walk(true, Some(&near_way))? {
+                chain = keyed;
+            }
+        }
+        let mut out: Vec<(Point, Move)> = Vec::new();
+        let (mut leg, mut along) = (-1, 0.0);
+        for (at, &((i, j), key)) in chain.iter().enumerate() {
+            if at > 0 && (key != chain[at - 1].1 || key == CROSS) {
+                (leg, along) = (leg + 1, 0.0);
+            }
+            if at > 0 && key != CROSS {
+                let (from, to) = (self.point(chain[at - 1].0), self.point((i, j)));
+                along += py::hypot(from.0 - to.0, from.1 - to.1);
+            }
+            out.push((self.point((i, j)), Move { key, leg, along }));
+        }
+        Ok(Some(out))
+    }
+
+    /// Whether the body walks from `here` to `there`, from the floor `was` onto `level`:
+    /// `RADIUS` off every wall and off every body, or no nearer than it stands, less `EDGE`, on
+    /// the first move off where the player stands or a crossing puts them (`start`).
+    fn clear(
+        &self,
+        here: Point,
+        there: Point,
+        was: Level,
+        level: Level,
+        bodies: &[Body],
+        start: Option<&(f64, Vec<f64>)>,
+    ) -> Result<bool> {
+        let both = (was.0.min(level.0), was.1.max(level.1));
+        if !self
+            .walls
+            .clear(here, there, both, keep(start.map(|start| start.0)))?
+        {
+            return Ok(false);
+        }
+        Ok(bodies
+            .iter()
+            .enumerate()
+            .all(|(n, body)| body.apart(here, there) >= keep(start.map(|start| start.1[n]))))
+    }
+}
+
+/// `Callable[[Point], Cell]`: the field's cell a point lies in, turned as the field turns them.
+pub type CellOf = Rc<dyn Fn(Point) -> Result<Cell>>;
+/// `Callable[[Cell], Point]`: the middle of a cell of the field's, in world units.
+pub type CentreOf = Rc<dyn Fn(Cell) -> Point>;
+
+/// A way over a `Lattice` in the field's cells (`Ground.search`): the player's place and the
+/// goals turned as the field turns its cells (`cell_of`, `centre_of`), each node a `Step` of the
+/// cell it lies in, its `Move` its state, and each leg said by the pad's key: the compass's way
+/// `lean` eighths on from it, as `pathfind.way` says it back. `bodies` are each with the cell it
+/// stands in, walked round while that cell is in `Ground.standing`; `shaped` the cells the field
+/// closed for them, which the lattice walks round by their shapes instead. `ledges` are each
+/// cell a ledge is jumped from, with the cells it lands in (`AreaWalls.ledges`).
+pub struct Search {
+    lattice: Lattice,
+    bodies: Vec<(Body, Cell)>,
+    /// A `frozenset`, only tested.
+    shaped: HashSet<Cell>,
+    cell_of: CellOf,
+    centre_of: CentreOf,
+    /// Quarters clockwise from north the field's cells are turned.
+    turn: i64,
+    lean: i64,
+    ledges: IndexMap<Cell, Vec<Cell>>,
+}
+
+impl Search {
+    /// Python's `ledges` defaults to none.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        lattice: Lattice,
+        bodies: Vec<(Body, Cell)>,
+        shaped: HashSet<Cell>,
+        cell_of: CellOf,
+        centre_of: CentreOf,
+        turn: i64,
+        lean: i64,
+        ledges: IndexMap<Cell, Vec<Cell>>,
+    ) -> Search {
+        Search {
+            lattice,
+            bodies,
+            shaped,
+            cell_of,
+            centre_of,
+            turn,
+            lean,
+            ledges,
+        }
+    }
+
+    /// The way from the player's place to any of `goals`, cells each with the way to face
+    /// there or None, as `Ground.find` finds it: over cells in `box`, round what stands in
+    /// `standing` and what is walked onto in `stepped`, but for a goal's own cell; and across
+    /// the crossings pressed at from a cell of `hops` (`Ground.crossed_from`), each step a
+    /// crossing puts the player on in the cell it names, as `cross.Crossings` says them. With
+    /// no goals, the start alone where `closest`, else None: the whole lattice was searched for
+    /// none, 48 times in sun_boutique. Python's `hops` defaults to none.
+    #[allow(clippy::too_many_arguments)]
+    pub fn find(
+        &self,
+        standing: &IndexSet<Cell>,
+        stepped: &IndexSet<Cell>,
+        r#box: Box,
+        start: Cell,
+        goals: &IndexMap<Cell, Option<&'static str>>,
+        closest: bool,
+        hops: &Hops,
+    ) -> Result<Option<Vec<Step>>> {
+        if goals.is_empty() {
+            return Ok(closest.then(|| {
+                vec![moved(
+                    start,
+                    Move {
+                        key: -1,
+                        leg: -1,
+                        along: 0.0,
+                    },
+                )]
+            }));
+        }
+        let lattice = &self.lattice;
+        let shut: HashSet<Cell> = standing
+            .iter()
+            .filter(|cell| !self.shaped.contains(cell))
+            .chain(stepped.iter())
+            .copied()
+            .collect();
+        let bodies: Vec<Body> = self
+            .bodies
+            .iter()
+            .filter(|(_body, cell)| standing.contains(cell))
+            .map(|(body, _cell)| body.clone())
+            .collect();
+        let centres: Vec<Point> = goals.keys().map(|&cell| (self.centre_of)(cell)).collect();
+
+        let walkable = |point: Point| -> Result<bool> {
+            // The player's own cell is walked out of, as the cells' search does: a player just
+            // out of a door stands in its cell, which is walked onto (Route 1, the lab's door).
+            let cell = (self.cell_of)(point)?;
+            Ok(r#box.holds(cell)
+                && (!shut.contains(&cell) || goals.contains_key(&cell) || cell == start))
+        };
+
+        let mut fringe: IndexMap<Cell, Vec<Cell>> = IndexMap::new();
+        for &(gx, gz) in goals.keys() {
+            for dx in [-1, 0, 1] {
+                for dz in [-1, 0, 1] {
+                    fringe.entry((gx + dx, gz + dz)).or_default().push((gx, gz));
+                }
+            }
+        }
+        let reach: IndexMap<Cell, f64> = goals
+            .keys()
+            .map(|&cell| (cell, if stepped.contains(&cell) { ONTO } else { REACH }))
+            .collect();
+
+        let aimed = |point: Point| -> Result<Option<Cell>> {
+            // The goal's cell a node lies in, or the nearest within its reach.
+            let cell = (self.cell_of)(point)?;
+            if goals.contains_key(&cell) {
+                return Ok(Some(cell));
+            }
+            // Python's `min` of `(off, cell)` tuples, the first of the least.
+            let mut nearest: Option<(f64, Cell)> = None;
+            for &other in fringe.get(&cell).map_or(&[][..], |near| near.as_slice()) {
+                let off = off(point, (self.centre_of)(other));
+                if !(off <= reach[&other]) {
+                    continue;
+                }
+                let nearer = match nearest {
+                    None => true,
+                    Some((least, cell)) => off < least || (off == least && other < cell),
+                };
+                if nearer {
+                    nearest = Some((off, other));
+                }
+            }
+            Ok(nearest.map(|(_off, cell)| cell))
+        };
+
+        let goal = |point: Point, key: i64| -> Result<bool> {
+            let Some(cell) = aimed(point)? else {
+                return Ok(false);
+            };
+            let face = goals[&cell];
+            let index = face.and_then(|face| EIGHTHS.iter().position(|&way| way == face));
+            let Some(index) = index else {
+                return Ok(true);
+            };
+            if key < 0 || key == CROSS {
+                return Ok(true);
+            }
+            // The way walked last is the way faced: within an eighth of the way to face, the
+            // person is before the player as the game counts it (80 degrees either side).
+            let facing = py::modulo(self.turn * 90 + 45 * index as i64, 360);
+            let off = (py::modulo_f(lattice.bearing(key) - facing as f64 + 180.0, 360.0) - 180.0)
+                .abs();
+            Ok(off <= 45.0 + 1e-6)
+        };
+
+        // Python's `max(reach.values())`, the first of the greatest.
+        let farthest = reach
+            .values()
+            .copied()
+            .reduce(|most, value| if value > most { value } else { most })
+            .unwrap_or(f64::NAN);
+        let estimate = |point: Point| -> f64 {
+            if centres.is_empty() {
+                return 0.0;
+            }
+            let nearest = least(
+                centres
+                    .iter()
+                    .map(|centre| py::hypot(point.0 - centre.0, point.1 - centre.1)),
+            );
+            more(0.0, nearest - CELL / 2.0 - farthest)
+        };
+
+        let landings = |point: Point| -> Result<Vec<(Point, f64)>> {
+            let cell = (self.cell_of)(point)?;
+            Ok(hops
+                .get(&cell)
+                .map(|hopped| {
+                    hopped
+                        .iter()
+                        .map(|&(lands, _thing, height)| ((self.centre_of)(lands), height))
+                        .collect()
+                })
+                .unwrap_or_default())
+        };
+
+        let jumped = |point: Point| -> Result<Vec<(Point, i64)>> {
+            // Walked off by the key nearest the way from the ledge's cell before it to after it.
+            let cell = (self.cell_of)(point)?;
+            let mut out: Vec<(Point, i64)> = Vec::new();
+            for &after in self.ledges.get(&cell).map_or(&[][..], |afters| afters.as_slice()) {
+                let ((ax, az), (bx, bz)) = ((self.centre_of)(cell), (self.centre_of)(after));
+                let bearing = (bx - ax).atan2(az - bz).to_degrees() - lattice.bearing(0);
+                out.push((
+                    (bx, bz),
+                    py::modulo(py::round(bearing / 45.0)?, KEYS.len() as i64),
+                ));
+            }
+            Ok(out)
+        };
+
+        let landed: HashSet<Cell> = hops
+            .values()
+            .flat_map(|hopped| hopped.iter().map(|&(lands, _thing, _height)| lands))
+            .chain(self.ledges.values().flat_map(|afters| afters.iter().copied()))
+            .collect();
+        let nodes = lattice.search(
+            &bodies,
+            &walkable,
+            &goal,
+            &estimate,
+            closest,
+            &landings,
+            &centres,
+            &|point| Ok(landed.contains(&(self.cell_of)(point)?)),
+            &jumped,
+        )?;
+        let Some(nodes) = nodes else {
+            return Ok(None);
+        };
+        let mut cells: Vec<Cell> = vec![start];
+        for &(point, r#move) in py::slice_from(&nodes, 1) {
+            let last = cells[cells.len() - 1];
+            let near: Vec<Cell> = hops
+                .get(&last)
+                .map(|hopped| hopped.iter().map(|&(lands, _thing, _height)| lands).collect())
+                .unwrap_or_default();
+            // Where a crossing puts the player is its own cell, which says the crossing taken.
+            let cell = if r#move.key == CROSS && !near.is_empty() {
+                // `math.dist`, which is `hypot` of the differences; `min` the first of the least.
+                let away = |lands: Cell| {
+                    let centre = (self.centre_of)(lands);
+                    py::hypot(centre.0 - point.0, centre.1 - point.1)
+                };
+                near.iter()
+                    .copied()
+                    .reduce(|nearest, lands| {
+                        if away(lands) < away(nearest) {
+                            lands
+                        } else {
+                            nearest
+                        }
+                    })
+                    .expect("near is not empty")
+            } else {
+                (self.cell_of)(point)?
+            };
+            cells.push(cell);
+        }
+        let (point, r#move) = nodes[nodes.len() - 1];
+        if goal(point, r#move.key)? {
+            // A way ending within reach of a goal ends in its cell, as the guide looks for.
+            let last = cells.len() - 1;
+            cells[last] = aimed(point)?.unwrap_or(cells[last]);
+        }
+        Ok(Some(
+            cells
+                .into_iter()
+                .zip(nodes)
+                .map(|(cell, (_point, r#move))| moved(cell, r#move))
+                .collect(),
+        ))
+    }
+
+    /// The legs of a way this search found, each a run along one key, counted in the game's
+    /// steps rounded up and ending at the index of its last node, and a crossing a leg of its
+    /// own, said as `legs`, the cells' legs, say it, for `cross.Crossings` to say faced; None
+    /// for a way it did not find.
+    pub fn legs(&self, way: &[Step], legs: &[Leg]) -> Result<Option<Vec<Leg>>> {
+        let moves: Vec<Option<Move>> = way
+            .iter()
+            .map(|step| step.moved.map(|(key, leg, along)| Move { key, leg, along }))
+            .collect();
+        if moves.is_empty() || moves.iter().any(Option::is_none) {
+            return Ok(None);
+        }
+        let mut said: IndexMap<i64, &str> = IndexMap::new();
+        for leg in legs {
+            said.insert(leg.end, &leg.how);
+        }
+        let mut out: Vec<Leg> = Vec::new();
+        for (at, r#move) in moves.iter().enumerate() {
+            let Some(r#move) = r#move else {
+                continue;
+            };
+            if r#move.leg < 0 {
+                continue;
+            }
+            let at = at as i64;
+            if r#move.key == CROSS {
+                out.push(Leg {
+                    how: said.get(&at).copied().unwrap_or("").to_string(),
+                    ..Leg::new("", 1, at)
+                });
+                continue;
+            }
+            let direction =
+                EIGHTHS[py::modulo(r#move.key + self.lean, EIGHTHS.len() as i64) as usize];
+            let steps = py::ceil(r#move.along / CELL - 1e-6)?.max(1);
+            if !out.is_empty() && r#move.leg == out.len() as i64 - 1 {
+                let last = out.len() - 1;
+                out[last] = Leg::new(direction, steps, at);
+            } else {
+                out.push(Leg::new(direction, steps, at));
+            }
+        }
+        Ok(Some(out))
+    }
+}
+
+impl ground::Search for Search {
+    fn find(
+        &self,
+        standing: &IndexSet<Cell>,
+        stepped: &IndexSet<Cell>,
+        r#box: Box,
+        start: Cell,
+        goals: &IndexMap<Cell, Option<&'static str>>,
+        closest: bool,
+        hops: &Hops,
+    ) -> Result<Option<Vec<Step>>> {
+        Search::find(
+            self,
+            standing,
+            stepped,
+            r#box,
+            start,
+            goals,
+            closest,
+            hops,
+        )
+    }
+
+    fn legs(&self, way: &[Step], legs: &[Leg]) -> Result<Option<Vec<Leg>>> {
+        Search::legs(self, way, legs)
+    }
+}
+
+/// `Step(cell, (move,))`: one entry of state, as Python's, and the move (`Step.moved`).
+fn moved(cell: Cell, r#move: Move) -> Step {
+    Step {
+        cell,
+        state: vec![0],
+        moved: Some((r#move.key, r#move.leg, r#move.along)),
+    }
+}
+
+/// How far off a wall or a body a move keeps the player: `RADIUS`, or on the first move of a
+/// player standing nearer than that, `stood` away, `EDGE` less.
+fn keep(stood: Option<f64>) -> f64 {
+    match stood {
+        Some(stood) if stood < RADIUS => stood - EDGE,
+        _ => RADIUS,
+    }
+}
+
+/// Of a point's floors, the one nearest `was` within `STEP` of it, or None; `was` where they
+/// are not known (`Lattice.under`).
+fn floor(levels: Option<Vec<Level>>, was: Level) -> Option<Level> {
+    let Some(levels) = levels else {
+        return Some(was);
+    };
+    levels
+        .into_iter()
+        .map(|level| (near(level, was), level))
+        .filter(|found| found.0 <= STEP)
+        .min()
+        .map(|(_near, level)| level)
+}
+
+/// How far a point lies outside the cell whose centre is `centre`, 0 inside it.
+fn off(point: Point, centre: Point) -> f64 {
+    py::hypot(
+        more(0.0, (point.0 - centre.0).abs() - CELL / 2.0),
+        more(0.0, (point.1 - centre.1).abs() - CELL / 2.0),
+    )
+}
+
+/// How far apart two floors are, 0 where they overlap.
+fn near(one: Level, other: Level) -> i64 {
+    0.max(one.0 - other.1).max(other.0 - one.1)
+}
+
+/// How far `p` is from the segment `a` to `b`.
+fn to_point(a: Point, b: Point, p: Point) -> f64 {
+    let (dx, dz) = (b.0 - a.0, b.1 - a.1);
+    let length = dx * dx + dz * dz;
+    let t = if length == 0.0 {
+        0.0
+    } else {
+        more(
+            0.0,
+            less(1.0, ((p.0 - a.0) * dx + (p.1 - a.1) * dz) / length),
+        )
+    };
+    py::hypot(a.0 + t * dx - p.0, a.1 + t * dz - p.1)
+}
+
+/// How near the segments `a` to `b` and `c` to `d` come: 0 where they cross.
+fn apart(a: Point, b: Point, c: Point, d: Point) -> f64 {
+    let side = |p: Point, q: Point, r: Point| (q.0 - p.0) * (r.1 - p.1) - (q.1 - p.1) * (r.0 - p.0);
+    if side(a, b, c) * side(a, b, d) < 0.0 && side(c, d, a) * side(c, d, b) < 0.0 {
+        return 0.0;
+    }
+    least(
+        [
+            to_point(a, b, c),
+            to_point(a, b, d),
+            to_point(c, d, a),
+            to_point(c, d, b),
+        ]
+        .into_iter(),
+    )
+}
+
+/// Python's `min(a, b)` of two floats: `a` unless `b` is less.
+fn less(a: f64, b: f64) -> f64 {
+    if b < a { b } else { a }
+}
+
+/// Python's `max(a, b)` of two floats: `a` unless `b` is greater.
+fn more(a: f64, b: f64) -> f64 {
+    if b > a { b } else { a }
+}
+
+/// Python's `min` of floats, never empty here: the first of the least.
+fn least(values: impl Iterator<Item = f64>) -> f64 {
+    values.reduce(less).unwrap_or(f64::NAN)
+}

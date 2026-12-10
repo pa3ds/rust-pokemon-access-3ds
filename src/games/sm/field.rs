@@ -76,7 +76,7 @@ use crate::games::common::field::things::{
 };
 use crate::games::sm::camera::{self, turned, turned_box, unturned};
 use crate::games::sm::camera_regions::{CameraSource, remainder};
-use crate::games::sm::heaps;
+use crate::games::sm::{heaps, lattice};
 use crate::games::sm::walls::STEP as WALK_UP;
 use crate::games::sm::walls::{AreaWalls, Block, SunWalls};
 use crate::games::sm::zones::{self as sm_zones, Record, SunZones};
@@ -363,6 +363,9 @@ pub struct SunFieldReader {
     angle: Cell<Option<f64>>,
     /// The eighths past its quarter up walked at the last poll (`pad.lean`).
     lean: Cell<i64>,
+    /// The area's walls the last way was found over, with their sides in buckets: made once
+    /// an area (`search`).
+    sided: RefCell<Option<(Arc<AreaWalls>, Rc<lattice::Walls>)>>,
     /// When the angle up is turned by last moved (`TURNED`).
     turned_at: Cell<f64>,
     stood_at: Cell<Option<(f64, f64)>>,
@@ -490,6 +493,7 @@ impl SunFieldReader {
             angled: Cell::new(false),
             angle: Cell::new(None),
             lean: Cell::new(0),
+            sided: RefCell::new(None),
             turned_at: Cell::new(f64::NEG_INFINITY),
             stood_at: Cell::new(None),
             moved_at: Cell::new(f64::NEG_INFINITY),
@@ -752,11 +756,9 @@ impl SunFieldReader {
             .into_iter()
             .map(|(_model, _head, place)| place)
             .collect();
-        let props: IndexSet<(i64, i64)> = self
-            .prop_cells(standing, found.2)?
-            .into_iter()
-            .map(|cell| turned(cell, turn))
-            .collect();
+        let (closed, bodies) = self.prop_cells(standing, found.2)?;
+        let props: IndexSet<(i64, i64)> =
+            closed.into_iter().map(|cell| turned(cell, turn)).collect();
         // A story's barrier holds while someone stands in it or beside it, and is open ground
         // once the story has moved them (`walls.BARRIERS`).
         let mut people: HashSet<(i64, i64)> = HashSet::new();
@@ -777,18 +779,126 @@ impl SunFieldReader {
             .map(|cell| turned(cell, turn))
             .collect();
         let mut closed = ground.standing.clone();
-        closed.extend(props);
+        closed.extend(props.iter().copied());
         closed.extend(held);
-        Ok(Ground {
+        let ground = Ground {
             standing: closed,
             reach: REACH,
             ..ground
+        };
+        let search = self.search(
+            &walls,
+            found.3,
+            height,
+            turn,
+            bodies
+                .into_iter()
+                .map(|(body, cell)| (body, turned(cell, turn)))
+                .collect(),
+            props.into_iter().collect(),
+        )?;
+        Ok(match search {
+            None => ground,
+            Some(search) => Ground {
+                search: Some(Rc::new(search)),
+                ..ground
+            },
         })
+    }
+
+    /// The way-finding of Sun's own over `walls`, from the player's `place` on the floor
+    /// nearest `height`, along the pad's ways as the camera turns them now (`sm.lattice`): round
+    /// `bodies`, each with its cell turned, and not round the cells closed for them, `shaped`.
+    /// None where no floor is known under the player.
+    fn search(
+        &self,
+        walls: &Arc<AreaWalls>,
+        place: (f64, f64),
+        height: Option<f64>,
+        turn: i64,
+        bodies: Vec<(lattice::Body, (i64, i64))>,
+        shaped: HashSet<(i64, i64)>,
+    ) -> Result<Option<lattice::Search>> {
+        let levels = walls.under(cell(place.0, place.1)?);
+        if levels.is_empty() {
+            return Ok(None);
+        }
+        let level = match height {
+            None => levels[levels.len() - 1],
+            Some(height) => {
+                // Python's `max(0.0, low - height, height - high)`, and `min` the first of
+                // the least.
+                let off = |level: &(i64, i64)| {
+                    let mut off = 0.0;
+                    for value in [level.0 as f64 - height, height - level.1 as f64] {
+                        if value > off {
+                            off = value;
+                        }
+                    }
+                    off
+                };
+                levels
+                    .iter()
+                    .copied()
+                    .reduce(|least, level| if off(&level) < off(&least) { level } else { least })
+                    .expect("levels is not empty")
+            }
+        };
+        let made = match &*self.sided.borrow() {
+            Some((sided, _)) => !Arc::ptr_eq(sided, walls),
+            None => true,
+        };
+        if made {
+            let sides = Rc::new(lattice::Walls::new(&walls.sides)?);
+            *self.sided.borrow_mut() = Some((walls.clone(), sides));
+        }
+        let sides = self
+            .sided
+            .borrow()
+            .as_ref()
+            .map(|(_walls, sides)| sides.clone())
+            .expect("made above");
+        let past = match self.angle.get() {
+            None => 0.0,
+            Some(angle) => pad::past(angle, turn),
+        };
+        let under: lattice::Under = {
+            let walls = walls.clone();
+            Rc::new(move |point| {
+                let cell = cell(point.0, point.1)?;
+                Ok(walls.open(cell).map(|_open| walls.under(cell)))
+            })
+        };
+        let laid = lattice::Lattice::new(
+            place,
+            level,
+            ((turn * 90) as f64 + past).to_radians(),
+            sides,
+            under,
+        );
+        let mut ledges: IndexMap<(i64, i64), Vec<(i64, i64)>> = IndexMap::new();
+        for &(before, after) in walls.ledges.values() {
+            ledges
+                .entry(turned(before, turn))
+                .or_default()
+                .push(turned(after, turn));
+        }
+        Ok(Some(lattice::Search::new(
+            laid,
+            bodies,
+            shaped,
+            Rc::new(move |point| Ok(turned(cell(point.0, point.1)?, turn))),
+            Rc::new(move |at| centre(unturned(at, turn))),
+            turn,
+            self.lean.get(),
+            ledges,
+        )))
     }
 
     /// The cells a solid prop's body stands in: those whose centre is less than half a cell
     /// from its box or its cylinder, as the walls' cells are closed (`walls`), but for a prop
-    /// round the player's own cell, `standing`, which cannot be solid to them.
+    /// round the player's own cell, `standing`, which cannot be solid to them; and each solid
+    /// prop's shape, with the cell its centre is in, as the lattice walks round it (`search`).
     ///
     /// A prop is solid when it is in a scene the player's model is pushed back by, as the game
     /// walks it (`PUSHED_BACK`): the people's bodies and the flower pots. The other groups hold
@@ -797,9 +907,14 @@ impl SunFieldReader {
     /// taken as solid, they walled the player in at their own door and sent them round Route 1
     /// to get home (sun_6.ctm, 2026-09-26). Until 2026-12-03 the bodies' group was learnt from
     /// a cylinder where a drawn person stood, and until someone was drawn no prop was solid.
-    fn prop_cells(&self, standing: (i64, i64), player: i64) -> Result<IndexSet<(i64, i64)>> {
+    fn prop_cells(
+        &self,
+        standing: (i64, i64),
+        player: i64,
+    ) -> Result<(IndexSet<(i64, i64)>, Vec<(lattice::Body, (i64, i64))>)> {
         let shapes = self.shapes(player)?;
         let mut closed: IndexSet<(i64, i64)> = IndexSet::new();
+        let mut bodies: Vec<(lattice::Body, (i64, i64))> = Vec::new();
         for (group, x, z, kind, data) in &shapes {
             if !self.solid.borrow().contains(group) {
                 continue;
@@ -809,14 +924,20 @@ impl SunFieldReader {
             } else {
                 cylinder_cells(*x, *z, data, CELL / 2.0)?
             };
-            if let Some(cells) = cells
-                && cells.len() as i64 <= PROP_CELLS
-                && !cells.contains(&standing)
-            {
+            let Some(cells) = cells else {
+                continue;
+            };
+            if cells.len() as i64 > PROP_CELLS {
+                continue;
+            }
+            if !cells.contains(&standing) {
                 closed.extend(cells);
             }
+            let body = body(*x, *z, kind, data)?;
+            let at = cell(body.x, body.z)?;
+            bodies.push((body, at));
         }
-        Ok(closed)
+        Ok((closed, bodies))
     }
 
     /// Every prop's shape in a group, as (group, x, z, its class, its data), and the groups
@@ -1808,6 +1929,27 @@ fn cylinder_cells(
         }
     }
     Ok(Some(out))
+}
+
+/// A prop's shape round (x, z) as the lattice walks round it: its box or its cylinder, whose
+/// numbers `box_cells` and `cylinder_cells` have found finite.
+fn body(x: f64, z: f64, kind: &str, data: &[u8]) -> Result<lattice::Body> {
+    if kind == BOX {
+        let values = floats(&binary::take::<48>(data, SHAPE_X)?);
+        return Ok(lattice::Body {
+            axes: Some(((values[3], values[5]), (values[6], values[8]))),
+            halves: (values[9], values[10]),
+            ..lattice::Body::new(x + values[0], z + values[2], 0.0)
+        });
+    }
+    let values = floats(&binary::take::<16>(data, SHAPE_X)?);
+    let (ox, _oy, oz, radius) = (values[0], values[1], values[2], values[3]);
+    Ok(lattice::Body::new(x + ox, z + oz, radius))
+}
+
+/// The middle of a cell of the world, in world units.
+fn centre(cell: (i64, i64)) -> (f64, f64) {
+    ((cell.0 as f64 + 0.5) * CELL, (cell.1 as f64 + 0.5) * CELL)
 }
 
 /// The first cell and the size of what a record's shape covers, or the actor's own cell.

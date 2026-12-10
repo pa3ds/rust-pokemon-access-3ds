@@ -1,0 +1,545 @@
+//! Sun's lattice of the pad's ways: walls kept a body's radius off, bodies walked round by their
+//! shapes, legs counted in the game's steps, rounded up (`sm.lattice`).
+
+use std::collections::HashSet;
+use std::rc::Rc;
+
+use indexmap::{IndexMap, IndexSet};
+
+use crate::core::pathfind::{Box, Cell, EAST, Leg, NORTH};
+use crate::games::common::field::cross::Hops;
+use crate::games::common::field::ground::Ground;
+use crate::games::sm::lattice::{self, Body, Lattice, Move, Point, Search, Walls};
+use crate::games::sm::walls::{Level, Side};
+use crate::py::{self, Result};
+
+const FLOOR: Level = (0, 0);
+const OPEN: Box = Box {
+    west: -100,
+    north: -100,
+    east: 100,
+    south: 100,
+};
+
+fn r#box(west: i64, north: i64, east: i64, south: i64) -> Box {
+    Box {
+        west,
+        north,
+        east,
+        south,
+    }
+}
+
+fn wall(ax: f64, az: f64, bx: f64, bz: f64) -> Side {
+    (ax, az, bx, bz, -10.0, 300.0)
+}
+
+fn laid(sides: &[Side], start: Point, up: f64) -> Lattice {
+    Lattice::new(
+        start,
+        FLOOR,
+        up,
+        Rc::new(Walls::new(sides).unwrap()),
+        Rc::new(|_point| Ok(Some(vec![FLOOR]))),
+    )
+}
+
+/// `laid(sides)`: Python's `start` and `up` default to (25.0, 25.0) and 0.0.
+fn laid_at(sides: &[Side]) -> Lattice {
+    laid(sides, (25.0, 25.0), 0.0)
+}
+
+fn cell_of(point: Point) -> Result<Cell> {
+    Ok((py::floor(point.0 / 50.0)?, py::floor(point.1 / 50.0)?))
+}
+
+fn centre(cell: Cell) -> Point {
+    ((cell.0 as f64 + 0.5) * 50.0, (cell.1 as f64 + 0.5) * 50.0)
+}
+
+/// Python's `bodies`, `lean` and `turn` default to none, 0 and 0.
+fn search(over: Lattice, bodies: Vec<(Body, Cell)>, lean: i64, turn: i64) -> Search {
+    Search::new(
+        over,
+        bodies,
+        HashSet::new(),
+        Rc::new(cell_of),
+        Rc::new(centre),
+        turn,
+        lean,
+        IndexMap::new(),
+    )
+}
+
+fn plain(over: Lattice) -> Search {
+    search(over, Vec::new(), 0, 0)
+}
+
+fn cells(cells: &[Cell]) -> IndexSet<Cell> {
+    cells.iter().copied().collect()
+}
+
+fn goals(goals: &[(Cell, Option<&'static str>)]) -> IndexMap<Cell, Option<&'static str>> {
+    goals.iter().copied().collect()
+}
+
+fn move_of(r#move: (i64, i64, f64)) -> Move {
+    Move {
+        key: r#move.0,
+        leg: r#move.1,
+        along: r#move.2,
+    }
+}
+
+#[test]
+fn test_a_passage_wider_than_the_body_is_walked_and_a_narrower_one_is_not() {
+    // Two walls running north from z 0, 100 apart and then 70 apart, the body 74 across.
+    for (apart, through) in [(100.0, true), (70.0, false)] {
+        let (west, east) = (25.0 - apart / 2.0, 25.0 + apart / 2.0);
+        let over = laid(
+            &[
+                wall(west, -400.0, west, -50.0),
+                wall(east, -400.0, east, -50.0),
+                wall(-400.0, -50.0, west, -50.0),
+                wall(east, -50.0, 400.0, -50.0),
+            ],
+            (25.0, 25.0),
+            0.0,
+        );
+        // Kept to ten steps round, a search that finds nothing ends soon.
+        let way = plain(over)
+            .find(
+                &cells(&[]),
+                &cells(&[]),
+                r#box(-10, -10, 10, 10),
+                (0, 0),
+                &goals(&[((0, -6), None)]),
+                false,
+                &Hops::new(),
+            )
+            .unwrap();
+        assert_eq!(way.is_some(), through, "{apart}");
+    }
+}
+
+#[test]
+fn test_a_way_keeps_a_body_s_radius_and_its_own_off_a_person() {
+    // Someone 40 round stands straight north, three steps off: the way goes round them, never
+    // within the two radii, 77, of their middle.
+    let person = Body::new(25.0, -125.0, 40.0);
+    let over = laid_at(&[]);
+    let found = over
+        .search(
+            std::slice::from_ref(&person),
+            &|_point| Ok(true),
+            &|point, _key| Ok(cell_of(point)? == (0, -5)),
+            &|point| {
+                let dist = py::hypot(point.0 - 25.0, point.1 + 225.0) - 25.0;
+                if dist > 0.0 { dist } else { 0.0 }
+            },
+            false,
+            &|_point| Ok(Vec::new()),
+            &[],
+            &|_point| Ok(false),
+            &|_point| Ok(Vec::new()),
+        )
+        .unwrap();
+    let found = found.expect("a way");
+    let points: Vec<Point> = found.iter().map(|&(point, _move)| point).collect();
+    assert!(
+        points
+            .windows(2)
+            .all(|pair| person.apart(pair[0], pair[1]) >= lattice::RADIUS)
+    );
+}
+
+#[test]
+fn test_a_box_is_walked_round_by_its_turned_shape() {
+    // A box turned 45 degrees, its sides 40 out from its middle along each axis.
+    let half = 0.5f64.sqrt();
+    let r#box = Body {
+        axes: Some(((half, half), (-half, half))),
+        halves: (40.0, 40.0),
+        ..Body::new(0.0, 0.0, 0.0)
+    };
+    assert!(r#box.apart((0.0, -100.0), (0.0, -60.0)) > 0.0);
+    assert_eq!(r#box.apart((-100.0, 0.0), (100.0, 0.0)), 0.0);
+    // Its corner points north, 56.6 from its middle.
+    let apart = r#box.apart((0.0, -100.0), (0.0, -100.0));
+    assert!((apart - (100.0 - 40.0 * 2f64.sqrt())).abs() <= 1e-6);
+}
+
+#[test]
+fn test_a_player_pressed_against_a_wall_can_walk_off_it() {
+    // The player stands 30 from a wall to the north, nearer than their radius.
+    let over = laid(&[wall(-400.0, -5.0, 400.0, -5.0)], (25.0, 25.0), 0.0);
+    let way = plain(over)
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            OPEN,
+            (0, 0),
+            &goals(&[((0, 3), None)]),
+            false,
+            &Hops::new(),
+        )
+        .unwrap();
+    assert!(way.is_some());
+}
+
+#[test]
+fn test_legs_are_counted_in_steps_rounded_up_and_said_by_the_key() {
+    let searched = search(laid_at(&[]), Vec::new(), 1, 0);
+    let way = searched
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            OPEN,
+            (0, 0),
+            &goals(&[((3, 0), None)]),
+            false,
+            &Hops::new(),
+        )
+        .unwrap()
+        .expect("a way");
+    let legs = searched.legs(&way, &[]).unwrap();
+    // Two and a half steps east, said "3" by the key the compass's way an eighth on from east
+    // walks: `pathfind.way` takes the lean back off.
+    assert_eq!(
+        legs,
+        Some(vec![Leg::new("south-east", 3, way.len() as i64 - 1)])
+    );
+}
+
+#[test]
+fn test_a_fence_is_crossed_from_the_cell_before_it_to_where_it_puts_the_player() {
+    // A fence across the passage at z -125, in the crossing's own cell (0, -3): pressed A at from
+    // (0, -2), it puts the player in (0, -5).
+    let passage = r#box(-5, -10, 5, 2);
+    let hops: Hops = IndexMap::from([((0, -2), vec![((0, -5), (0, -3), 0.0)])]);
+    let fenced = || plain(laid_at(&[wall(-400.0, -125.0, 400.0, -125.0)]));
+    let blocked = fenced()
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            passage,
+            (0, 0),
+            &goals(&[((0, -7), None)]),
+            false,
+            &Hops::new(),
+        )
+        .unwrap();
+    assert!(blocked.is_none());
+    let way = fenced()
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            passage,
+            (0, 0),
+            &goals(&[((0, -7), None)]),
+            false,
+            &hops,
+        )
+        .unwrap()
+        .expect("a way");
+    let at = way
+        .iter()
+        .position(|step| move_of(step.moved.unwrap()).key == lattice::CROSS)
+        .unwrap();
+    assert_eq!((way[at - 1].cell, way[at].cell), ((0, -2), (0, -5)));
+    let crossed = Leg {
+        how: "through the fence".to_string(),
+        ..Leg::new("", 1, at as i64)
+    };
+    let legs = fenced().legs(&way, &[crossed]).unwrap().expect("legs");
+    let hows: Vec<&str> = legs.iter().map(|leg| leg.how.as_str()).collect();
+    assert_eq!(hows, ["", "through the fence", ""]);
+    assert_eq!(legs[1].end, at as i64);
+}
+
+/// Hau'oli City's gate at (237, 428) puts the player north of it at a height 123 above the
+/// ground there, where they fall to it: the way out of the yard behind it, from the Echoed
+/// Voice TM's ball to the Pokémon Center, was "no path".
+#[test]
+fn test_a_crossing_putting_the_player_above_the_floor_drops_them_onto_it() {
+    let over = laid_at(&[wall(-400.0, -125.0, 400.0, -125.0)]);
+    let hops: Hops = IndexMap::from([((0, -2), vec![((0, -5), (0, -3), 123.0)])]);
+    let way = plain(over)
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            r#box(-5, -10, 5, 2),
+            (0, 0),
+            &goals(&[((0, -7), None)]),
+            false,
+            &hops,
+        )
+        .unwrap();
+    assert!(way.is_some_and(|way| way[way.len() - 1].cell == (0, -7)));
+}
+
+#[test]
+fn test_a_goal_beside_a_wall_is_reached_from_a_node_just_outside_its_cell() {
+    // A wall along z -100, the goal's cell from z -100 to -50 before it: the body stands only in
+    // its last 13 units, between nodes at -65 and -40, and the way ends at -40, in its cell.
+    let over = laid(&[wall(-400.0, -100.0, 400.0, -100.0)], (25.0, 35.0), 0.0);
+    let way = plain(over)
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            r#box(-5, -5, 5, 5),
+            (0, 0),
+            &goals(&[((0, -2), Some(NORTH))]),
+            false,
+            &Hops::new(),
+        )
+        .unwrap()
+        .expect("a way");
+    assert_eq!(way[way.len() - 1].cell, (0, -2));
+}
+
+#[test]
+fn test_a_cell_walked_onto_is_reached_where_the_body_comes_near_touching_it() {
+    // Stairs at the end of a pocket 85 across off the top of a passage: the body stands only in
+    // its middle 11 units, between the rows of nodes at z -60 and -85, and the way ends at its
+    // mouth, 45 off the stairs' cell, which a goal not walked onto is not reached from.
+    let pocket = [
+        wall(-100.0, -120.0, 150.0, -120.0),
+        wall(-100.0, -35.0, 0.0, -35.0),
+        wall(-100.0, -120.0, -100.0, -35.0),
+        wall(0.0, -35.0, 0.0, 400.0),
+        wall(150.0, -120.0, 150.0, 400.0),
+    ];
+    let wanted = goals(&[((-1, -2), None)]);
+    let way = plain(laid(&pocket, (70.0, 90.0), 0.0))
+        .find(
+            &cells(&[]),
+            &cells(&[(-1, -2)]),
+            r#box(-5, -5, 5, 5),
+            (1, 1),
+            &wanted,
+            false,
+            &Hops::new(),
+        )
+        .unwrap()
+        .expect("a way");
+    assert_eq!(way[way.len() - 1].cell, (-1, -2));
+    let unreached = plain(laid(&pocket, (70.0, 90.0), 0.0))
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            r#box(-5, -5, 5, 5),
+            (1, 1),
+            &wanted,
+            false,
+            &Hops::new(),
+        )
+        .unwrap();
+    assert!(unreached.is_none());
+}
+
+#[test]
+fn test_a_player_on_a_door_s_cell_walks_out_of_it() {
+    // Standing in the middle of the door's cell, walked onto, with something standing in every
+    // cell round it but north: every node but those in the door's cell is shut.
+    let around = cells(&[(1, -1), (1, 0), (1, 1), (0, 1), (-1, 1)]);
+    let way = plain(laid_at(&[]))
+        .find(
+            &around,
+            &cells(&[(0, 0)]),
+            r#box(-5, -5, 5, 5),
+            (0, 0),
+            &goals(&[((0, -3), None)]),
+            false,
+            &Hops::new(),
+        )
+        .unwrap();
+    assert!(way.is_some());
+}
+
+#[test]
+fn test_a_ledge_is_jumped_down_from_the_cell_before_it_by_the_key_walking_off_it() {
+    // Ground 240 high north of z -50, the ledge's face from z -50 to 0, and ground 0 high
+    // south of it: the ledge's cell (0, -1) is jumped from (0, -2) to (0, 0).
+    let under = |point: Point| -> Result<Option<Vec<Level>>> {
+        Ok(Some(if point.1 < -50.0 {
+            vec![(240, 240)]
+        } else if point.1 < 0.0 {
+            vec![(120, 120)]
+        } else {
+            vec![(0, 0)]
+        }))
+    };
+    let over = || {
+        Lattice::new(
+            (25.0, -75.0),
+            (240, 240),
+            0.0,
+            Rc::new(Walls::new(&[]).unwrap()),
+            Rc::new(under),
+        )
+    };
+    let ledges: IndexMap<Cell, Vec<Cell>> = IndexMap::from([((0, -2), vec![(0, 0)])]);
+    let jumping = Search::new(
+        over(),
+        Vec::new(),
+        HashSet::new(),
+        Rc::new(cell_of),
+        Rc::new(centre),
+        0,
+        0,
+        ledges,
+    );
+    let unjumped = plain(over())
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            r#box(-5, -5, 5, 5),
+            (0, -2),
+            &goals(&[((0, 3), None)]),
+            false,
+            &Hops::new(),
+        )
+        .unwrap();
+    let way = jumping
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            r#box(-5, -5, 5, 5),
+            (0, -2),
+            &goals(&[((0, 3), None)]),
+            false,
+            &Hops::new(),
+        )
+        .unwrap();
+    assert!(unjumped.is_none());
+    let way = way.expect("a way");
+    let legs = jumping.legs(&way, &[]).unwrap().expect("legs");
+    let directions: Vec<&str> = legs.iter().map(|leg| leg.direction).collect();
+    assert_eq!(directions, ["south"]);
+}
+
+#[test]
+fn test_ground_no_block_holds_runs_on_at_the_floor_walked_from() {
+    let over = Lattice::new(
+        (25.0, 25.0),
+        FLOOR,
+        0.0,
+        Rc::new(Walls::new(&[]).unwrap()),
+        Rc::new(|point: Point| Ok((point.1 > -50.0).then(|| vec![FLOOR]))),
+    );
+    let way = plain(over)
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            OPEN,
+            (0, 0),
+            &goals(&[((0, -5), None)]),
+            false,
+            &Hops::new(),
+        )
+        .unwrap();
+    assert!(way.is_some());
+}
+
+#[test]
+fn test_a_goal_faced_is_reached_walking_towards_its_way() {
+    let way = plain(laid_at(&[]))
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            OPEN,
+            (0, 0),
+            &goals(&[((0, -3), Some(NORTH))]),
+            false,
+            &Hops::new(),
+        )
+        .unwrap()
+        .expect("a way");
+    let r#move = move_of(way[way.len() - 1].moved.expect("a move"));
+    assert!([7, 0, 1].contains(&r#move.key));
+}
+
+#[test]
+fn test_a_goal_faced_one_way_is_reached_that_way_though_walked_to_sooner_from_another() {
+    // Three steps down a passage 125 wide and faced east, at its east wall: every node of the
+    // goal is walked into first going south or southwest, and it is still found from its west.
+    let over = laid(
+        &[
+            wall(-40.0, -400.0, -40.0, 400.0),
+            wall(85.0, -400.0, 85.0, 400.0),
+        ],
+        (30.0, 30.0),
+        0.0,
+    );
+    let way = plain(over)
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            r#box(-5, -5, 5, 5),
+            (0, 0),
+            &goals(&[((0, 3), Some(EAST))]),
+            false,
+            &Hops::new(),
+        )
+        .unwrap()
+        .expect("a way");
+    let r#move = move_of(way[way.len() - 1].moved.expect("a move"));
+    assert!([1, 2, 3].contains(&r#move.key));
+}
+
+#[test]
+fn test_a_body_whose_cell_is_left_standing_in_is_walked_round_and_not_once_it_is_taken_out() {
+    // A person three steps north, in a passage 160 wide: walked round while their cell is in
+    // `standing`, straight through once `Guide._through` takes it out.
+    let person = Body::new(25.0, -125.0, 40.0);
+    let over = laid_at(&[
+        wall(-55.0, -400.0, -55.0, 100.0),
+        wall(105.0, -400.0, 105.0, 100.0),
+    ]);
+    let found = search(over, vec![(person, (0, -3))], 0, 0);
+    let wanted = goals(&[((0, -6), None)]);
+    // The search kept to the passage, not round the ends of its walls.
+    let passage = r#box(-1, -10, 1, 2);
+    let blocked = found
+        .find(
+            &cells(&[(0, -3)]),
+            &cells(&[]),
+            passage,
+            (0, 0),
+            &wanted,
+            false,
+            &Hops::new(),
+        )
+        .unwrap();
+    let walked = found
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            passage,
+            (0, 0),
+            &wanted,
+            false,
+            &Hops::new(),
+        )
+        .unwrap();
+    assert!(blocked.is_none());
+    assert!(walked.is_some());
+}
+
+#[test]
+fn test_a_ground_with_a_search_of_its_own_finds_and_says_its_ways_by_it() {
+    let ground = Ground {
+        search: Some(Rc::new(plain(laid_at(&[])))),
+        ..Ground::default()
+    };
+    let way = ground
+        .find((0, 0), &goals(&[((0, -2), None)]), "", None, false, None)
+        .unwrap()
+        .expect("a way");
+    assert_eq!(
+        ground.legs(&way, Vec::new()).unwrap(),
+        [Leg::new(NORTH, 2, way.len() as i64 - 1)]
+    );
+    assert_ne!(EAST, NORTH);
+}

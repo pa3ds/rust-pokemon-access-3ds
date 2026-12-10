@@ -167,6 +167,13 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **The compass turns with the camera**: where the camera swings as you walk a bend, the list's
   ways turn with it an eighth at a time, and a thing said a few steps before can be said another
   way. `P` says each leg in the keys you will walk it with.
+- **`P` can miss a narrow gap**, one under about two squares wide, depending on where you
+  stand and the camera's angle, and then goes round, stops short ("then can't continue") or says
+  there is no way where you would fit through. Step aside half a square and press `P` again.
+- **`P` can stop short of a thing at the end of a narrow nook**, an item ball that fills it or
+  the stairs in the professor's lab: walk on towards it.
+- **`P` takes a few seconds** to find a long way across a large place such as Hau'oli City, and
+  longer to find there is none; pa3ds says nothing while it looks.
 - **`P` during a scene**: a scene moves the camera as the game's own map of its camera never
   says. `P` waits up to a second for a scene's camera to hold still and says the way by it,
   which can be wrong once the scene gives the camera back: press `P` again then.

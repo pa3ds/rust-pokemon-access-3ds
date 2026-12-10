@@ -18,9 +18,11 @@ In Sun and Moon and the Ultra games the camera can rest at any angle, so every w
 pad's own: north is up and northeast up and right together, whichever walks you nearest the way.
 On Route 1, where up walks you well west of north, a way north is said "northeast". A thing in
 the list is said along the two of the pad's eight ways either side of it, the longer first: "old
-man, 5 northeast 1 north". Where the camera will turn as you walk, `P` says each leg after the
-first in the keys you will walk it with once you get there, as the game knows where its camera
-turns: hold the key you are told for the whole leg, and the game keeps walking you the same way
+man, 5 northeast 1 north". `P` finds its way along those eight ways too, as wide as you are: it
+goes between things you fit between and round a person by their own shape, and each leg is how
+long to hold one key, half a square said as a whole one. Where the camera will turn as you walk,
+`P` says each leg after the first in the keys you will walk it with once you get there, as the
+game knows where its camera turns: hold the key you are told for the whole leg, and the game keeps walking you the same way
 even if the camera turns as you go. Pressed while you walk into a place where the camera turns,
 `P` says the first leg in the keys the camera is turning to; pressed while you stand and the
 camera swings, it waits up to a second for the camera to stop.

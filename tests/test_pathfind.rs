@@ -759,7 +759,8 @@ fn test_standing_on_a_goal_is_a_path_of_one_cell() {
         .unwrap(),
         Some(vec![Step {
             cell: (1, 0),
-            state: Vec::new()
+            state: Vec::new(),
+            moved: None,
         }])
     );
 }
@@ -805,6 +806,7 @@ fn test_each_cell_of_a_way_has_the_state_the_search_found_there() {
     let step = |cell: Cell| Step {
         cell,
         state: vec![0],
+        moved: None,
     };
     assert_eq!(jumped, Some(vec![step((0, 0)), step((0, 1)), step((0, 2))]));
 }

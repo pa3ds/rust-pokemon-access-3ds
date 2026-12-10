@@ -1224,12 +1224,13 @@ impl Walls for TestWalls {
 }
 
 /// Sun's walls are the ROM's meshes, made into cells (spike 114): P walks round the wall
-/// between the player and Meowth rather than saying there is no route.
+/// between the player and Meowth rather than saying there is no route, round its south end along
+/// the pad's diagonals (`sm.lattice`).
 #[test]
 fn test_p_finds_the_way_round_the_walls_out_of_the_rom() {
     let spoken = Bedroom::new().keys(&["l", "l", "p"], Some(TestWalls::walls()), None, None, None);
     assert_eq!(spoken[2], "person, 3 of 3, 4 west");
-    assert_eq!(spoken[3..], ["3 north, 4 west, 2 south"]);
+    assert_eq!(spoken[3..], ["1 south, 3 southwest, 3 northwest"]);
 }
 
 /// A story's barrier holds while someone stands in it, as one across Iki Town's way does,
@@ -1755,7 +1756,7 @@ fn test_facing_west_north_is_the_way_up_walks_and_the_way_is_said_so() {
             "door to Iki Town, 1 of 3, 2 south",
             "object, 2 of 3, 3 east",
             "person, 3 of 3, 4 north",
-            "3 east, 4 north, 2 west"
+            "2 west, 3 northwest, 3 northeast"
         ]
     );
 }
