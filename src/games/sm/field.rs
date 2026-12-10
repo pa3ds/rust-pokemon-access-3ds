@@ -561,7 +561,8 @@ impl SunFieldReader {
         // The player's height says which of a cell's floors they are on: a deck over the ground,
         // the top of the hill outside the house or the path below it (spike 120).
         let height = self.height(found.2)?;
-        let chunks = walls.chunks(None, 0, Some(standing), turn, height)?;
+        let at = (found.3.0 / CELL, found.3.1 / CELL);
+        let chunks = walls.chunks(None, 0, Some(standing), turn, height, Some(at))?;
         let ground = Ground::of(
             r#where,
             Of {

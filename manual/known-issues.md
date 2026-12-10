@@ -171,6 +171,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **The Pokédex's list** says each entry where the cursor lands, "001 Rowlet", "012 ?????":
   entries passed while you hold a direction are not said. An entry's page is read whole as it
   opens.
+- **`P` at a counter**: talking to the nurse or a clerk from right against the counter, `P` says
+  "1 south" first, a step back from where you can already talk across it. The man behind a
+  Pokémon Center café's counter has no way at all: `P` says "no path".
 - **Hidden items**, listed with `hidden_items = "all"`: `P` says "here" anywhere within the
   patch of ground the game gives one.
 - **A board can run its two lines together** where its second line has no quotation marks:

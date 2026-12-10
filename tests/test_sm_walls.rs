@@ -248,7 +248,7 @@ fn way(
 ) -> Option<Vec<(i64, i64)>> {
     let land = ground_of(
         ground
-            .chunks(None, 0, Some(start), 0, Some(height))
+            .chunks(None, 0, Some(start), 0, Some(height), None)
             .unwrap(),
     );
     let goals = IndexMap::from([(goal, None)]);
@@ -372,7 +372,7 @@ fn test_a_barrier_leaves_its_cells_open_and_is_kept_apart_as_a_box() {
 #[test]
 fn test_a_way_is_found_round_the_walls_and_out_through_the_door() {
     let ground = area(&places(vec![((0, 0), room())]));
-    let land = ground_of(ground.chunks(None, 0, None, 0, None).unwrap());
+    let land = ground_of(ground.chunks(None, 0, None, 0, None, None).unwrap());
     let goal = IndexMap::from([((10, 19), None)]);
 
     let found = pathfind::find(
@@ -393,8 +393,12 @@ fn test_a_way_is_found_round_the_walls_and_out_through_the_door() {
 fn test_chunks_close_the_cells_the_player_cannot_walk_to() {
     let ground = area(&places(vec![((0, 0), room())]));
 
-    let anywhere = ground_of(ground.chunks(None, 0, None, 0, None).unwrap());
-    let in_the_room = ground_of(ground.chunks(None, 0, Some((6, 12)), 0, None).unwrap());
+    let anywhere = ground_of(ground.chunks(None, 0, None, 0, None, None).unwrap());
+    let in_the_room = ground_of(
+        ground
+            .chunks(None, 0, Some((6, 12)), 0, None, None)
+            .unwrap(),
+    );
 
     assert!(
         anywhere.open((14, 5)).unwrap(),
@@ -409,19 +413,40 @@ fn test_chunks_close_the_cells_the_player_cannot_walk_to() {
         in_the_room.open((25, 5)).unwrap(),
         "no block holds it: not known, so open"
     );
-    let inside = ground.reachable((6, 12), None);
-    let near_the_wall = ground.reachable((2, 12), None);
+    let inside = ground.reachable((6, 12), None, None);
+    let near_the_wall = ground.reachable((2, 12), None, None);
     assert!(
         inside.is_subset(&near_the_wall) && inside != near_the_wall,
         "too near a wall to be open, the player may be either side of it"
     );
 }
 
+/// Pressed against a Pokémon Center's counter, the player stood in its cell, and the floor
+/// behind it was kept as theirs: P led them 1 north, into the counter
+/// (us_pokemon_center_pathfinding_glitch). Their place says which side they are on, the body
+/// keeping them 0.75 cells from the face; the room's west wall is at x 2.2.
+#[test]
+fn test_a_player_against_a_wall_keeps_only_their_own_side() {
+    let ground = area(&places(vec![((0, 0), room())]));
+    let inside = ground.reachable((6, 12), None, None);
+    let outside = ground.reachable((0, 12), None, None);
+
+    assert!(inside.is_disjoint(&outside));
+    assert_eq!(ground.reachable((2, 12), None, Some((2.95, 12.5))), inside);
+    assert_eq!(ground.reachable((2, 12), None, Some((1.45, 12.5))), outside);
+    let chunks = ground
+        .chunks(None, 0, Some((2, 12)), 0, None, Some((2.95, 12.5)))
+        .unwrap();
+    assert!(!ground_of(chunks).open((1, 12)).unwrap());
+}
+
 #[test]
 fn test_chunks_near_cells_are_only_those_round_them() {
     let ground = area(&places(vec![((0, 0), room()), ((2, 2), room())]));
 
-    let near = ground.chunks(Some(&[(6, 12)]), 2, None, 0, None).unwrap();
+    let near = ground
+        .chunks(Some(&[(6, 12)]), 2, None, 0, None, None)
+        .unwrap();
 
     assert_eq!(
         near.iter().map(|chunk| chunk.origin).collect::<Vec<_>>(),
@@ -429,7 +454,7 @@ fn test_chunks_near_cells_are_only_those_round_them() {
     );
     assert_eq!(
         ground
-            .chunks(None, 0, None, 0, None)
+            .chunks(None, 0, None, 0, None, None)
             .unwrap()
             .iter()
             .map(|chunk| chunk.origin)
@@ -485,10 +510,14 @@ fn test_a_player_on_the_bridge_is_not_given_the_path_under_it() {
 
     let on = ground_of(
         ground
-            .chunks(None, 0, Some((5, 9)), 0, Some(200.0))
+            .chunks(None, 0, Some((5, 9)), 0, Some(200.0), None)
             .unwrap(),
     );
-    let under = ground_of(ground.chunks(None, 0, Some((5, 9)), 0, Some(0.0)).unwrap());
+    let under = ground_of(
+        ground
+            .chunks(None, 0, Some((5, 9)), 0, Some(0.0), None)
+            .unwrap(),
+    );
 
     assert!(on.open((15, 10)).unwrap() && !on.open((5, 2)).unwrap());
     assert!(under.open((5, 2)).unwrap());
@@ -580,10 +609,14 @@ fn test_a_cliff_with_no_wall_is_walked_round_from_either_side() {
 
     let above = ground_of(
         ground
-            .chunks(None, 0, Some((8, 5)), 0, Some(200.0))
+            .chunks(None, 0, Some((8, 5)), 0, Some(200.0), None)
             .unwrap(),
     );
-    let below = ground_of(ground.chunks(None, 0, Some((12, 5)), 0, Some(0.0)).unwrap());
+    let below = ground_of(
+        ground
+            .chunks(None, 0, Some((12, 5)), 0, Some(0.0), None)
+            .unwrap(),
+    );
     let path = way(&ground, (8, 5), (12, 5), 200.0);
 
     assert_eq!(
@@ -650,7 +683,7 @@ fn test_a_ledge_is_jumped_down_and_never_up() {
     let way_of = |start: (i64, i64), goal: (i64, i64), height: f64| -> Option<Vec<(i64, i64)>> {
         let land = ground_of(
             ground
-                .chunks(None, 0, Some(start), 0, Some(height))
+                .chunks(None, 0, Some(start), 0, Some(height), None)
                 .unwrap(),
         );
         let found = land
@@ -671,7 +704,7 @@ fn test_a_ledge_is_jumped_down_and_never_up() {
     assert_eq!(ground.ledges[&(6, 10)], ((6, 9), (6, 11)));
     assert!(
         ground
-            .reachable((6, 6), Some(100.0))
+            .reachable((6, 6), Some(100.0), None)
             .contains(&ground.pocket((6, 14), None).unwrap())
     );
     assert!(

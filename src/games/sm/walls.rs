@@ -110,6 +110,15 @@ pub const TRIANGLE: i64 = 0x48;
 pub const KIND: i64 = 0x40;
 /// How near a wall, in cells, a cell's centre may not come and be open (the docstring says why).
 pub const REACH: f64 = 0.5;
+/// How much further, in cells, the nearest open cell of a pocket may be from a player standing in
+/// a closed cell than the nearest of all, and the pocket still be theirs (`AreaWalls.reachable`).
+/// The player's body keeps them 0.75 cells from a wall's face: walking north into a Pokémon
+/// Center's counter, whose face is at z 44.20 there, they stopped at 44.94 and 44.95, three times
+/// (us_pokemon_center_pathfinding_glitch). A closed cell's centre is less than `REACH` from a face,
+/// so a player standing in one is at least a quarter cell past its centre on their own side, and
+/// the open cells across the face are at least half a cell further from them than their own side's.
+/// At that counter they were 0.70 from the floor on their side and 1.36 from the floor behind it.
+pub const ACROSS: f64 = 0.5;
 /// Cells within which a wall counts as lying exactly on the line between two cells.
 pub const EXACT: f64 = 1e-6;
 /// Where in a cell, each way, floor is looked for: nine points, any of which will do.
@@ -555,17 +564,30 @@ impl AreaWalls {
     /// one would close the player's own pocket whenever it chose wrong, and the cell does not
     /// say which side of the wall the player is on. None at all further than that.
     ///
+    /// Where the player's own place is known, `at` in cells, a pocket whose nearest open cell is
+    /// `ACROSS` further from it than the nearest of all is across the wall, and left out. At the
+    /// counter of a Pokémon Center the player talking to the nurse stands in its cell, and the
+    /// floor behind it was kept as theirs: P led them 1 north, into the counter
+    /// (us_pokemon_center_pathfinding_glitch).
+    ///
     /// With `height`, the player's y, only the floors within `STEP` of it: the route below a
     /// town's edge is not where a player standing on the edge is. Every floor where none of
     /// those cells has one there, as when the player is in the air.
-    pub fn reachable(&self, standing: Cell, height: Option<f64>) -> HashSet<i64> {
+    pub fn reachable(
+        &self,
+        standing: Cell,
+        height: Option<f64>,
+        at: Option<(f64, f64)>,
+    ) -> HashSet<i64> {
         let wanteds: Vec<Option<f64>> = match height {
             Some(height) => vec![Some(height), None],
             None => vec![None],
         };
         for wanted in wanteds {
             for ring in 0..3_i64 {
-                let mut found: HashSet<i64> = HashSet::new();
+                // Python's is a set of (pocket, centre), iterated only to take each pocket's
+                // nearest, which no order changes.
+                let mut found: Vec<(i64, (f64, f64))> = Vec::new();
                 for dx in -ring..=ring {
                     for dz in -ring..=ring {
                         if dx.abs().max(dz.abs()) != ring {
@@ -575,14 +597,40 @@ impl AreaWalls {
                             if wanted.is_none_or(|wanted| {
                                 apart(whole_range(level), (wanted, wanted)) <= STEP as f64
                             }) {
-                                found.insert(pocket);
+                                let centre = (
+                                    (standing.0 + dx) as f64 + 0.5,
+                                    (standing.1 + dz) as f64 + 0.5,
+                                );
+                                found.push((pocket, centre));
                             }
                         }
                     }
                 }
-                if !found.is_empty() {
-                    return self.below(found);
+                if found.is_empty() {
+                    continue;
                 }
+                let Some(at) = at else {
+                    return self.below(found.iter().map(|&(pocket, _centre)| pocket).collect());
+                };
+                let mut near: IndexMap<i64, f64> = IndexMap::new();
+                for (pocket, centre) in found {
+                    let far = py::hypot(at.0 - centre.0, at.1 - centre.1);
+                    let held = near.get(&pocket).copied().unwrap_or(f64::INFINITY);
+                    // Python's `min(held, far)`: `held` unless `far` is less.
+                    near.insert(pocket, if far < held { far } else { held });
+                }
+                // `min(near.values())`: the first kept unless another is less.
+                let nearest = near
+                    .values()
+                    .copied()
+                    .reduce(|nearest, far| if far < nearest { far } else { nearest })
+                    .unwrap_or(f64::INFINITY);
+                return self.below(
+                    near.into_iter()
+                        .filter(|&(_pocket, far)| far <= nearest + ACROSS)
+                        .map(|(pocket, _far)| pocket)
+                        .collect(),
+                );
             }
         }
         HashSet::new()
@@ -598,7 +646,8 @@ impl AreaWalls {
     /// closed as well. Floor runs on under a bed and under a house seen from outdoors, walled
     /// all round, and a thing on the bed would otherwise be a goal to walk onto that no way
     /// reaches, where it should be walked up to. With `height` as well, the player's y (their
-    /// model's), only the pockets of the floors at that height are theirs (`reachable`).
+    /// model's), only the pockets of the floors at that height are theirs, and with `at`, their
+    /// place in cells, only those on their side of a wall they stand against (`reachable`).
     ///
     /// A chunk has one floor a cell. Where two cells side by side hold floors that do not join
     /// — a drop with no wall along it — one of the two is closed, never `standing`: the one
@@ -614,11 +663,12 @@ impl AreaWalls {
         standing: Option<Cell>,
         turn: i64,
         height: Option<f64>,
+        at: Option<(f64, f64)>,
     ) -> Result<Vec<Chunk>> {
         let keep: Option<HashSet<i64>> = match standing {
             None => None,
             Some(standing) => {
-                let found = self.reachable(standing, height);
+                let found = self.reachable(standing, height, at);
                 if found.is_empty() { None } else { Some(found) }
             }
         };
@@ -702,8 +752,8 @@ impl AreaWalls {
             };
             if let Some(ats) = cut.get(&tile) {
                 let mut words = chunk.words.clone();
-                for &(at, word) in ats {
-                    words[at as usize] |= word;
+                for &(index, word) in ats {
+                    words[index as usize] |= word;
                 }
                 chunk = Chunk::new(chunk.origin, words);
             }
