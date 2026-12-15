@@ -158,6 +158,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 
 ## Sun and Moon
 
+- **Scenes in Moon** are described as in Sun, but Moon plays a few of its own, and only the
+  story at Aether Paradise has been looked at in Moon. Any other scene Moon plays differently
+  may go undescribed.
 - **The Poké Finder's six photos**, which you choose among after a shoot, are each said
   "photobutton".
 - **Townspeople are named by how they look**, "Old woman", "Clerk", "Little boy": the game has
@@ -176,19 +179,25 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   to Hau'oli City's shuttered Shopping Mall. With `search_in_background` set to `false`,
   pa3ds says nothing and answers no key meanwhile. Either way `P` gives up after 10
   seconds: "no path found in time".
-- **The rocks in the water and the rocky ground Mudsdale walks are not obstacles yet**: `P`
-  says only "then can't continue" where one stops it.
 - **Which way a big boulder is pushed is not said.** `Shift+P` goes through a boulder as
   through a rock, and pa3ds does not know yet where a push leaves it. Some boulders of another
   look are still listed as "person".
-- **On Tauros, `P` says "dismount" before every ledge**, a step or two from it, and has you
-  jump it on foot: pa3ds does not know yet whether Tauros jumps one.
-- **On Tauros, `P` can say "dismount" at a gap where a wider way goes round it**, when that
-  way is more than six steps from the one you would walk.
-- **On Tauros, `Shift+P` across water says no "dismount" at the shore.** Get off there, and
-  call Lapras as it says.
+- **On Tauros or Mudsdale, `P` says "dismount" before every ledge**, a step or two from it,
+  and has you jump it on foot: pa3ds does not know yet whether either jumps one.
+- **On Tauros or Mudsdale, `P` can say "dismount" at a gap where a wider way goes round
+  it**, when that way is more than six steps from the one you would walk.
+- **On Tauros or Mudsdale, `Shift+P` across water says no "dismount" at the shore.** Get off
+  there, and call Lapras as it says.
 - **Facing the water where a way ends may not call Lapras**: at some places on a shore the game
   offers Lapras only a little to one side. Step a little along the shore and try again.
+- **Ways across much of Route 12 are slow**: `P` to things past its rough ground can take a
+  second or two, and to the path to Secluded Shore, past all of it, ten seconds or more, so it
+  may give up. On Mudsdale they take a second or two longer still. Go part of the way and ask
+  again.
+- **Some ways on Route 15 are slow**: from the pier, `P` to the rocks in the far west of the
+  water can take ten seconds or more, so it may give up, and `Shift+P` five or six; and from the
+  island in the far west, `P` to the trainers in the east, the long way round by land. Ride out
+  onto the water and ask again.
 - **`Shift+P` can say "no path" where `P` leads part of the way**, as to Melemele Sea from
   Route 1's Hau'oli Outskirts early in the game. Use `P`'s way there.
 - **On the other rides on land, `P` gives a way for someone on foot.** A ride is wider than you
@@ -198,6 +207,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **Standing on the path from one part of a place into the next**, a way that cannot arrive
   can say only "no path", where a step further on it leads as near as you can get: step off
   the line between the parts and press `P` again.
+- **`P` can say "no path" to a thing past a passage about as wide as you are**, though you can
+  walk there: on Route 12, the Trainer Tips sign from beside Rising Star Leilani. Go towards it
+  by the list's bearing and press `P` again nearer it.
 - **Someone standing right before a door**: `P` cannot lead you to the spot before it, and
   says "then can't continue". Walk towards the door as the list says it and press A facing
   it.
@@ -206,7 +218,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   other.
 - **Most things are "object"**: the game names only its signs and boards, so books, diaries
   and the like are "object" until you face them and read what the game says, or name them
-  yourself. A Pokémon Center's PC is "PC", every bed "bed", every house's TV "TV", the piles of
+  yourself. A PC is "PC", every bed "bed", every vending machine "vending machine", every
+  house's TV "TV", the piles of
   Berries under trees "Berry tree", the places where R opens the Poké Finder "photo spot", and
   the piles of rocks in the water where you cast a rod "fishing spot", among the signs. Whether a
   fishing spot is bubbling is not said. The sprays of water in Lana's trial are "spray", among
@@ -214,9 +227,6 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **The compass turns with the camera**: where the camera swings as you walk a bend, the list's
   ways turn with it an eighth at a time, and a thing said a few steps before can be said another
   way. `P` says each leg in the keys you will walk it with.
-- **`P` can miss a narrow gap**, one under about two squares wide, depending on where you
-  stand and the camera's angle, and then goes round, stops short ("then can't continue") or says
-  there is no way where you would fit through. Step aside half a square and press `P` again.
 - **`P` can stop short of a thing at the end of a narrow nook**, an item ball that fills it or
   the stairs in the professor's lab: walk on towards it.
 - **`P` can take a second or two** in Sun and Moon to find a long way across a large place such
@@ -245,10 +255,7 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   patch of ground the game gives one.
 - **A board can run its two lines together** where its second line has no quotation marks:
   "Hau'oli Police Station Keep our roads safe!".
-- **Zygarde Cells and Cores are never listed**, even once you have the Zygarde Cube and the game
-  shows them.
 - **Leaving a summary says the whole party again.**
-- **A battle's party list says a Pokémon's level before its name**, "L6, Spark, 20/20".
 - **Two Z-Moves of one name are said alike**, name and type, as the game shows them alike: each
   stands where the move it comes from stood,
   first to fourth, and a move with no Z-Move stays in its place, dimmed. `L` and `A` together
@@ -268,6 +275,6 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **Rotom's questions on the field cannot be answered**: which battle style, day or night, how
   you feel. Only the touch screen answers them: their choices are said as screen text, but touch
   mode finds nothing to touch.
-- **Ultra Moon** has not been tried at all: it is read as Ultra Sun.
+- **Ultra Moon** has not been played: it is read as Ultra Sun.
 - **Only the opening cutscene is described** with `descriptions` on, in English.
 - Everything listed for Sun and Moon above applies too.

@@ -98,6 +98,14 @@ the Game Boy games. Nothing here is taken from its code.
   planting, each trainer with their card.
 - **The DexNav**: the area's Pokémon, which are met on the water or by fishing, and which you
   have caught, searching, and a hidden Pokémon's details.
+- **The Poké Finder** in Sun and Moon: which way the camera looks once you stop turning it, its
+  compass bearing in degrees and how far up or down, "facing 135 looking down 20", and each
+  Pokémon in view, where it is from the crosshair, as it comes into view, moves and leaves:
+  "Haunter up left", "Haunter on the crosshair", "Haunter out of view"; and beeps leading to the
+  first Pokémon, faster on the crosshair. Its own keys say how many degrees to turn to a Pokémon,
+  and start and stop the beeps ([The Poké Finder's keys](manual/keys.md#the-poké-finder)).
+  Settings choose words, beeps, both or neither, and degrees or compass directions. In Acerola's
+  trial, a photo with the Pokémon on the crosshair starts the battle.
 - **The Dowsing Machine**, **soaring** on Latios or Latias, and **Secret Bases**, decorating
   them included, a category of decorations you have none of said empty, and other players'
   bases named as the game names them.
@@ -105,9 +113,13 @@ the Game Boy games. Nothing here is taken from its code.
   the Trainer Passport's photos in Sun and Moon, described in pa3ds's own words.
 - **Scenes without words**, described unless the `descriptions` setting is turned off: many in
   Omega Ruby and Alpha Sapphire, the story's in X and Y, the opening's in Sun and Ultra Sun, and
-  in Sun Kukui's call, Meowth waking you, the rescue on Mahalo Trail's bridge, the Z-Ring and
-  the island challenge amulet, so far. Pokémon-Amie's Tile Puzzle says which of your Pokémon stand where in each picture it
-  draws, and where the picture is set.
+  in Sun Kukui's call, Meowth waking you, the rescue on Mahalo Trail's bridge, the Z-Ring, the
+  island challenge amulet, the dances of Kiawe's trial, each pose they end in, the visit to
+  Aether Paradise from the ferry there to the ferry on to Ula'ula, the Pikachu that runs off
+  after each battle of Acerola's trial, and the story at Aether Paradise from Lusamine's room to
+  the Master Ball Gladion gives you, so far. Pokémon-Amie's Tile
+  Puzzle says which of your Pokémon stand where in each picture it draws, and where the picture
+  is set.
 - **Footsteps** where Omega Ruby, Alpha Sapphire, X and Y play none, as on streets, floors and in
   caves: the game's own step sound, as loud as the game and Azahar would play it.
 

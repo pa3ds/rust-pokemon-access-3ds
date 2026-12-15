@@ -20,7 +20,7 @@ pa3ds now for them to take effect; otherwise they take effect the next time pa3d
 | `hide_window` | `true` | Hide the window a double-clicked pa3ds opens while Azahar is open, so it is not in Alt+Tab. `false` keeps it in sight, for OBS to record pa3ds's sounds through it. |
 | **`[pa3ds.ui]`** | | |
 | `pauses` | `false` | Pause between pieces of screen text said together, such as a label and what follows it, and between the two ways to something: "4 east, 1 north". |
-| `interrupt` | `false` | Cut off speech when a menu's cursor moves, instead of queueing. pa3ds's own keys always cut off speech. |
+| `interrupt` | `false` | Cut off speech when a menu's cursor moves, and when a Pokémon comes onto the Poké Finder's crosshair, instead of queueing. pa3ds's own keys always cut off speech. |
 | `unfocused` | `false` | Keep saying what the game shows while another window is in front. |
 | `language` | `""` | The language of pa3ds's own words: `en`, `fr`, `de`, `es`, `it`, `ja`, `ko`, `zh-CN` or `zh-TW`. Empty follows your save. See [Languages](languages.md). |
 | `descriptions` | `true` | Describe the scenes the game shows without words, and Tile Puzzle's picture, said as "Narration:". |
@@ -58,6 +58,9 @@ pa3ds now for them to take effect; otherwise they take effect the next time pa3d
 | `shot_cue` | `"sound"` | How you hear a Balloon Bot's shot being fired: `"sound"` the game's alert sound, `"speech"` the words "shot coming", or `"off"`. With `feedback_sounds` at 0, `"sound"` is said in words. |
 | `block_cue` | `"sound"` | How you hear that it's time to block or dodge: `"sound"` the game's "!" sound, `"speech"` the word "now", or `"off"`. With `feedback_sounds` at 0, `"sound"` is said in words. |
 | `block_lead` | `0.6` | How many seconds before a shot arrives `block_cue` comes. A barrier lasts under a second from when you press L, so this less your own reaction time is how early you raise it. |
+| **`[pa3ds.finder]`** | | Sun and Moon's Poké Finder. See [The Poké Finder](keys.md#the-poké-finder). |
+| `feedback` | `"both"` | What you hear without pressing a key while the Finder's camera is up: `"speech"` which way the camera looks once you stop turning it and where each Pokémon is as it moves; `"tones"` beeps leading to the first Pokémon from the moment the camera is up, faster on the crosshair, as `P` gives them; `"both"`; or `"off"`, nothing. The Finder's keys work with each, and `Alt+P` stops the beeps until `P`. |
+| `directions` | `"degrees"` | `"degrees"` says which way the camera looks as a compass bearing, "facing 135 looking down 20", and a Pokémon as degrees to turn, "Gengar 40 left 30 down". `"compass"` says them in compass directions, up or down past 10 degrees: "facing southeast looking down", and the way to face to have the Pokémon on the crosshair, "Gengar south looking down". |
 | **`[pa3ds.extras]`** | | See [Extras](#extras). |
 | `conditions` | `false` | Say a Pokémon's contest conditions as numbers, on its summary and in the Pokéblock Case. |
 | `hidden_items` | `"off"` | List the hidden items you have not found yet among the items, as "hidden item": `"underwater"` under the sea alone, `"all"` everywhere. |
@@ -119,7 +122,7 @@ all when you move pa3ds. Updating keeps it where it is.
 
 - `config.toml`: settings.
 - `keys.toml`: keys.
-- `names\`: your names.
+- `names\`: your names, a file for each pair of games.
 - `logs\`: what pa3ds did and said in each of the last ten runs, `pa3ds.log` the latest, then
   `pa3ds.1.log` back to `pa3ds.9.log`.
 - `pa3ds.lock`: there while pa3ds runs, so a pa3ds started again can take its place.

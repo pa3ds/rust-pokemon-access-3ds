@@ -59,9 +59,15 @@ In Sun and Moon and the Ultra games the obstacles are the rocks Tauros Charge br
 "sturdy-looking rock", the game's words when you face one. `P` to something behind one says
 "then can't continue, requires Tauros Charge", and `Shift+P` goes through it, saying those steps
 with the ride: "Tauros Charge 3 east". Where a way round the rock is no more than five steps
-longer, `Shift+P` goes round it. A rock you break leaves the list. The boulders Machamp Shove
-pushes are obstacles too, each a "big heavy-looking boulder": `P` past one says "requires
-Machamp Shove". So is each patch of water Lapras Paddle rides over, "water" at the edge nearest
+longer, `Shift+P` goes round it. A rock you break leaves the list. The rocks in the water the
+Sharpedo Jet breaks are obstacles too, "sturdy-looking rock" as well: `P` past one says
+"requires Sharpedo Jet", and `Shift+P` says all the water on that way with the jet, "Sharpedo
+Jet 10 west", as Sharpedo swims where Lapras does: call Sharpedo at the shore and jet through
+the rock. An item a broken rock drops is listed under items as "dropped item", where the rock
+stood, until you pick it up. Once you have the Zygarde Cube, the Zygarde Cells and Cores the
+game shows are listed under items too, "Zygarde Cell" and "Zygarde Core", each until you collect
+it. The boulders Machamp Shove pushes are obstacles too, each a "big
+heavy-looking boulder": `P` past one says "requires Machamp Shove". So is each patch of water Lapras Paddle rides over, "water" at the edge nearest
 you: `P` to it walks you up to the nearest of its shore you can get to, your last steps toward
 the water, so that you face it there. The water you are riding on is not listed. `P` to
 something across water says "then can't continue, requires Lapras Paddle", and `Shift+P` crosses
@@ -72,11 +78,17 @@ water only where no way on land gets there or it saves more than five steps. A p
 water, as Route 1's into Melemele Sea, is walked up to as water is, and `Shift+P` rides out to it.
 On Lapras, `P` rides you over the water and off it without naming the ride.
 
-On Tauros, `P` gives a way Tauros fits, which needs more room than you do on foot. Where the
-way goes on through somewhere too narrow for it, `P` says where to get off: "10 northeast, 3
-north, dismount, 5 north". Ride the steps before "dismount", get off where you stand, and walk
-the rest. Tauros stops a step or two further from a thing than you do on foot, and `P` says
-you have arrived from there.
+Rough ground, the rocky ground only Mudsdale Gallop crosses, as on Route 12, is crossed the same
+way. `P` to something past it says "then can't continue, requires Mudsdale Gallop", and `Shift+P`
+leads you to its edge and says the steps over it with the ride, "1 south, Mudsdale Gallop 16
+southeast, 20 east". Call Mudsdale before that leg and ride on over the edge. On Mudsdale, `P`
+crosses rough ground too, without naming the ride. Rough ground is not listed under obstacles.
+
+On Tauros or Mudsdale, `P` gives a way the ride fits, which needs more room than you do on
+foot. Where the way goes on through somewhere too narrow for it, `P` says where to get off: "10
+northeast, 3 north, dismount, 5 north". Ride the steps before "dismount", get off where you
+stand, and walk the rest. The ride stops a step or two further from a thing than you do on
+foot, and `P` says you have arrived from there.
 
 While soaring, the mirage spots list the storm clouds where Tornadus, Thundurus and Landorus are
 met, and the dimensional rift where Dialga, Palkia and Giratina are, wherever the game puts them
@@ -93,6 +105,11 @@ In Lysandre Labs, in X and Y, the arrows list each arrow tile by the way it poin
 with where it leaves you, and the exits list each round pad as "teleporter", with where it puts
 you.
 
+In Aether Paradise, in Sun and Moon and the Ultra games, the exits list the panel at the north
+end of Lusamine's room as "teleporter" while the story has it take you on to her collection, and
+the panel there that brings you back. Walk onto it to go through. `P` leads you onto it, and
+round it on the way to anything else in the room.
+
 ## Modes
 
 The list has three **modes**, and the apostrophe steps through them. During a battle or a scene
@@ -106,7 +123,7 @@ The battle's keys work throughout.
 | `'` (apostrophe) | Next mode: list mode, direction mode, touch mode. |
 | `[` and `]` | Previous and next category. |
 | `P` | Find the way on foot to the chosen thing, and guide you along it turn by turn. Where only `Shift+P` reaches it, `P` takes you as far as the spot where a move is needed and says every move and bike the way needs, and anyone standing in it: "then can't continue, requires Acro Bike and Surf, Team Magma Grunt in the way". |
-| `Shift+P` | The same, but also using Surf, Cut, Rock Smash, Strength, Waterfall and the bikes, and in Sun and Moon Tauros Charge, Machamp Shove and Lapras Paddle. It pushes a big boulder only where there is no way round it, and rides a bike over a bumpy slope, onto a rail or up a slope only where no way without one goes. |
+| `Shift+P` | The same, but also using Surf, Cut, Rock Smash, Strength, Waterfall and the bikes, and in Sun and Moon Tauros Charge, Machamp Shove, Lapras Paddle, Sharpedo Jet and Mudsdale Gallop. It pushes a big boulder only where there is no way round it, and rides a bike over a bumpy slope, onto a rail or up a slope only where no way without one goes. |
 | `Alt+P` | Stop guiding. |
 | `Ctrl+P` | Leave out of the list everything `Shift+P` finds no way to from where you stand, or put it back. Everything is listed each time pa3ds starts. |
 | `,` and `.` (comma and period) | Previous and next way to the chosen thing, where there is more than one, such as which way to push a big boulder. |
@@ -222,6 +239,23 @@ points before the clock runs out. Touch mode offers each goal:
   4 of 5 or more uses over half of it, about two and a half seconds' worth, and scores the
   regimen's full points. Below about 3 of 5 a shot uses none and scores far less (against
   Wailmer, 3 points to 21), so shooting steadily scores more than tapping as fast as you can.
+
+## The Poké Finder
+
+In Sun and Moon, while the Poké Finder's camera is up, these keys are its own, in every mode. The
+map's other keys still work, but answer about the field around you.
+
+| Key | What it does |
+|---|---|
+| `J` and `L` | Previous and next Pokémon, of the two a photo spot can have. |
+| `K` | The chosen Pokémon again: how many degrees to turn the camera left or right to it, then up or down, "Gengar 40 left 30 down", or "Gengar on the crosshair". It says a Pokémon out of view too. |
+| `P` | Say the chosen Pokémon as `K` does, then beep where it is from the crosshair, a beep every half second, until the Finder closes. The beeps are in the ear you turn toward, and higher the further up you need to look, lower the further down. On the crosshair they are in the middle and come ten times a second: take the photo then. Near the crosshair a small turn changes the beeps more than one far from it. As pa3ds ships, the beeps start by themselves for the first Pokémon as the camera comes up; the `feedback` setting changes that ([Settings](settings.md)). |
+| `Alt+P` | Stop the beeps. |
+| `C` | Which way the camera looks: its compass bearing in degrees, 0 north and 90 east, turned as the map's compass is, and how far up or down it looks: "facing 135 looking down 20". |
+
+Each photo spot's camera turns only so far, some all the way round and some less than a quarter.
+Where it stops before the beeps come to the middle, the Pokémon is past where it turns: wait for
+it to move, or turn the other way round.
 
 ## Finding the way
 
@@ -396,13 +430,25 @@ onto a ledge, and back. It is the only way to the den on the terrace under that 
 the ledge you jump down to it. Each end is a "tunnel" in the list, and `P` says "8 north,
 through the tunnel": walk there and press A facing it.
 
+Wela Volcano Park's parts are joined by paths that put you in another part of the park, not
+another place. `P` takes one as a step too, "6 north, 4 west, face north, through the path, 3
+west": walk into it, no A needed, and the way goes on from where you come out.
+
+Po Town has gaps you crawl through with A, and the barriers across its main street leave no
+other way north. Each gap is one thing in the list for both its sides, and `P`
+takes it as a step, "1 north, through the hedge, 3 east": walk to where it says, press A facing
+it, and the way goes on from the other side. The gap at the town's south-west is "hedge"; the
+others are "gap" until someone has seen what they are in.
+
 **Doors you open with A.** In Sun and Moon and the Ultra games a door does not open when you
 walk into it: you face it and press A, as you would talk to someone. `P` leads you to the spot
 before the door, the last step towards it, and its way ends "then interact", as in "4 north, 2
 east, then interact". Arriving, it says where the door is from you, such as "Pokémon Center, 2
 north, then interact": press A. If nothing happens you have turned away from it: push the way
-it says and press A again. A hole you crawl through, such as Melemele Meadow's into Seaward Cave, is
-entered the same way and is a "hole" in the list; so is a ladder, "stairs up" at its foot and
+it says and press A again. Already near the door and in front of it, within about two steps,
+`P` sends you nowhere and says only which way to face it, "Pokémon Center, north-west, then
+interact": tap that way and press A. A hole you crawl through, such as Melemele Meadow's into Seaward Cave, is
+entered the same way and is a "gap" in the list; so is a ladder, "stairs up" at its foot and
 "stairs down" at its top, as in Professor Kukui's lab.
 
 **Ramps.** In the Tower of Mastery, in X and Y, a ramp winds up round the tower twice, past the
@@ -437,8 +483,10 @@ the map, and `Shift+J` names them. What the Rotom Dex says is said as Rotom's.
 People and things drawn alike, such as every Youngster or every big boulder, share a name
 unless you tick **Only this one**, a Tab away from the name and ticked as the box opens. A name
 given to one alone stays with them wherever they walk or are pushed. Your names always win over
-pa3ds's. They are saved in `user\names\<language>\`, a file for each game: to share them, send
-the file.
+pa3ds's. They are saved in `user\names\<language>\`, a file for each pair of games, so a name
+you give in X is said in Y too, and one given in Sun is said in Moon: to share them, send the
+file. If you named things before, each game in a file of its own, pa3ds joins the two into one
+when it starts and keeps the old files in `merged\` beside it.
 
 ## Changing keys
 
@@ -463,6 +511,7 @@ front of its line: a line you delete is put back the next time pa3ds starts.
 - `[pa3ds.pss.trade]` and `[pa3ds.pss.colosseum]` hold the keys of a trade with another player
   and of choosing your team before a battle with one, taken only while each is up, and
   `[pa3ds.pss.battle]` the keys of a battle's timers, taken in every battle.
+- `[pa3ds.finder]` holds the Poké Finder's keys, taken only while its camera is up.
 - `[azahar]` rebinds Azahar's own buttons, and `[azahar.circle_pad]` and `[azahar.c_stick]` its
   two sticks. Changes apply the next time pa3ds starts with Azahar closed.
 
