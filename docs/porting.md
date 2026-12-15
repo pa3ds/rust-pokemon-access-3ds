@@ -52,7 +52,7 @@ The reference ports show every rule below in use: `src/core/rpc.rs`, `src/core/m
 | `list`, `Sequence` | `Vec<T>`, `&[T]` |
 | `tuple` | a tuple, or a struct where the Python named its parts |
 | `dict` | `IndexMap` (Python iterates a dict in insertion order) |
-| `set`, `frozenset` | `py::PySet` if iterated and of ints, `HashSet` if only tested for membership |
+| `set`, `frozenset` | `py::PySet` if iterated and of ints or cells, `HashSet` if only tested for membership |
 | `X \| None` | `Option<X>` |
 | `@dataclass` | a struct with `pub` fields, `#[derive(Debug, Clone, PartialEq)]` |
 | `Protocol` | a trait |
@@ -202,7 +202,8 @@ where it can happen.
   the first. A float key needs `max_by`/`min_by` with `total_cmp`.
 - Python iterates a `set` in hash order, not insertion order, and that order does reach what
   pa3ds reads: an insertion-ordered set made `layout.track` read its works in another order. A
-  set of **ints** that is iterated is `py::PySet`, which lays the set out as CPython does
+  set of **ints**, or of **pairs of ints** such as cells, that is iterated is `py::PySet`
+  (`PySet<Cell>`), which lays the set out as CPython does
   (`PySet::of` for `set(iterable)` and `{a, b}`, `of_dict` and `update_dict` for `set(a_dict)`,
   `set.update(a_dict)` and `{*a_dict}`; `copy` for `set(s)` and `s.copy()`, `difference` for
   `s - t`, `union` for `s | t`, `intersection` for `s & t`, `update`, `difference_update`,

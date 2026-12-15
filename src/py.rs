@@ -1603,8 +1603,8 @@ mod text_checks {
     }
 }
 
-/// How CPython lays a `set` of ints out, for the order Python iterates one in (hash order, not
-/// insertion order).
+/// How CPython lays a `set` of ints, or of pairs of ints, out, for the order Python iterates one
+/// in (hash order, not insertion order).
 ///
 /// A set's order reaches what pa3ds reads and says wherever one is iterated: `layout.track` reads
 /// each work in the order Python iterates `{*works, *known}`, and an insertion-ordered set read
@@ -1612,10 +1612,11 @@ mod text_checks {
 /// `Objects/setobject.c` (`set_add_entry`, `set_discard_entry`, `set_table_resize`, `set_merge`,
 /// `set_update_internal`, `set_copy`, `set_difference`, `set_intersection`), so removing a key
 /// leaves a dummy that later adds reuse and a resize purges, as it does there. Ints hash as
-/// CPython hashes them (modulo 2**61 - 1). Checked against CPython in `set_checks` below.
+/// CPython hashes them (modulo 2**61 - 1), and pairs as it hashes a tuple of two (`Hashed`).
+/// Checked against CPython in `set_checks` below.
 #[derive(Debug, Clone)]
-pub struct PySet {
-    table: Vec<Slot>,
+pub struct PySet<K = i64> {
+    table: Vec<Slot<K>>,
     /// Slots that hold a key or a dummy, which is what a resize is triggered by: a discarded key
     /// makes no room until the table is rebuilt.
     fill: usize,
@@ -1624,20 +1625,58 @@ pub struct PySet {
 
 /// One slot of a set's table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Slot {
+enum Slot<K> {
     Free,
     /// Where a key was discarded: a search goes on past it, an add may reuse it.
     Dummy,
-    Key(i64),
+    Key(K),
 }
 
-impl Default for PySet {
+/// A key of a `PySet`, with Python's `hash` of it.
+pub trait Hashed: Copy + Eq {
+    fn hash(self) -> i64;
+}
+
+impl Hashed for i64 {
+    fn hash(self) -> i64 {
+        const MODULUS: u64 = (1 << 61) - 1;
+        let magnitude = (self.unsigned_abs() % MODULUS) as i64;
+        let hash = if self < 0 { -magnitude } else { magnitude };
+        if hash == -1 { -2 } else { hash }
+    }
+}
+
+/// `tuple_hash` (`Objects/tupleobject.c`): the same every run, as an int's is.
+impl Hashed for (i64, i64) {
+    fn hash(self) -> i64 {
+        const PRIMES: (u64, u64, u64) = (
+            11400714785074694791,
+            14029467366897019727,
+            2870177450012600261,
+        );
+        let mut sum = PRIMES.2;
+        for part in [self.0, self.1] {
+            sum = sum
+                .wrapping_add((part.hash() as u64).wrapping_mul(PRIMES.1))
+                .rotate_left(31)
+                .wrapping_mul(PRIMES.0);
+        }
+        sum = sum.wrapping_add(2 ^ (PRIMES.2 ^ 3527539));
+        if sum == u64::MAX {
+            1546275796
+        } else {
+            sum as i64
+        }
+    }
+}
+
+impl<K: Hashed> Default for PySet<K> {
     fn default() -> Self {
         PySet::new()
     }
 }
 
-impl PySet {
+impl<K: Hashed> PySet<K> {
     const LINEAR_PROBES: usize = 9;
     const PERTURB_SHIFT: u32 = 5;
     const MIN_SIZE: usize = 8;
@@ -1651,14 +1690,6 @@ impl PySet {
         }
     }
 
-    /// `hash(key)`.
-    fn hash(key: i64) -> i64 {
-        const MODULUS: u64 = (1 << 61) - 1;
-        let magnitude = (key.unsigned_abs() % MODULUS) as i64;
-        let hash = if key < 0 { -magnitude } else { magnitude };
-        if hash == -1 { -2 } else { hash }
-    }
-
     /// The slots a probe of a table of `mask + 1` slots visits from slot `i`: ten in a row, or
     /// one where the row would run off the end.
     fn row(i: usize, mask: usize) -> std::ops::RangeInclusive<usize> {
@@ -1670,9 +1701,9 @@ impl PySet {
     }
 
     /// `set_lookkey`: the slot holding `key`, or else the free slot that ends the search.
-    fn lookkey(&self, key: i64) -> usize {
+    fn lookkey(&self, key: K) -> usize {
         let mask = self.table.len() - 1;
-        let hash = Self::hash(key);
+        let hash = key.hash();
         let mut perturb = hash as u64;
         let mut i = (hash as u64 as usize) & mask;
         loop {
@@ -1694,9 +1725,9 @@ impl PySet {
 
     /// `set_insert_clean`: `key`, known to be absent, into the first free slot of its probe, in a
     /// table with no dummies.
-    fn insert_clean(table: &mut [Slot], key: i64) {
+    fn insert_clean(table: &mut [Slot<K>], key: K) {
         let mask = table.len() - 1;
-        let hash = Self::hash(key);
+        let hash = key.hash();
         let mut perturb = hash as u64;
         let mut i = (hash as u64 as usize) & mask;
         loop {
@@ -1716,9 +1747,9 @@ impl PySet {
     }
 
     /// `set.add(key)`.
-    pub fn add(&mut self, key: i64) {
+    pub fn add(&mut self, key: K) {
         let mask = self.table.len() - 1;
-        let hash = Self::hash(key);
+        let hash = key.hash();
         let mut perturb = hash as u64;
         let mut i = (hash as u64 as usize) & mask;
         // The last dummy met on the way, which is where the key goes if it is not found.
@@ -1784,7 +1815,7 @@ impl PySet {
 
     /// `set_merge`: every key of `other` added, sized for them all at once, and where this set is
     /// empty and its table the size of the other's, slot for slot as the other has them.
-    fn merge(&mut self, other: &PySet) {
+    fn merge(&mut self, other: &PySet<K>) {
         if other.used == 0 {
             return;
         }
@@ -1819,7 +1850,7 @@ impl PySet {
 
     /// `set.update(some_dict)`, which makes room for every key before adding any. `keys` are the
     /// dict's, in its order.
-    pub fn update_dict(&mut self, keys: &[i64]) {
+    pub fn update_dict(&mut self, keys: &[K]) {
         let mask = self.table.len() - 1;
         if (self.fill + keys.len()) * 5 >= mask * 3 {
             self.resize((self.used + keys.len()) * 2);
@@ -1830,12 +1861,12 @@ impl PySet {
     }
 
     /// `set.update(other_set)`.
-    pub fn update(&mut self, other: &PySet) {
+    pub fn update(&mut self, other: &PySet<K>) {
         self.merge(other);
     }
 
     /// `set(iterable)` of an iterator, which adds one key at a time.
-    pub fn of(keys: impl IntoIterator<Item = i64>) -> Self {
+    pub fn of(keys: impl IntoIterator<Item = K>) -> Self {
         let mut set = PySet::new();
         for key in keys {
             set.add(key);
@@ -1844,7 +1875,7 @@ impl PySet {
     }
 
     /// `set(some_dict)`.
-    pub fn of_dict(keys: &[i64]) -> Self {
+    pub fn of_dict(keys: &[K]) -> Self {
         let mut set = PySet::new();
         set.update_dict(keys);
         set
@@ -1865,7 +1896,7 @@ impl PySet {
     }
 
     /// `set.discard(key)`: whether it was there. The slot becomes a dummy.
-    pub fn discard(&mut self, key: i64) -> bool {
+    pub fn discard(&mut self, key: K) -> bool {
         let at = self.lookkey(key);
         if self.table[at] == Slot::Free {
             return false;
@@ -1875,18 +1906,8 @@ impl PySet {
         true
     }
 
-    /// `set.remove(key)`: `KeyError(key)` where it is not there.
-    #[track_caller]
-    pub fn remove(&mut self, key: i64) -> Result<()> {
-        if self.discard(key) {
-            Ok(())
-        } else {
-            Err(Error::key(key.to_string()))
-        }
-    }
-
     /// `key in set`.
-    pub fn contains(&self, key: i64) -> bool {
+    pub fn contains(&self, key: K) -> bool {
         self.table[self.lookkey(key)] != Slot::Free
     }
 
@@ -1900,7 +1921,7 @@ impl PySet {
     }
 
     /// The keys in the order Python iterates them.
-    pub fn iter(&self) -> impl Iterator<Item = i64> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = K> + '_ {
         self.table.iter().filter_map(|slot| match slot {
             Slot::Key(key) => Some(*key),
             _ => None,
@@ -1910,7 +1931,7 @@ impl PySet {
     /// `set - other` (`set_difference`): where this set has more than four times the keys of
     /// `other` it is copied and `other`'s keys discarded from the copy, and otherwise built again,
     /// key by key in this set's order, from those `other` lacks.
-    pub fn difference(&self, other: &PySet) -> PySet {
+    pub fn difference(&self, other: &PySet<K>) -> PySet<K> {
         if (self.used >> 2) > other.used {
             let mut result = self.copy();
             result.difference_update(other);
@@ -1927,7 +1948,7 @@ impl PySet {
 
     /// `set -= other` (`set_difference_update_internal`): a table more than a quarter dummies is
     /// rebuilt after.
-    pub fn difference_update(&mut self, other: &PySet) {
+    pub fn difference_update(&mut self, other: &PySet<K>) {
         // Where `other` is more than eight times this set, only the keys they share are discarded.
         let shared;
         let other = if (other.used >> 3) > self.used {
@@ -1946,7 +1967,7 @@ impl PySet {
     }
 
     /// `set | other` (`set_or`): a copy of this set, then every key of `other` added.
-    pub fn union(&self, other: &PySet) -> PySet {
+    pub fn union(&self, other: &PySet<K>) -> PySet<K> {
         let mut result = self.copy();
         result.merge(other);
         result
@@ -1954,7 +1975,7 @@ impl PySet {
 
     /// `set & other` (`set_intersection`): the keys of the smaller set that the larger holds,
     /// added in the smaller one's order.
-    pub fn intersection(&self, other: &PySet) -> PySet {
+    pub fn intersection(&self, other: &PySet<K>) -> PySet<K> {
         let (larger, smaller) = if other.used > self.used {
             (other, self)
         } else {
@@ -1970,8 +1991,20 @@ impl PySet {
     }
 
     /// `set.intersection_update(other)`: this set's table is replaced by the intersection's.
-    pub fn intersection_update(&mut self, other: &PySet) {
+    pub fn intersection_update(&mut self, other: &PySet<K>) {
         *self = self.intersection(other);
+    }
+}
+
+impl PySet {
+    /// `set.remove(key)`: `KeyError(key)` where it is not there.
+    #[track_caller]
+    pub fn remove(&mut self, key: i64) -> Result<()> {
+        if self.discard(key) {
+            Ok(())
+        } else {
+            Err(Error::key(key.to_string()))
+        }
     }
 }
 
@@ -2797,6 +2830,39 @@ mod set_checks {
         assert_eq!(kept.iter().collect::<Vec<_>>(), [25, 1]);
         let error = PySet::of([8, 16, 24]).remove(5).unwrap_err();
         assert!(error.is(Kind::KeyError) && error.message == "5");
+    }
+
+    #[test]
+    fn a_pyset_of_pairs_iterates_as_cpython_does() {
+        let cells = (149..153).flat_map(|z| (120..123).map(move |x| (x, z)));
+        assert_eq!(
+            PySet::of(cells).iter().collect::<Vec<(i64, i64)>>(),
+            [
+                (120, 152),
+                (122, 150),
+                (121, 152),
+                (120, 151),
+                (121, 151),
+                (122, 152),
+                (120, 150),
+                (122, 149),
+                (121, 150),
+                (122, 151),
+                (120, 149),
+                (121, 149)
+            ]
+        );
+        for two in [[(21, 162), (21, 161)], [(21, 161), (21, 162)]] {
+            assert_eq!(
+                PySet::of(two).iter().collect::<Vec<(i64, i64)>>(),
+                [(21, 161), (21, 162)]
+            );
+        }
+        let signs = [(-1, 0), (0, -1), (-2, 5), (-1, -1), (3, -7), (1 << 40, 2)];
+        assert_eq!(
+            PySet::of(signs).iter().collect::<Vec<(i64, i64)>>(),
+            [(-1, -1), (-1, 0), (1 << 40, 2), (3, -7), (0, -1), (-2, 5)]
+        );
     }
 }
 

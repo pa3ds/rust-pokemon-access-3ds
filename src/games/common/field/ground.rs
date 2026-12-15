@@ -33,7 +33,7 @@ use crate::games::common::field::things::{
 };
 use crate::games::common::field::traversal::{Name, Traversal};
 use crate::games::common::field::vines::Vines;
-use crate::py::{self, Error, Result};
+use crate::py::{self, Error, PySet, Result};
 
 /// What the ground asks of a rails' corridor (`gen6.field.rail.Corridor`): its own walls are the only
 /// ones there, and it is the whole of where a way may be found.
@@ -852,9 +852,10 @@ impl Ground {
                 let cells = item.cells();
                 for &start in &item.pressed_from {
                     let end = nearest_of(&cells, start);
-                    // Python's set of the two: each is a key of `found` of its own.
+                    // In the order Python's set of the two is in: of the cells joining two of
+                    // the mesh's rectangles, the last is the one crossed from (`Navmesh.way`).
                     let out = self.open_out(start, end)?.unwrap_or(start);
-                    let befores: IndexSet<Cell> = IndexSet::from([start, out]);
+                    let befores = PySet::of([start, out]);
                     for &(lands, height) in &item.crosses {
                         if lands == start {
                             continue;
@@ -862,7 +863,7 @@ impl Ground {
                         let on = self
                             .open_out(lands, nearest_of(&cells, lands))?
                             .unwrap_or(lands);
-                        for &before in &befores {
+                        for before in befores.iter() {
                             found.entry(before).or_default().push((on, end, height));
                         }
                     }
@@ -870,12 +871,14 @@ impl Ground {
                 continue;
             }
             if item.place_kind() == Some(WARP_SOURCE) {
-                // A set in Python: a cell beside a box is beside one cell of it alone.
-                let cells: IndexSet<Cell> = item.cells().into_iter().collect();
-                for &into in &cells {
+                // In the order Python's set is in, as a gap's two cells are above: the way to a
+                // Backpacker past Wela Volcano Park's path crossed it two cells from where the
+                // Python's did.
+                let cells = PySet::of(item.cells());
+                for into in cells.iter() {
                     for (_way, (dx, dz)) in pathfind::STEPS {
                         let before = (into.0 - dx, into.1 - dz);
-                        if !cells.contains(&before) && self.open(before)? {
+                        if !cells.contains(before) && self.open(before)? {
                             found.entry(before).or_default().extend(
                                 item.crosses
                                     .iter()
