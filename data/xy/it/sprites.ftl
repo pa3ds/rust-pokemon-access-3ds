@@ -480,19 +480,19 @@ furniture-0x29d4 = abiti
 furniture-0x2a2d = letto
 # taxi stand: story 399:138, Lumiose's 11 taxi stands
 furniture-0x2a3a = fermata del taxi
-# Gogoat Shuttle: story 399:218, Lumiose's 12 stops
-furniture-0x2a3b = Gogo Shuttle
-furniture-0x2a3c = Gogo Shuttle
-furniture-0x2a3d = Gogo Shuttle
-furniture-0x2a3e = Gogo Shuttle
-furniture-0x2a3f = Gogo Shuttle
-furniture-0x2a40 = Gogo Shuttle
-furniture-0x2a41 = Gogo Shuttle
-furniture-0x2a42 = Gogo Shuttle
-furniture-0x2a43 = Gogo Shuttle
-furniture-0x2a44 = Gogo Shuttle
-furniture-0x2a45 = Gogo Shuttle
-furniture-0x2a46 = Gogo Shuttle
+# Each of Lumiose's 12 Gogoat Shuttle stops by its own name: shared scripts 0x2a3b to 0x2a46 in the order of story 399:191 to 202, the stops' names in the shuttle's list and its audio guide's "This is the..." (399:222)
+furniture-0x2a3b = Fermata Corso Basso est
+furniture-0x2a3c = Fermata varco Percorso 4
+furniture-0x2a3d = Fermata Studio Videoclip
+furniture-0x2a3e = Fermata Café Soleil
+furniture-0x2a3f = Fermata Viale Estate
+furniture-0x2a40 = Fermata Corso Basso ovest
+furniture-0x2a41 = Fermata Corso Alto est
+furniture-0x2a42 = Fermata varco Percorso 16
+furniture-0x2a43 = Fermata Grand Hotel Fior di Quattrini
+furniture-0x2a44 = Fermata varco Percorso 14
+furniture-0x2a45 = Fermata Viale Autunno
+furniture-0x2a46 = Fermata Corso Alto ovest
 
 ## places
 # Furniture the game shows alike in many zones, each with a message of its own zone's, so named by

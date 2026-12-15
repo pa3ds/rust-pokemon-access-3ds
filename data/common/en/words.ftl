@@ -156,6 +156,7 @@ how-bush = bush
 how-boulder = boulder
 how-rock = rock
 how-waterfall = waterfall
+how-rough-ground = rough ground
 how-slope = slope
 how-bumpy-slope = bumpy slope
 how-rail = rail
@@ -621,6 +622,16 @@ setting-pa3ds-training-block_cue-speech = Speech
 setting-pa3ds-training-block_cue-off = Off
 setting-pa3ds-training-block_lead = Block cue lead
 setting-pa3ds-training-block_lead-about = How many seconds before a shot arrives the block cue comes. A barrier lasts under a second from when you press L.
+setting-pa3ds-finder-feedback = What the Poké Finder tells you unasked
+setting-pa3ds-finder-feedback-about = In Sun and Moon's Poké Finder, what you hear without pressing a key: which way the camera looks once you stop turning it and where each Pokémon is as it moves ("speech"), beeps leading to the first Pokémon, faster on the crosshair ("tones"), both ("both"), or nothing ("off"). Its keys work with each, and start and stop the beeps.
+setting-pa3ds-finder-feedback-both = Speech and tones
+setting-pa3ds-finder-feedback-speech = Speech
+setting-pa3ds-finder-feedback-tones = Tones
+setting-pa3ds-finder-feedback-off = Off
+setting-pa3ds-finder-directions = Poké Finder directions
+setting-pa3ds-finder-directions-about = Which way the Poké Finder looks, and the way to a Pokémon: in degrees, "facing 135 looking down 20" and "Gengar 40 left 30 down" ("degrees"), or in compass directions, "facing southeast looking down" and "Gengar south looking down" ("compass").
+setting-pa3ds-finder-directions-degrees = Degrees
+setting-pa3ds-finder-directions-compass = Compass directions
 setting-pa3ds-extras-base_stats = Super Training's stats as numbers
 setting-pa3ds-extras-base_stats-about = Have R on Super Training's page say each stat's points where the game draws them as a chart, rather than a rough share of each.
 setting-pa3ds-extras-hidden_items = Hidden items
@@ -638,6 +649,7 @@ settings-page-navigation = Navigation
 settings-page-touch = Touch mode
 settings-page-amie = Pokémon-Amie
 settings-page-training = Super Training
+settings-page-finder = Poké Finder
 settings-page-extras = Extras
 settings-browse = &Browse...
 # The first of the languages pa3ds can speak in: none chosen.
@@ -715,8 +727,13 @@ kind-person = person
 kind-item-ball = item ball
 # What the Dowsing Machine finds, listed under the hidden items setting.
 kind-hidden-item = hidden item
+# Sun's: an item a broken rock drops, a small speck where the rock stood until it is picked up; the game names the item only then.
+kind-dropped-item = dropped item
 kind-barrier = barrier
 kind-hole = hole
+# Sun's: a hole crawled through on A, as in Po Town's hedge and Melemele Meadow's way into Seaward Cave;
+# not "hole", where a big boulder drops.
+kind-gap = gap
 kind-dive-spot = dive spot
 kind-current = current
 # Under obstacles: a patch of the water Surf goes onto, at its edge nearest the player, and a waterfall.

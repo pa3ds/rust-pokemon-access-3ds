@@ -196,6 +196,19 @@ block_cue = "sound"
 # from when you press L.
 block_lead = 0.6
 
+[pa3ds.finder]
+
+# In Sun and Moon's Poké Finder, what you hear without pressing a key: which way the camera
+# looks once you stop turning it and where each Pokémon is as it moves ("speech"), beeps leading
+# to the first Pokémon, faster on the crosshair ("tones"), both ("both"), or nothing ("off").
+# Its keys work with each, and start and stop the beeps.
+feedback = "both"
+
+# Which way the Poké Finder looks, and the way to a Pokémon: in degrees, "facing 135 looking
+# down 20" and "Gengar 40 left 30 down" ("degrees"), or in compass directions, "facing southeast
+# looking down" and "Gengar south looking down" ("compass").
+directions = "degrees"
+
 [pa3ds.extras]
 
 # Say a Pokémon's contest conditions as numbers where the game draws them as a star, on the

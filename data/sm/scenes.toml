@@ -425,3 +425,680 @@ title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
 id = "amulet-1"
+
+# Kiawe's trial, zone 0x57, described from screenshots of sun_kiawe's_trial a twelfth of a
+# second apart, the emulator held to a quarter of its speed (2026-12-11). Each of its three
+# rounds is two dances and a question: the first dance's last pose holds under "Watch carefully
+# and memorize this dance.", the second's under "What was different from the previous dance?",
+# and "Show me again!" or a wrong answer plays both and says both lines again. A beat says each
+# pose as it is shown, every dancer in it, never which is different. The two lines are the same
+# words in every round, told apart by the round's first line, its `since`. Sun's and Moon's:
+# its rounds are story files 149, 150 and 152, the two ROMs' story text and the trial area's
+# scripts the same to the byte, and the Ultra games' trial is another.
+[[scene]]
+after = "story:149:1"
+since = "story:149:0"
+zone = 0x57
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "kiawe-1"
+
+[[scene]]
+after = "story:149:2"
+since = "story:149:0"
+zone = 0x57
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "kiawe-2"
+
+[[scene]]
+after = "story:150:1"
+since = "story:150:0"
+zone = 0x57
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "kiawe-3"
+
+[[scene]]
+after = "story:150:2"
+since = "story:150:0"
+zone = 0x57
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "kiawe-4"
+
+[[scene]]
+after = "story:152:1"
+since = "story:152:0"
+zone = 0x57
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "kiawe-5"
+
+[[scene]]
+after = "story:152:2"
+since = "story:152:0"
+zone = 0x57
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "kiawe-6"
+
+# Faba's invitation in the Hano Grand Resort's lobby, zone 0x78, described from screenshots of
+# sun_aether_foundation_nihilego_encounter half a second to a second apart (2026-12-13): Hau
+# catching up after "Wait! Take me, too!", Faba's next line 3 s on; and the walk out after "...By
+# which I mean to say, the ferry.", the harbour outside, zone 0x4a, 3 s after the line.
+[[scene]]
+after = "story:175:5"
+zone = 0x78
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "ferry-1"
+
+[[scene]]
+after = "story:175:13"
+zone = 0x78
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "ferry-2"
+
+[[scene.beat]]
+zone = 0x4a
+at = 2
+id = "ferry-3"
+
+# "Ho, I can't wait to actually see inside Aether Paradise for myself!": Hau goes aboard as the
+# line is shown, and the player only once it is closed, 5 s on in the movie; the trip's demo came
+# 15 s after the line.
+[[scene]]
+after = "story:176:5"
+zone = 0x4a
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "ferry-4"
+
+[[scene.beat]]
+at = 7
+id = "ferry-5"
+
+# The trip from Akala to Aether Paradise, demo 77, 13 s, the map the field's Town Map draws;
+# described from screenshots of sun_aether_foundation_nihilego_encounter 1.5 s apart
+# (2026-12-13). The field names the place itself as it takes over, arriving in zone 0x10c, a view
+# of the building outside, 15 s after the demo started; the dock inside, zone 0x110, comes 12 s
+# later, and "Here we are, you two." 7 s after that. Sun never lets a scene go as another app
+# starts, so the field's beats are the demo's scene's.
+[[scene]]
+demo = 77
+app = "Field::Demo::FieldDemoProc"
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "aether-trip-1"
+
+[[scene.beat]]
+at = 7
+id = "aether-trip-2"
+
+[[scene.beat]]
+zone = 0x10c
+at = 2
+id = "aether-trip-3"
+
+[[scene.beat]]
+at = 6
+id = "aether-trip-4"
+
+[[scene.beat]]
+zone = 0x110
+at = 2
+id = "aether-trip-5"
+
+# Faba leading the way to the lift, after "Though you will not be able to use any of your Poké
+# Balls..."; "Excuse me, Mr. Faba..." came 14 s on. And Faba going down in it, after "Show these
+# children around, and then take them to meet the president as well."; Wicke's "Phew..." 9.5 s on.
+[[scene]]
+after = "story:177:3"
+zone = 0x110
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "aether-dock-1"
+
+[[scene.beat]]
+at = 9
+id = "aether-dock-2"
+
+[[scene]]
+after = "story:178:3"
+zone = 0x110
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "aether-dock-3"
+
+# Lusamine in the conservation area, zone 0x10f, described from screenshots of the same movie half a
+# second to a second apart (2026-12-13): her turning round after "Ah...", while the game still
+# names her "???", so she is told by her look, "You must be <name> and Hau." 13 s on; Hau's start
+# after "You are?", "Wait, WHAT?!" 5 s on; her face after "...Except maybe Lillie...", "Oh,
+# don't you worry." 5 s on; and the tremor after the page "Trust me—children would all be much
+# happier...", "That tremor..." 14 s on.
+[[scene]]
+after = "story:184:1"
+zone = 0x10f
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "lusamine-1"
+
+[[scene]]
+after = "story:184:12"
+zone = 0x10f
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "lusamine-2"
+
+[[scene]]
+after = "story:184:15"
+zone = 0x10f
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "lusamine-3"
+
+[[scene]]
+after = "story:184:16"
+zone = 0x10f
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "lusamine-4"
+
+[[scene.beat]]
+at = 6
+id = "lusamine-5"
+
+# What comes through above Aether Paradise's conservation area, demo 10, 23 s, after "That
+# tremor... Did something happen on the lower floors?"; the field takes over at about 22.6 s,
+# and "Did you come... from another world?" comes at about 29.7 s, so the last beat is said over
+# the field before it. Described from screenshots of the same movie 1.5 s apart (2026-12-13). The
+# story names the creature nowhere before its battle ("???"), and the beats name it nowhere.
+[[scene]]
+demo = 10
+app = "Field::Demo::FieldDemoProc"
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "wormhole-1"
+
+[[scene.beat]]
+at = 4
+id = "wormhole-2"
+
+[[scene.beat]]
+at = 8
+id = "wormhole-3"
+
+[[scene.beat]]
+at = 11
+id = "wormhole-4"
+
+[[scene.beat]]
+at = 15
+id = "wormhole-5"
+
+[[scene.beat]]
+at = 19
+id = "wormhole-6"
+
+[[scene.beat]]
+at = 24
+id = "wormhole-7"
+
+# The creature after its battle, which ends in the zone it started in, so the scene follows
+# whichever comes last of "<Pokémon> gained <n> Exp. Points!", its boosted form, the Exp. Share's
+# line and "<Pokémon> grew to Lv. <n>!", after "Did you come... from another world?". In the
+# same movie the field came back 4 s after the Exp. Share's line and the creature vanished in a
+# flash of white at 12 s, "The unidentified creature disappeared..." at 15 s. Then Lusamine's face
+# after her "So, it's true... I still need that Pokémon. I need to get it back.", which follows
+# "disappeared" and so no later battle in the zone says the creature again.
+[[scene]]
+after = ["text:17:44", "text:17:45", "text:17:46", "text:17:69"]
+since = "story:186:0"
+zone = 0x10f
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 5
+id = "creature-1"
+
+[[scene.beat]]
+at = 11
+id = "creature-2"
+
+[[scene]]
+after = "story:187:1"
+since = "story:187:0"
+zone = 0x10f
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "creature-3"
+
+# On the ferry, the field's demo 11, which keeps the dock's zone 0x110: Hau's snack after "We're
+# gonna need all the energy we can get. Time to dig in!", "You want a malasada?" 10 s on, and what
+# is left of it after that, "Ahhh! So gooooooood!..." 6 s on. Described from screenshots of the
+# same movie under a second apart (2026-12-13).
+[[scene]]
+after = "story:190:5"
+zone = 0x110
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 4
+id = "ferry-6"
+
+[[scene]]
+after = "story:190:6"
+zone = 0x110
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "ferry-7"
+
+# The trip from Aether Paradise to Ula'ula, demo 78, 13 s, the same map; described from
+# screenshots of the same movie (2026-12-13).
+[[scene]]
+demo = 78
+app = "Field::Demo::FieldDemoProc"
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "ulaula-trip-1"
+
+[[scene.beat]]
+at = 6
+id = "ulaula-trip-2"
+
+# Acerola's trial in the Thrifty Megamart, zone 0xc0: after each of its three battles the field
+# comes back in the zone it left, and a Pikachu runs off the way the trial goes on, which nothing
+# else shows. Described from screenshots of sun_acerola's_trial, _2 and _3
+# 0.3 to 0.4 s apart (2026-12-13). Each follows "Oh no! The Pokémon spotted you!", the same
+# words for all three, told apart by the line the moving thing started with, its `since`: the
+# conveyor belt's, the shopping cart's and the dolls'. Its beat waits for the field to start
+# again after the battle, the Pikachu shown as it fades in. Sun's and Moon's story text 235.
+[[scene]]
+after = "story:235:16"
+since = "story:235:0"
+zone = 0xc0
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 0.5
+id = "megamart-run-1"
+
+[[scene]]
+after = "story:235:16"
+since = "story:235:2"
+zone = 0xc0
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 0.5
+id = "megamart-run-2"
+
+[[scene]]
+after = "story:235:16"
+since = "story:235:4"
+zone = 0xc0
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 0.5
+id = "megamart-run-3"
+
+# Aether Paradise's story, from Lusamine's room to Gladion's Master Ball (Sun's and Moon's story
+# text 278 to 288), described from screenshots of sun_aether_paradise_story a second to a second
+# and a half apart (2026-12-15). Each beat follows the last page of the line before it, in the
+# zone the line is said in: Lusamine's room is zone 0x117, her collection 0x118, and the plaza
+# outside zone 0x10c. The creatures stay unnamed, as the story leaves them: the glassy one here,
+# and the one that falls over Alola and fights at Mahalo Trail, red on Sun and pale on Moon.
+#
+# The same movie replayed on Moon from the same save, and on Sun with its clock 12 hours on, showed
+# Moon's own demos and the daytime sky (2026-12-15); both fell out of step at Lusamine's battle,
+# where her Clefable's Metronome rolled another move. moon_aether_paradise_story, Moon played by
+# day from Sun's save, shows the rest: Moon's flute, and the plaza under a blue sky where Sun's is
+# under stars, so the beats of the sky say none of night or day.
+#
+# The panel at the north end of her room: the player walks onto it after Rotom's "Zoinks! Go after
+# Lusamine, like, yezzzterday!", system text 84 line 128, said in the movie as its save loaded,
+# and arrives in the collection 15 s on, "Wh-what is this place...?" 6 s after.
+[[scene]]
+after = "text:84:128"
+zone = 0x117
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+zone = 0x118
+id = "panel-1"
+
+# Lusamine waiting at the far end, after "Wh-what is this place...?"; "Hurry. This way." 6 s on.
+[[scene]]
+after = "story:278:1"
+zone = 0x118
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "collection-1"
+
+# The cases, after "They will all be preserved for eternity here."; "But my poor beast..." 14 s on.
+# The game shows her leading you in among them once you walk up the walkway after "Hurry. This
+# way.", a walk the player times and no line follows, so the first beat here says it.
+[[scene]]
+after = "story:278:2"
+zone = 0x118
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "collection-2"
+
+[[scene.beat]]
+at = 5
+id = "collection-3"
+
+# Hau on the panel after "I think I will let it express all its fury upon the Alola region as it
+# will!", "Whoa! <name>!" 5 s on; and Gladion behind him, "Whoa-ho! And Lillie!" 4.5 s on.
+[[scene]]
+after = "story:278:3"
+zone = 0x118
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "arrivals-1"
+
+[[scene]]
+after = "story:278:4"
+zone = 0x118
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "arrivals-2"
+
+# The Ultra Wormhole opened, the field's demo 23, 62 s, after "Come to me, my sweet beast!". Moon
+# plays its own, demo 24, with the same timing, but for the creature that falls: Sun's red one,
+# white in the glare as it comes through, and Moon's pale one. The great house stands under the
+# full moon and stars by night and under a blue sky with white clouds by day, so its beat says the
+# open sky.
+[[scene]]
+demo = 23
+app = "Field::Demo::FieldDemoProc"
+title = [0x0004000000164800]
+
+[[scene.beat]]
+at = 8
+id = "ultra-wormhole-1"
+
+[[scene.beat]]
+at = 14
+id = "ultra-wormhole-2"
+
+[[scene.beat]]
+at = 20
+id = "ultra-wormhole-3"
+
+[[scene.beat]]
+at = 29
+id = "ultra-wormhole-4"
+
+[[scene.beat]]
+at = 41
+id = "ultra-wormhole-5"
+
+[[scene.beat]]
+at = 48
+id = "ultra-wormhole-6"
+
+[[scene]]
+demo = 24
+app = "Field::Demo::FieldDemoProc"
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 8
+id = "ultra-wormhole-1"
+
+[[scene.beat]]
+at = 14
+id = "ultra-wormhole-2"
+
+[[scene.beat]]
+at = 20
+id = "ultra-wormhole-3"
+
+[[scene.beat]]
+at = 29
+id = "ultra-wormhole-4"
+
+[[scene.beat]]
+at = 41
+id = "moon-ultra-wormhole-5"
+
+[[scene.beat]]
+at = 48
+id = "ultra-wormhole-6"
+
+# Faces after "Ho ho ho ho!"; "Near Melemele Island's Mahalo Trail..." 10 s on.
+[[scene]]
+after = "story:279:7"
+zone = 0x118
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "watching-1"
+
+# Hala at Mahalo Trail, the field's demo 12, 57 s; its lines are subtitles the dialogue reader
+# says, "Oh, this one's a rare visitor!" 14 s in and "As kahuna of this island, I, Hala, will
+# support you!" 45 s in. Moon plays its own, demo 13, the same storm by day and by night, with its
+# own creature, which kicks where Sun's punches.
+[[scene]]
+demo = 12
+app = "Field::Demo::FieldDemoProc"
+title = [0x0004000000164800]
+
+[[scene.beat]]
+at = 8
+id = "hala-1"
+
+[[scene.beat]]
+at = 23
+id = "hala-2"
+
+[[scene.beat]]
+at = 49
+id = "hala-3"
+
+[[scene]]
+demo = 13
+app = "Field::Demo::FieldDemoProc"
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 8
+id = "moon-hala-1"
+
+[[scene.beat]]
+at = 23
+id = "hala-2"
+
+[[scene.beat]]
+at = 49
+id = "moon-hala-3"
+
+# The creature back in the collection, "Jrrr-rrr-rrr...", with "Hee hee! My sweet beast." 3 s on;
+# and Guzma on the panel after it, "Madam Prez..." 4 s on.
+[[scene]]
+after = "story:282:0"
+zone = 0x118
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "beast-1"
+
+[[scene]]
+after = "story:282:1"
+zone = 0x118
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "beast-2"
+
+# After her battle: the creature going up after "I don't care about any of the rest of you!",
+# "No! The Ultra Wormhole is disappearing..." 8.5 s on; the crate after "Yes, ma'am...",
+# "Mother!" 11 s on; and the light she goes into after "Mother!", "Why?!" 26 s on.
+[[scene]]
+after = "story:283:1"
+zone = 0x118
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "leaving-1"
+
+[[scene]]
+after = "story:283:4"
+zone = 0x118
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 7
+id = "leaving-2"
+
+[[scene]]
+after = "story:283:6"
+zone = 0x118
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "leaving-3"
+
+[[scene.beat]]
+at = 12
+id = "leaving-4"
+
+# What came out of the crate, after Gladion's "What is it?"; "It changed forms... and it's not
+# moving..." 9 s on. The story names its new form nowhere yet, and the beat does not either.
+[[scene]]
+after = "story:283:10"
+zone = 0x118
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "changed-1"
+
+# Back in her room: Lillie's bed after "Just one last time...", "The next day..." 12.5 s on; and
+# the morning after it, system text 22's line 0 or 18, Wicke's "<name>?" 11 s on.
+[[scene]]
+after = "story:284:17"
+zone = 0x117
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "night-1"
+
+[[scene]]
+after = ["text:22:0", "text:22:18"]
+zone = 0x117
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "morning-1"
+
+# Lillie's new clothes, the field's demo 14, 17.6 s, on the plaza outside, zone 0x10c; and her pose
+# after "This is my Z-Powered form!", Gladion's "So this is where you were." 12 s on.
+[[scene]]
+demo = 14
+app = "Field::Demo::FieldDemoProc"
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "new-look-1"
+
+[[scene.beat]]
+at = 11
+id = "new-look-2"
+
+[[scene]]
+after = "story:287:7"
+zone = 0x10c
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "new-look-3"
+
+# The flute Gladion found, after "I found this downstairs.": the game shows its picture over the
+# three pages that follow, naming it, 3 s on, and takes it away with them. The picture is the
+# flute's item icon, and Moon's is the other flute's, seen in moon_aether_paradise_story with
+# the same timing; Moon gives it with Sun's save as well, so it goes by the version played.
+[[scene]]
+after = "story:287:9"
+zone = 0x10c
+title = [0x0004000000164800]
+
+[[scene.beat]]
+at = 1
+id = "flute-1"
+
+[[scene]]
+after = "story:287:9"
+zone = 0x10c
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "moon-flute-1"
+
+# The parting after "Let's show the world what we can really do!", Rotom's "Everyone is waiting
+# where boatzzz come in!" 7 s on. Hau waving across the plaza and running over, after his "<name>!",
+# has no beat: a line of nothing but the player's name matches every line that ends in "!", and
+# started the beat at each one, this line among them. Left out for good, as any line of the
+# player's name and "!" would start it.
+[[scene]]
+after = "story:288:14"
+zone = 0x10c
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "parting-1"

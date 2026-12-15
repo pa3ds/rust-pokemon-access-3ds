@@ -480,19 +480,19 @@ furniture-0x29d4 = ふく
 furniture-0x2a2d = ベッド
 # taxi stand: story 399:138, Lumiose's 11 taxi stands
 furniture-0x2a3a = タクシーのりば
-# Gogoat Shuttle: story 399:218, Lumiose's 12 stops
-furniture-0x2a3b = ゴーゴーシャトル
-furniture-0x2a3c = ゴーゴーシャトル
-furniture-0x2a3d = ゴーゴーシャトル
-furniture-0x2a3e = ゴーゴーシャトル
-furniture-0x2a3f = ゴーゴーシャトル
-furniture-0x2a40 = ゴーゴーシャトル
-furniture-0x2a41 = ゴーゴーシャトル
-furniture-0x2a42 = ゴーゴーシャトル
-furniture-0x2a43 = ゴーゴーシャトル
-furniture-0x2a44 = ゴーゴーシャトル
-furniture-0x2a45 = ゴーゴーシャトル
-furniture-0x2a46 = ゴーゴーシャトル
+# Each of Lumiose's 12 Gogoat Shuttle stops by its own name: shared scripts 0x2a3b to 0x2a46 in the order of story 399:191 to 202, the stops' names in the shuttle's list and its audio guide's "This is the..." (399:222)
+furniture-0x2a3b = サウスサイドひがし　ていりゅうしょ
+furniture-0x2a3c = ４ばんどうろゲート　ていりゅうしょ
+furniture-0x2a3d = プロモスタジオまえ　ていりゅうしょ
+furniture-0x2a3e = カフェ・ソレイユまえ　ていりゅうしょ
+furniture-0x2a3f = エテAve．まえ　ていりゅうしょ
+furniture-0x2a40 = サウスサイドにし　ていりゅうしょ
+furniture-0x2a41 = ノースサイドひがし　ていりゅうしょ
+furniture-0x2a42 = １６ばんどうろゲート　ていりゅうしょ
+furniture-0x2a43 = シュールリッシュまえ　ていりゅうしょ
+furniture-0x2a44 = １４ばんどうろゲート　ていりゅうしょ
+furniture-0x2a45 = オトンヌAve．まえ　ていりゅうしょ
+furniture-0x2a46 = ノースサイドにし　ていりゅうしょ
 
 ## places
 # Furniture the game shows alike in many zones, each with a message of its own zone's, so named by

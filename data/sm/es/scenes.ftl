@@ -91,3 +91,91 @@ z-ring-2 = Levantas el brazo para mirarla: una gruesa pulsera blanca alrededor d
 # El amuleto del recorrido insular que da Kukui, tras la frase en que dice que todos los que hacen el
 # recorrido insular reciben uno.
 amulet-1 = El amuleto cuelga ahora de la parte inferior de tu mochila: un triángulo dorado y plano, acabado en punta arriba y con incrustaciones de piezas rosas, rojas y moradas, una pequeña borla marrón en cada esquina inferior y cuentas de colores en el cordón, por encima.
+
+# La prueba de Kiawe, tras "Watch carefully and memorize this dance." y "What was different from
+# the previous dance?" en cada una de sus tres rondas (líneas del juego en inglés).
+kiawe-1 = Tres { POKEMON(105) } están en fila, cada uno alzando un hueso que arde con llama verde en ambos extremos. Hacen girar y balancean sus huesos al compás, uno girando hacia delante, y tras un destello de luz se quedan en una pose: el de la izquierda vuelto a la izquierda y el de la derecha a la derecha, cada uno con el hueso alzado a su espalda, y el del medio mirándote, con el hueso alzado a su espalda también.
+kiawe-2 = Bailan otra vez, alzando los huesos y luego haciéndolos girar y balanceándolos al compás, uno girando hacia delante, y tras un destello de luz se quedan en una pose: el de la izquierda vuelto a la izquierda y el de la derecha a la derecha, cada uno con el hueso alzado a su espalda, y el del medio de espaldas a ti, agachado, con el hueso en horizontal sobre los hombros.
+kiawe-3 = Los tres { POKEMON(105) } bailan, haciendo girar y balanceando sus huesos en llamas, y tras un destello de luz se quedan en una pose, los tres agachados, cada uno con el hueso en horizontal delante de sí.
+kiawe-4 = Bailan otra vez, y tras un destello de luz se quedan en la misma pose, los tres agachados con los huesos en horizontal, y un hombre con gorra verde aparece de golpe justo delante de ti, con una gran sonrisa.
+kiawe-5 = Los tres { POKEMON(105) } bailan, y tras un destello de luz se quedan en una pose con el hombre de la gorra verde: él avanza en el medio con un chaleco verde, una mano alzada, un { POKEMON(105) } está delante a la izquierda de espaldas a ti con un brazo alzado, y los otros dos se agachan detrás de él con sus huesos.
+kiawe-6 = Bailan otra vez, y tras un destello de luz se quedan en la misma pose, el hombre avanzando en el medio con la mano alzada, y detrás de él se alza ahora un Pokémon negro y esbelto, como un lagarto, con sus largas garras de puntas rosas alzadas bien alto.
+
+# La invitación de Faba y el camino al ferri; los viajes a Aether Paradise y luego a Ula'ula,
+# demos 77 y 78, en el mapa de las islas, y la llegada tras el primero; Faba marchándose;
+# Lusamine; lo que aparece sobre la zona de conservación de Aether Paradise, demo 10; la criatura
+# tras su combate; y la merienda de Hau en el ferri.
+ferry-1 = { TRAINER(6) } llega corriendo por el vestíbulo, con { TRAINER(90) } y { TRAINER(129) } justo detrás, y se detienen a tu lado.
+ferry-2 = Sonríes a { TRAINER(132) }, y la pantalla se oscurece.
+ferry-3 = Fuera, en el puerto, { TRAINER(132) } os lleva a ti y a { TRAINER(6) } por unas escaleras hasta el muelle, donde hay amarrado un pequeño barco blanco con barandilla dorada.
+ferry-4 = { TRAINER(6) } sube a bordo detrás de { TRAINER(132) } y te deja en el muelle.
+ferry-5 = Sonríes y los sigues a bordo.
+aether-trip-1 = Un mapa de las islas. Un marcador sale de la isla en la que estabas y sigue una línea de puntos hacia el oeste a través del mar, hasta una pequeña isla blanca sola en el centro.
+aether-trip-2 = La vista se acerca a ella, una isla blanca construida sobre el mar.
+aether-trip-3 = Un gran edificio blanco se alza sobre una explanada blanca, con toda la fachada de altas ventanas de cristal y un gran emblema en forma de rombo en el centro.
+aether-trip-4 = Junto a la entrada hay trabajadores con uniforme blanco y sus Pokémon: un { POKEMON(97) }, un { POKEMON(52) } y un { POKEMON(113) } que sostiene un huevo.
+aether-trip-5 = Dentro, el barco está amarrado en un muelle de una enorme nave blanca llena de cajas. Tú, { TRAINER(6) } y { TRAINER(132) } avanzáis por el muelle, con la plataforma luminosa de un ascensor al fondo de la nave.
+aether-dock-1 = { TRAINER(132) } se da la vuelta y se aleja por el muelle. Tú y { TRAINER(6) } lo seguís por la nave hacia el ascensor.
+aether-dock-2 = En el ascensor hay una mujer con gafas y pelo morado. Al ver a { TRAINER(132) }, se sobresalta y baja a recibirlo.
+aether-dock-3 = { TRAINER(132) } sube solo al ascensor, que se hunde con él hasta perderse de vista, mientras la mujer de pelo morado lo mira marchar.
+lusamine-1 = Los Pokémon que rodean a la mujer se alejan, y ella se da la vuelta hacia ti: alta, con un vestido blanco, una joya oscura en el cuello y el largo pelo rubio cayéndole sobre un ojo verde.
+lusamine-2 = { TRAINER(6) } sonríe de oreja a oreja, con las manos detrás de la cabeza, mientras { TRAINER(131) } lo mira con calma. Entonces cae en la cuenta, y abre mucho los ojos.
+lusamine-3 = { TRAINER(131) } entreabre los labios. Cierra los ojos y baja la cabeza, y luego alza la vista, con las manos en las caderas, los ojos entornados y la boca en una línea recta.
+lusamine-4 = El suelo tiembla, y { TEXT(58, 22) } se sobresalta.
+lusamine-5 = Cerca, unos trabajadores de blanco miran a su alrededor alarmados con sus Pokémon, un { POKEMON(222) }, un { POKEMON(52) }, un { POKEMON(121) } y un { POKEMON(88) }, y tú, { TRAINER(6) } y { TRAINER(131) } miráis a vuestro alrededor.
+wormhole-1 = Levantas la vista con un sobresalto, con { TRAINER(131) } detrás de ti. Todos se vuelven hacia la pasarela de delante.
+wormhole-2 = Sobre la pasarela, un anillo de luz azul se abre en el aire entre chasquidos y estalla en un resplandor blanco.
+wormhole-3 = En su centro se abre un agujero ondulante, con relámpagos que cruzan las paredes de cristal, y algo pálido sale de él.
+wormhole-4 = Una criatura desciende flotando del agujero, como una medusa de cristal blanco: un sombrero abovedado con volantes azules en el borde, un cuerpo pálido debajo y largos tentáculos blancos con las puntas redondeadas.
+wormhole-5 = Tú, { TRAINER(6) } y { TRAINER(131) } la miráis mientras baja flotando cerca, con los tentáculos muy abiertos.
+wormhole-6 = Flota sobre la pasarela delante de ti, con el anillo de luz chisporroteando detrás, y la luz se desvanece.
+wormhole-7 = De vuelta en la pasarela, la criatura flota delante de ti, de { TRAINER(6) }, de { TRAINER(131) } y de { TEXT(58, 22) }.
+creature-1 = De nuevo entre los árboles, la criatura flota en el aire ante la pared de cristal, balanceándose, con los tentáculos enroscándose.
+creature-2 = Un destello blanco, y ha desaparecido; solo queda el cielo tras el cristal.
+creature-3 = { TRAINER(131) } se ha adelantado sola. Mira fijamente el aire vacío donde estaba la criatura, con un ojo verde muy abierto y el asomo de una sonrisa en los labios.
+ferry-6 = En la cabina del ferri estáis sentados uno al lado del otro. { TRAINER(6) } muerde un bollo redondo envuelto en papel, con los ojos cerrados, y mastica con una gran sonrisa.
+ferry-7 = { TRAINER(6) } se vuelve hacia ti sonriendo, con el papel ya vacío en las manos. Un hombre con bata blanca pasa tranquilamente junto a vuestros asientos.
+ulaula-trip-1 = De nuevo el mapa de las islas. El marcador sale de la isla blanca del centro y sigue una línea de puntos hacia el este, hasta la isla grande del sureste.
+ulaula-trip-2 = La vista se acerca a esa isla: costas verdes alrededor de una montaña marrón rojiza.
+megamart-run-1 = Un { POKEMON(25) } cruza el suelo como una flecha justo al sur de las cajas, corriendo hacia el oeste, hasta perderse de vista.
+megamart-run-2 = Al este, un { POKEMON(25) } está en el pasillo entre un expositor de latas y las cajas, y luego sale corriendo hacia el norte, hasta perderse de vista.
+megamart-run-3 = Al oeste, un { POKEMON(25) } corre hasta la puerta doble del almacén, hasta perderse de vista.
+
+# La historia en Aether Paradise, del cuarto de la presidenta a la Master Ball: la placa hacia su
+# colección, la colección, el portal que abre (demo 23), el kahuna en el sendero (demo 12), cómo
+# entra en la luz, lo que salió de la caja, la noche y la mañana siguientes y la ropa nueva en la
+# plaza (demo 14). Las criaturas siguen sin nombre, como las deja la historia.
+panel-1 = Anillos de luz verde se elevan a tu alrededor sobre la placa, y apareces en una plataforma blanca octogonal en medio de un estanque de agua azul luminosa. Desde ella, una pasarela lleva hacia el norte, a una inmensa sala blanca llena de vitrinas de cristal.
+collection-1 = Al fondo de la pasarela, { TRAINER(131) } espera sobre una plataforma redonda ante unas pantallas azules luminosas, con una caja negra de bordes turquesa luminosos a sus pies.
+collection-2 = { TRAINER(131) } os ha llevado entre altas vitrinas de cristal. { TEXT(58, 6) } mira a su alrededor con la boca abierta, aferrada a la correa de su bolso.
+collection-3 = En una vitrina, un Pokémon está rígido e inmóvil, congelado en una neblina azul pálido. En un alto cilindro de cristal más allá flota un { POKEMON(25) }, también congelado.
+arrivals-1 = Abajo, junto al agua, se elevan anillos de luz verde desde la placa, y { TRAINER(6) } aparece sobre ella. Te ve arriba en la pasarela.
+arrivals-2 = { TRAINER(6) } saluda con la mano y sube corriendo por la pasarela, y { TRAINER(79) } aparece en la placa detrás de él.
+ultra-wormhole-1 = { TRAINER(131) } levanta la caja negra por encima de su cabeza, y esta resplandece con una luz turquesa.
+ultra-wormhole-2 = Una columna de luz azul centelleante sale disparada de la caja hasta el techo.
+ultra-wormhole-3 = El techo se abre entre relámpagos blancos y dentados, y largos tentáculos pálidos descienden a través del resplandor.
+ultra-wormhole-4 = El tejado de una gran casa bajo el cielo abierto. Oscuras nubes de tormenta cruzan el cielo y lo engullen.
+ultra-wormhole-5 = De un destello de luz blanca en lo alto, una enorme criatura roja cae del cielo, como un mosquito gigante hinchado de músculos.
+moon-ultra-wormhole-5 = De un destello de luz blanca en lo alto, una criatura delgada y pálida cae del cielo, con largas antenas al viento y un velo transparente alrededor del cuerpo.
+ultra-wormhole-6 = Anillos de luz crepitante cuelgan en las nubes de tormenta sobre un pueblo tras otro: una ciudad junto al mar, un pueblo bajo un volcán humeante, un pueblo con una puerta roja y un pueblo de tejados de teja con una torre dorada.
+watching-1 = { TEXT(58, 6) } observa, asustada, y { TRAINER(79) } se lleva una mano a la cara.
+hala-1 = Una enorme criatura roja desciende como un rayo de entre las nubes y aterriza ante { TRAINER(23) }, como un mosquito gigante hinchado de músculos.
+moon-hala-1 = Una criatura blanca y delgada se precipita desde las nubes y aterriza ante { TRAINER(23) }, toda patas larguiruchas y largas antenas, con un velo transparente curvado alrededor del cuerpo.
+hala-2 = Un rayo amarillo cae con estruendo, y { POKEMON(785) } aparece junto a { TRAINER(23) }, con su caparazón amarillo cerrado sobre sí como una máscara.
+hala-3 = { POKEMON(785) } abre su caparazón. La criatura se abalanza con un enorme puño rojo, y { POKEMON(785) } se estrella contra ella.
+moon-hala-3 = { POKEMON(785) } abre su caparazón. La criatura lanza una patada con una larga pata blanca y luego salta a través del claro hacia { POKEMON(785) }.
+beast-1 = De vuelta en la sala blanca de las vitrinas, la criatura blanca y cristalina flota en el aire, entre relámpagos que crepitan a su alrededor.
+beast-2 = Abajo, junto al agua, { TRAINER(138) } aparece en la placa y sube a grandes zancadas por la pasarela.
+leaving-1 = Los relámpagos crepitan por el techo, y la criatura se eleva flotando bajo ellos.
+leaving-2 = { TRAINER(131) } deja la caja negra en el suelo delante de todos vosotros y se aleja.
+leaving-3 = Un gran anillo de luz blanca y violeta se abre crepitando en la pared sobre la plataforma, donde { TRAINER(131) } está de pie, mirándoos a todos. { TRAINER(79) } extiende los brazos de golpe.
+leaving-4 = La luz inunda la sala. Cuando se desvanece, ella ya no está, y el anillo se encoge hasta un solo punto y desaparece, dejando solo la pared desnuda y sus pantallas azules.
+changed-1 = Ante la caja flota un pequeño caparazón redondo, azul oscuro, con una cara estrellada y los ojos cerrados, en un anillo de púas doradas como los rayos del sol. No se mueve.
+night-1 = { TEXT(58, 6) } se acerca a la gran cama con dosel junto a la lámpara, y la pantalla se funde en negro.
+morning-1 = Unas lámparas doradas cuelgan del techo blanco. Estás junto a la gran cama, hecha y vacía, cuando entra { TEXT(58, 22) }.
+new-look-1 = Fuera, { TEXT(58, 6) } sale a tu encuentro, y se la ve distinta: sin sombrero, con el pelo recogido en una larga coleta trenzada.
+new-look-2 = Se vuelve hacia ti y sonríe: una blusa blanca con una corbata azul claro, una falda corta plisada, una mochila rosa a la espalda y zapatillas blancas.
+new-look-3 = { TEXT(58, 6) } abre los brazos de par en par y luego adopta una pose de combate, con un brazo alzado ante la cara.
+flute-1 = Junto a { TRAINER(79) } aparece la imagen de una flauta: esbelta y clara, con un dibujo de remolinos azules y un adorno redondo en el centro curvado como una luna creciente.
+moon-flute-1 = Junto a { TRAINER(79) } aparece la imagen de una flauta: esbelta y anaranjada, con un dibujo de remolinos rojos y un adorno claro y puntiagudo en el centro, como un sol radiante.
+parting-1 = { TEXT(58, 6) } y { TRAINER(79) } se alejan juntos por la plaza, y te dejan con { TRAINER(6) }.

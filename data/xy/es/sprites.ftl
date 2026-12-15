@@ -483,19 +483,19 @@ furniture-0x29d4 = ropa
 furniture-0x2a2d = cama
 # taxi stand: story 399:138, Lumiose's 11 taxi stands
 furniture-0x2a3a = parada de taxis
-# Gogoat Shuttle: story 399:218, Lumiose's 12 stops
-furniture-0x2a3b = Gogonetas
-furniture-0x2a3c = Gogonetas
-furniture-0x2a3d = Gogonetas
-furniture-0x2a3e = Gogonetas
-furniture-0x2a3f = Gogonetas
-furniture-0x2a40 = Gogonetas
-furniture-0x2a41 = Gogonetas
-furniture-0x2a42 = Gogonetas
-furniture-0x2a43 = Gogonetas
-furniture-0x2a44 = Gogonetas
-furniture-0x2a45 = Gogonetas
-furniture-0x2a46 = Gogonetas
+# Each of Lumiose's 12 Gogoat Shuttle stops by its own name: shared scripts 0x2a3b to 0x2a46 in the order of story 399:191 to 202, the stops' names in the shuttle's list and its audio guide's "This is the..." (399:222)
+furniture-0x2a3b = Parada este del Bulevar Sur
+furniture-0x2a3c = Parada del Acceso a la Ruta 4
+furniture-0x2a3d = Parada del Estudio de Grabación
+furniture-0x2a3e = Parada del Café Soleil
+furniture-0x2a3f = Parada de la Avenida Verano
+furniture-0x2a40 = Parada oeste del Bulevar Sur
+furniture-0x2a41 = Parada este del Bulevar Norte
+furniture-0x2a42 = Parada del Acceso a la Ruta 16
+furniture-0x2a43 = Parada del Gran Hotel Ricachilton
+furniture-0x2a44 = Parada del Acceso a la Ruta 14
+furniture-0x2a45 = Parada de la Avenida Otoño
+furniture-0x2a46 = Parada oeste del Bulevar Norte
 
 ## places
 # Furniture the game shows alike in many zones, each with a message of its own zone's, so named by

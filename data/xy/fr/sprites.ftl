@@ -480,19 +480,19 @@ furniture-0x29d4 = vêtements
 furniture-0x2a2d = lit
 # taxi stand: story 399:138, Lumiose's 11 taxi stands
 furniture-0x2a3a = station de taxis
-# Gogoat Shuttle: story 399:218, Lumiose's 12 stops
-furniture-0x2a3b = Navette Chevroum
-furniture-0x2a3c = Navette Chevroum
-furniture-0x2a3d = Navette Chevroum
-furniture-0x2a3e = Navette Chevroum
-furniture-0x2a3f = Navette Chevroum
-furniture-0x2a40 = Navette Chevroum
-furniture-0x2a41 = Navette Chevroum
-furniture-0x2a42 = Navette Chevroum
-furniture-0x2a43 = Navette Chevroum
-furniture-0x2a44 = Navette Chevroum
-furniture-0x2a45 = Navette Chevroum
-furniture-0x2a46 = Navette Chevroum
+# Each of Lumiose's 12 Gogoat Shuttle stops by its own name: shared scripts 0x2a3b to 0x2a46 in the order of story 399:191 to 202, the stops' names in the shuttle's list and its audio guide's "This is the..." (399:222)
+furniture-0x2a3b = Arrêt Rue Méridionale - Est
+furniture-0x2a3c = Arrêt Porte de la Route 4
+furniture-0x2a3d = Arrêt Studio de Vidéos Dresseur
+furniture-0x2a3e = Arrêt Café Soleil
+furniture-0x2a3f = Arrêt Avenue Thermidor
+furniture-0x2a40 = Arrêt Rue Méridionale - Ouest
+furniture-0x2a41 = Arrêt Rue Septentrionale - Est
+furniture-0x2a42 = Arrêt Porte de la Route 16
+furniture-0x2a43 = Arrêt Grand Hôtel Le Crésus
+furniture-0x2a44 = Arrêt Porte de la Route 14
+furniture-0x2a45 = Arrêt Avenue Vendémiaire
+furniture-0x2a46 = Arrêt Rue Septentrionale - Ouest
 
 ## places
 # Furniture the game shows alike in many zones, each with a message of its own zone's, so named by

@@ -139,8 +139,15 @@ furniture-0x7a84 = 巢穴
 # sturdy-looking rock: models 0xb and 0xc, a big rock and a smaller one, 79 of them on land in Sun and 77 in Ultra Sun, from Route 1 on, each with an action record of type 1 at its place (findings, spike 335); facing one without Tauros Charge, "It's a sturdy-looking rock. Maybe a powerful Pokémon could break it...": the words of Sun's story text 11 line 4, the game's own in each language
 model-0xb = 坚固的岩石
 model-0xc = 坚固的岩石
+model-0xd = 坚固的岩石
+model-0xe = 坚固的岩石
 # big heavy-looking boulder: model 0xcb, the boulder of a pushing puzzle, in six of Sun's areas and seven of Ultra Sun's, Ten Carat Hill's the first, each named by a record of its area's 'PR' section (findings, spike 339); facing one without Machamp Shove, "It's a big heavy-looking boulder. Maybe a powerful Pokémon could move it...": the words of Sun's story text 11 line 6, the game's own in each language
 model-0xcb = 又大又沉重的岩石
+# Zygarde Cell, Zygarde Core: models 0x23 and 0x22, Sun's 95 Cells and five Cores, and 0x27 and 0x10027 Ultra Sun's Cells, each listed only while the game shows it, from when the player has the Zygarde Cube until it is picked up (sun_zygarde_cube); the words the game calls them by in Sina's lines as each is first picked up, Sun's story text 774 lines 2 and 6, the game's own in each language
+model-0x22 = 基格尔德・核心
+model-0x23 = 基格尔德・细胞
+model-0x27 = 基格尔德・细胞
+model-0x10027 = 基格尔德・细胞
 
 ## places
 # A thing running its own zone's script, which every other thing in the game does as well, so named by its slot as the player's names file names one: zone, furniture, and its cell, x times 65536 plus z. Sun's and Ultra Sun's zones differ, and neither key names a thing in the other game.
@@ -152,3 +159,12 @@ place-0x18-furniture-3932189 = 隧道
 place-0x18-furniture-4063254 = 隧道
 place-0x21-furniture-3932189 = 隧道
 place-0x21-furniture-4063254 = 隧道
+# hedge: Po Town's south-west gap, crawled through by facing either end and pressing A, the game putting the player before the other, (21, 162) north of the hedge and (21, 165) south of it, in a row of clipped shrubs (seen in the rig, 2026-12-14); keyed by its north end, which the two ends listed as one keep (`sm.field.reader._ends`); Sun's zone 0x98, Ultra Sun's 0xb0; pa3ds's own words
+place-0x98-warp-1376419 = 树篱
+place-0xb0-warp-1376419 = 树篱
+# conveyor belt, shopping cart, dolls: the three things of Acerola's trial in the Thrifty Megamart that move on their own, each faced to fire up the Poké Finder at it (kinds 0x40, 0x2b and 0x29, the global script's cases 36461, 36481 and 36501); Sun's zone 0xc0, which Moon shares, Ultra Sun's trial being another; the words of Sun's story text 235 lines 0, 2 and 4, the game's own in each language
+place-0xc0-furniture-2490434 = 传送带
+place-0xc0-furniture-917560 = 购物车
+place-0xc0-furniture-3473440 = 玩偶
+# lock: the Megamart's door to its back room, faced: "The door is locked!" until the three are photographed, and then "You didn't do a thing, but the lock clicked open!" (story text 235 lines 10 and 11; case 34002, its record's +0x24 940); Sun's zone 0xc0; the word of line 11 in English and Japanese, whose other languages say the door, pa3ds's own in those
+place-0xc0-furniture-2228249 = 门锁

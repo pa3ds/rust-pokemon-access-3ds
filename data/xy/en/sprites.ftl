@@ -538,19 +538,19 @@ furniture-0x29d4 = clothes
 furniture-0x2a2d = bed
 # story 399:138, Lumiose's 11 taxi stands
 furniture-0x2a3a = taxi stand
-# story 399:218, Lumiose's 12 stops
-furniture-0x2a3b = Gogoat Shuttle
-furniture-0x2a3c = Gogoat Shuttle
-furniture-0x2a3d = Gogoat Shuttle
-furniture-0x2a3e = Gogoat Shuttle
-furniture-0x2a3f = Gogoat Shuttle
-furniture-0x2a40 = Gogoat Shuttle
-furniture-0x2a41 = Gogoat Shuttle
-furniture-0x2a42 = Gogoat Shuttle
-furniture-0x2a43 = Gogoat Shuttle
-furniture-0x2a44 = Gogoat Shuttle
-furniture-0x2a45 = Gogoat Shuttle
-furniture-0x2a46 = Gogoat Shuttle
+# Each of Lumiose's 12 Gogoat Shuttle stops by its own name: shared scripts 0x2a3b to 0x2a46 in the order of story 399:191 to 202, the stops' names in the shuttle's list and its audio guide's "This is the..." (399:222)
+furniture-0x2a3b = South Blvd. East Stop
+furniture-0x2a3c = Route 4 Gate Stop
+furniture-0x2a3d = Video Studio Stop
+furniture-0x2a3e = Café Soleil Stop
+furniture-0x2a3f = Estival Ave. Stop
+furniture-0x2a40 = South Blvd. West Stop
+furniture-0x2a41 = North Blvd. East Stop
+furniture-0x2a42 = Route 16 Gate Stop
+furniture-0x2a43 = Richissime Stop
+furniture-0x2a44 = Route 14 Gate Stop
+furniture-0x2a45 = Autumnal Ave. Stop
+furniture-0x2a46 = North Blvd. West Stop
 
 ## places
 # Furniture the game shows alike in many zones, each with a message of its own zone's, so named by

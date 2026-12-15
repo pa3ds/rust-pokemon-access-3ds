@@ -480,19 +480,19 @@ furniture-0x29d4 = Kleidungsstücke
 furniture-0x2a2d = Bett
 # taxi stand: story 399:138, Lumiose's 11 taxi stands
 furniture-0x2a3a = Taxistand
-# Gogoat Shuttle: story 399:218, Lumiose's 12 stops
-furniture-0x2a3b = Chevrummobil
-furniture-0x2a3c = Chevrummobil
-furniture-0x2a3d = Chevrummobil
-furniture-0x2a3e = Chevrummobil
-furniture-0x2a3f = Chevrummobil
-furniture-0x2a40 = Chevrummobil
-furniture-0x2a41 = Chevrummobil
-furniture-0x2a42 = Chevrummobil
-furniture-0x2a43 = Chevrummobil
-furniture-0x2a44 = Chevrummobil
-furniture-0x2a45 = Chevrummobil
-furniture-0x2a46 = Chevrummobil
+# Each of Lumiose's 12 Gogoat Shuttle stops by its own name: shared scripts 0x2a3b to 0x2a46 in the order of story 399:191 to 202, the stops' names in the shuttle's list and its audio guide's "This is the..." (399:222)
+furniture-0x2a3b = Die Haltestelle im Osten des Südrings
+furniture-0x2a3c = Die Haltestelle am Tor zu Route 4
+furniture-0x2a3d = Die Haltestelle vor dem Trainer-Promo-Studio
+furniture-0x2a3e = Die Haltestelle vor dem Café Soleil
+furniture-0x2a3f = Die Haltestelle an der Sommerallee
+furniture-0x2a40 = Die Haltestelle im Westen des Südrings
+furniture-0x2a41 = Die Haltestelle im Osten des Nordrings
+furniture-0x2a42 = Die Haltestelle am Tor zu Route 16
+furniture-0x2a43 = Die Haltestelle am Grand Hôtel Pique Faîne
+furniture-0x2a44 = Die Haltestelle vor dem Tor zu Route 14
+furniture-0x2a45 = Die Haltestelle an der Herbstallee
+furniture-0x2a46 = Die Haltestelle im Westen des Nordrings
 
 ## places
 # Furniture the game shows alike in many zones, each with a message of its own zone's, so named by

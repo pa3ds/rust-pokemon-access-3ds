@@ -480,19 +480,19 @@ furniture-0x29d4 = 옷
 furniture-0x2a2d = 침대
 # taxi stand: story 399:138, Lumiose's 11 taxi stands
 furniture-0x2a3a = 택시 타는 곳
-# Gogoat Shuttle: story 399:218, Lumiose's 12 stops
-furniture-0x2a3b = 고고셔틀
-furniture-0x2a3c = 고고셔틀
-furniture-0x2a3d = 고고셔틀
-furniture-0x2a3e = 고고셔틀
-furniture-0x2a3f = 고고셔틀
-furniture-0x2a40 = 고고셔틀
-furniture-0x2a41 = 고고셔틀
-furniture-0x2a42 = 고고셔틀
-furniture-0x2a43 = 고고셔틀
-furniture-0x2a44 = 고고셔틀
-furniture-0x2a45 = 고고셔틀
-furniture-0x2a46 = 고고셔틀
+# Each of Lumiose's 12 Gogoat Shuttle stops by its own name: shared scripts 0x2a3b to 0x2a46 in the order of story 399:191 to 202, the stops' names in the shuttle's list and its audio guide's "This is the..." (399:222)
+furniture-0x2a3b = 사우스사이드 동쪽 정류장
+furniture-0x2a3c = 4번도로 게이트 정류장
+furniture-0x2a3d = 프로모션 스튜디오 앞 정류장
+furniture-0x2a3e = 솔레유 카페 앞 정류장
+furniture-0x2a3f = 에테 Ave. 앞 정류장
+furniture-0x2a40 = 사우스사이드 서쪽 정류장
+furniture-0x2a41 = 노스사이드 동쪽 정류장
+furniture-0x2a42 = 16번도로 게이트 정류장
+furniture-0x2a43 = 쉬르 리슈 그랜드 호텔 앞 정류장
+furniture-0x2a44 = 14번도로 게이트 정류장
+furniture-0x2a45 = 오톤 Ave. 앞 정류장
+furniture-0x2a46 = 노스사이드 서쪽 정류장
 
 ## places
 # Furniture the game shows alike in many zones, each with a message of its own zone's, so named by
