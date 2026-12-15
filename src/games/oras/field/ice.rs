@@ -9,7 +9,7 @@
 //! whose first three words point to the rooms, the top room first:
 //!
 //! ```text
-//! +0x00 u8 width, u8 height, u8 x and u8 z of the north-west cell
+//! +0x00 u8 width, u8 height, u8 x and u8 z of the northwest cell
 //! +0x04 i32 the floor's height in world units
 //! +0x08 u16 the work value that is 1 once the room is cleared
 //! +0x0c -> a byte a cell, row by row: low two bits 0 whole, 1 cracked (and the floor that is

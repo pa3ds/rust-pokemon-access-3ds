@@ -550,7 +550,7 @@ fn zone_file(
     out
 }
 
-/// The file of the chunk whose north-west cell is `origin`, with the cells in `blocked` as the
+/// The file of the chunk whose northwest cell is `origin`, with the cells in `blocked` as the
 /// words the game uses for a tree and the others as a path, and the other sections empty.
 /// Mirrors `test_field.chunk_file`, which does the same for the field tests.
 fn chunk_file(origin: (i64, i64), blocked: &[(i64, i64)], sections: i64) -> Vec<u8> {

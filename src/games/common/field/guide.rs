@@ -49,14 +49,14 @@ pub const SLIDE: &str = "slide";
 /// What a run of steps up or down a ramp is said with, as one leg by the way it starts, the key
 /// held all along it (`_ramps`): the rail carries the player round the ramp's curve. In the Tower
 /// of Mastery the player held right round the whole second lap, under three cameras
-/// (x_tower_of_mastery), and where each curve was said as legs of its own, "4 south-east, 9 south,
-/// 5 south-west, 11 west", pressed each leg's key in turn (x_tower_2, spike 248). The game names
+/// (x_tower_of_mastery), and where each curve was said as legs of its own, "4 southeast, 9 south,
+/// 5 southwest, 11 west", pressed each leg's key in turn (x_tower_2, spike 248). The game names
 /// no such thing.
 pub const RAMP_UP: &str = "up the ramp";
 pub const RAMP_DOWN: &str = "down the ramp";
 /// How far a run of steps on a ramp may rise or fall and be said as steps, not up or down it: a
 /// stair's step, `chunk.CLIMB`. Along the Tower of Mastery's ramp a step climbs 6 to 10, one across
-/// it 2 at most, and a step off its foot alone was said "down the ramp 1 south-west" (spike 248).
+/// it 2 at most, and a step off its foot alone was said "down the ramp 1 southwest" (spike 248).
 pub const LEVEL: f64 = 18.0;
 
 /// What a leg a conveyor belt carries the player along is said with, a run of them as one by where
@@ -1849,7 +1849,7 @@ impl Guide {
     /// The belts' switch, where the way to `item` falls short and goes there past it: listed
     /// in `where`, reached on this ground, and from beside it a way reaching `item` with the
     /// belts as it turns them (`Ground.turned`). In the Poké Ball Factory a Team Flare Grunt
-    /// stands on the walkway to the north-east room, and the way there goes by the switch, down to
+    /// stands on the walkway to the northeast room, and the way there goes by the switch, down to
     /// the belt it turns, and up the stairs past the room it sets the player down in (spike
     /// 259).
     fn switch_first(

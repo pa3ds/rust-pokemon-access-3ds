@@ -480,7 +480,7 @@ pub(crate) fn chunk_file(origin: (i64, i64), blocked: &[(i64, i64)]) -> Vec<u8> 
     chunk_file_with(origin, blocked, &[], 7)
 }
 
-/// The file of the chunk whose north-west cell is `origin`, as spike 82 read it: the cell
+/// The file of the chunk whose northwest cell is `origin`, as spike 82 read it: the cell
 /// table in section 0, with the words the game uses for a path and for a tree, `tiles` as
 /// other words at their cells (a later pair over an earlier, as a dict is), and the other
 /// sections empty: six in ORAS, five in X.
@@ -752,7 +752,7 @@ impl Town {
         self.block_tiles(address, file, origin, blocked, &[]);
     }
 
-    /// A map block holding the chunk whose north-west cell is `origin`, its file at `file`
+    /// A map block holding the chunk whose northwest cell is `origin`, its file at `file`
     /// in the linear heap, with trees at `blocked` and `tiles` as other words.
     pub(crate) fn block_tiles(
         &mut self,
@@ -2813,7 +2813,7 @@ const ROOM_0X69: [&str; 14] = [
 ];
 
 /// Pushes movie37 made, the stick lined up with the replay (spike 202): record 0 went half onto
-/// the north-west hole at 246 s and dropped in at the next push, and against the wall west of it
+/// the northwest hole at 246 s and dropped in at the next push, and against the wall west of it
 /// it stayed; record 6 stayed against record 7, south of it, three times.
 #[test]
 fn test_a_big_boulder_moves_where_every_cell_ahead_is_floor_or_a_hole() {
@@ -2854,7 +2854,7 @@ fn test_a_big_boulder_moves_where_every_cell_ahead_is_floor_or_a_hole() {
 /// pushed into one stays a model on its four cells, which stay blocked in the chunk, and the
 /// player walked over it while the list said "big boulder, here". Guiding asks for the ground
 /// with nothing listed, and is told the same. A hole in a corner, walls north and west of it as
-/// room 0x69's north-west one has, is no place the game parks a model (movie37).
+/// room 0x69's northwest one has, is no place the game parks a model (movie37).
 #[test]
 fn test_a_hole_is_listed_until_a_big_boulder_fills_it_and_then_both_are_floor() -> Result<()> {
     let hole = 0x30020021;
@@ -3722,7 +3722,7 @@ fn test_a_block_whose_file_is_not_a_chunk_is_left_out() -> Result<()> {
     Ok(())
 }
 
-/// A `coll` mesh of one level box of cells, ends out, counted from the chunk's north-west
+/// A `coll` mesh of one level box of cells, ends out, counted from the chunk's northwest
 /// corner: a tree one deep, its one leaf two triangles, as Mt. Chimney's catwalk's (spike 156).
 fn level_mesh(west_north: (i64, i64), east_south: (i64, i64), height: f64) -> Vec<u8> {
     let (w, n) = (west_north.0 * 18 - 360, west_north.1 * 18 - 360);
@@ -4018,8 +4018,8 @@ fn raised_lanes(points: &[(i64, (f64, f64))], lines: &[(i64, i64, i64)]) -> Resu
 }
 
 /// x_gym_4 (spike 250): Coumarine Gym's lowest platform curves round the tree, and holding right
-/// alone walked the player south-east, east and north-east along it from (56.2, 74.2) to (64.3,
-/// 73.7), where P said each bend as a leg of its own, "2 south-east, 2 north-east".
+/// alone walked the player southeast, east and northeast along it from (56.2, 74.2) to (64.3,
+/// 73.7), where P said each bend as a leg of its own, "2 southeast, 2 northeast".
 #[test]
 fn test_a_curving_street_one_key_walks_is_one_leg() -> Result<()> {
     let ground = raised_lanes(
@@ -7119,8 +7119,8 @@ fn test_a_map_changed_since_the_sweep_has_one_maps_streets_read_until_the_next()
     Ok(())
 }
 
-/// Up walks Route 7's street north-west, a cell of the street at a time, never straight
-/// north or west, and P's "7 north-west" was walked by holding north (the tapes of
+/// Up walks Route 7's street northwest, a cell of the street at a time, never straight
+/// north or west, and P's "7 northwest" was walked by holding north (the tapes of
 /// x_route-6-2.ctm and x_route-6-3.ctm, 2026-10-20). Laid on the grid, a street's cells let the
 /// player step the street's ways, a diagonal among them, and a way along it is one leg, said by
 /// its key: up and down along a line measured north or south.

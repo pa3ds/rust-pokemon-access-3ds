@@ -159,7 +159,7 @@ place-0x18-furniture-3932189 = 터널
 place-0x18-furniture-4063254 = 터널
 place-0x21-furniture-3932189 = 터널
 place-0x21-furniture-4063254 = 터널
-# hedge: Po Town's south-west gap, crawled through by facing either end and pressing A, the game putting the player before the other, (21, 162) north of the hedge and (21, 165) south of it, in a row of clipped shrubs (seen in the rig, 2026-12-14); keyed by its north end, which the two ends listed as one keep (`sm.field.reader._ends`); Sun's zone 0x98, Ultra Sun's 0xb0; pa3ds's own words
+# hedge: Po Town's southwest gap, crawled through by facing either end and pressing A, the game putting the player before the other, (21, 162) north of the hedge and (21, 165) south of it, in a row of clipped shrubs (seen in the rig, 2026-12-14); keyed by its north end, which the two ends listed as one keep (`sm.field.reader._ends`); Sun's zone 0x98, Ultra Sun's 0xb0; pa3ds's own words
 place-0x98-warp-1376419 = 산울타리
 place-0xb0-warp-1376419 = 산울타리
 # conveyor belt, shopping cart, dolls: the three things of Acerola's trial in the Thrifty Megamart that move on their own, each faced to fire up the Poké Finder at it (kinds 0x40, 0x2b and 0x29, the global script's cases 36461, 36481 and 36501); Sun's zone 0xc0, which Moon shares, Ultra Sun's trial being another; the words of Sun's story text 235 lines 0, 2 and 4, the game's own in each language

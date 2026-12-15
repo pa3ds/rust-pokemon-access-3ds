@@ -22,7 +22,7 @@ way-above = above
 way-below = below
 # Which way to turn to face a place or a flock: "turn left 40 degrees, 33 ahead".
 sky-turn = turn { $way } { $degrees } degrees
-# The way the player faces, as a turn stops on another: "facing north-east".
+# The way the player faces, as a turn stops on another: "facing northeast".
 sky-facing = facing { $way }
 
 ## What is on ORAS's maps alone

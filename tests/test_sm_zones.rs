@@ -787,7 +787,7 @@ fn test_a_pushing_puzzle_s_gaps_are_the_squares_of_its_second_list_found_by_its_
 }
 
 /// Ten Carat Hill's cave as its events have it, cut down (spike 339): the line along its
-/// shelf's edge, turned towards the shelf, and so down to the south-east. A line of another
+/// shelf's edge, turned towards the shelf, and so down to the southeast. A line of another
 /// type, up the edge of a slope, and a rock are no ledge, and neither is a file that is no
 /// events.
 #[test]

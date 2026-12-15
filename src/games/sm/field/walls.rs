@@ -10,7 +10,7 @@
 //! ```text
 //! +0x00 u32 width and u32 height in blocks, u32 a block's side in world units (4,200), u32 0,
 //!       u32 how many alternates follow the table
-//! +0x14 width x height records of 12 bytes, a row at a time from the north-west:
+//! +0x14 width x height records of 12 bytes, a row at a time from the northwest:
 //!       +0x00 u16 the block's file in `a/0/8/6`, 0xffff for none; the rest is not read
 //! then the **alternates**, 12 bytes each: u16 a block's x and u16 its z, u16 the variant's
 //!       number (1 to 3), u16 the file the block is read from in that variant
@@ -64,7 +64,7 @@
 //! **Ledges** (spike 318). A ledge is a floor triangle far steeper than a stair (`SLANT`), falling
 //! `STEP` or more, with a wall along its foot facing down: the cell under the face is closed, the
 //! floor above it is a pocket of its own and the floor below another. Most fall about 70; Verdant
-//! Cavern's from its north-west chamber onto the terrace below falls 50, the only way onto it, and
+//! Cavern's from its northwest chamber onto the terrace below falls 50, the only way onto it, and
 //! taken as none it left a den and an item ball no way led to (sun_verdant_cavern_pathfinding_glitch,
 //! spike 334). The player walks off it and
 //! lands a cell past the face, and walking back up stops at its foot: on Route 1 south of the
@@ -442,7 +442,7 @@ pub fn block_meshes(data: &[u8]) -> Result<Meshes> {
 /// The heights of an area's open cells' floors, in world units (`rasterize`).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Floors {
-    /// Each block's cells, a row at a time from the north-west: its lowest open floor's bottom.
+    /// Each block's cells, a row at a time from the northwest: its lowest open floor's bottom.
     pub low: IndexMap<Block, Vec<i16>>,
     /// And that floor's top.
     pub high: IndexMap<Block, Vec<i16>>,
@@ -576,7 +576,7 @@ pub struct AreaWalls {
 
 impl AreaWalls {
     /// `side` cells to a block's side; `cells` each block's cells, a byte each, a row at a
-    /// time from the north-west, 1 where open; `floors` the heights of the open cells' floors,
+    /// time from the northwest, 1 where open; `floors` the heights of the open cells' floors,
     /// or None for one floor a cell, every one at the same height; `barriers` the cells of each
     /// of the story's barriers, which `cells` leaves open. No ledges: `with_faces` gives them,
     /// nor sides, and so no corners (`_corner_pockets`), nor water, nor rough ground.

@@ -200,7 +200,7 @@ pub struct Floor {
 /// One chunk's cell table, at the cells it covers.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Chunk {
-    /// The north-west cell.
+    /// The northwest cell.
     pub origin: (i64, i64),
     /// One a cell, `CHUNK` to a row.
     pub words: Vec<i64>,

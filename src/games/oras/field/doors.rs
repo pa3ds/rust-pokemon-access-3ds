@@ -210,7 +210,7 @@ impl DoorTurns {
         Ok(out)
     }
 
-    /// A door's pivot as a cell, the one south-east of the corner: read once, since a door
+    /// A door's pivot as a cell, the one southeast of the corner: read once, since a door
     /// never moves.
     fn pivot(&self, door: i64) -> Result<Option<(i64, i64)>> {
         if !self.pivots.borrow().contains_key(&door) {

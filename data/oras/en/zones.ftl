@@ -6,7 +6,7 @@
 # Route 119: the strips north and south of the bridge's west end.
 part-0x2e = Northern { $place }
 part-0x2f = Southern { $place }
-# Route 120: the main stretch, an L, and the raised plateau with its pond at the south-west.
+# Route 120: the main stretch, an L, and the raised plateau with its pond at the southwest.
 part-0x30 = { $place }
 part-0x31 = { $place } Plateau
 # The Safari Zone's four quarters, as Serebii names them.

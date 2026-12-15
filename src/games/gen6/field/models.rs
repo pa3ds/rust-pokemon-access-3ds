@@ -148,7 +148,7 @@ impl Models {
     /// otherwise. The moving truck has a person's kind of code and no script, and trainers have
     /// no script either, so it passes for a person until model codes have names. A big boulder
     /// in a hole is no parked model, however walled in: Seafloor Cavern's room 0x69 has walls
-    /// north and west of its north-west hole, and the boulder pushed into it was left out, its
+    /// north and west of its northwest hole, and the boulder pushed into it was left out, its
     /// hole still listed and a wall (movie37). A model on a street that is a floor of its own is
     /// on floor, though its chunk walls the cell: in Coumarine Gym the entrance listed one of the
     /// four Pokémon Rangers, the one over the corridor its chunk leaves open (x_gym_4_climbed).

@@ -1562,7 +1562,7 @@ impl Search {
     }
 
     /// The way to face, as the key that walks it, where `way` is the player's own place at a
-    /// door they have reached (`OPENS`): "Pokémon Center, north-west, then interact". None for
+    /// door they have reached (`OPENS`): "Pokémon Center, northwest, then interact". None for
     /// any other way.
     pub fn faced(&self, way: &[Step]) -> Option<&'static str> {
         let [step] = way else {

@@ -386,7 +386,7 @@ pub fn rail_teleports(module: &[u8]) -> Result<Vec<rail::Teleport>> {
 
 /// One floor strip of a Gym's module: f32 x, z, width and depth in cells, each whole.
 pub const STRIP_ENTRY: i64 = 16;
-/// One strip's gaps after some number of turns: a byte a cell, row by row from its north-west
+/// One strip's gaps after some number of turns: a byte a cell, row by row from its northwest
 /// cell, 1 for a gap, the rest of the 64 bytes 0.
 pub const GAP_MASK: i64 = 64;
 /// How many times a strip is turned before it is back as it was: its switch's count goes 0 to 3

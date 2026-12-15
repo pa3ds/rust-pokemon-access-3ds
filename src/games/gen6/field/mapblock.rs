@@ -20,7 +20,7 @@
 //! The file starts `GR`, u16 7 sections, and eight u32 offsets, the first 0x80, like the zone's own
 //! file. X's has six sections and the same cell table in the first of them (spike 100). Section 0 is
 //! the **cell table**: u16 width and height, both 40, then one u32 a cell, row by row from the chunk's
-//! north-west corner. **Bit 0 of the word is set where the player cannot walk**: Littleroot's houses,
+//! northwest corner. **Bit 0 of the word is set where the player cannot walk**: Littleroot's houses,
 //! its trees and its two signs read `0x01000021`, its paths `0x20`, Route 101's tall grass
 //! `0x20004004` and a ledge `0x75000021`. **The top byte is the cell's kind**, which the game tests
 //! with one small function a kind (`word >> 24 == 0xd5`, spike 83): a Pokémon Center's PC is `0xd5`,

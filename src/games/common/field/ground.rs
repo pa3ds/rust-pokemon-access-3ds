@@ -192,7 +192,7 @@ pub const SOLID: i64 = 2;
 /// one of its exits, and its ice is safe from then on.
 #[derive(Debug, Clone, PartialEq)]
 pub struct IceRoom {
-    /// The north-west cell.
+    /// The northwest cell.
     pub corner: Cell,
     pub size: (i64, i64),
     /// How high its floor is, which says the floor of the Gym's chunks it is on.
@@ -415,7 +415,7 @@ pub struct Ground {
     /// City's with no question, but knowing the move, so whether it is needed there is not known.
     pub falls: IndexMap<Cell, &'static str>,
     /// Whether a player on ice slides diagonally too, both of the pad's ways held: in Y's Frost
-    /// Cavern, zone 0x13b, they slid from (75, 66) north-west to (69, 60), the way the walkthroughs
+    /// Cavern, zone 0x13b, they slid from (75, 66) northwest to (69, 60), the way the walkthroughs
     /// give to the ball at (69, 69), which no straight slide reaches (`slants`).
     pub glides: bool,
     /// Fortree Gym's rotating doors, as they stand now: walked through by turning them, a step
@@ -843,7 +843,7 @@ impl Ground {
     /// A gap is pressed at from the place before either end (`Interactable.pressed_from`), and
     /// from the first open cell out from it, and puts the player at each other place before it,
     /// or the first open cell out from that: the end nearest the place said. Po Town's place
-    /// before the north end of its south-west gap, (21, 162), is on a cell the hedge closes,
+    /// before the north end of its southwest gap, (21, 162), is on a cell the hedge closes,
     /// and the open floor goes on north of it.
     pub fn crossed_from(&self) -> Result<Hops> {
         let mut found: Hops = IndexMap::new();
@@ -1978,7 +1978,7 @@ impl Ground {
     }
 
     /// The key that walks a step along or across a street, where it is one: up walks Route
-    /// 7's north-west (`lanes`). None off the streets, where a way is walked by the compass.
+    /// 7's northwest (`lanes`). None off the streets, where a way is walked by the compass.
     pub fn key(&self, cell: Cell, step: Cell) -> Option<&'static str> {
         let lane = self.lanes.get(&cell);
         lane?.get(&(step.0 - cell.0, step.1 - cell.1)).copied()
@@ -2103,7 +2103,7 @@ impl Ground {
         }
         if beside.is_empty() && item.place_kind() == Some(HIDDEN_SOURCE) {
             // A hidden item in rock shut on every side is found from a corner, facing it: Frost
-            // Cavern's at (54, 34), by its door, from (55, 35) facing north-west, where P said "no
+            // Cavern's at (54, 34), by its door, from (55, 35) facing northwest, where P said "no
             // path" (y_frost_cavern_hidden_item). No other in X, Y or Alpha Sapphire is shut so
             // with a corner open.
             for &(x, z) in &cells {
@@ -2400,7 +2400,7 @@ impl Ground {
     /// its corner open, and the slide ending where the next is shut, or past a corner with a
     /// side shut. From (64, 64) in zone 0x13b, rocks both sides of the corner to (65, 65), the
     /// player did not move; from (68, 61), a rock one side of it, they slid on straight the open
-    /// way; and a slide north-west from (64, 63) stopped on (63, 62), the floor ahead past a
+    /// way; and a slide northwest from (64, 63) stopped on (63, 62), the floor ahead past a
     /// rock. A slide that would reach floor past a corner open both sides is not taken: where
     /// it stops there is not measured.
     fn glide(&self, cell: Cell, step: Cell) -> Result<bool> {

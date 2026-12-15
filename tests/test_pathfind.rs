@@ -67,7 +67,7 @@ fn test_open_ground_is_crossed_in_two_legs() {
 }
 
 /// A diagonal step closes a cell each way for one step's price: an estimate counting both
-/// overstated, and this way came back "1 north-east, 1 north-west, 1 north, 2 north-west", a
+/// overstated, and this way came back "1 northeast, 1 northwest, 1 north, 2 northwest", a
 /// turn dearer than the cheapest.
 #[test]
 fn test_where_steps_can_be_diagonal_the_way_is_still_the_cheapest() {

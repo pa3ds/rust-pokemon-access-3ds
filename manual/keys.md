@@ -437,7 +437,7 @@ west": walk into it, no A needed, and the way goes on from where you come out.
 Po Town has gaps you crawl through with A, and the barriers across its main street leave no
 other way north. Each gap is one thing in the list for both its sides, and `P`
 takes it as a step, "1 north, through the hedge, 3 east": walk to where it says, press A facing
-it, and the way goes on from the other side. The gap at the town's south-west is "hedge"; the
+it, and the way goes on from the other side. The gap at the town's southwest is "hedge"; the
 others are "gap" until someone has seen what they are in.
 
 **Doors you open with A.** In Sun and Moon and the Ultra games a door does not open when you
@@ -446,7 +446,7 @@ before the door, the last step towards it, and its way ends "then interact", as 
 east, then interact". Arriving, it says where the door is from you, such as "Pokémon Center, 2
 north, then interact": press A. If nothing happens you have turned away from it: push the way
 it says and press A again. Already near the door and in front of it, within about two steps,
-`P` sends you nowhere and says only which way to face it, "Pokémon Center, north-west, then
+`P` sends you nowhere and says only which way to face it, "Pokémon Center, northwest, then
 interact": tap that way and press A. A hole you crawl through, such as Melemele Meadow's into Seaward Cave, is
 entered the same way and is a "gap" in the list; so is a ladder, "stairs up" at its foot and
 "stairs down" at its top, as in Professor Kukui's lab.

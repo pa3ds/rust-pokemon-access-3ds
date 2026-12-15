@@ -193,7 +193,7 @@ pub fn sprite_of(model: i64, models: (Option<i64>, i64)) -> i64 {
     }
 }
 
-/// The cells it stands in, as the north-west one and (width, height), laid round `cell`.
+/// The cells it stands in, as the northwest one and (width, height), laid round `cell`.
 ///
 /// Its size is as it faces south, and turned a quarter when it faces east or west: a barrier,
 /// 3 by 1, lies east and west facing south and north and south facing east (spike 146). An odd

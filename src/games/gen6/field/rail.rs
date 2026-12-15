@@ -1829,12 +1829,12 @@ impl Rails {
     /// `compass`, where the streets are floors of their own, the way of the four nearest the
     /// street's own way along it and across it. The Tower of Mastery's streets are all measured
     /// east, the north-bound ones too (spike 248), and in Coumarine Gym the player held right
-    /// alone along the lowest platform's arc, going south-east, east and north-east from (56.2,
-    /// 74.2) to (64.3, 73.7), and left alone from (63.4, 73.2) south-west and west (spike 250).
+    /// alone along the lowest platform's arc, going southeast, east and northeast from (56.2,
+    /// 74.2) to (64.3, 73.7), and left alone from (63.4, 73.2) southwest and west (spike 250).
     /// The chunks under a street mark every cell a wall, so from the grid beside Route 7's street
     /// onto Route 6 P found nothing at all to walk to, "no path" (2026-10-19); and up walks Route
-    /// 7's street north-west and Parfum Palace's north-east, left across Route 7's south-west,
-    /// never straight north or west, and P said "7 north-west" for up (the tapes of
+    /// 7's street northwest and Parfum Palace's northeast, left across Route 7's southwest,
+    /// never straight north or west, and P said "7 northwest" for up (the tapes of
     /// x_route-6-2.ctm and x_route-6-3.ctm, 2026-10-20). A cell is open where the cell of a line
     /// it is in, row and offset, is.
     ///

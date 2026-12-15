@@ -1588,7 +1588,7 @@ pub fn legs(path: &[Cell], how: Option<&dyn Fn(Cell, Cell) -> Result<String>>) -
 
 /// A path's straight runs, in order. `how` says what each step is walked with, and a run
 /// ends where that changes as well as where the path turns: "3 south, Surf 12 south". `key` is
-/// the key that walks a step where that is not its way, as up walks a street north-west.
+/// the key that walks a step where that is not its way, as up walks a street northwest.
 /// `placed` says what a step is walked with by its place in the path, the index of its last
 /// cell, over `how`, where its two cells do not say: in Coumarine Gym the way climbs the vine
 /// from (59, 73) to (59, 72) at 0 and later walks over the same two cells at 720 (spike 250).
@@ -1753,7 +1753,7 @@ pub fn way(direction: &str) -> String {
     way_with(direction, None)
 }
 
-/// A way of the compass, `north` or `north-east`, or of a player's own frame, `ahead`, as
+/// A way of the compass, `north` or `northeast`, or of a player's own frame, `ahead`, as
 /// it is said: a way of the compass as the key that walks it (`walked`, `leaning`), or where
 /// the pad's up is turned `lean` eighths past its quarter (`Leg.lean`).
 pub fn way_with(direction: &str, lean: Option<i64>) -> String {

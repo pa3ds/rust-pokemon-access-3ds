@@ -5,7 +5,7 @@
 //! sort_by_distance` off, so a thing keeps its place as the player walks; a fifth says the chosen
 //! item again. **Direction mode** looks one way at a time: four keys, one a compass point, each
 //! cycling through the category's items on that side of the player within `RANGE` cells each way
-//! (a half-box: north is everything with a smaller z, so a thing north-east is heard under north
+//! (a half-box: north is everything with a smaller z, so a thing northeast is heard under north
 //! and under east both), nearest first. A
 //! press of another direction starts again from the nearest that way. The apostrophe toggles the
 //! mode (moved off M on 2026-09-22, which is the emulator's Start). The

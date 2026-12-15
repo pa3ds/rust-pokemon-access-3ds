@@ -232,7 +232,7 @@ p-then-interact = then interact
 # facing it: "4 south, face west, through the fence".
 p-face = face { $way }, { $then }
 # A run of steps up or down a ramp, said as one leg by the way it starts, the key held all along
-# it: "up the ramp 25 south-east" (spike 248).
+# it: "up the ramp 25 southeast" (spike 248).
 how-up-the-ramp = up the ramp
 how-down-the-ramp = down the ramp
 # The way chosen to push a big boulder, before the way to its side: "to push east: 3 west".

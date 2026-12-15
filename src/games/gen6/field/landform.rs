@@ -291,7 +291,7 @@ pub fn cell_number(cell: Cell) -> i64 {
     cell.0 << 12 | cell.1
 }
 
-/// The north-west corner of the box round the cells, and its size.
+/// The northwest corner of the box round the cells, and its size.
 pub fn spread(cells: &[Cell]) -> (Cell, (i64, i64)) {
     let xs = cells.iter().map(|cell| cell.0);
     let zs = cells.iter().map(|cell| cell.1);
@@ -1350,7 +1350,7 @@ impl Vining {
             {
                 let mut cell = cells[0];
                 if cell == stand {
-                    // Within a cell of each other, as the north-west climb's top at (53.8, 49.9)
+                    // Within a cell of each other, as the northwest climb's top at (53.8, 49.9)
                     // and its spot at (53.2, 49.0) are: the vine is the cell faced.
                     let ahead = pathfind::step_of(faces)?;
                     cell = (stand.0 + ahead.0, stand.1 + ahead.1);

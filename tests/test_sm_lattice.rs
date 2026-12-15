@@ -585,7 +585,7 @@ fn test_a_cell_walked_onto_is_reached_where_the_body_comes_near_touching_it() {
 #[test]
 fn test_a_way_to_a_door_ends_at_the_place_before_it_walked_towards_the_door() {
     // A opens a door faced from near it, and walking into it does nothing (spike 337): the door
-    // west of the place the game stands a player come out of it, reached from the north-west.
+    // west of the place the game stands a player come out of it, reached from the northwest.
     let (stand, door) = ((200.0, 260.0), (130.0, 260.0));
     // Python's one `over`, which each `Search` owns here: one laid alike for each.
     let to = |over: Lattice| {
@@ -624,7 +624,7 @@ fn test_a_way_to_a_door_ends_at_the_place_before_it_walked_towards_the_door() {
     assert_eq!(way[way.len() - 1].cell, (4, 5));
     let r#move = way[way.len() - 1].moved.expect("a move");
     assert!([5, 6, 7].contains(&r#move.0));
-    // Without the door's place, any node of the cell ends the way, walked into going south-east.
+    // Without the door's place, any node of the cell ends the way, walked into going southeast.
     let plain = find(&plain(laid_at(&[])), (0, 0)).expect("a way");
     let last = plain[plain.len() - 1].moved.expect("a move");
     assert!(![5, 6, 7].contains(&last.0));
@@ -670,7 +670,7 @@ fn test_a_door_is_reached_from_anywhere_before_it_within_reach_and_faced_by_its_
             .expect("a way");
         (over, found)
     };
-    // Within a cell of the door, north-east of it, and in the corner north of it: face it.
+    // Within a cell of the door, northeast of it, and in the corner north of it: face it.
     for (place, way) in [
         ((170.0, 220.0), "south-west"),
         ((140.0, 205.0), "south"),

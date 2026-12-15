@@ -38,7 +38,7 @@ fn anticlockwise_index(way: &str) -> Result<i64> {
 /// the cell beside the pivot.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct RotatingDoor {
-    /// The corner the arms turn about: the cell south-east of it is this cell.
+    /// The corner the arms turn about: the cell southeast of it is this cell.
     pub pivot: Cell,
     /// Each arm's way out from the pivot at no turn, and how many cells long it is.
     pub arms: IndexMap<&'static str, i64>,

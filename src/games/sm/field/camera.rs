@@ -53,7 +53,7 @@ pub fn unturned(cell: Cell, turn: i64) -> Cell {
     turned(cell, -turn)
 }
 
-/// A box of cells, its first cell and its size, turned: its first cell is its north-west
+/// A box of cells, its first cell and its size, turned: its first cell is its northwest
 /// one again.
 pub fn turned_box(first: Cell, size: (i64, i64), turn: i64) -> (Cell, (i64, i64)) {
     let a = turned(first, turn);

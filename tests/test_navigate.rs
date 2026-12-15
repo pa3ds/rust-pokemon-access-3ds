@@ -814,7 +814,7 @@ fn boulder(
 }
 
 /// Room 0x69 of Seafloor Cavern partway through movie37 (spike 202): record 5 pushed five east,
-/// record 0 half onto the north-west hole, and record 1 against the east wall.
+/// record 0 half onto the northwest hole, and record 1 against the east wall.
 fn boulders() -> Field {
     Field {
         interactables: vec![
@@ -2796,7 +2796,7 @@ fn test_shift_p_jumps_the_shore_onto_the_water_and_off_it() {
 }
 
 /// Frost Cavern's hidden Escape Rope at (54, 34) is in rock on every side, and A finds it
-/// from (55, 35) facing north-west, where P said "no path to hidden item"
+/// from (55, 35) facing northwest, where P said "no path to hidden item"
 /// (y_frost_cavern_hidden_item). P walks to the corner, and there says it by the corner.
 #[test]
 fn test_p_to_a_hidden_item_shut_in_rock_ends_at_its_open_corner() {
@@ -4406,7 +4406,7 @@ fn test_p_names_waterfall_among_what_a_way_down_one_requires() {
 }
 
 /// Y's Frost Cavern, zone 0x13b, x 58 to 77 and z 58 to 70 as the ROM has them, moved 25 east and
-/// 110 south into the test's chunk: stairs down onto floor at the north-west, ice with rocks in it,
+/// 110 south into the test's chunk: stairs down onto floor at the northwest, ice with rocks in it,
 /// and the floor round the ball at (69, 69) south of it, open only from the ice at (69, 66).
 const FROST_ROOM: [&str; 13] = [
     "####################",
@@ -4461,7 +4461,7 @@ fn frost_room(glides: bool) -> Rig {
 }
 
 /// Y: the ball in Frost Cavern holding the Frost Breath TM, which no straight slide from the
-/// stairs reaches. The walkthroughs' way slides east, south, then north-west from the corner
+/// stairs reaches. The walkthroughs' way slides east, south, then northwest from the corner
 /// and south into the ball's nook, and on the rig the player slid from (75, 66) to (69, 60).
 /// Priced by the cells, P had eleven slides, six of a cell; priced by the presses, the four.
 #[test]
@@ -4495,7 +4495,7 @@ fn test_a_diagonal_slide_goes_only_where_the_game_is_seen_to_stop_it() {
     assert!(ground.slants(cell(75, 66), cell(74, 65)).unwrap());
     // From (67, 60) the slide stops on (68, 61), the rock at (68, 62) beside its next corner.
     assert!(ground.slants(cell(67, 60), cell(68, 61)).unwrap());
-    // Floor at (70, 61), on the way north-west from (75, 66), its corner's sides both ice.
+    // Floor at (70, 61), on the way northwest from (75, 66), its corner's sides both ice.
     field.icy.borrow_mut().remove(&cell(70, 61));
     assert!(
         !field
@@ -4716,7 +4716,7 @@ fn switch() -> Interactable {
     }
 }
 
-/// X's Poké Ball Factory: past a Team Flare Grunt on the walkway, the way to the north-east room
+/// X's Poké Ball Factory: past a Team Flare Grunt on the walkway, the way to the northeast room
 /// is a belt the switch turns round, and a player, stuck at the Grunt, pressed the switch and heard
 /// nothing new (2026-10-29, spike 259). Where the belts as they run lead nowhere and a way goes by
 /// the switch, P says the way to it first; pressed, the way on is said. Nothing past the switch
@@ -6172,7 +6172,7 @@ fn test_along_one_floor_a_step_up_a_wall_is_not_taken_and_a_ramp_beside_it_is() 
 }
 
 /// x_tower_2 (spike 248): the Tower of Mastery's ramp curves round its statue, and P said each
-/// curve of it as a leg of its own, "4 south-east, 9 south, 5 south-west, 11 west", which was
+/// curve of it as a leg of its own, "4 southeast, 9 south, 5 southwest, 11 west", which was
 /// walked a key at a time, where one key held carries the player round. A run up a ramp is one
 /// leg, said the way the ramp goes where it starts, whichever way the way zig-zags across it.
 #[test]
