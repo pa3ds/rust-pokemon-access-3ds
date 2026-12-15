@@ -61,8 +61,9 @@ pub fn start(
     let named = Arc::new(Names::load(
         &setup.process.name,
         setup.names_home.as_deref(),
-        &title,
+        &game.name,
         None,
+        Some(&*setup.log),
     )?);
     let text = Arc::new(game_text_with(&setup, &game.rom, &game.teleporting)?);
     let mut pictures = None;

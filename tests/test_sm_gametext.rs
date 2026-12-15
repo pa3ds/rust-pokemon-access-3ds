@@ -675,6 +675,62 @@ fn test_a_facility_of_no_zone_names_the_opening_into_a_room_its_mark_is_at() {
     assert!(named.is_empty());
 }
 
+/// Mount Hokulani's Pokémon Center was said "door" where every other was named
+/// (sun/mislabeled_pokemon_center): the zone table counts the mountain a cave's ground, and the
+/// Town Map lists its Center under Route 10, so the mountain lists no facility. A door into a
+/// room from a cave's ground is a building's, and a place listing none says nothing of a kind;
+/// a cave's mouth into another cave is no building.
+#[test]
+fn test_a_mountain_s_pokemon_center_is_one_by_its_kind_though_the_mountain_lists_none() {
+    let (mountain, center, tunnel) = (0x14, 0x15, 0x16);
+    let base = doors_rom();
+    let mut rows = base.rows.clone();
+    for (zone, kind, music) in [
+        (mountain, zones::ENCLOSED, 3),
+        (center, zones::INDOORS, 14),
+        (tunnel, zones::ENCLOSED, 4),
+    ] {
+        let at = zone * zones::ZONE_ROW;
+        pack_u16(&mut rows, at + gametext::ROW_MUSIC, music);
+        pack_u16(&mut rows, at + zones::ROW_PLACE, 2);
+        pack_u16(&mut rows, at + zones::ROW_KIND, kind);
+    }
+
+    let door = |x: f64, to: i64| Record {
+        x,
+        z: 1000.0,
+        shape: None,
+        zone: Some(mountain),
+        leads_to: Some(to),
+        kind: zones::WARP_DOOR,
+        ..Default::default()
+    };
+    let mut areas = base.areas.clone();
+    areas.insert(
+        2,
+        Area {
+            warps: vec![vec![door(9000.0, center), door(9500.0, tunnel)]],
+            things: vec![],
+            ..Default::default()
+        },
+    );
+    let rom = SunZones {
+        rows,
+        areas,
+        ..base
+    };
+    let marks = town_map(&[
+        (TOWN, gametext::MARKED_CENTER, 1000, 1000, 20),
+        (CITY, gametext::MARKED_FACILITY, 0, 0, 20),
+    ]);
+    let mut facilities: Vec<String> = vec![String::new(); 20];
+    facilities.push("Pokémon Center".to_string());
+    let (named, _signs) = gametext::doors(&rom, &marks, &facilities, &[]).unwrap();
+    let at = |x: f64| (mountain, place_of(WARP_SOURCE, x, 1000.0).unwrap());
+    assert_eq!(named[&at(9000.0)], "Pokémon Center");
+    assert!(!named.contains_key(&at(9500.0)));
+}
+
 #[test]
 fn test_a_model_trainers_of_one_class_stand_as_is_that_class_and_each_trainer_their_own() {
     let trainer = |number: i64, model: i64, record: i64| Record {

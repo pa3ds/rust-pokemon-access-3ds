@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use indexmap::IndexMap;
 
 use crate::core::folders::data_path;
-use crate::core::names::{FURNITURE, KINDS, MODELS, Names, TILES};
+use crate::core::names::{FURNITURE, KINDS, MODELS, Names, TILES, merge_all, pair};
 use crate::core::words::{ENGLISH, Words};
 use crate::games::common::field::things;
 use crate::games::{oras, xy};
@@ -76,7 +76,7 @@ fn words(language: &str, game: &Path) -> Words {
 }
 
 fn load(words: &Words, fingerprint: &str, home: &Path) -> Names {
-    Names::load(fingerprint, Some(home), "", Some(words)).unwrap()
+    Names::load(fingerprint, Some(home), "", Some(words), None).unwrap()
 }
 
 /// A sprite is one character everywhere in the game: Norman named once is Norman in the Gym
@@ -166,7 +166,7 @@ fn test_a_place_is_named_on_its_own_map() {
 
 /// One player, two games: a sprite in one is nobody in the other.
 #[test]
-fn test_names_are_kept_apart_by_fingerprint() {
+fn test_names_are_kept_apart_by_pair() {
     let tmp_path = TmpPath::new();
     let data = shipped(&tmp_path, "");
     let home = tmp_path.join("home");
@@ -176,6 +176,145 @@ fn test_names_are_kept_apart_by_fingerprint() {
     assert_eq!(load(&data, "sapphire-1", &home).sprite(NORMAN), None);
 }
 
+/// A name given in Omega Ruby is said in Alpha Sapphire, and Sun and Moon, both running as
+/// `niji_loc`, are one pair already.
+#[test]
+fn test_a_pair_s_versions_share_one_names_file() {
+    let tmp_path = TmpPath::new();
+    let data = shipped(&tmp_path, "");
+    let home = tmp_path.join("home");
+    load(&data, "sango-1", &home)
+        .name_sprite(NORMAN, "Norman")
+        .unwrap();
+    assert_eq!(
+        load(&data, "sango-2", &home).sprite(NORMAN).as_deref(),
+        Some("Norman")
+    );
+    assert!(home.join("names").join("en").join("sango.toml").exists());
+    assert_eq!(pair("niji_loc"), "niji_loc");
+    assert_eq!(pair("kujira-2"), "kujira");
+}
+
+/// `sorted(path.name for path in folder.glob("*.toml"))`.
+fn toml_names(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.ends_with(".toml"))
+        .collect();
+    names.sort();
+    names
+}
+
+/// The file with more names wins a name both give; each joined file is kept in `merged/`,
+/// and said in the log; another pair's file and an unreadable one are left alone.
+#[test]
+fn test_each_version_s_names_file_is_joined_into_its_pair_s_at_the_start() {
+    let tmp_path = TmpPath::new();
+    let home = tmp_path.join("home");
+    let folder = home.join("names").join("en");
+    fs::create_dir_all(&folder).unwrap();
+    let write = |name: &str, body: &str| fs::write(folder.join(name), body).unwrap();
+    write("kujira-1.toml", "[sprites]\n\"0x13f\" = \"Grant\"\n");
+    write(
+        "kujira-2.toml",
+        "[sprites]\n\"0x13f\" = \"Norman\"\n\"0xb4\" = \"Wally\"\n\n\
+         [places]\n\"0x10:warp:3\" = \"gym\"\n",
+    );
+    write("sango-1.toml", "[sprites]\n\"0xb4\" = \"Wally\"\n");
+    write("kujira-3.toml", "{not toml");
+    let logged = std::cell::RefCell::new(Vec::new());
+    let log = |line: &str| logged.borrow_mut().push(line.to_string());
+    let names = Names::load(
+        "kujira-1",
+        Some(&home),
+        "X and Y",
+        Some(&shipped(&tmp_path, "")),
+        Some(&log),
+    )
+    .unwrap();
+    let mine = names.mine();
+    let table = |pairs: &[(&str, &str)]| -> IndexMap<String, String> {
+        pairs
+            .iter()
+            .map(|(key, said)| (key.to_string(), said.to_string()))
+            .collect()
+    };
+    assert_eq!(
+        mine["sprites"],
+        table(&[("0x13f", "Norman"), ("0xb4", "Wally")])
+    );
+    assert_eq!(mine["places"], table(&[("0x10:warp:3", "gym")]));
+    assert_eq!(
+        toml_names(&folder.join("merged")),
+        ["kujira-1.toml", "kujira-2.toml"]
+    );
+    assert_eq!(
+        toml_names(&folder),
+        ["kujira-3.toml", "kujira.toml", "sango-1.toml"]
+    );
+    assert_eq!(
+        *logged.borrow(),
+        [
+            "names in kujira-1.toml joined into kujira.toml",
+            "names in kujira-2.toml joined into kujira.toml"
+        ]
+    );
+    let body = read_text(&folder.join("kujira.toml"));
+    assert!(
+        body.starts_with("# Names you have given in X and Y.\n# Game code kujira."),
+        "{body}"
+    );
+    write(
+        "kujira-1.toml",
+        "[sprites]\n\"0x13f\" = \"Grant\"\n\"0x1\" = \"Shauna\"\n",
+    );
+    let again = load(&shipped(&tmp_path, ""), "kujira-2", &home);
+    assert_eq!(again.sprite(NORMAN).as_deref(), Some("Norman"));
+    assert_eq!(again.sprite(1).as_deref(), Some("Shauna"));
+}
+
+/// Whichever game is played: X's and Alpha Sapphire's files of before in two languages, by a
+/// player of Sun, whose `niji_loc.toml` is the pair's already and stays as it is.
+#[test]
+fn test_every_pair_s_version_files_are_joined_as_pa3ds_starts() {
+    let tmp_path = TmpPath::new();
+    let home = tmp_path.join("home");
+    for language in ["en", "fr"] {
+        let folder = home.join("names").join(language);
+        fs::create_dir_all(&folder).unwrap();
+        for (name, body) in [
+            ("kujira-1.toml", "[sprites]\n\"0x13f\" = \"Grant\"\n"),
+            ("kujira-2.toml", "[sprites]\n\"0xb4\" = \"Wally\"\n"),
+            ("sango-2.toml", "[sprites]\n\"0xb4\" = \"Wally\"\n"),
+        ] {
+            fs::write(folder.join(name), body).unwrap();
+        }
+    }
+    let english = home.join("names").join("en");
+    let sun = english.join("niji_loc.toml");
+    fs::write(&sun, "[sprites]\n\"0x1\" = \"Kukui\"\n").unwrap();
+    assert_eq!(merge_all(&home).unwrap().len(), 6);
+    assert_eq!(
+        toml_names(&english),
+        ["kujira.toml", "niji_loc.toml", "sango.toml"]
+    );
+    assert_eq!(
+        toml_names(&home.join("names").join("fr")),
+        ["kujira.toml", "sango.toml"]
+    );
+    assert_eq!(read_text(&sun), "[sprites]\n\"0x1\" = \"Kukui\"\n");
+    let body = read_text(&english.join("kujira.toml"));
+    assert!(
+        body.starts_with("# Names you have given in this game.\n# Game code kujira. Language en."),
+        "{body}"
+    );
+    let names = load(&shipped(&tmp_path, ""), "kujira-2", &home);
+    assert_eq!(names.sprite(NORMAN).as_deref(), Some("Grant"));
+    assert!(merge_all(&home).unwrap().is_empty());
+    assert!(merge_all(&tmp_path.join("nobody")).unwrap().is_empty());
+}
+
 /// Being told the wrong name is a nuisance; a reader that stops mid-game is not.
 #[test]
 fn test_a_names_file_that_cannot_be_read_is_no_names_at_all() {
@@ -183,7 +322,7 @@ fn test_a_names_file_that_cannot_be_read_is_no_names_at_all() {
     let home = tmp_path.join("home");
     fs::create_dir_all(home.join("names").join("en")).unwrap();
     fs::write(
-        home.join("names").join("en").join("sango-1.toml"),
+        home.join("names").join("en").join("sango.toml"),
         "{not toml",
     )
     .unwrap();
@@ -214,7 +353,7 @@ fn test_the_shipped_table_says_what_each_kind_of_use_tile_and_furniture_is() {
         "tile-0xdd = trash can\ntile-trash = bin\nfurniture-0x28f0 = vending machine\n\
          model-0xb = sturdy-looking rock\n",
     );
-    let names = Names::load("sango-1", None, "", Some(&data)).unwrap();
+    let names = Names::load("sango-1", None, "", Some(&data), None).unwrap();
     assert_eq!(
         names.words(TILES),
         IndexMap::from([(0xDD, "trash can".to_string())])
@@ -243,7 +382,7 @@ fn test_every_shipped_table_says_what_the_pc_is() {
                 .to_str()
                 .unwrap();
             let words = words(language, &(game.data)());
-            let names = Names::load("rom", None, "", Some(&words)).unwrap();
+            let names = Names::load("rom", None, "", Some(&words), None).unwrap();
             assert!(!names.words(TILES)[&0xD5].is_empty(), "{language}");
         }
     }
@@ -323,14 +462,15 @@ fn test_the_players_names_are_a_file_worth_sending_to_someone() {
         Some(&home),
         "Pokémon Omega Ruby",
         Some(&shipped(&tmp_path, "")),
+        None,
     )
     .unwrap();
     names.name_sprite(WALLY, "Wally").unwrap();
     names.name_sprite(NORMAN, "Norman").unwrap();
-    let body = read_text(&home.join("names").join("en").join("sango-1.toml"));
+    let body = read_text(&home.join("names").join("en").join("sango.toml"));
     assert!(
         body.starts_with(
-            "# Names you have given in Pokémon Omega Ruby.\n# ROM sango-1. Language en."
+            "# Names you have given in Pokémon Omega Ruby.\n# Game code sango. Language en."
         ),
         "{body}"
     );
@@ -351,9 +491,9 @@ fn test_a_rom_the_emulator_does_not_name_names_itself() {
     let home = tmp_path.join("home");
     let names = load(&shipped(&tmp_path, ""), "sango-1", &home);
     names.name_sprite(NORMAN, "Norman").unwrap();
-    let body = read_text(&home.join("names").join("en").join("sango-1.toml"));
+    let body = read_text(&home.join("names").join("en").join("sango.toml"));
     assert!(
-        body.starts_with("# Names you have given in sango-1.\n# ROM sango-1. Language en."),
+        body.starts_with("# Names you have given in sango.\n# Game code sango. Language en."),
         "{body}"
     );
 }
@@ -522,7 +662,7 @@ fn test_every_language_names_the_trainers_schools_fence_in_sun_and_ultra_sun() {
             .unwrap()
             .to_str()
             .unwrap();
-        let names = Names::load("rom", None, "", Some(&words(language, &sm))).unwrap();
+        let names = Names::load("rom", None, "", Some(&words(language, &sm)), None).unwrap();
         assert_eq!(
             names.place(0x35, SCHOOL_FENCE),
             names.place(0x3e, SCHOOL_FENCE),

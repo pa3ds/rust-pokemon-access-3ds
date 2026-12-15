@@ -70,7 +70,7 @@ fn shipped(game: &Game, language: &str) -> Names {
         Rc::new(|_line: &str| {}),
     )
     .unwrap();
-    Names::load("sango-1", None, "", Some(&words)).unwrap()
+    Names::load("sango-1", None, "", Some(&words), None).unwrap()
 }
 
 #[test]
@@ -431,7 +431,7 @@ fn test_sun_ships_the_story_s_people_the_rom_never_names_in_every_language() {
             Rc::new(|_line: &str| {}),
         )
         .unwrap();
-        Names::load("niji_loc", None, "", Some(&words)).unwrap()
+        Names::load("niji_loc", None, "", Some(&words), None).unwrap()
     };
     assert_eq!(sun(ENGLISH).sprite(0x5).as_deref(), Some("Professor Kukui"));
     assert_eq!(sun("fr").sprite(0x2).as_deref(), Some("Lilie"));

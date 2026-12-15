@@ -613,22 +613,6 @@ fn isdigit(c: char) -> bool {
             .any(|&(low, high)| (low..=high).contains(&(c as u32)))
 }
 
-/// `str.isalnum()` for one character: a letter or a number, by Unicode category.
-fn isalnum(c: char) -> bool {
-    use GeneralCategory::*;
-    matches!(
-        get_general_category(c),
-        UppercaseLetter
-            | LowercaseLetter
-            | TitlecaseLetter
-            | ModifierLetter
-            | OtherLetter
-            | DecimalNumber
-            | LetterNumber
-            | OtherNumber
-    )
-}
-
 /// The value of a decimal digit of any script, as `int` reads one.
 fn decimal(c: char) -> Option<u32> {
     let is_decimal = |c: char| get_general_category(c) == GeneralCategory::DecimalNumber;

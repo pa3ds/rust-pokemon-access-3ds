@@ -497,6 +497,40 @@ fn test_a_run_keeps_the_players_own_names_beside_pa3ds() {
     );
 }
 
+/// Joined only as a game of the pair started, a player of Sun kept X's two files.
+#[test]
+fn test_a_run_joins_every_pair_s_names_files_before_any_game_is_read() {
+    let tmp_path = TmpDir::new();
+    let folder = tmp_path.path().join("names").join("en");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("kujira-1.toml"),
+        "[sprites]\n\"0x13f\" = \"Grant\"\n",
+    )
+    .unwrap();
+    let (log, logged) = logger();
+    let emu = FakeEmulator::with(emulator_running_a_game(), game(), 0, 0);
+    run(
+        connect(&emu),
+        Rc::new(Speech::plain(Recorder::new())),
+        Settings {
+            tick: 0.0,
+            wait: 0.0,
+            names_home: Some(tmp_path.path().to_path_buf()),
+            ..Settings::default()
+        },
+        &|| true,
+        log,
+    )
+    .unwrap();
+    assert!(folder.join("kujira.toml").exists());
+    assert!(
+        logged
+            .borrow()
+            .contains(&"names in kujira-1.toml joined into kujira.toml".to_string())
+    );
+}
+
 /// The rig calls `run` with the settings as they come, and a name given on this machine must
 /// not change what a replay says on another.
 #[test]

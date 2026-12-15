@@ -31,6 +31,7 @@ use crate::core::heaps::Block;
 use crate::core::keys::Hotkeys;
 use crate::core::loudness::Loudness;
 use crate::core::memory::{self, Memory};
+use crate::core::names::merge_all;
 use crate::core::rpc::{Process, Rpc};
 use crate::core::rtti::demangle;
 use crate::core::snapshot::{self, PAGE};
@@ -531,6 +532,11 @@ pub fn run_with(
             crate::py::path_str(&data)
         ));
         speech.say(MISSING_DATA, Category::Warning);
+    }
+    if let Some(home) = &settings.names_home {
+        for joined in merge_all(home)? {
+            log(&joined);
+        }
     }
     let mut language = settings.language.clone();
     loop {

@@ -17,7 +17,6 @@ use crate::core::pathfind;
 use crate::core::rpc::Rpc;
 use crate::core::rtti::ClassNames;
 use crate::core::speech::Speech;
-use crate::core::window;
 use crate::core::words::{self, Words};
 use crate::games::common::scenes;
 use crate::games::common::session::{Profile, Session, Setup};
@@ -116,8 +115,9 @@ pub fn start(
     let named = Arc::new(Names::load(
         &setup.process.name,
         setup.names_home.as_deref(),
-        &window::game_title(window::EMULATOR),
+        &game.name,
         None,
+        Some(&*setup.log),
     )?);
     // The field's move models are in a heap of their own, beside the dialogue's (spike 113). The
     // running process is in heap 6, two small blocks (`sm.apps`, spike 116).
@@ -176,14 +176,23 @@ pub fn start(
             },
         )
     };
-    let described = Rc::new(scenes::Described::new(
-        line.clone(),
-        Rc::new(|_: &str, _: i64| None),
-        None,
-    )?);
+    // A Pokémon's name or a trainer's, the words of the game's Sun's scenes say.
+    let word: scenes::Word = {
+        let game_text = game_text.clone();
+        Rc::new(move |kind: &str, number: i64| {
+            let game_text = game_text.as_ref()?;
+            match kind {
+                "pokemon" => game_text.species_name(number),
+                "trainer" => game_text.trainer_name(number),
+                _ => None,
+            }
+        })
+    };
+    let described = Rc::new(scenes::Described::new(line.clone(), word, None)?);
     // Sun's scenes are found by their demo's number, or by the line of its story text they
-    // follow on the field, and none names a thing the game does (ADR-0038). Each version's
-    // scenes are its own titles', the Ultra games numbering their demos otherwise.
+    // follow on the field, and name nothing of the game's but a Pokémon, a trainer or a line of
+    // its text, as Wicke's name in its list of characters (ADR-0038). Each version's scenes are
+    // its own titles', the Ultra games numbering their demos otherwise.
     let loaded = if setup.tables.ui.descriptions {
         let known = {
             let described = described.clone();

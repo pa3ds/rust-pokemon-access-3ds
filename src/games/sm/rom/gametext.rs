@@ -16,8 +16,8 @@
 //! 1"; anything else read by facing it a line of its zone's own story file, its first sentence its
 //! name, "It's a Wii U!".
 //!
-//! **Doors** in from outdoors are named for what the **Town Map** (file 0, `sm.VersionLayout`)
-//! lists, records of 0x2c bytes:
+//! **Doors** in from outdoors, or from a cave's kind of ground, are named for what the **Town Map**
+//! (file 0, `sm.VersionLayout`) lists, records of 0x2c bytes:
 //!
 //! ```text
 //! +0x00 u32 the island    +0x04 u32 the zone (0xffff none)    +0x08 u32 how it is marked: 0 a
@@ -39,7 +39,9 @@
 //! 2. A **kind** of building, its zone's music (`ROW_MUSIC`), behind doors in two towns or more, is
 //!    the one facility every one of those towns lists that a kind in more towns has not taken, and
 //!    the one its marked doors were, where any were: X's rule (spike 86). 14 is every Pokémon
-//!    Center, 25 the Apparel Shops, 24 the Salons and 22 the Malasada Shops.
+//!    Center, 25 the Apparel Shops, 24 the Salons and 22 the Malasada Shops. A place that lists no
+//!    facility is left out: Mount Hokulani's Center is listed under Route 10's zone, and Mount
+//!    Lanakila's under no zone of its own.
 //! 3. A **plate**, a building's sign (`PLATE`), names the door nearest it within `NEAR` cells with
 //!    no other nearly as near, by its first line, unless that line is a place's name: "Ferry
 //!    Terminal", "Malie Library". A plate of one line says no more than its door's name, a **door
@@ -97,14 +99,19 @@ pub const CLASS_MODEL: i64 = 0x08;
 /// System text file 55, the species' names by national number.
 pub const SPECIES: i64 = 55;
 /// System text file 82, the rides' names, a line a ride: "Tauros Charge", "Stoutland Search",
-/// "Machamp Shove", "Mudsdale Gallop" and "Lapras Paddle" at lines 0, 2, 3, 5 and 6.
+/// "Machamp Shove", "Mudsdale Gallop", "Lapras Paddle" and "Sharpedo Jet" at lines 0, 2, 3, 5, 6
+/// and 7.
 pub const RIDES: i64 = 82;
 /// The line of `RIDES` that names the ride breaking a rock on land (`zones.ROCKS`).
 pub const TAUROS_CHARGE: i64 = 0;
 /// The line of `RIDES` that names the ride pushing a boulder (`zones.BOULDERS`).
 pub const MACHAMP_SHOVE: i64 = 3;
+/// The line of `RIDES` that names the ride over rough ground (`walls.ROUGH`).
+pub const MUDSDALE_GALLOP: i64 = 5;
 /// The line of `RIDES` that names the ride over water (`walls.WATER`).
 pub const LAPRAS_PADDLE: i64 = 6;
+/// The line of `RIDES` that names the ride breaking a rock in the water (`zones.WATER_ROCKS`).
+pub const SHARPEDO_JET: i64 = 7;
 /// The Pokémon's battle models, nine files a model (`tagged_species`).
 pub const BATTLE_MODELS: &str = "a/0/9/4";
 pub const BATTLE_MODEL_FILES: i64 = 9;
@@ -192,6 +199,8 @@ pub struct SunGameText {
     pub species: Vec<String>,
     /// The rides' names by their line (`RIDES`).
     pub rides: Vec<String>,
+    /// The trainers' own names by their trainer's number (`TRAINER_NAMES`): Hau is 6.
+    pub trainer_names: Vec<String>,
 }
 
 impl SunGameText {
@@ -199,6 +208,16 @@ impl SunGameText {
     pub fn species_name(&self, number: i64) -> Option<String> {
         if 0 < number && number < self.species.len() as i64 {
             Some(self.species[number as usize].clone()).filter(|name| !name.is_empty())
+        } else {
+            None
+        }
+    }
+
+    /// What the game calls a trainer, by their number, or None for none: a scene's
+    /// `TRAINER`.
+    pub fn trainer_name(&self, number: i64) -> Option<String> {
+        if 0 <= number && number < self.trainer_names.len() as i64 {
+            Some(self.trainer_names[number as usize].clone()).filter(|name| !name.is_empty())
         } else {
             None
         }
@@ -314,6 +333,7 @@ impl SunGameText {
             system: Some(Story::new(zones.text.archive.clone(), zones).text),
             species,
             rides,
+            trainer_names: names,
         })
     }
 }
@@ -844,6 +864,9 @@ pub(crate) fn doors(
         }
     }
     // X's rule: a kind behind doors in two towns or more is the facility every one of them lists.
+    // A place that lists none says nothing of it: Mount Hokulani's and Mount Lanakila's Pokémon
+    // Centers are listed under Route 10's zone and under no zone of their own
+    // (sun/mislabeled_pokemon_center).
     let mut towns: IndexMap<i64, HashSet<Option<i64>>> = IndexMap::new();
     for door in &doors {
         let slot = door.slot()?;
@@ -858,14 +881,13 @@ pub(crate) fn doors(
         a < b
     });
     for kind in kinds {
-        if towns[&kind].len() < 2 {
-            continue;
-        }
-        let empty: HashSet<i64> = HashSet::new();
         let lists: Vec<&HashSet<i64>> = towns[&kind]
             .iter()
-            .map(|place| listed.get(place).unwrap_or(&empty))
+            .filter_map(|place| listed.get(place).filter(|lines| !lines.is_empty()))
             .collect();
+        if lists.len() < 2 {
+            continue;
+        }
         let mut common: HashSet<i64> = lists[0]
             .iter()
             .copied()
@@ -944,18 +966,25 @@ pub(crate) fn doors(
 
 /// Whether the warp leads from outdoors into a building: a door, or an opening into a room,
 /// walked into where no door is, as Hau'oli City's Shopping Mall's is, 6 in Sun and 7 in Ultra
-/// Sun. An opening into a cave is its mouth, where a door into one is counted.
+/// Sun. An opening into a cave is its mouth, where a door into one is counted. A door into a
+/// room from ground the zone table counts as a cave's (`zones.ENCLOSED`) counts as from
+/// outdoors: Mount Hokulani's and Mount Lanakila's Pokémon Centers stand on such ground, and so
+/// do Paniola Ranch's Nursery and Blush Mountain's power plant.
 fn into_building(zones: &SunZones, record: &Record) -> Result<bool> {
     let (Some(zone), Some(leads_to)) = (record.zone, record.leads_to) else {
         return Ok(false);
     };
-    if !zones.outdoors(zone)? {
+    if record.kind == sm_zones::WARP_OPENING {
+        return Ok(zones.outdoors(zone)? && zones.zone_kind(leads_to)? == Some(sm_zones::INDOORS));
+    }
+    if record.kind != sm_zones::WARP_DOOR {
         return Ok(false);
     }
-    if record.kind == sm_zones::WARP_OPENING {
-        return Ok(zones.zone_kind(leads_to)? == Some(sm_zones::INDOORS));
+    if zones.outdoors(zone)? {
+        return Ok(!zones.outdoors(leads_to)?);
     }
-    Ok(record.kind == sm_zones::WARP_DOOR && !zones.outdoors(leads_to)?)
+    Ok(zones.zone_kind(zone)? == Some(sm_zones::ENCLOSED)
+        && zones.zone_kind(leads_to)? == Some(sm_zones::INDOORS))
 }
 
 fn music(zones: &SunZones, zone: Option<i64>) -> Result<i64> {

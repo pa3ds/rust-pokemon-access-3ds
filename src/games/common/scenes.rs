@@ -7,9 +7,11 @@
 //! Kyogre caught or knocked out plays the same one. What follows the line is
 //! said a **beat** at a time, each when what it waits for comes: at once, a scene of the game's own
 //! starting (`app::field_demo::Proc`, which keeps nothing saying which), or the player arriving in
-//! a zone, or in any one of several, as the player's own room is a boy's or a girl's; then `at`
-//! seconds on. A scene waiting for a demo or a zone is let go when the player
-//! arrives anywhere else, as after losing a battle in it. A scene with no line is said each time
+//! a zone, or in any one of several, as the player's own room is a boy's or a girl's, or an app
+//! starting, as the field does again after a battle in the zone it left, which is no arrival (the
+//! Pikachu running off after each of Acerola's trial's battles); then `at` seconds on. A scene
+//! waiting for a demo, a zone or an app is let go when the player arrives anywhere else, as after
+//! losing a battle in it. A scene with no line is said each time
 //! the player arrives in its zone: a room whose way on nothing shows but the room itself. A line
 //! with no zone is said before the player has arrived anywhere: the opening's. A scene of one of a
 //! zone's triggers is said as the player first steps onto the trigger's cells after arriving: each
@@ -153,6 +155,9 @@ pub struct Beat {
     pub zones: HashSet<i64>,
     /// Then this many seconds.
     pub at: f64,
+    /// Wait for this app to start, by its class: the field back after a battle,
+    /// `Field::FieldProc`, in the zone it left, which is no arrival.
+    pub app: Option<String>,
 }
 
 /// A description and the lines it follows, any one of them: the last page of each line's message,
@@ -171,6 +176,9 @@ pub struct Scene {
     /// go as any other starts; with a `demo`, said over that demo of the app's, where the app numbers
     /// its demos apart from the game's others.
     pub app: Option<String>,
+    /// The last page of a line that must be the last of the zone's `since` lines heard before
+    /// one of `lines`, where another scene of the zone follows the same words.
+    pub since: Option<(i64, Regex)>,
 }
 
 /// The index of a message's last page, and a pattern its text matches as the dialogue reader
@@ -257,7 +265,10 @@ pub type Word = Rc<dyn Fn(&str, i64) -> Option<String>>;
 /// line 30, or
 /// `text:147:67` out of the rest of the game's text, in its zone or, with none, before the player
 /// is anywhere; `after` may list several, `["text:147:67", "text:148:1"]`, and any one of them
-/// starts the scene, as a legendary caught or knocked out plays the same one. A scene with no
+/// starts the scene, as a legendary caught or knocked out plays the same one. A scene with a
+/// `since` line follows its own only where that was the last of the zone's `since` lines heard:
+/// each round of Kiawe's trial says "Watch carefully and memorize this dance." in the same zone,
+/// and its first line tells them apart. A scene with no
 /// line is said on arriving in its zone, as the player steps onto one of its triggers,
 /// `trigger = 0`, or as its demo starts, `demo = 6`, where the game numbers them, or as the app
 /// that plays it starts, `app = "movie::MovieProc"`. A scene whose lines or names the ROM does not
@@ -322,6 +333,11 @@ pub fn load(
             .iter()
             .map(|one| followed(one, line))
             .collect::<Result<_>>()?;
+        let since = table.get("since");
+        let mark = match since {
+            Some(Value::String(one)) => followed(one, line)?,
+            _ => None,
+        };
         let beats: Vec<Option<Beat>> = tables(table.get("beat")).iter().map(beat).collect();
         let kept: Vec<Beat> = beats
             .iter()
@@ -330,6 +346,7 @@ pub fn load(
             .cloned()
             .collect();
         if pages.iter().any(Option::is_none)
+            || (since.is_some() && mark.is_none())
             || (demo.is_none() && app.is_none() && afters.is_empty() && zone.is_none())
             || kept.is_empty()
             || kept.len() < beats.len()
@@ -344,6 +361,7 @@ pub fn load(
             demo,
             trigger,
             app,
+            since: mark,
         });
     }
     Ok(scenes)
@@ -457,6 +475,10 @@ fn beat(table: &IndexMap<String, Value>) -> Option<Beat> {
             zone => int_of(zone).into_iter().collect(),
         },
         at,
+        app: match table.get("app") {
+            Some(Value::String(app)) => Some(app.clone()),
+            _ => None,
+        },
     })
 }
 
@@ -683,6 +705,8 @@ pub struct Scenes {
     /// corridor's trigger is armed only until its scene has played, and walking back over it
     /// plays nothing.
     stepped_on: HashSet<i64>,
+    /// The last scene's `since` line heard (`Scene.since`).
+    mark: Option<(i64, Regex)>,
 }
 
 impl Scenes {
@@ -696,6 +720,7 @@ impl Scenes {
             since: 0.0,
             met: false,
             stepped_on: HashSet::new(),
+            mark: None,
         }
     }
 
@@ -733,8 +758,25 @@ impl Scenes {
 
     /// A page of dialogue just said, in the zone the player is in.
     pub fn heard(&mut self, page: i64, text: &str, zone: Option<i64>, say: Say) -> Result<()> {
+        let marked = self
+            .scenes
+            .iter()
+            .filter(|scene| scene.zone == zone)
+            .filter_map(|scene| scene.since.as_ref())
+            .find(|(at, words)| *at == page && words.is_match(text));
+        if let Some(marked) = marked {
+            self.mark = Some(marked.clone());
+        }
+        // Python's tuples and compiled patterns compare by what they hold.
+        let same = |one: &(i64, Regex), other: &(i64, Regex)| {
+            one.0 == other.0 && one.1.as_str() == other.1.as_str()
+        };
         let found = self.scenes.iter().position(|scene| {
             scene.zone == zone
+                && scene
+                    .since
+                    .as_ref()
+                    .is_none_or(|since| self.mark.as_ref().is_some_and(|mark| same(since, mark)))
                 && scene
                     .lines
                     .iter()
@@ -766,6 +808,9 @@ impl Scenes {
     /// An app has started, in the zone the player is in: a scene another app plays is let go, the
     /// player having skipped it or it having ended, and a scene of this one starts.
     pub fn started(&mut self, app: &str, zone: Option<i64>, say: Say) -> Result<()> {
+        if self.app_started(app, say)? {
+            return Ok(());
+        }
         if let Some(scene) = self.scene
             && self.scenes[scene]
                 .app
@@ -783,12 +828,26 @@ impl Scenes {
         Ok(())
     }
 
-    /// The player is in another zone: a beat waiting for it comes, a scene waiting for another is
-    /// let go, and a scene said on arriving there starts.
+    /// An app has started: a beat waiting for it comes, and true. Sun's own scenes are told
+    /// nothing else of an app starting, where `started` would let go a scene of the field's
+    /// demos as the field takes over again.
+    pub fn app_started(&mut self, app: &str, say: Say) -> Result<bool> {
+        if self
+            .waiting()
+            .is_some_and(|beat| beat.app.as_deref() == Some(app))
+        {
+            self.came(say)?;
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    /// The player is in another zone: a beat waiting for it comes, a scene waiting for another, or
+    /// for an app, is let go, and a scene said on arriving there starts.
     pub fn arrived(&mut self, zone: i64, say: Say) -> Result<()> {
         self.stepped_on.clear();
         if let Some(beat) = self.waiting()
-            && (!beat.zones.is_empty() || beat.demo)
+            && (!beat.zones.is_empty() || beat.demo || beat.app.is_some())
         {
             if beat.zones.contains(&zone) {
                 return self.came(say);
@@ -824,7 +883,7 @@ impl Scenes {
             && self.next < self.scenes[scene].beats.len()
         {
             let beat = &self.scenes[scene].beats[self.next];
-            if ((beat.demo || !beat.zones.is_empty()) && !self.met)
+            if ((beat.demo || !beat.zones.is_empty() || beat.app.is_some()) && !self.met)
                 || (self.clock)()? < self.since + beat.at
             {
                 return Ok(());

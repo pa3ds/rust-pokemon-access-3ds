@@ -776,6 +776,12 @@ impl SunProfile {
             Some(name) => demangle(name),
         };
         (self.log)(&format!("app: another started, {what}"));
+        // The field back after Acerola's trial's battles, in the zone it left: a beat waits for it.
+        if let (Some(scenes), Some(name)) = (&self.scenes, &name) {
+            scenes
+                .borrow_mut()
+                .app_started(&demangle(name), &mut self.narrate())?;
+        }
         // A battle's sides are said again on a key only while it lasts.
         self.announcements.borrow_mut().forget_sides();
         if name.as_deref() == Some(apps::BATTLE)
@@ -848,7 +854,11 @@ impl SunProfile {
         }
         let line_objects: HashSet<i64> = self.dialogue.borrow().line_objects().iter().collect();
         let mut screen = self.screen.borrow_mut().poll(&line_objects, true)?;
-        if self.app.borrow().as_deref() == Some(party::PROCESS) {
+        // The battle's party draws the same plates (sun_battle_and_z_moves).
+        if matches!(
+            self.app.borrow().as_deref(),
+            Some(party::PROCESS | apps::BATTLE)
+        ) {
             screen = party::levels_after_names(screen, &|root| self.layouts.named(root));
         }
         // A message box's lines lead to a window typing into them before any sweep finds it.
@@ -1004,6 +1014,17 @@ impl SunProfile {
                     .collect(),
                 None => texts,
             };
+            // Nor is the HP box brought back with its layout: Hau's Flareon read "Flareon 28"
+            // again after the battle reader's "Flareon♂ L28 100%", as Neptune's Schooling, a
+            // banner of the same layout, came back (sun_aether_foundation_nihilego_encounter).
+            let quiet: HashSet<i64> = {
+                let battle = self.battle.borrow();
+                on_screen
+                    .iter()
+                    .filter(|p| battle.owns(p))
+                    .map(|p| p.r#box)
+                    .collect()
+            };
             let texts = self._without_plates(texts)?;
             // A layout built again where it was is the one that was there, and a menu stays a
             // menu, as in ORAS.
@@ -1014,6 +1035,7 @@ impl SunProfile {
                 cursors,
                 &Heard {
                     lead: back,
+                    quiet,
                     ..Heard::new(texts, on_screen)
                 },
                 Some(&roots),

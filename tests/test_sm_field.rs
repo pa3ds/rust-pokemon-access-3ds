@@ -3144,10 +3144,12 @@ fn test_a_beat_waiting_for_a_zone_comes_as_the_field_arrives_there() {
             demo: false,
             zones: HashSet::from([BEDROOM]),
             at: 0.0,
+            app: None,
         }],
         demo: Some(6),
         trigger: None,
         app: None,
+        since: None,
     };
     let emu = FakeEmulator::new(served(&bedroom.memory));
     let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
