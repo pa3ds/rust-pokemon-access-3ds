@@ -6,8 +6,9 @@
 //! - **A menu is heard one item at a time, under its cursor.** A layout a cursor has been over is
 //!   a menu: what comes on screen with it, as it opens or comes back, and its rows as a list
 //!   scrolls, whether the list writes new words into them or moves them into view, are left to the
-//!   cursor. Words that come later in a menu already up, such as the options screen's "Would you
-//!   like to make these changes?", are said.
+//!   cursor; so are the words coming into a cursor's own panel as the cursor comes on screen, a
+//!   battle's Z-Moves in place of its moves. Words that come later in a menu already up, such as
+//!   the options screen's "Would you like to make these changes?", are said.
 //! - **Details follow the cursor, whole and in one order.** What changes after a cursor moves is
 //!   gathered until it has settled, then every panel that cursor's moves have changed is read, row
 //!   by row, in the order the screen built them: "The user growls… Category Power — Accuracy 100".
@@ -283,6 +284,9 @@ pub struct ScreenAnnouncer {
     unvalued: IndexMap<i64, (i64, ScreenText)>,
     /// (Layout root, panel) -> the poll words last left it at, for `REPEAT_POLLS`.
     left: IndexMap<(i64, i64), i64>,
+    /// (Layout root, panel) -> the poll a cursor last came on screen in it at and its pieces
+    /// there, for `REPEAT_POLLS`: words coming there lined up under them are its list's.
+    brought: IndexMap<(i64, i64), (i64, Vec<ScreenText>)>,
     /// The place's name the field said last, and the poll it was said at.
     placed: Option<(String, i64)>,
     /// The title said last from a screen's own objects, and the poll it was said at (`say`).
@@ -339,6 +343,7 @@ impl ScreenAnnouncer {
             arriving: IndexMap::new(),
             unvalued: IndexMap::new(),
             left: IndexMap::new(),
+            brought: IndexMap::new(),
             placed: None,
             title: None,
             lead: HashSet::new(),
@@ -678,6 +683,45 @@ impl ScreenAnnouncer {
                 && !listed.contains_key(&piece.root)
                 && !(piece.frame != 0 && !over.contains(&piece.group()))
         };
+        // Words coming into a cursor's own panel as it comes on screen are its list's, as words
+        // coming with its layout are: Z-Power turned a battle's moves into Z-Moves, the cursor
+        // said "Breakneck Blitz Normal", and the screen "Z-Growl Normal Breakneck Blitz Normal"
+        // after it (sun_battle_and_z_moves). Words coming a few polls later are its list's only
+        // lined up under its piece: the other button's "Hydro Vortex" came 0.21 s after the
+        // cursor, starting where "Z-Aqua Ring" starts (sun_aether_foundation_nihilego_encounter),
+        // and "1 Green Pokéblock +" 0.21 s after the party list's, beside it (or_pokeblock_kit).
+        let polls = self.polls;
+        self.brought
+            .retain(|_panel, came| polls - came.0 <= REPEAT_POLLS);
+        let opened: Vec<&ScreenText> = items
+            .iter()
+            .filter(|item| item.opened)
+            .flat_map(|item| &item.pieces)
+            .collect();
+        let panels: IndexSet<(i64, i64)> = opened.iter().map(|p| (p.root, p.panel)).collect();
+        for panel in panels {
+            let there = opened
+                .iter()
+                .filter(|p| (p.root, p.panel) == panel)
+                .map(|p| (*p).clone())
+                .collect();
+            self.brought.insert(panel, (polls, there));
+        }
+        let brought = |piece: &ScreenText| {
+            self.brought
+                .get(&(piece.root, piece.panel))
+                .is_some_and(|(came, pieces)| {
+                    *came == polls
+                        || pieces.iter().any(|under| {
+                            let glyph = if under.glyph > piece.glyph {
+                                under.glyph
+                            } else {
+                                piece.glyph
+                            };
+                            (piece.left - under.left).abs() < glyph
+                        })
+                })
+        };
         let heard: Vec<ScreenText> = texts
             .iter()
             .filter(|p| {
@@ -689,7 +733,7 @@ impl ScreenAnnouncer {
                             || p.scrolled
                             || (!p.changed
                                 && !sentence(p)
-                                && self.left.contains_key(&(p.root, p.panel)))))
+                                && (self.left.contains_key(&(p.root, p.panel)) || brought(p)))))
             })
             .cloned()
             .collect();

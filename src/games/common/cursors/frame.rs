@@ -106,6 +106,10 @@ impl MovedFrames {
             let Some(last) = last.filter(|last| last.0 == spot) else {
                 self.frames.insert(window, (spot, 1));
                 if let Some(last) = last {
+                    if zoomed(last.0, spot) {
+                        self.pending_frames.shift_remove(&window);
+                        continue;
+                    }
                     moved.insert(window, *root);
                     if last.1 >= FRAME_REST {
                         self.pending_frames.insert(window, spot);
@@ -156,4 +160,20 @@ impl MovedFrames {
         }
         Ok(frames)
     }
+}
+
+/// Whether a frame has grown or shrunk round its middle, which a cursor moving onto another
+/// item never does: Sun's Poké Finder zooms a window wider than the screen round the screen's
+/// middle at every shot, resting small as the shutter fires and large after, and taken for a
+/// cursor, Rotom's word inside it was said as it shrank and again as it grew, "Not bad. Not
+/// bad." (sun_pokefinder_tutorial). Its places are rounded, so a unit either way is one middle.
+fn zoomed(before: (i64, i64, i64, i64), after: (i64, i64, i64, i64)) -> bool {
+    let middle = |spot: (i64, i64, i64, i64)| {
+        (
+            spot.0 as f64 + spot.2 as f64 / 2.0,
+            spot.1 as f64 + spot.3 as f64 / 2.0,
+        )
+    };
+    let (was, is) = (middle(before), middle(after));
+    (was.0 - is.0).abs() <= 1.0 && (was.1 - is.1).abs() <= 1.0
 }

@@ -187,6 +187,17 @@ fn screen(battle: &Battle) -> Vec<ScreenText> {
     screen_with(battle, "22", FULLWIDTH_22, "5", "5")
 }
 
+/// `screen(battle, theirs=theirs)`.
+fn screen_of(battle: &Battle, theirs: &str) -> Vec<ScreenText> {
+    let mut pieces = screen(battle);
+    for piece in &mut pieces {
+        if piece.r#box == 10 + NAME {
+            piece.text = theirs.to_string();
+        }
+    }
+    pieces
+}
+
 /// The box as sun_9 drew it: the name and level on one row, the HP on another with the
 /// layout file's "/", the maximum in fullwidth digits; the enemy's panel with the name and level
 /// alone.
@@ -243,6 +254,23 @@ fn test_an_ultra_games_species_past_suns_last_is_read() {
     assert_eq!(
         settle(&mut battle, &pieces),
         strings(&["Rowlet♀ L5 22/22", "Popplio♂ L5 100%"])
+    );
+}
+
+/// The story names Nihilego "???" in the Aether Foundation's battle, its panel's name with no
+/// letter or digit in it, and its side went unsaid: the HP key said "no battle", where the bar
+/// was drawn (sun_aether_foundation_nihilego_encounter).
+#[test]
+fn test_a_name_with_no_letter_in_it_is_a_side_s_name() {
+    let mut battle = Battle::new();
+    battle.memory.write(
+        PARAMS + 0x200 + pokemon::RECORD_IN_PARAM,
+        &record_of("???", 2, 793),
+    );
+    let pieces = screen_of(&battle, "???");
+    assert_eq!(
+        settle(&mut battle, &pieces),
+        strings(&["Rowlet♀ L5 22/22", "??? L5 100%"])
     );
 }
 
@@ -304,6 +332,20 @@ fn test_the_players_hp_is_said_once_the_count_has_held_for_a_poll() {
     let hurt = screen_with(&battle, "18", FULLWIDTH_22, "5", "5");
     assert_eq!(battle.heard(&hurt), strings(&[]));
     assert_eq!(battle.heard(&hurt), strings(&["Rowlet♀ L5 18/22"]));
+}
+
+/// A Z-Move took the box a fifth of a second after Venoshock's count ended, and Neptune's HP
+/// was said after the Z-Move or not at all (sun_aether_foundation_nihilego_encounter).
+#[test]
+fn test_a_reading_held_a_poll_short_is_said_as_the_box_goes() {
+    let mut battle = Battle::new();
+    let full = screen(&battle);
+    settle(&mut battle, &full);
+    battle.counting(battle.mine, 18, 18);
+    let hurt = screen_with(&battle, "18", FULLWIDTH_22, "5", "5");
+    assert_eq!(battle.heard(&hurt), strings(&[]));
+    assert_eq!(battle.heard(&[]), strings(&["Rowlet♀ L5 18/22"]));
+    assert_eq!(settle(&mut battle, &hurt), strings(&[]));
 }
 
 /// Screen text said "Rowlet 5 22 22" and each step of the count.

@@ -29,12 +29,12 @@
 //!
 //! The count runs a few points a screen poll, the fill shrinking with it: Popplio's fill read
 //! 104.8, 97.9, 91.9, 85.0, 79.0, 73.1 and 65.2 a poll apart. So nothing is said until the gauge
-//! has counted to its target and the reading has held for a poll, as in ORAS (spike 67). The
-//! enemy's percentage is the HP the gauge shows over the record's maximum, not the fill's width
-//! over a full one: the fill is 5.8 + 99 x HP/max wide, a sliver at 0 HP, so 12 of 20 HP drew 65.2
-//! and read 62%. The gender sign is the Pokémon record's, since the game draws it as a picture: the
-//! record decodes in Sun as in ORAS, with species up to the Ultra games' last
-//! (`sm.SPECIES_MAX`).
+//! has counted to its target and the reading has held for a poll, as in ORAS (spike 67), or the box
+//! has gone with its count done, as a Z-Move takes it a fifth of a second after. The enemy's
+//! percentage is the HP the gauge shows over the record's maximum, not the fill's width over a full
+//! one: the fill is 5.8 + 99 x HP/max wide, a sliver at 0 HP, so 12 of 20 HP drew 65.2 and read
+//! 62%. The gender sign is the Pokémon record's, since the game draws it as a picture: the record
+//! decodes in Sun as in ORAS, with species up to the Ultra games' last (`sm.SPECIES_MAX`).
 //!
 //! Bound by:
 //! - ADR-0015: HP comes from the battle's own records, never from the bar, and the enemy's is a
@@ -262,19 +262,32 @@ impl SunBattleReader {
             // Known from the gauge alone: the box's first words came as screen text, "Rowlet
             // 22 22 5", in the poll they slid on, before the panel had a reading (sun_9.ctm).
             self.panels.insert(panel, gauge);
-            if !panels.contains_key(&panel) {
-                continue;
-            }
             // A wild battle builds a gauge at 3 too, for the ally an SOS call brings to the
             // enemy's side: taken for anything but 1 the enemy's, it was the player's (spike 325).
             let player = u32(&head, GAUGE_POSITION)? % 2 == 0;
-            let Some((name, level, hp, r#box)) = &readings[&panel] else {
+            let mut reading = readings.get(&panel).and_then(Option::as_ref);
+            if let Some((_name, _level, _hp, r#box)) = reading {
+                let flags = byte(&self.layouts.pane(*r#box)?, self.layouts.shape.flags)?;
+                if flags & UNPLACED != 0 {
+                    reading = None;
+                }
+            }
+            let Some((name, level, hp, _box)) = reading else {
+                // Gone with its count done and its reading held a poll short: a Z-Move took the
+                // box a fifth of a second after Venoshock's count ended, and Neptune's HP was said
+                // after the Z-Move or not at all (sun_aether_foundation_nihilego_encounter).
+                if let Some(text) = self.pending.shift_remove(&panel)
+                    && self.said.get(&panel) != Some(&text)
+                {
+                    self.said.insert(panel, text.clone());
+                    out.push(Battler {
+                        panel,
+                        text,
+                        player,
+                    });
+                }
                 continue;
             };
-            let flags = byte(&self.layouts.pane(*r#box)?, self.layouts.shape.flags)?;
-            if flags & UNPLACED != 0 {
-                continue;
-            }
             let shown = self.pokemon(u32(&head, GAUGE_RECORD)?)?;
             let detail = if player {
                 hp.clone()
@@ -509,11 +522,13 @@ fn shaped<'a>(pieces: &[&'a ScreenText]) -> Option<(&'a ScreenText, Vec<&'a Scre
         .copied()
         .filter(|piece| is_number(piece))
         .collect();
-    // The "/" between the HP's numbers is a piece of its own, and no name.
+    // The "/" between the HP's numbers is a piece of its own, and no name. A name may hold no
+    // letter: the story names Nihilego "???" in the Aether Foundation's battle, and its side was
+    // never said, the HP key saying "no battle" (sun_aether_foundation_nihilego_encounter).
     let names: Vec<&ScreenText> = pieces
         .iter()
         .copied()
-        .filter(|piece| !is_number(piece) && piece.text.chars().any(isalnum))
+        .filter(|piece| !is_number(piece) && !matches!(py::strip(&piece.text), "" | "/"))
         .collect();
     if names.len() != 1 || !(1..=3).contains(&numbers.len()) {
         return None;

@@ -21,8 +21,9 @@ pub const PLATE_ITEM: &str = "Null_ItemName";
 /// Each party plate's level read straight after the name, the word lined up on the left just
 /// under its "Lv." (`ScreenText.follows`): Sun's plate draws it above the name, and read from
 /// the top it was "Lv.9 hedwig 31/31" (sun_bag), where Ultra Sun's plate draws it on the HP's
-/// row under the name and the other games say the name first. `named` names the panes under a
-/// root (`Layouts.named`), the level's group `PLATE_LEVEL`.
+/// row under the name and the other games say the name first. The party a battle opens draws
+/// the same plates, the same group under the name. `named` names the panes under a root
+/// (`Layouts.named`), the level's group `PLATE_LEVEL`.
 pub fn levels_after_names(
     screen: ScreenPoll,
     named: &dyn Fn(i64) -> IndexMap<i64, String>,

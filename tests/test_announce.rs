@@ -478,6 +478,103 @@ fn test_words_that_come_later_in_a_menu_already_up_are_said() {
     );
 }
 
+/// Z-Power turned a battle's moves into Z-Moves: the cursor came on screen saying "Breakneck
+/// Blitz Normal", and the screen "Z-Growl Normal Breakneck Blitz Normal" after it
+/// (sun_battle_and_z_moves). Words coming to another panel are said, and a sentence to its
+/// own.
+#[test]
+fn test_words_coming_into_a_cursors_panel_as_it_comes_on_screen_are_its_lists() {
+    let mut screen = Screen::new();
+    let panelled = |r#box, text: &str, x, y, parent, panel| {
+        let kw = Kw {
+            parent,
+            with_layout: false,
+            panel,
+        };
+        piece_kw(r#box, text, x, y, MENU, kw)
+    };
+    let boxed = |p: &ScreenText, r#box: i64| ScreenText { r#box, ..p.clone() };
+    let opened = |p: &ScreenText| vec![CursorItem::new(0x0C, one(p), true)];
+    let moves: Vec<ScreenText> = [(1, "Scratch", 81.0), (2, "Growl", 30.0)]
+        .into_iter()
+        .map(|(r#box, text, y)| {
+            let kw = Kw { panel: 7, ..PLAIN };
+            piece_kw(r#box, text, -84.0, y, MENU, kw)
+        })
+        .collect();
+    screen.say(args(&moves, opened(&moves[0]), &moves));
+    let zs = vec![
+        panelled(3, "Breakneck Blitz", -84.0, 81.0, 4, 7),
+        panelled(5, "Z-Growl", -84.0, 30.0, 6, 7),
+    ];
+    assert_eq!(
+        screen.say(args(&zs, opened(&zs[0]), &zs)),
+        ["Breakneck Blitz"]
+    );
+    let beside = panelled(8, "Z-Power", 100.0, -90.0, 9, 10);
+    let asked = panelled(11, "Use which Z-Move?", 0.0, 100.0, 12, 7);
+    let all = vec![boxed(&zs[0], 13), boxed(&zs[1], 14), beside, asked];
+    assert_eq!(
+        screen.say(args(&all, opened(&all[0]), &all)),
+        ["Breakneck Blitz", "Z-Power", "Use which Z-Move?"]
+    );
+    // The other button's words came 0.21 s after the cursor in Aether's battle
+    // (sun_aether_foundation_nihilego_encounter); words come long after are said.
+    let later = one(&boxed(&zs[0], 15));
+    assert_eq!(
+        screen.say(args(&later, opened(&later[0]), &later)),
+        ["Breakneck Blitz"]
+    );
+    let other = one(&boxed(&zs[1], 16));
+    let both = cat(&[&later, &other]);
+    assert_eq!(screen.say(args(&other, vec![], &both)), NOTHING);
+    for _ in 0..REPEAT_POLLS {
+        screen.say(args(&[], vec![], &both));
+    }
+    let gone = one(&ScreenText {
+        text: "Hydro Vortex".to_string(),
+        ..boxed(&zs[1], 17)
+    });
+    assert_eq!(
+        screen.say(args(&gone, vec![], &cat(&[&both, &gone]))),
+        ["Hydro Vortex"]
+    );
+}
+
+/// The Pokéblock Kit's party list came on screen, and 0.21 s later the chosen block beside it,
+/// "1 Green Pokéblock +", with the question (or_pokeblock_kit).
+#[test]
+fn test_words_coming_beside_a_cursors_list_a_poll_after_it_are_said() {
+    let mut screen = Screen::new();
+    let words = |r#box, text: &str, x, y, parent| {
+        let kw = Kw {
+            parent,
+            with_layout: false,
+            panel: 7,
+        };
+        piece_kw(r#box, text, x, y, MENU, kw)
+    };
+    let metagross = one(&words(1, "Metagross", -115.0, 75.0, 2));
+    let blaze = words(3, "Blaze", -115.0, 45.0, 4);
+    assert_eq!(
+        screen.say(args(
+            &metagross,
+            vec![CursorItem::new(0x0C, metagross.clone(), true)],
+            &metagross
+        )),
+        ["Metagross"]
+    );
+    let block = vec![
+        blaze,
+        words(5, "1", 66.0, 18.0, 6),
+        words(8, "Green Pokéblock +", 15.0, 2.0, 9),
+    ];
+    assert_eq!(
+        screen.say(args(&block, vec![], &cat(&[&metagross, &block]))),
+        ["1 Green Pokéblock +"]
+    );
+}
+
 #[test]
 fn test_a_screen_with_no_cursor_is_said_at_once() {
     let mut screen = Screen::new();

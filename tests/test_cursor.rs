@@ -1669,6 +1669,20 @@ fn test_a_frame_sliding_into_place_is_not_a_cursor() {
     assert_eq!(menu.heard(), lines(&[]));
 }
 
+/// Sun's Poké Finder zooms a window wider than the screen round its middle at every shot,
+/// resting small as the shutter fires and large again after: taken for a cursor, Rotom's word
+/// inside it was said as it shrank and again as it grew, "Not bad. Not bad."
+/// (sun_pokefinder_tutorial).
+#[test]
+fn test_a_frame_growing_and_shrinking_round_one_place_is_not_a_cursor() {
+    let mut menu = MainMenu::new();
+    for (width, height) in [(336.0, 140.0), (168.0, 70.0), (336.0, 140.0), (168.0, 70.0)] {
+        menu.place(menu.cursor, 0.0, 48.0, width, height);
+        assert_eq!(menu.heard(), lines(&[]));
+        assert_eq!(menu.heard(), lines(&[]));
+    }
+}
+
 #[test]
 fn test_a_frame_leaving_its_rest_without_resting_again_is_not_a_cursor() {
     let mut menu = MainMenu::new();
