@@ -228,6 +228,7 @@ fn test_each_table_is_read_into_its_own_place_and_noted_in_its_turn() {
                 block_lead: 0.3,
                 ..config::Training::default()
             },
+            finder: config::PokeFinder::default(),
         }
     );
     let noted: Vec<&str> = settings

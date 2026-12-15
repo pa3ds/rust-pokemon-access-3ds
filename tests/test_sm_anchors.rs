@@ -14,7 +14,9 @@ use crate::games::sm::anchors::{self as sm_anchors, SunAnchors};
 use crate::games::sm::field::reader as field;
 use crate::games::sm::lyt as sm_lyt;
 use crate::games::sm::screens::{battle, r#box, langselect, shop};
-use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, msgwin, savedata, talk};
+use crate::games::sm::{
+    SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, finder, msgwin, savedata, talk,
+};
 
 const INSTANCE: i64 = 0x0067206C;
 const MANAGER: i64 = 0x34000000;
@@ -290,6 +292,23 @@ fn test_a_mart_s_frame_and_draw_are_reached_through_its_event() {
         .unwrap()
         .expect("found");
     assert_eq!(found.of(&[shop::FRAME, shop::CLASS]), vec![frame, draw]);
+}
+
+/// Acerola's trial's camera is an event over the script that fired it up (spike 347).
+#[test]
+fn test_the_poke_finder_is_reached_among_the_events() {
+    let finder_event = 0x3401E000;
+    let (memory, _vtables) = game(SUN_LAYOUT);
+    memory.u32(EVENTS, &[finder_event]);
+    let classes = FakeClasses::starting(memory.clone(), CODE.0 + 0x8000);
+    memory.u32(finder_event, &[classes.add(finder::EVENT)]);
+    memory.u32(finder_event + sm_anchors::EVENT_UNDER, &[EVENT]);
+    let found = SunAnchors::with(memory.clone(), names(&memory), INSTANCE, SUN_LAYOUT)
+        .poll()
+        .unwrap()
+        .expect("found");
+    assert_eq!(found.of(&[finder::EVENT]), vec![finder_event]);
+    assert_eq!(found.of(&[talk::EVENT]), vec![EVENT]);
 }
 
 /// A talk ended and another begun is news, the views' with it unchanged are not; and after

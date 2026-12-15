@@ -20,6 +20,11 @@
 //! tone, and those were hard to hear; a triangle is brighter without a square's or a sawtooth's
 //! harshness. A cursor's tones, touch mode's and the map's, stay sines.
 //!
+//! **A pulse** beeps on its own beat until it is told to stop or is not told again, at a place each
+//! poll moves (`pulse`): the Poké Finder's aim, where a Pokémon is from the crosshair, faster on it.
+//! The voice keeps its beat, so a beep a tenth of a second apart is kept to between polls a fifth
+//! apart.
+//!
 //! pa3ds's own sounds, beside the game's (ADR-0025), and nothing like them is said: a tone is
 //! never the only way something is told, only where it is. One `Voice`, written a fiftieth of a
 //! second at a time to Windows' own waveOut by a thread of its own, so a tone changes without
@@ -27,7 +32,8 @@
 //!
 //! Bound by:
 //! - ADR-0025: a tone is said beside a word, never instead of one, but for a trainer's count of
-//!   Pokémon as beeps, where the player chose them (as amended 2026-11-05).
+//!   Pokémon as beeps and the Poké Finder's aim, where the player chose them (as amended
+//!   2026-11-05 and 2026-12-13).
 
 use std::rc::Rc;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -87,6 +93,12 @@ pub struct Voice {
     level: f64,
     phase: f64,
     wave: Wave,
+    /// Frames from one beep of a pulse to the next, 0 for no pulse.
+    beat: i64,
+    /// Frames into the pulse.
+    beaten: i64,
+    /// Frames the pulse keeps beating unless told again.
+    pulsing: i64,
 }
 
 impl Voice {
@@ -100,15 +112,18 @@ impl Voice {
             level: 0.0,
             phase: 0.0,
             wave: sine,
+            beat: 0,
+            beaten: 0,
+            pulsing: 0,
         }
     }
 
     pub fn sounding(&self) -> bool {
-        self.left > 0 || self.level > 0.0
+        self.left > 0 || self.level > 0.0 || self.pulsing > 0
     }
 
     /// A tone at a place: `across` 0 the left edge to 1 the right, `down` 0 the top to 1 the
-    /// bottom; `wave` its shape over one cycle.
+    /// bottom; `wave` its shape over one cycle. It ends a pulse.
     ///
     /// Python's `wave` defaults to `sine`.
     pub fn play(&mut self, across: f64, down: f64, wave: Wave) {
@@ -116,10 +131,12 @@ impl Voice {
         self.to = (across, down);
         self.slide = 0;
         self.left = frames(LENGTH);
+        self.pulsing = 0;
         self.wave = wave;
     }
 
     /// A slide to `end`, from where the tone is if it is still sounding, else from `start`.
+    /// It ends a pulse.
     pub fn glide(&mut self, start: (f64, f64), end: (f64, f64)) {
         self.from = if self.sounding() { self.at() } else { start };
         self.to = end;
@@ -127,6 +144,27 @@ impl Voice {
         self.slide = frames(GLIDE);
         self.left = frames(GLIDE + HOLD);
         self.wave = sine;
+        self.pulsing = 0;
+    }
+
+    /// Beeps at a place, a triangle's, one each `every` seconds, for `lasting` seconds unless
+    /// told again. Told again, it keeps its beat, so a poll's telling starts no beep of its own:
+    /// only a pulse not beating already beeps at once.
+    pub fn pulse(&mut self, across: f64, down: f64, every: f64, lasting: f64) {
+        self.from = (across, down);
+        self.to = (across, down);
+        self.slide = 0;
+        self.wave = triangle;
+        if self.pulsing == 0 {
+            self.beaten = 0;
+        }
+        self.beat = frames(every).max(2);
+        self.pulsing = frames(lasting);
+    }
+
+    /// End a pulse, letting its beep fade.
+    pub fn hush(&mut self) {
+        self.pulsing = 0;
     }
 
     /// The next `count` frames, 16-bit stereo, `gain` times `VOLUME` loud.
@@ -135,7 +173,16 @@ impl Voice {
     pub fn render(&mut self, count: i64, gain: f64) -> Result<Vec<u8>> {
         let mut out: Vec<u8> = Vec::new();
         let step = 1.0 / (RATE as f64 * FADE);
+        let beep = frames(LENGTH);
         for _ in 0..count {
+            if self.pulsing != 0 {
+                // Each beep a tone's length, or half the beat where that is shorter.
+                self.left = i64::from(
+                    py::modulo(self.beaten, self.beat) < beep.min(py::floordiv(self.beat, 2)),
+                );
+                self.beaten += 1;
+                self.pulsing -= 1;
+            }
             let (across, down) = self.at();
             self.done += 1;
             // `min(a, b)` keeps `a` unless `b` is strictly less, `max(a, b)` unless `b` is greater.
@@ -325,6 +372,18 @@ impl Tones {
     pub fn glide(&self, start: (f64, f64), end: (f64, f64)) -> Result<()> {
         locked(&self.shared.voice).glide(start, end);
         self.sound()
+    }
+
+    /// Beeps at a place, one each `every` seconds, for `lasting` seconds unless told again
+    /// (`Voice.pulse`).
+    pub fn pulse(&self, across: f64, down: f64, every: f64, lasting: f64) -> Result<()> {
+        locked(&self.shared.voice).pulse(across, down, every, lasting);
+        self.sound()
+    }
+
+    /// End the beeps of a pulse.
+    pub fn hush(&self) {
+        locked(&self.shared.voice).hush();
     }
 
     fn sound(&self) -> Result<()> {

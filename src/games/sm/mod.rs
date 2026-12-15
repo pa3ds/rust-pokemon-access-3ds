@@ -264,6 +264,7 @@ pub fn layout_of(title: i64) -> VersionLayout {
 
 pub mod apps;
 pub mod field;
+pub mod finder;
 pub mod heaps;
 pub mod lyt;
 pub mod msgwin;

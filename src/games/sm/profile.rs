@@ -26,9 +26,10 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 
-use crate::core::config::{HIDDEN_OFF, Navigation, PARTY_BEEPS, PARTY_OFF, Ui};
+use crate::core::config::{HIDDEN_OFF, Navigation, PARTY_BEEPS, PARTY_OFF, PokeFinder, Ui};
 use crate::core::discovery::Found;
 use crate::core::heaps::ReadEach;
+use crate::core::keys::shifted;
 use crate::core::memory::{self, Cache, Memory};
 use crate::core::names::{FURNITURE, MODELS, Names};
 use crate::core::pathfind::EIGHTHS;
@@ -43,7 +44,7 @@ use crate::games::common::cursors::shared::cursors_off;
 use crate::games::common::dialogue::DialogueReader;
 use crate::games::common::field::ground::{GALLOP, Ground, JET, ROCK_SMASH, STRENGTH, SURF};
 use crate::games::common::field::guide::FieldSource;
-use crate::games::common::field::keys::Bindings;
+use crate::games::common::field::keys::{Bindings, Contexts, DEFAULT_CONTEXTS, FINDER};
 use crate::games::common::field::navigate::{self, Navigator};
 use crate::games::common::field::pad::{ARRIVAL_QUIET, facing_tone};
 use crate::games::common::field::things::{Field, Interactable, Naming};
@@ -59,6 +60,7 @@ use crate::games::sm::apps::{self, RunningApp};
 use crate::games::sm::field::camera_regions::CameraSource;
 use crate::games::sm::field::reader::{self as field, Fieldmap, SunFieldReader, Walls};
 use crate::games::sm::field::zones::SunZones;
+use crate::games::sm::finder::{self, Beeper, FinderReader};
 use crate::games::sm::heaps::InMemory;
 use crate::games::sm::rom::gametext::{
     LAPRAS_PADDLE, MACHAMP_SHOVE, MUDSDALE_GALLOP, SHARPEDO_JET, SunGameText, TAUROS_CHARGE,
@@ -78,9 +80,9 @@ use crate::games::sm::{SUN_LAYOUT, VersionLayout, lyt, msgwin};
 use crate::py::{self, Log, Result};
 
 /// Message windows, the talk windows and utils that name their speakers, the script event that
-/// names whoever was spoken to with A and the field menu Rotom speaks in, the language choice, and
-/// layout works through the DrawInfo each embeds, as in ORAS: every TextBox and cursor on screen is
-/// under a layout's tree. The field's:
+/// names whoever was spoken to with A and the field menu Rotom speaks in, the Poké Finder's event
+/// (`finder`), the language choice, and layout works through the DrawInfo each embeds, as in ORAS:
+/// every TextBox and cursor on screen is under a layout's tree. The field's:
 /// the move models' manager, the states that lead to the field, and the actors of its things and
 /// doors (`field`). The process manager, which says when another app starts (`apps`). And the
 /// battle's HP gauges, whose class its module brings when the battle starts (`battle`).
@@ -106,6 +108,7 @@ pub fn heap_classes() -> Vec<&'static str> {
         battle::BALL_CLASS,
         summary::FRAME,
         NAME_ENTRY,
+        finder::EVENT,
     ]);
     classes
 }
@@ -152,6 +155,10 @@ pub struct Options {
     pub ways: Option<Ways>,
     /// Whether a player is at the keys (`Guide.seek`).
     pub played: bool,
+    /// None is `DEFAULT_CONTEXTS`.
+    pub contexts: Option<Contexts>,
+    /// `[pa3ds.finder]`; None is its default.
+    pub poke_finder: Option<PokeFinder>,
 }
 
 /// Sun's readers, and what each sweep and poll does with them.
@@ -165,6 +172,7 @@ pub struct Options {
 /// the screen). A cell is borrowed only for the call into its reader, which never comes back into
 /// the profile.
 pub struct SunProfile {
+    contexts: Contexts,
     memory: Arc<dyn Memory>,
     /// What P's ways at each listing are read inside, or None where they are not logged
     /// (`app.Settings.ways`).
@@ -227,6 +235,8 @@ pub struct SunProfile {
     utils: RefCell<Vec<i64>>,
     zones: Option<Arc<SunZones>>,
     pub field: Rc<SunFieldReader>,
+    /// The Poké Finder's view, its compass turned as the field's is (spike 347).
+    pub finder: RefCell<FinderReader>,
     pub navigator: RefCell<Navigator>,
     /// The name of the place the player was last polled in.
     place: RefCell<Option<String>>,
@@ -315,7 +325,9 @@ impl SunProfile {
     /// `cameras` are the ROM's camera regions, which P says each leg of a way by
     /// (`SunFieldReader`), and `works` the save's event works, which say whether a gate's paint
     /// is still wet. `ways` is what P's ways at each listing are read inside, or None where
-    /// they are not logged (`app.Settings.ways`).
+    /// they are not logged (`app.Settings.ways`). `contexts` are the keys of a screen with
+    /// keys of its own, the Poké Finder's alone in Sun (`keys.FINDER`), and `poke_finder` how the
+    /// Finder is heard (`[pa3ds.finder]`).
     pub fn with(
         memory: Arc<dyn Memory>,
         names: Arc<ClassNames>,
@@ -346,6 +358,8 @@ impl SunProfile {
             works,
             ways,
             played,
+            contexts,
+            poke_finder,
         } = options;
         // The layout readers follow pointers down each layout's tree to its words, a pointer out
         // of Sun's memory read as zeros.
@@ -569,6 +583,23 @@ impl SunProfile {
                 Rc::new(move || polled_at.get())
             },
         ));
+        // The Poké Finder's view, its compass turned as the field's is (spike 347).
+        let heard = poke_finder.unwrap_or_default();
+        let finder = FinderReader::new(
+            memory.clone(),
+            names.clone(),
+            {
+                let game_text = game_text.clone();
+                Rc::new(move |number| game_text.as_ref()?.species_name(number))
+            },
+            {
+                let reader = reader.clone();
+                Rc::new(move || reader.turn())
+            },
+            tones.clone().map(|tones| tones as Rc<dyn Beeper>),
+            &heard.feedback,
+            &heard.directions,
+        );
         // The game's own words for its people, signs, things and doors, behind the player's names
         // and ahead of the shipped (spike 291, ADR-0023).
         if let Some(game_text) = &game_text {
@@ -638,6 +669,7 @@ impl SunProfile {
         );
         let _ = naming.set(navigator.naming());
         SunProfile {
+            contexts: contexts.unwrap_or_else(|| DEFAULT_CONTEXTS.clone()),
             memory,
             ways,
             phase: phases,
@@ -677,6 +709,7 @@ impl SunProfile {
             utils: RefCell::new(Vec::new()),
             zones,
             field: reader,
+            finder: RefCell::new(finder),
             navigator: RefCell::new(navigator),
             place: RefCell::new(None),
             zone,
@@ -1247,6 +1280,9 @@ impl Profile for SunProfile {
         }
         self.summary_types
             .track(found.of(&[summary::FRAME]), adding);
+        self.finder
+            .borrow_mut()
+            .track(&found.of(&[finder::EVENT]), adding);
         self.apps
             .borrow_mut()
             .track(found.of(&[apps::MANAGER_CLASS]))?;
@@ -1383,6 +1419,11 @@ impl Profile for SunProfile {
         if let Some(scenes) = &self.scenes {
             scenes.borrow_mut().poll(&mut self.narrate())?;
         }
+        let said = self.finder.borrow_mut().poll(self.now.get())?;
+        for (line, category) in said {
+            (self.log)(&format!("finder: {line}"));
+            self.speech.say(&line, category);
+        }
         let listing = self.phase("field", || {
             let Some(at) = self.field.poll()? else {
                 self.facing.set(None);
@@ -1477,14 +1518,31 @@ impl Profile for SunProfile {
         false
     }
 
-    /// Answer a navigation key, by name. In a phase of its own, so the field's burst of heads
-    /// answers the listing's reads (`SunFieldReader._fetch`).
+    /// Answer a navigation key, by name: the Poké Finder's own while its camera is up, as
+    /// ORAS's screens' (`Gen6Profile.press`). In a phase of its own, so the field's burst of
+    /// heads answers the listing's reads (`SunFieldReader._fetch`).
     fn press(&self, key: &str) -> Result<()> {
-        self.phase("keys", || self.navigator.borrow_mut().press_key(key))
+        self.phase("keys", || {
+            let action = self.context()?.and_then(|context| {
+                self.contexts
+                    .get(context)
+                    .and_then(|keys| shifted(keys, key))
+            });
+            let Some(action) = action else {
+                return self.navigator.borrow_mut().press_key(key);
+            };
+            let said = self.finder.borrow_mut().press(&action)?;
+            if let Some(said) = said.filter(|said| !said.is_empty()) {
+                (self.log)(&format!("key: {said}"));
+                self.speech.say(&said, Category::Key);
+            }
+            Ok(())
+        })
     }
 
-    /// No screen of Sun and Moon has keys of its own yet.
+    /// The Poké Finder, while its camera is up; no other screen of Sun and Moon has keys
+    /// of its own yet.
     fn context(&self) -> Result<Option<&'static str>> {
-        Ok(None)
+        Ok(self.finder.borrow().open().then_some(FINDER))
     }
 }

@@ -453,6 +453,44 @@ impl Table for Training {
     }
 }
 
+/// `[pa3ds.finder]`: how Sun and Moon's Poké Finder is heard.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PokeFinder {
+    /// What the Finder says and beeps unasked: which way it looks and where each Pokémon is,
+    /// beeps leading to the first Pokémon, both, or nothing; its keys answer in every one. Beeps
+    /// alone are the player's choice (ADR-0025): a player found the words too much beside them.
+    pub feedback: String,
+    /// Which way the camera looks, and to a Pokémon, in degrees, a bearing and pan and tilt, or
+    /// in the compass's eighths, a player's choice either way.
+    pub directions: String,
+}
+
+impl Default for PokeFinder {
+    fn default() -> Self {
+        PokeFinder {
+            feedback: "both".to_string(),
+            directions: "degrees".to_string(),
+        }
+    }
+}
+
+impl Table for PokeFinder {
+    fn fields(&self) -> Vec<(&'static str, Value)> {
+        vec![
+            ("feedback", Value::Str(self.feedback.clone())),
+            ("directions", Value::Str(self.directions.clone())),
+        ]
+    }
+
+    fn set(&mut self, setting: &str, value: Value) {
+        match (setting, value) {
+            ("feedback", Value::Str(value)) => self.feedback = value,
+            ("directions", Value::Str(value)) => self.directions = value,
+            _ => {}
+        }
+    }
+}
+
 /// `[pa3ds.extras]`: what the game shows in a way pa3ds cannot read, said from the game's own
 /// numbers, each off unless asked for (ADR-0017).
 #[derive(Debug, Clone, PartialEq)]
@@ -504,6 +542,7 @@ pub struct Tables {
     pub amie: Amie,
     pub extras: Extras,
     pub training: Training,
+    pub finder: PokeFinder,
 }
 
 pub const HIDDEN_OFF: &str = "off";
@@ -524,12 +563,22 @@ pub const PARTY_OFF: &str = "off";
 pub const CUE_AS_SOUND: &str = "sound";
 pub const CUE_AS_SPEECH: &str = "speech";
 pub const CUE_OFF: &str = "off";
+pub const FINDER_BOTH: &str = "both";
+pub const FINDER_SPEECH: &str = "speech";
+pub const FINDER_TONES: &str = "tones";
+pub const FINDER_OFF: &str = "off";
+/// The Poké Finder's feedbacks that say its view, and that beep its first Pokémon (`FINDER_BEEPS`).
+/// Each a `frozenset` in Python, only ever tested for membership.
+pub const FINDER_SPEAKS: [&str; 2] = [FINDER_BOTH, FINDER_SPEECH];
+pub const FINDER_BEEPS: [&str; 2] = [FINDER_BOTH, FINDER_TONES];
+pub const DEGREES: &str = "degrees";
+pub const COMPASS: &str = "compass";
 /// Each setting that is one of a few words, by its name in the file: its words, the default
 /// first. `[pa3ds.extras] hidden_items` lists none, those under the sea, where the Dowsing Machine
 /// cannot be used and a sighted player is taken to see them, or all; a word it
 /// does not have lists none. `[pa3ds.touch] drag` holds a touch mode drag while its key is held,
 /// or picks up with one press and lets go with the next, for a player who cannot hold a key.
-pub const CHOICES: [(&str, &[&str]); 7] = [
+pub const CHOICES: [(&str, &[&str]); 9] = [
     (
         "pa3ds.ui.trainer_party",
         &[PARTY_TEXT, PARTY_BEEPS, PARTY_OFF],
@@ -542,6 +591,11 @@ pub const CHOICES: [(&str, &[&str]); 7] = [
         "pa3ds.training.block_cue",
         &[CUE_AS_SOUND, CUE_AS_SPEECH, CUE_OFF],
     ),
+    (
+        "pa3ds.finder.feedback",
+        &[FINDER_BOTH, FINDER_SPEECH, FINDER_TONES, FINDER_OFF],
+    ),
+    ("pa3ds.finder.directions", &[DEGREES, COMPASS]),
     (
         "pa3ds.extras.hidden_items",
         &[HIDDEN_OFF, HIDDEN_UNDERWATER, HIDDEN_ALL],
@@ -562,7 +616,7 @@ pub const CHOICES: [(&str, &[&str]); 7] = [
 ///
 /// The class is no value a Rust array holds: `defaults` gives what `kind()` holds by the
 /// table's name, and `prepare` reads each into its own type.
-pub const TABLES: [(&str, &str); 8] = [
+pub const TABLES: [(&str, &str); 9] = [
     ("pa3ds", "general"),
     ("pa3ds.ui", "ui"),
     ("pa3ds.audio", "audio"),
@@ -570,6 +624,7 @@ pub const TABLES: [(&str, &str); 8] = [
     ("pa3ds.touch", "touch"),
     ("pa3ds.amie", "amie"),
     ("pa3ds.training", "training"),
+    ("pa3ds.finder", "finder"),
     ("pa3ds.extras", "extras"),
 ];
 
@@ -615,6 +670,7 @@ pub(crate) fn defaults(name: &str) -> Vec<(&'static str, Value)> {
         "pa3ds.touch" => Touch::default().fields(),
         "pa3ds.amie" => Amie::default().fields(),
         "pa3ds.training" => Training::default().fields(),
+        "pa3ds.finder" => PokeFinder::default().fields(),
         "pa3ds.extras" => Extras::default().fields(),
         _ => Vec::new(),
     }
@@ -1244,6 +1300,7 @@ pub fn prepare(
     let amie: Amie = placed(&loaded, "amie", &path, &mut notes);
     let extras: Extras = placed(&loaded, "extras", &path, &mut notes);
     let training: Training = placed(&loaded, "training", &path, &mut notes);
+    let finder: PokeFinder = placed(&loaded, "finder", &path, &mut notes);
 
     let mut wanted: IndexMap<String, Value> = IndexMap::new();
     for (name, value) in toml::table(loaded.get(EMULATOR_SECTION)) {
@@ -1331,6 +1388,7 @@ pub fn prepare(
             amie,
             extras,
             training,
+            finder,
         },
         notes,
         said,

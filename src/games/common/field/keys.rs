@@ -161,6 +161,15 @@ pub const COMMAND_TIME: &str = "command time";
 /// Say a battle's Command Time and Battle Time, as its top screen shows them
 /// (`pss_battle.BattleTimers`).
 pub const BATTLE_TIME: &str = "battle time";
+pub const FINDER_PREVIOUS: &str = "finder previous";
+pub const FINDER_NEXT: &str = "finder next";
+pub const FINDER_AGAIN: &str = "finder again";
+pub const FINDER_AIM: &str = "finder aim";
+pub const FINDER_AIM_OFF: &str = "finder aim off";
+/// The Poké Finder's keys, as the map's list's: choose a Pokémon of the two a photo spot has, say
+/// it again in degrees from the crosshair, beep it from there and stop, and say which way the camera
+/// looks (`sm.finder.FinderReader.press`).
+pub const FINDER_FACING: &str = "finder facing";
 /// Amie's stylus moved a step over the Pokémon, which way across and down the screen each goes
 /// (`amie.StylusKeys`).
 pub const STYLUS_MOVES: [(&str, (i64, i64)); 4] = [
@@ -178,7 +187,7 @@ pub const STYLUS_JUMPS: [(&str, (i64, i64)); 4] = [
     ("stylus jump right", (1, 0)),
 ];
 
-pub const EXPLAINED: [(&str, &str); 21] = [
+pub const EXPLAINED: [(&str, &str); 24] = [
     (
         ENEMY_SIDE,
         "The enemy's Pokémon are said in the order the battle places them. In a horde of five that \
@@ -276,6 +285,21 @@ pub const EXPLAINED: [(&str, &str); 21] = [
         BATTLE_TIME,
         "In a battle, says the time the battle has left, where it has a time limit, as the top \
          screen shows it.",
+    ),
+    (
+        FINDER_AGAIN,
+        "In the Poké Finder, says the chosen Pokémon's degrees left or right and up or down from \
+         the crosshair.",
+    ),
+    (
+        FINDER_AIM,
+        "In the Poké Finder, beeps where the chosen Pokémon is from the crosshair, faster on it, \
+         until the Finder closes or the key to stop.",
+    ),
+    (
+        FINDER_FACING,
+        "In the Poké Finder, says the camera's compass bearing in degrees, and how far it looks \
+         up or down.",
     ),
 ];
 
@@ -432,6 +456,8 @@ pub const PSS_COLOSSEUM: &str = "pss.colosseum";
 pub const PSS_BATTLE: &str = "pss.battle";
 /// Pokémon-Amie's Tile Puzzle while it runs: `[pa3ds.amie.tile_puzzle]` in the keys file.
 pub const TILE_PUZZLE: &str = "amie.tile_puzzle";
+/// The Poké Finder while its camera is up, in Sun and Moon: `[pa3ds.finder]` in the keys file.
+pub const FINDER: &str = "finder";
 
 /// Context -> key -> action: keys that mean something only while one screen runs, in every mode,
 /// and are taken from the emulator only then, so a key that is a button of Azahar's elsewhere stays
@@ -453,7 +479,9 @@ pub type Contexts = IndexMap<String, IndexMap<String, String>>;
 /// player's offer and team; and **C the clock**, wherever the screen has one, Shift and C a second:
 /// an Amie game's, a Super Training round's, the team choice's, a link battle's Command Time and
 /// Battle Time. On the map C and Shift and C keep its squares, and in a round, which has a clock,
-/// Shift and C says where its Pokémon stands, the map's other "where".
+/// Shift and C says where its Pokémon stands, the map's other "where". The Poké Finder has no
+/// clock, and C there says which way its camera looks, the map's "where" too; J, K and L are the
+/// list's, over its Pokémon, and P and Alt and P the guide's, its beeps leading to the one chosen.
 pub static DEFAULT_CONTEXTS: LazyLock<Contexts> = LazyLock::new(|| {
     let mut keys: IndexMap<String, String> = BERRIES
         .iter()
@@ -525,6 +553,17 @@ pub static DEFAULT_CONTEXTS: LazyLock<Contexts> = LazyLock::new(|| {
             IndexMap::from([
                 ("c".to_string(), COMMAND_TIME.to_string()),
                 ("shift+c".to_string(), BATTLE_TIME.to_string()),
+            ]),
+        ),
+        (
+            FINDER.to_string(),
+            IndexMap::from([
+                ("j".to_string(), FINDER_PREVIOUS.to_string()),
+                ("l".to_string(), FINDER_NEXT.to_string()),
+                ("k".to_string(), FINDER_AGAIN.to_string()),
+                ("p".to_string(), FINDER_AIM.to_string()),
+                ("alt+p".to_string(), FINDER_AIM_OFF.to_string()),
+                ("c".to_string(), FINDER_FACING.to_string()),
             ]),
         ),
     ])

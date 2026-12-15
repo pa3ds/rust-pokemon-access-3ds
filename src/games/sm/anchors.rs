@@ -46,7 +46,7 @@ use crate::games::sm::field::camera;
 use crate::games::sm::field::reader as field;
 use crate::games::sm::heaps::readable;
 use crate::games::sm::screens::{bag, battle, r#box, langselect, lists, shop, summary};
-use crate::games::sm::{SUN_LAYOUT, VersionLayout, apps, msgwin, savedata, talk};
+use crate::games::sm::{SUN_LAYOUT, VersionLayout, apps, finder, msgwin, savedata, talk};
 use crate::py::Result;
 
 // The GameManager's fields; its game data's is `savedata.GAME_DATA`.
@@ -483,7 +483,8 @@ impl SunAnchors {
         Ok(None)
     }
 
-    /// The script running, who is spoken to (`talk`), and a Mart's list, among the events.
+    /// The script running, who is spoken to (`talk`), a Mart's list and the Poké Finder,
+    /// among the events.
     fn events(&self, manager: i64) -> Result<Vec<Led>> {
         let mut out: Vec<Led> = Vec::new();
         let mut event = self.word(self.word(manager + EVENTS)?)?;
@@ -492,8 +493,10 @@ impl SunAnchors {
             if event == 0 {
                 return Ok(out);
             }
-            if self.class(event)?.as_deref() == Some(talk::EVENT) {
-                out.push((event, talk::EVENT.to_string()));
+            if let Some(name) = self.class(event)?
+                && [talk::EVENT, finder::EVENT].contains(&name.as_str())
+            {
+                out.push((event, name));
             }
             let frame = self.word(event + SHOP_FRAME)?;
             if self.class(frame)?.as_deref() == Some(shop::FRAME) {

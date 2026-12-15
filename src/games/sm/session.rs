@@ -246,6 +246,8 @@ pub fn start(
             }),
             ways: setup.ways.clone(),
             played: setup.played,
+            contexts: Some(setup.contexts.clone()),
+            poke_finder: Some(setup.tables.finder.clone()),
         },
     ));
 

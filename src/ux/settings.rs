@@ -1,9 +1,9 @@
 //! The mod settings: `config.toml`'s settings as controls, opened from pa3ds's window.
 //!
 //! **What it is** (ADR-0039 as amended 2026-10-30). A modal `#32770` over pa3ds's window: a tab for
-//! each page, General, Speech, Audio, Navigation and Extras, one a table of the file, and the page
-//! chosen under them, a control a setting. Ctrl+Tab and Ctrl+Shift+Tab change the page from
-//! anywhere in it, as Windows' own property sheets do (a list of pages said its
+//! each page, General, Speech, Audio, Navigation and Extras among them, one a table of the file,
+//! and the page chosen under them, a control a setting. Ctrl+Tab and Ctrl+Shift+Tab change the page
+//! from anywhere in it, as Windows' own property sheets do (a list of pages said its
 //! item twice, a list box raising focus for itself and for the item). Each control is named by its
 //! setting's short name, which is what Tab says. What the setting does is said after it by pa3ds's
 //! own speech a tenth of a second after the control has the focus, without interrupting, so the
@@ -48,7 +48,7 @@ use crate::ux::dialog::{
 };
 
 /// Each page's message and the table of the file it shows, in the tabs' order.
-pub const PAGES: [(&str, &str); 8] = [
+pub const PAGES: [(&str, &str); 9] = [
     ("settings-page-general", "pa3ds"),
     ("settings-page-speech", "pa3ds.ui"),
     ("settings-page-audio", "pa3ds.audio"),
@@ -56,6 +56,7 @@ pub const PAGES: [(&str, &str); 8] = [
     ("settings-page-touch", "pa3ds.touch"),
     ("settings-page-amie", "pa3ds.amie"),
     ("settings-page-training", "pa3ds.training"),
+    ("settings-page-finder", "pa3ds.finder"),
     ("settings-page-extras", "pa3ds.extras"),
 ];
 
@@ -67,7 +68,7 @@ pub const SECONDS: &str = "seconds";
 pub const FOLDER: &str = "folder";
 /// Each setting that is not on or off, by its control: one left out is a checkbox. The last ones
 /// are Python's `**dict.fromkeys(config.CHOICES, CHOICE)`, a const array having no spread.
-pub const KINDS: [(&str, &str); 16] = [
+pub const KINDS: [(&str, &str); 18] = [
     ("pa3ds.ui.language", CHOICE),
     ("pa3ds.azahar_folder", FOLDER),
     ("pa3ds.poll_rate", NUMBER),
@@ -84,6 +85,8 @@ pub const KINDS: [(&str, &str); 16] = [
     (config::CHOICES[4].0, CHOICE),
     (config::CHOICES[5].0, CHOICE),
     (config::CHOICES[6].0, CHOICE),
+    (config::CHOICES[7].0, CHOICE),
+    (config::CHOICES[8].0, CHOICE),
 ];
 /// What a number's arrows step between: reads a second, and a loudness in percent, ten times as
 /// loud as the game the most anyone will want.
@@ -206,6 +209,7 @@ pub fn values(settings: &Config) -> IndexMap<String, Value> {
                 "touch" => settings.tables.touch.fields(),
                 "amie" => settings.tables.amie.fields(),
                 "training" => settings.tables.training.fields(),
+                "finder" => settings.tables.finder.fields(),
                 _ => settings.tables.extras.fields(),
             };
             (*table, held)
