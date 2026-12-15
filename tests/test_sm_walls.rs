@@ -123,17 +123,24 @@ fn wall_over(
     ]
 }
 
-/// `block(floor_, walls_)`: no barriers and no shore.
+/// `block(floor_, walls_)`: no barriers, no shore and no edge.
 fn block(floor_: &[Tri], walls_: &[Tri]) -> Vec<u8> {
-    block_with(floor_, walls_, &[], &[])
+    block_with(floor_, walls_, &[], &[], &[])
 }
 
 /// A map block's file: its model, five empty entries, the floor and a pack of four wall
-/// meshes, the second the shore's and the third the story's barriers.
-fn block_with(floor_: &[Tri], walls_: &[Tri], barriers: &[Tri], shore: &[Tri]) -> Vec<u8> {
+/// meshes, the second the shore's, the third the story's barriers and the fourth rough
+/// ground's edge.
+fn block_with(
+    floor_: &[Tri],
+    walls_: &[Tri],
+    barriers: &[Tri],
+    shore: &[Tri],
+    edge: &[Tri],
+) -> Vec<u8> {
     let wall_meshes = pack(
         walls::PACK,
-        &[mesh(walls_), mesh(shore), mesh(barriers), mesh(&[])],
+        &[mesh(walls_), mesh(shore), mesh(barriers), mesh(edge)],
     );
     pack(
         walls::PACK,
@@ -390,7 +397,7 @@ fn test_water_is_a_patch_with_its_shore_round_a_rock_and_not_under_a_deck() {
         &[],
     );
     let ground = area(&places(vec![
-        ((0, 0), block_with(&pond, &rocks, &[], &shore)),
+        ((0, 0), block_with(&pond, &rocks, &[], &shore, &[])),
         ((2, 0), pool),
     ]));
 
@@ -438,6 +445,43 @@ fn test_water_is_a_patch_with_its_shore_round_a_rock_and_not_under_a_deck() {
     );
 }
 
+/// Route 12's rough ground: floor of kind 20 inside walls of the fourth mesh, which stop a
+/// walker and Mudsdale rides over (spike 346). Mudsdale is called from the path and lands
+/// where its body fits, kept off every wall but the edge's; and the edge's cells beside the
+/// path are not rough ground, where a walker kept off the edge stands.
+#[test]
+fn test_rough_ground_is_its_floor_inside_its_edge_which_mudsdale_jumps_and_rides_over() {
+    let size = SIZE as f64;
+    let edge = wall((0.0, 525.0), (size, 525.0), NORTH);
+    let floors = [
+        floor(0.0, 0.0, size, 550.0),
+        floor_at(0.0, 550.0, size, size, 20, 0.0),
+    ]
+    .concat();
+    let ground = area(&places(vec![(
+        (0, 0),
+        block_with(&floors, &[], &[], &[], &edge),
+    )]));
+
+    let [rough] = &ground.roughs[..] else {
+        panic!("{:?}", ground.roughs)
+    };
+    assert!(ground.waters.is_empty());
+    assert!(
+        ground.open((5, 10)) == Some(false) && rough.inside.contains(&(5, 10)),
+        "the edge"
+    );
+    assert!(rough.inside.contains(&(5, 12)) && !rough.inside.contains(&(5, 9)));
+    assert!(
+        ground.rough((5, 12)) && !ground.rough((5, 10)),
+        "the edge beside the path"
+    );
+    assert!(ground.shores.contains(&((5, 9), (5, 11))));
+    assert!(ground.galloped.len() < ground.sides.len());
+    let chunks = ground.chunks(None, 0, None, 0, None, None, &[]).unwrap();
+    assert!(!chunks[0].water((5, 12), 0).unwrap(), "no water");
+}
+
 /// Route 1's barrier beside the house was walked through once the story had moved on, and
 /// taken as a wall P said there was no way out of the cell before it (spike 317).
 #[test]
@@ -452,7 +496,7 @@ fn test_a_barrier_leaves_its_cells_open_and_is_kept_apart_as_a_box() {
     .concat();
     let ground = area(&places(vec![(
         (0, 0),
-        block_with(&floor(0.0, 0.0, size, size), &[], &r#box, &[]),
+        block_with(&floor(0.0, 0.0, size, size), &[], &r#box, &[], &[]),
     )]));
 
     assert_eq!(ground.open((5, 5)), Some(true), "inside the box");
@@ -588,7 +632,6 @@ fn test_two_pockets_meeting_at_a_corner_are_one_where_a_body_walks_between_them(
             &[],
             50.0,
             sides.to_vec(),
-            &IndexMap::new(),
             Default::default(),
         )
         .unwrap()
@@ -623,6 +666,54 @@ fn test_two_pockets_meeting_at_a_corner_are_one_where_a_body_walks_between_them(
         ground(&[])
             .reachable((0, 0), None, None)
             .is_disjoint(&ground(&[]).reachable((3, 3), None, None))
+    );
+}
+
+/// On Route 12 a line of cells one wide meets the ground either side at corners whose
+/// centres a body walks between kept 25 to 35 off the walls, where Sun's own walk goes through:
+/// the cells closed the ground past them, and P said "no path" to the route's signs, paths and
+/// items (the save mudsdale_gallop_pathfinding_glitch). A wall 25 off the line through the
+/// centres leaves a line a quarter cell over 42 off it.
+#[test]
+fn test_two_pockets_meeting_at_a_corner_are_one_where_a_body_walks_off_their_centres() {
+    let side = 6;
+    let mut cells = vec![0u8; side * side];
+    for (x, z) in [
+        (0, 0),
+        (1, 0),
+        (0, 1),
+        (1, 1),
+        (2, 2),
+        (3, 2),
+        (2, 3),
+        (3, 3),
+    ] {
+        cells[z * side + x] = 1;
+    }
+    let off = 25.0 / 2f64.sqrt();
+    let near = AreaWalls::with_faces(
+        side as i64,
+        IndexMap::from([((0, 0), cells)]),
+        None,
+        Vec::new(),
+        &[],
+        50.0,
+        vec![(
+            80.0 + off,
+            80.0 - off,
+            120.0 + off,
+            120.0 - off,
+            -10.0,
+            300.0,
+        )],
+        Default::default(),
+    )
+    .unwrap();
+
+    assert_ne!(near.pocket((1, 1), None), near.pocket((2, 2), None));
+    assert_eq!(
+        near.reachable((0, 0), None, None),
+        near.reachable((3, 3), None, None)
     );
 }
 
@@ -1251,4 +1342,43 @@ fn test_an_upright_wall_s_sides_seen_from_above_are_its_line_and_not_its_ends() 
             (0.0, 0.0, 100.0, 0.0, 0.0, 200.0)
         ]
     );
+}
+
+/// `Walls.clear` skips the sides of a move that keeps inside its bucket's room: it says what
+/// looking at each side standing in the way would, near walls and far from them, and a wall
+/// overhead makes the room smaller and never wrongly clear.
+#[test]
+fn test_a_move_inside_a_bucket_s_room_is_clear_as_every_side_would_say() {
+    // Python's `random.Random(7)`: any spread of numbers will do, here Knuth's generator.
+    let mut state: u64 = 7;
+    let mut uniform = |low: f64, high: f64| {
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        low + (high - low) * ((state >> 11) as f64 / (1u64 << 53) as f64)
+    };
+    let mut sides: Vec<Side> = Vec::new();
+    for _ in 0..12 {
+        let (ax, az) = (uniform(-300.0, 300.0), uniform(-300.0, 300.0));
+        let (bx, bz) = (ax + uniform(-80.0, 80.0), az + uniform(-80.0, 80.0));
+        sides.push((ax, az, bx, bz, 0.0, 200.0));
+    }
+    sides.push((-50.0, 0.0, 50.0, 0.0, 1000.0, 1200.0));
+    let over = walls::Walls::new(&sides, walls::RADIUS).unwrap();
+    let level = (0, 0);
+    let mut said = [0, 0];
+    for number in 0..4000 {
+        let p = (uniform(-400.0, 400.0), uniform(-400.0, 400.0));
+        let q = (p.0 + uniform(-36.0, 36.0), p.1 + uniform(-36.0, 36.0));
+        let keep = [walls::RADIUS, walls::RADIUS - 5.0, 10.0][number % 3];
+        let every = sides
+            .iter()
+            .filter(|side| side.5 > 0.0 && side.4 < walls::HEADROOM as f64)
+            .all(|&(ax, az, bx, bz, _low, _high)| {
+                walls::segments_apart(p, q, (ax, az), (bx, bz)) >= keep
+            });
+        assert_eq!(over.clear(p, q, level, keep).unwrap(), every, "{p:?} {q:?}");
+        said[every as usize] += 1;
+    }
+    assert!(said[0] > 0 && said[1] > 0, "{said:?}");
 }

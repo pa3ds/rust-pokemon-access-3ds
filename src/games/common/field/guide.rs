@@ -22,8 +22,8 @@ use crate::games::common::field::chunk::ANY_FLOOR;
 use crate::games::common::field::climb;
 use crate::games::common::field::grind::GRIND;
 use crate::games::common::field::ground::{
-    CUT, Ground, IceRoom, NO_ZONE, Of, ROCK_SMASH, SOLID, STRENGTH, SURF, StepWords, WATERFALL,
-    WHOLE,
+    CUT, GALLOP, Ground, IceRoom, JET, NO_ZONE, Of, ROCK_SMASH, SOLID, STRENGTH, SURF, StepWords,
+    WATERFALL, WHOLE,
 };
 use crate::games::common::field::ride;
 use crate::games::common::field::things::{self as field, Field, Interactable};
@@ -218,12 +218,14 @@ fn rest(leg: &Leg, at: i64) -> Leg {
 
 /// What a leg is said with where the ROM's move names cannot be read: pa3ds's own word for where
 /// the leg goes.
-pub const OWN_MOVE_WORDS: [(i64, &str); 5] = [
+pub const OWN_MOVE_WORDS: [(i64, &str); 7] = [
     (SURF, "water"),
     (CUT, "bush"),
     (STRENGTH, "boulder"),
     (ROCK_SMASH, "rock"),
+    (JET, "rock"),
     (WATERFALL, "waterfall"),
+    (GALLOP, "rough ground"),
 ];
 
 /// What a leg up a sandy slope is said with where the ROM's name for the Mach Bike cannot be
@@ -930,6 +932,14 @@ fn lined(nudge: &str, place: (f64, f64), cell: Cell) -> bool {
     }
 }
 
+/// Whether a way through `cells` breaks a rock in the water, which Sun's Sharpedo Jet does
+/// (`JET`).
+fn jets(ground: &Ground, cells: &[Cell]) -> bool {
+    cells
+        .iter()
+        .any(|cell| ground.cleared.get(cell) == Some(&JET))
+}
+
 /// Whether `ground` takes the step from `cell` to `step`, a step of a way found on another: into
 /// a cell it walks, not up a slope it walks only down, or over a ledge or a mud pit's mud it jumps
 /// (`Ground.ledge`, `Ground.over`). A ground with a search of its own takes every step of such a
@@ -938,9 +948,8 @@ fn lined(nudge: &str, place: (f64, f64), cell: Cell) -> bool {
 /// "then can't continue" and not what it needed.
 fn walks(ground: &Ground, cell: Cell, step: Cell) -> Result<bool> {
     if ground.search.is_some() {
-        return Ok(
-            !ground.cleared.contains_key(&step) && (ground.surf || !ground.water(step, None)?)
-        );
+        return Ok(!ground.cleared.contains_key(&step)
+            && (ground.surf || (!ground.water(step, None)? && !ground.rough.contains(&step))));
     }
     let way = pathfind::towards(cell, step);
     if ground.ledge(step)? == Some(way) || ground.over(step)? {
@@ -1701,8 +1710,9 @@ impl Guide {
     }
 
     /// The keys of the things listed in `where` that Shift and P finds a way to, ending at
-    /// them and not short of them: every one where no way is found on this ground (Sun's, the
-    /// rails', the sky). Judged as Shift and P judges its own way, with the same pieces: the
+    /// them and not short of them: every one where no way is found on this ground (the rails',
+    /// the sky); on Sun's, whose search is its own, every one a way has an open cell to end on
+    /// (`_reachable`). Judged as Shift and P judges its own way, with the same pieces: the
     /// same ground, the same cells at each thing, a side a big boulder is
     /// pushed from (`_aims`), the same moves from floor to floor (`Ground.reached`, one walk out
     /// to every thing at once where Shift and P searches for one), the same end at it
@@ -1749,12 +1759,26 @@ impl Guide {
     fn reachable_of(&self, r#where: &Field) -> Result<HashSet<Key>> {
         let mut out: HashSet<Key> = HashSet::new();
         let ground = self.ground(r#where, true)?;
-        // ponytail: a walk over the whole matrix each time the player has moved a cell, 0.9 s on
-        // one of 8 by 8 chunks and tens of milliseconds in a cave.
         let mut goals: Vec<(&Interactable, IndexMap<Cell, Option<&'static str>>)> = Vec::new();
         for item in &r#where.interactables {
             goals.push((item, aims(&ground, item, None)?));
         }
+        if ground.search.is_some() {
+            // Sun's ways are its own walk's (`Ground.search`), which goes through the corner of
+            // two cells and down corridors the cells close, where theirs, side to side, does not:
+            // beside Rising Star Leilani on Route 12, P found ways to Punk Girl Yoko and Punk Guy
+            // Lane that the cells' walk never reached, and Ctrl and P left them out (the save
+            // mudsdale_gallop_pathfinding_glitch). The ground has closed every pocket nothing
+            // joins to the player's (`AreaWalls.chunks`), so whatever has a cell open for a way
+            // to end on is kept, and only what is surely out of reach is left out.
+            return Ok(goals
+                .iter()
+                .filter(|(_item, cells)| !cells.is_empty())
+                .map(|(item, _cells)| item.key())
+                .collect());
+        }
+        // ponytail: a walk over the whole matrix each time the player has moved a cell, 0.9 s on
+        // one of 8 by 8 chunks and tens of milliseconds in a cave.
         let cells: Vec<Cell> = goals
             .iter()
             .flat_map(|(_, cells)| cells.keys().copied())
@@ -2231,20 +2255,27 @@ impl Guide {
         };
         if path.len() == 1 {
             // Before an exit A takes the player through already, the way's last words still:
-            // without them a step from a door said less than three steps from it did.
-            let mut text = format!(
-                "{to_push}{name}, {}",
-                item.bearing(r#where.cell, r#where.heading)?
-            );
+            // without them a step from a door said less than three steps from it did. Where the
+            // search says the way to face, that: Sun's door is opened from anywhere before it.
+            let bearing = match ground.faced(&path) {
+                None => item.bearing(r#where.cell, r#where.heading)?,
+                Some(toward) => pathfind::way(toward),
+            };
+            let mut text = format!("{to_push}{name}, {bearing}");
             if !item.pressed_from.is_empty() {
                 text += &format!(", {}", own("p-then-interact", &[]));
             }
             say(&text);
             return Ok(());
         }
-        // A player already surfing needs no telling that the water is crossed with Surf.
+        // A player already surfing needs no telling that the water is crossed with Surf, nor one
+        // on Mudsdale that rough ground is crossed with Mudsdale Gallop.
         let surfing = ground.water(r#where.cell, None)?;
+        let galloping = ground.galloping || ground.rough.contains(&r#where.cell);
         let (cells, walked) = (pathfind::cells(&path), ground.walked(&path)?);
+        // A way that breaks a rock in the water rides Sharpedo across all of its water, as the
+        // jet crosses water as Lapras does: not Lapras Paddle up to the rock and after it.
+        let afloat = if jets(&ground, &cells) { JET } else { SURF };
 
         let standing = |cells: &HashSet<Cell>| -> Result<String> {
             // Someone first, a Pokémon to ride, and then anything else: a crossing.
@@ -2304,14 +2335,19 @@ impl Guide {
                 i
             };
             let wet = ground.water(cells[lands], Some(floor(lands)?))?;
-            if !surfing && wet {
-                return self
+            let ride = if ground.rough.contains(&cells[lands]) {
+                (!galloping).then_some(GALLOP)
+            } else {
+                (!surfing && wet).then_some(afloat)
+            };
+            match ride {
+                None => Ok(String::new()),
+                Some(ride) => self
                     .moves
-                    .get(&SURF)
+                    .get(&ride)
                     .cloned()
-                    .ok_or_else(|| Error::key(SURF.to_string()));
+                    .ok_or_else(|| Error::key(ride.to_string())),
             }
-            Ok(String::new())
         };
 
         let key = |cell: Cell, step: Cell| ground.key(cell, step);
@@ -2786,11 +2822,15 @@ impl Guide {
             return Ok(None);
         }
         let mut moves: Vec<String> = Vec::new();
+        let jets = jets(&hm, &cells);
         for i in 1..cells.len() {
             if walks(ground, cells[i - 1], cells[i])? {
                 continue;
             }
-            let r#move = self.r#move(ground, &hm, cells[i - 1], cells[i])?;
+            let mut r#move = self.r#move(ground, &hm, cells[i - 1], cells[i])?;
+            if jets && r#move.as_ref() == self.moves.get(&SURF) {
+                r#move = self.moves.get(&JET).cloned();
+            }
             if r#move.is_none() && moves.is_empty() && stood.is_none() {
                 return Ok(None);
             }
@@ -2841,6 +2881,8 @@ impl Guide {
             Some(word(WATERFALL)?)
         } else if hm.water(step, None)? || hm.shore(step)? {
             Some(word(SURF)?)
+        } else if hm.rough.contains(&step) {
+            Some(word(GALLOP)?)
         } else if hm.on_rails(cell, step) {
             Some(self.words.rail.clone())
         } else if hm.hopping(cell, step) {
@@ -2986,7 +3028,8 @@ impl Guide {
     }
 
     /// The field's ground, crossing water for a way with HMs and for a player already on it:
-    /// P from the water keeps to it, or there is no first step to take. Only a way with HMs cuts
+    /// P from the water keeps to it, or there is no first step to take. So is Sun's rough ground
+    /// for a player on Mudsdale, called anywhere (`Ground.galloping`). Only a way with HMs cuts
     /// through a bush. A slope is ridden up with HMs and by a player on the Mach Bike, and a
     /// rail or a bumpy slope by one on the Acro Bike, either where which bike is not known, but
     /// not on a Pokémon they ride, which sets the bike's bits too (`Ground.riding`, spike
@@ -2997,7 +3040,10 @@ impl Guide {
             None => self.field.ground(r#where)?,
         };
         let bike = r#where.on_bike && !ground.riding;
-        ground.surf = hm || ground.water(r#where.cell, None)?;
+        ground.surf = hm
+            || ground.water(r#where.cell, None)?
+            || ground.galloping
+            || ground.rough.contains(&r#where.cell);
         ground.hm = hm;
         ground.bike = bike && r#where.acro != Some(true);
         ground.acro = bike && r#where.acro != Some(false);

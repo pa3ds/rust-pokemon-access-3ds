@@ -32,7 +32,7 @@ use crate::core::SyncRefCell;
 use crate::core::clips::sum;
 use crate::core::pathfind::{Cell, check_stopped};
 use crate::games::sm::field::lattice::{
-    Body, CELL, CROSS, KEYS, Lattice, PITCH, cell_of, centre, dist, less, more,
+    Body, CELL, CROSS, KEYS, Lattice, PITCH, cell_of, centre, dist, half_over, less, more,
 };
 use crate::games::sm::field::walls::{AreaWalls, Level, Point, RADIUS, nearest, whole_range};
 use crate::py::{self, PySet, Result};
@@ -47,11 +47,16 @@ pub const SPEND: i64 = 4_000;
 /// stretch's end, a way no way reached spent 0.37 s on it, a line a millisecond and more (spike
 /// 329).
 pub const AHEAD: usize = 3;
-/// World units from a corner a fill may end: a corner pulled tight round a wall lies nearer it
-/// than the body stands.
-pub const NEAR_ENOUGH: f64 = RADIUS;
 /// Corners on from a piece not walked a fill aims at, before it aims at the stretch's end.
 pub const TRIES: usize = 2;
+/// Times the straight line to the corner it aims at, two steps more, that a fill's way may walk
+/// before it is taken for no way at all: the corridor runs past where the body fits, and is looked
+/// for again (`REPLANS`). A body slid along walls, a fill in Kukui's house walked 1,069 units round
+/// to a corner 189 off, where it had found none, and the way to the door said "2 south, 2
+/// southeast, 5 northwest" in a 33-step way the corridor looked for again walks in 26
+/// (sun_kukui_catching_tutorial). The fills before, over that tape's first 50 seconds, walked 2.9
+/// times the line at most.
+pub const DETOUR: f64 = 4.0;
 /// Times the corridor is looked for again, without the joins a piece no fill walked crosses:
 /// each walks the whole way again. Over the census's tapes 156 ways were walked after one, 14 after
 /// two (spike 328).
@@ -83,7 +88,8 @@ pub type Joins = Vec<PySet>;
 /// An area's rectangles, each one's neighbours, the ledges between two, each with the cell it
 /// is jumped from and the one it lands in, the rectangles of each cell, a floor each, and the
 /// jumps onto the water, Lapras called, between two, which `near` leaves out: only a way that
-/// surfs takes them (`AreaWalls.shores`). The jumps back off it are ledges.
+/// surfs takes them (`AreaWalls.shores`). The jumps back off it are ledges. And the pocket of
+/// each cell of rough ground (`patches_of`).
 pub(crate) struct Mesh {
     pub(crate) rects: Vec<Rect>,
     pub(crate) near: Joins,
@@ -91,6 +97,7 @@ pub(crate) struct Mesh {
     pub(crate) owner: HashMap<Cell, Vec<usize>>,
     /// A dict in Python, iterated in the order its pairs were first added.
     pub(crate) boards: IndexMap<(usize, usize), Vec<(Cell, Cell)>>,
+    pub(crate) patches: HashMap<Cell, i64>,
 }
 
 /// What a fill walked: its points after the first, each with the key walked into it, and
@@ -125,7 +132,21 @@ pub trait Ways: Send + Sync {
         jumps: &dyn Fn(Point) -> Result<Vec<(Point, i64)>>,
         surf: bool,
     ) -> Result<Option<Vec<(Point, i64)>>>;
+
+    /// Whether the rectangles round `goals` are joined to none a way from where `laid`
+    /// starts may start in, on foot: across a ledge or a crossing, `crossings` as `way` has
+    /// them, but no jump onto water or rough ground. False where there are no such rectangles.
+    /// A way on foot is looked for over the lattice whole where the mesh finds none, as through
+    /// a gap the cells close; but past rough ground every search on foot looked at the whole of
+    /// Route 12 the player could walk to, two seconds each, and P to Secluded Shore's path made
+    /// five (spike 346).
+    fn parted(&self, laid: &Lattice, goals: &[Point], crossings: &[(Point, Point)])
+    -> Result<bool>;
 }
+
+/// The rectangles a way may start in, and those it may end in, each with where in it the way ends
+/// and how far the goals are from there (`Navmesh.ends`).
+type Ends = (Vec<usize>, IndexMap<usize, (Point, f64)>);
 
 /// An area's navigation mesh, drawn the first time a way is asked for: on P's thread, where
 /// P has one (`guide.Guide.seek`).
@@ -141,88 +162,41 @@ impl Navmesh {
             mesh: SyncRefCell::new(None),
         }
     }
-}
 
-impl Ways for Navmesh {
-    fn way(
-        &self,
-        laid: &Lattice,
-        bodies: &[Body],
-        walkable: &dyn Fn(Point) -> Result<bool>,
-        goal: &dyn Fn(Point, i64) -> Result<bool>,
-        estimate: &dyn Fn(Point) -> f64,
-        goals: &[Point],
-        crossings: &[(Point, Point)],
-        hops: &dyn Fn(Point) -> Result<Vec<(Point, f64)>>,
-        landed: &dyn Fn(Point) -> Result<bool>,
-        jumps: &dyn Fn(Point) -> Result<Vec<(Point, i64)>>,
-        surf: bool,
-    ) -> Result<Option<Vec<(Point, i64)>>> {
-        // A goal outside the cells the search may walk, the box round the loaded ground, is
-        // reached by no way the mesh walks.
-        let mut kept: Vec<Point> = Vec::new();
-        for &point in goals {
-            if walkable(point)? {
-                kept.push(point);
+    /// The mesh, drawn the first time it is asked for: in Python's `way` and `parted` both.
+    fn mesh(&self) -> Arc<Mesh> {
+        let mut held = self.mesh.borrow_mut();
+        match &*held {
+            Some(mesh) => mesh.clone(),
+            None => {
+                let mesh = Arc::new(drawn(&self.walls));
+                *held = Some(mesh.clone());
+                mesh
             }
         }
-        let goals = kept;
-        if goals.is_empty() {
-            return Ok(None);
-        }
-        let mesh = {
-            let mut held = self.mesh.borrow_mut();
-            match &*held {
-                Some(mesh) => mesh.clone(),
-                None => {
-                    let mesh = Arc::new(drawn(&self.walls));
-                    *held = Some(mesh.clone());
-                    mesh
-                }
-            }
-        };
-        let mut near: Joins = mesh.near.clone();
-        // Python's `{**mesh.ledges, **mesh.boards}`: a pair in both is the boards'.
-        let merged: HashMap<(usize, usize), Vec<(Cell, Cell)>>;
-        let mut leaps = &mesh.ledges;
-        if surf && !mesh.boards.is_empty() {
-            let mut all = mesh.ledges.clone();
-            all.extend(
-                mesh.boards
-                    .iter()
-                    .map(|(&pair, jumps)| (pair, jumps.clone())),
-            );
-            merged = all;
-            leaps = &merged;
-            for &(a, b) in mesh.boards.keys() {
-                near[a] = near[a].union(&PySet::of([b as i64]));
-            }
-        }
-        let mut crossed: HashMap<(usize, usize), (Point, Point)> = HashMap::new();
-        for &(off, lands) in crossings {
-            for &i in owned(&mesh, cell_of(off)?) {
-                for &j in owned(&mesh, cell_of(lands)?) {
-                    if i != j {
-                        near[i] = near[i].union(&PySet::of([j as i64]));
-                        crossed.insert((i, j), (off, lands));
-                    }
-                }
-            }
-        }
+    }
+
+    /// The rectangles a way from where `laid` starts may start in, and those it may end in
+    /// round `goals`, each with where in it the way ends and how far the goals are from there
+    /// (`_corridor`).
+    fn ends(&self, mesh: &Mesh, laid: &Lattice, goals: &[Point]) -> Result<Ends> {
         let standing = cell_of(laid.start)?;
-        let pockets: HashSet<i64> = self
-            .walls
-            .pockets(standing)
-            .into_iter()
-            .filter(|&(level, _pocket)| level == laid.level)
-            .map(|(_level, pocket)| pocket)
-            .collect();
+        let pockets: HashSet<i64> = match mesh.patches.get(&standing) {
+            Some(&patch) => HashSet::from([patch]),
+            None => self
+                .walls
+                .pockets(standing)
+                .into_iter()
+                .filter(|&(level, _pocket)| level == laid.level)
+                .map(|(_level, pocket)| pocket)
+                .collect(),
+        };
         let mut starts: Vec<usize> = Vec::new();
         for ring in 0..ROOM + 1 {
             let mut found: IndexSet<usize> = IndexSet::new();
             for dx in -ring..ring + 1 {
                 for dz in -ring..ring + 1 {
-                    for &i in owned(&mesh, (standing.0 + dx, standing.1 + dz)) {
+                    for &i in owned(mesh, (standing.0 + dx, standing.1 + dz)) {
                         if pockets.is_empty() || pockets.contains(&mesh.rects[i].0) {
                             found.insert(i);
                         }
@@ -261,11 +235,11 @@ impl Ways for Navmesh {
                 .collect();
         }
         let mut around = PySet::new();
-        for &goal_at in &goals {
+        for &goal_at in goals {
             let (gx, gz) = cell_of(goal_at)?;
             for dx in -ROOM..ROOM + 1 {
                 for dz in -ROOM..ROOM + 1 {
-                    for &i in owned(&mesh, (gx + dx, gz + dz)) {
+                    for &i in owned(mesh, (gx + dx, gz + dz)) {
                         around.add(i as i64);
                     }
                 }
@@ -274,7 +248,7 @@ impl Ways for Navmesh {
         let mut ends: IndexMap<usize, (Point, f64)> = IndexMap::new();
         for i in around.iter() {
             let i = i as usize;
-            let (ex, ez) = end(mesh.rects[i], &goals);
+            let (ex, ez) = end(mesh.rects[i], goals);
             let left = goals
                 .iter()
                 .map(|&point| dist((ex, ez), point))
@@ -287,6 +261,67 @@ impl Ways for Navmesh {
                 ),
             );
         }
+        Ok((starts, ends))
+    }
+}
+
+impl Ways for Navmesh {
+    fn way(
+        &self,
+        laid: &Lattice,
+        bodies: &[Body],
+        walkable: &dyn Fn(Point) -> Result<bool>,
+        goal: &dyn Fn(Point, i64) -> Result<bool>,
+        estimate: &dyn Fn(Point) -> f64,
+        goals: &[Point],
+        crossings: &[(Point, Point)],
+        hops: &dyn Fn(Point) -> Result<Vec<(Point, f64)>>,
+        landed: &dyn Fn(Point) -> Result<bool>,
+        jumps: &dyn Fn(Point) -> Result<Vec<(Point, i64)>>,
+        surf: bool,
+    ) -> Result<Option<Vec<(Point, i64)>>> {
+        // A goal outside the cells the search may walk, the box round the loaded ground, is
+        // reached by no way the mesh walks.
+        let mut kept: Vec<Point> = Vec::new();
+        for &point in goals {
+            if walkable(point)? {
+                kept.push(point);
+            }
+        }
+        let goals = kept;
+        if goals.is_empty() {
+            return Ok(None);
+        }
+        let mesh = self.mesh();
+        let mut near: Joins = mesh.near.clone();
+        // Python's `{**mesh.ledges, **mesh.boards}`: a pair in both is the boards'.
+        let merged: HashMap<(usize, usize), Vec<(Cell, Cell)>>;
+        let mut leaps = &mesh.ledges;
+        if surf && !mesh.boards.is_empty() {
+            let mut all = mesh.ledges.clone();
+            all.extend(
+                mesh.boards
+                    .iter()
+                    .map(|(&pair, jumps)| (pair, jumps.clone())),
+            );
+            merged = all;
+            leaps = &merged;
+            for &(a, b) in mesh.boards.keys() {
+                near[a] = near[a].union(&PySet::of([b as i64]));
+            }
+        }
+        let mut crossed: HashMap<(usize, usize), (Point, Point)> = HashMap::new();
+        for &(off, lands) in crossings {
+            for &i in owned(&mesh, cell_of(off)?) {
+                for &j in owned(&mesh, cell_of(lands)?) {
+                    if i != j {
+                        near[i] = near[i].union(&PySet::of([j as i64]));
+                        crossed.insert((i, j), (off, lands));
+                    }
+                }
+            }
+        }
+        let (starts, ends) = self.ends(&mesh, laid, &goals)?;
         if starts.is_empty() || ends.is_empty() {
             return Ok(None);
         }
@@ -332,6 +367,36 @@ impl Ways for Navmesh {
         }
         Ok(None)
     }
+
+    fn parted(
+        &self,
+        laid: &Lattice,
+        goals: &[Point],
+        crossings: &[(Point, Point)],
+    ) -> Result<bool> {
+        let mesh = self.mesh();
+        let (starts, ends) = self.ends(&mesh, laid, goals)?;
+        if starts.is_empty() || ends.is_empty() {
+            return Ok(false);
+        }
+        let mut near: Joins = mesh.near.clone();
+        for &(off, lands) in crossings {
+            for &i in owned(&mesh, cell_of(off)?) {
+                let there = owned(&mesh, cell_of(lands)?);
+                near[i] = near[i].union(&PySet::of(there.iter().map(|&j| j as i64)));
+            }
+        }
+        let mut seen: HashSet<usize> = starts.iter().copied().collect();
+        let mut todo = starts;
+        while let Some(i) = todo.pop() {
+            for j in near[i].iter() {
+                if seen.insert(j as usize) {
+                    todo.push(j as usize);
+                }
+            }
+        }
+        Ok(!ends.keys().any(|i| seen.contains(i)))
+    }
 }
 
 /// `mesh.owner.get(cell, ())`.
@@ -350,6 +415,22 @@ fn not_landed(_point: Point) -> Result<bool> {
 
 fn no_jumps(_point: Point) -> Result<Vec<(Point, i64)>> {
     Ok(Vec::new())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Where a test has a fill of the player's own rows find nothing and spend what is left, and
+    /// where every fill began: Python's test wraps `_Way.fill`.
+    pub(crate) static STUCK: std::cell::RefCell<(Vec<Point>, Vec<Point>)> =
+        const { std::cell::RefCell::new((Vec::new(), Vec::new())) };
+}
+
+#[cfg(test)]
+fn stuck_here(p: Point, aside: bool) -> bool {
+    STUCK.with_borrow_mut(|(stuck, started)| {
+        started.push(p);
+        stuck.contains(&p) && !aside
+    })
 }
 
 /// The work of finding one way over the mesh: its walks and fills over the player's
@@ -395,9 +476,23 @@ impl<'a> Way<'a> {
             .walked(p, q, level, self.bodies, self.walkable, first)
     }
 
+    /// How far off a wall the body at `point` keeps (`Walls.on`): Lapras's on water,
+    /// Mudsdale's on rough ground, the walker's elsewhere. A side between two rectangles is
+    /// kept that far off its ends by the widest of theirs, and a fill to a corner may end that
+    /// far from it, a corner pulled tight round a wall lying nearer it than the body stands.
+    /// By the walker's alone, across Route 15's water a corner lay 44 units off a wall
+    /// Lapras keeps 100 off, which no fill could end at, and P to anything across it was
+    /// left to the lattice whole: 10 s a way, and "no path found in time"
+    /// (sun_sharpedo_jet).
+    fn keep(&self, point: Point) -> Result<f64> {
+        Ok(self.laid.walls.on(point, point)?.radius)
+    }
+
     /// The way a small lattice laid where the player has got to, `p` on `level`, walks to
     /// a point `ends` says ends it, or None where it finds none within `FILL` nodes, or what is
-    /// left of `SPEND`. Python's `hops`, `landed` and `jumps` default to none, False and none.
+    /// left of `SPEND`; with `aside`, the lattice laid half a node over (`half_over`), let
+    /// look at `FILL` past `SPEND`. Python's `hops`, `landed`, `jumps` and `aside` default to
+    /// none, False, none and False.
     #[allow(clippy::too_many_arguments)]
     fn fill(
         &mut self,
@@ -408,13 +503,22 @@ impl<'a> Way<'a> {
         hops: &dyn Fn(Point) -> Result<Vec<(Point, f64)>>,
         landed: &dyn Fn(Point) -> Result<bool>,
         jumps: &dyn Fn(Point) -> Result<Vec<(Point, i64)>>,
+        aside: bool,
     ) -> Result<Option<Filled>> {
-        let left = SPEND - self.spent;
+        #[cfg(test)]
+        if stuck_here(p, aside) {
+            self.spent = SPEND;
+            return Ok(None);
+        }
+        let left = SPEND + if aside { FILL } else { 0 } - self.spent;
         if left <= 0 {
             return Ok(None);
         }
         let laid = self.laid;
-        let sub = Lattice::new(p, level, laid.up, laid.walls.clone(), laid.under.clone());
+        let mut sub = Lattice::new(p, level, laid.up, laid.walls.clone(), laid.under.clone());
+        if aside {
+            sub = half_over(&sub);
+        }
         let found = sub.search(
             self.bodies,
             self.walkable,
@@ -531,8 +635,8 @@ impl<'a> Way<'a> {
     /// A stretch's straight pieces, each cut into the pad's keys (`two_keys`), halved while
     /// the line is walked and neither order is, and walked by a fill from where the player has
     /// got to, to near its end, else near a corner on, else near the stretch's end, where still
-    /// not walked; with the floor it ends on. None where no fill walks a piece, which is kept
-    /// (`stuck`).
+    /// not walked; with the floor it ends on. None where no fill walks a piece, or none but
+    /// `DETOUR` round, which is kept (`stuck`).
     fn pad(&mut self, corners: &[Point], mut level: Level) -> Result<Option<(Vec<Corner>, Level)>> {
         let mut corners = corners.to_vec();
         let mut out: Vec<Corner> = Vec::new();
@@ -558,15 +662,24 @@ impl<'a> Way<'a> {
             for each in tries {
                 aimed = each;
                 let target = corners[aimed];
+                let near = self.keep(target)?;
                 done = self.fill(
                     at,
                     level,
-                    &|point, _key| Ok(dist(point, target) <= NEAR_ENOUGH),
+                    &|point, _key| Ok(dist(point, target) <= near),
                     &|point| dist(point, target),
                     &no_hops,
                     &not_landed,
                     &no_jumps,
+                    false,
                 )?;
+                done = done.filter(|done| {
+                    let points: Vec<Point> = std::iter::once(at)
+                        .chain(done.nodes.iter().map(|&(point, _key)| point))
+                        .collect();
+                    let walked = sum(points.windows(2).map(|pair| dist(pair[0], pair[1])));
+                    walked <= DETOUR * dist(at, target) + 2.0 * PITCH
+                });
                 if done.is_some() {
                     break;
                 }
@@ -575,7 +688,7 @@ impl<'a> Way<'a> {
                 self.stuck = Some((at, q));
                 return Ok(None);
             };
-            out.extend(runs(&done.nodes));
+            out.extend(runs(at, &done.nodes));
             (level, at, i, first) = (done.level, done.end, aimed + 1, false);
         }
         Ok(Some((out, level)))
@@ -672,14 +785,25 @@ impl<'a> Way<'a> {
                         }
                     })
                     .expect("a ledge between the two");
+                // Jumped from anywhere in its cell, as the lattice jumps (`Search.find`): from the
+                // pier on Route 15, walked first to its cell's middle 22 units off, every way
+                // across the water began "1 east, 1 southeast, Sharpedo Jet 5 west"
+                // (sun_sharpedo_jet).
+                let off = if cell_of(at)? == before && portals.is_empty() {
+                    at
+                } else {
+                    centre(before)
+                };
                 (
-                    centre(before),
+                    off,
                     ledges.iter().map(|&(_up, down)| down).collect(),
                     centre(after),
                 )
             } else {
                 if let Some(side) = portal(mesh.rects[a], mesh.rects[b]) {
-                    portals.push(narrowed(side, RADIUS));
+                    let corner = |i: usize| centre((mesh.rects[i].1, mesh.rects[i].2));
+                    let keep = more(self.keep(corner(a))?, self.keep(corner(b))?);
+                    portals.push(narrowed(side, keep));
                 }
                 continue;
             };
@@ -705,6 +829,7 @@ impl<'a> Way<'a> {
                     hops,
                     landed,
                     jumps,
+                    false,
                 )?;
                 let Some(jumped) = jumped else {
                     self.cut = vec![(*a, *b), (*b, *a)];
@@ -739,24 +864,51 @@ impl<'a> Way<'a> {
                     .find(|&key| key != CROSS)
                     .unwrap_or(-1);
                 let begun = at;
-                let reached = self.fill(
+                let arrived = |point: Point, key: i64| {
+                    goal(
+                        point,
+                        if key == -1 && dist(point, begun) < 1e-6 {
+                            came
+                        } else {
+                            key
+                        },
+                    )
+                };
+                let mut reached = self.fill(
                     at,
                     level,
-                    &|point, key| {
-                        goal(
-                            point,
-                            if key == -1 && dist(point, begun) < 1e-6 {
-                                came
-                            } else {
-                                key
-                            },
-                        )
-                    },
+                    &arrived,
                     estimate,
                     &no_hops,
                     &not_landed,
                     &no_jumps,
+                    false,
                 )?;
+                if reached.is_none() && self.spent >= SPEND && self.keep(at)? > RADIUS {
+                    // A gap the body barely fits is walked only by rows that meet it near its
+                    // middle (`Search.aside`). On Route 8 the last fill to a rock, laid 3 units
+                    // off where it had been, looked at all it was let and found nothing, and P
+                    // said "then can't continue"; from half a node over it took 350 nodes
+                    // (sun_route8_pathfinding_glitch). Only for Lapras's body and Mudsdale's:
+                    // on foot the lattice whole finds such a way, and the mesh's from half a
+                    // node over said "17 north, 1 north, 1 northeast, 36 north, 39 northeast,
+                    // 6 northwest, 5 north" for its "18 north, 44 north, 40 northeast"
+                    // (sun_pokefinder_tutorial). A fill that ran out of ground, not of nodes,
+                    // is left to the replan; and one ended where its rows start, half a node
+                    // from the player, has walked nowhere.
+                    reached = self
+                        .fill(
+                            at,
+                            level,
+                            &arrived,
+                            estimate,
+                            &no_hops,
+                            &not_landed,
+                            &no_jumps,
+                            true,
+                        )?
+                        .filter(|reached| !reached.nodes.is_empty());
+                }
                 let Some(reached) = reached else {
                     self.stuck = Some((at, end));
                     return Ok(None);
@@ -768,15 +920,46 @@ impl<'a> Way<'a> {
     }
 }
 
+/// Each cell Mudsdale is on rough ground in (`AreaWalls.rough_cells`), with a pocket of its
+/// patch's own, numbered down from -1: rough ground's edge stands inside it too, closing cells
+/// across it, which Mudsdale rides over. On Route 12 those cells part each patch into many
+/// pockets, and every way across one was left to the lattice whole: 8 s to Secluded Shore's
+/// path (spike 346).
+/// ponytail: a patch is one floor; read the floors of rough ground under a bridge, if one is
+/// ever found. Python's `_patches`.
+fn patches_of(walls: &AreaWalls) -> HashMap<Cell, i64> {
+    let mut out: HashMap<Cell, i64> = HashMap::new();
+    for (number, patch) in walls.roughs.iter().enumerate() {
+        for &cell in patch.inside.iter().filter(|&&cell| walls.rough(cell)) {
+            out.insert(cell, -1 - number as i64);
+        }
+    }
+    out
+}
+
+/// The pockets of the cell's floors, its patch's for a cell of rough ground (`patches_of`).
+/// Python's `_pockets`.
+fn pockets_of(walls: &AreaWalls, patches: &HashMap<Cell, i64>, cell: Cell) -> Vec<i64> {
+    match patches.get(&cell) {
+        Some(&patch) => vec![patch],
+        None => walls
+            .pockets(cell)
+            .into_iter()
+            .map(|(_level, pocket)| pocket)
+            .collect(),
+    }
+}
+
 /// The area's open cells of each pocket drawn together into rectangles, east first, then
 /// south; each joined to those of its pocket it shares a side with, and to those a ledge from it
 /// drops into, or Lapras ridden into the shore lands on; and the jumps onto the water kept
-/// apart (`Mesh`).
+/// apart (`Mesh`). Rough ground's cells are each patch's, closed or not (`patches_of`).
 pub(crate) fn drawn(walls: &AreaWalls) -> Mesh {
+    let patches = patches_of(walls);
     // Python's `defaultdict(set)`: its sets are only tested and sorted.
     let mut pockets: IndexMap<i64, HashSet<Cell>> = IndexMap::new();
     for cell in walls.cells() {
-        for (_level, pocket) in walls.pockets(cell) {
+        for pocket in pockets_of(walls, &patches, cell) {
             pockets.entry(pocket).or_default().insert(cell);
         }
     }
@@ -830,8 +1013,8 @@ pub(crate) fn drawn(walls: &AreaWalls) -> Mesh {
     }
     let mut ledges: HashMap<(usize, usize), Vec<(Cell, Cell)>> = HashMap::new();
     for &(before, after) in walls.ledges.values() {
-        for (_level, top) in walls.pockets(before) {
-            for (_below, bottom) in walls.pockets(after) {
+        for top in pockets_of(walls, &patches, before) {
+            for bottom in pockets_of(walls, &patches, after) {
                 let (a, b) = (owner.get(&(top, before)), owner.get(&(bottom, after)));
                 if let (Some(&a), Some(&b)) = (a, b)
                     && a != b
@@ -844,8 +1027,8 @@ pub(crate) fn drawn(walls: &AreaWalls) -> Mesh {
     }
     let mut boards: IndexMap<(usize, usize), Vec<(Cell, Cell)>> = IndexMap::new();
     for &(land, water) in &walls.shores {
-        for (_level, dry) in walls.pockets(land) {
-            for (_floor, wet) in walls.pockets(water) {
+        for dry in pockets_of(walls, &patches, land) {
+            for wet in pockets_of(walls, &patches, water) {
                 let (a, b) = (owner.get(&(dry, land)), owner.get(&(wet, water)));
                 if let (Some(&a), Some(&b)) = (a, b)
                     && a != b
@@ -863,6 +1046,7 @@ pub(crate) fn drawn(walls: &AreaWalls) -> Mesh {
         ledges,
         owner: by_cell,
         boards,
+        patches,
     }
 }
 
@@ -1163,16 +1347,30 @@ fn end(rect: Rect, goals: &[Point]) -> Point {
     )
 }
 
-/// A fill's points as the corners of its runs, each run along one key.
-fn runs(nodes: &[(Point, i64)]) -> Vec<Corner> {
+/// A fill's points from `start` as the corners of its runs, each run along one key, and a
+/// corner wherever the walls bend one, pushing the body along them (`lattice.SLID`): drawn
+/// straight from its start to its end, a run along a wall at a slant cut through it.
+fn runs(start: Point, nodes: &[(Point, i64)]) -> Vec<Corner> {
     let mut out: Vec<Corner> = Vec::new();
+    let mut before = start;
     for &(point, key) in nodes {
         match out.last_mut() {
-            Some(last) if last.1 == key => *last = (point, key),
-            _ => out.push((point, key)),
+            Some(last) if last.1 == key && on(before, last.0, point) => *last = (point, key),
+            last => {
+                if let Some(last) = last {
+                    before = last.0;
+                }
+                out.push((point, key));
+            }
         }
     }
     out
+}
+
+/// Whether `c` lies on along the line from `a` through `b`.
+fn on(a: Point, b: Point, c: Point) -> bool {
+    let (ux, uz, vx, vz) = (b.0 - a.0, b.1 - a.1, c.0 - b.0, c.1 - b.1);
+    (ux * vz - uz * vx).abs() <= 1e-6 * py::hypot(ux, uz) * py::hypot(vx, vz)
 }
 
 /// `piece` up to where it first comes within `FINAL` of the goals by `estimate`; its first

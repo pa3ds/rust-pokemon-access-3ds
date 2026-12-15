@@ -17,7 +17,7 @@
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use indexmap::IndexSet;
+use indexmap::{IndexMap, IndexSet};
 
 use crate::core::binary::{self, f32, u32};
 use crate::core::pathfind::{self, Cell};
@@ -130,11 +130,11 @@ pub type Fetch = Rc<dyn Fn(&[i64], i64) -> Result<()>>;
 pub type ClassOf = Rc<dyn Fn(i64) -> Result<Option<String>>>;
 
 /// What `Props.closed` gives: the cells closed, each solid prop's shape with its cell, and the
-/// cells of those a rock closes and a pushing puzzle's.
+/// cells of those a rock closes, each with its rock's model, and a pushing puzzle's.
 pub type Closed = (
     IndexSet<Cell>,
     Vec<(Body, Cell)>,
-    IndexSet<Cell>,
+    IndexMap<Cell, i64>,
     IndexSet<Cell>,
 );
 
@@ -244,8 +244,9 @@ impl Props {
     /// from its box or its cylinder, as the walls' cells are closed (`walls`), but for a prop
     /// round the player's own cell, `standing`, which cannot be solid to them; each solid
     /// prop's shape, with the cell its centre is in, as the lattice walks round it; those of the
-    /// cells closed that a prop round one of `rocks` closes (`rock_cells`); and those a prop
-    /// round one of the places `pushed` closes, a pushing puzzle's.
+    /// cells closed that a prop round one of `rocks` closes (`rock_cells`), each with the model
+    /// its rock is drawn as, which says the ride that breaks it; and those a prop round one of
+    /// the places `pushed` closes, a pushing puzzle's.
     ///
     /// A prop is solid when it is in a scene the player's model is pushed back by, as the game
     /// walks it (`PUSHED_BACK`): the people's bodies and the flower pots. The other groups hold
@@ -282,18 +283,18 @@ impl Props {
             let at = cell_of((body.x, body.z))?;
             bodies.push((body, at));
         }
-        let mut broken: IndexSet<Cell> = IndexSet::new();
+        let mut broken: IndexMap<Cell, i64> = IndexMap::new();
         for record in rocks {
-            broken.extend(self.rock_cells(record.x, record.z, &shapes)?);
+            for cell in self.rock_cells(record.x, record.z, &shapes)? {
+                if closed.contains(&cell) {
+                    broken.insert(cell, record.code);
+                }
+            }
         }
         let mut shoved: IndexSet<Cell> = IndexSet::new();
         for &(x, z) in pushed {
             shoved.extend(self.rock_cells(x, z, &shapes)?);
         }
-        let broken = broken
-            .into_iter()
-            .filter(|cell| closed.contains(cell))
-            .collect();
         let shoved = shoved
             .into_iter()
             .filter(|cell| closed.contains(cell))

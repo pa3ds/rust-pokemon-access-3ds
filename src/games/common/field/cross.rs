@@ -46,14 +46,32 @@ impl Crossings {
         })
     }
 
-    /// The cell of the crossing that puts a player pressing A in `cell` at `to`, or None.
-    fn thing(&self, cell: Cell, to: Cell) -> Option<Cell> {
-        self.hops_from.get(&cell).and_then(|hops| {
-            hops.iter()
-                .find(|(there, _thing, _height)| *there == to)
-                .map(|&(_there, thing, _height)| thing)
-        })
+    /// The cell of the crossing that puts a player pressing A in `way`'s cell before its
+    /// `i`th in that one, or None. A way ending within reach of a goal ends in the goal's cell,
+    /// which may be the cell beside where a crossing puts the player (`lattice.Search.find`):
+    /// Wela Volcano Park's path at (110, 168) puts the player beside its partner, and the way
+    /// to that one through it ended "12 north, 1 way-" (sun_wela_volcano_park_full).
+    fn thing(&self, way: &[Step], i: usize) -> Option<Cell> {
+        let (cell, to) = (way[i - 1].cell, way[i].cell);
+        let off = if i == way.len() - 1 && apart(cell, to) > 1 {
+            1
+        } else {
+            0
+        };
+        self.hops_from
+            .get(&cell)
+            .into_iter()
+            .flatten()
+            .map(|&(there, thing, _height)| (apart(there, to), thing))
+            .filter(|one| one.0 <= off)
+            .min()
+            .map(|(_apart, thing)| thing)
     }
+}
+
+/// How many cells apart two cells are, a diagonal one.
+fn apart(a: Cell, b: Cell) -> i64 {
+    (a.0 - b.0).abs().max((a.1 - b.1).abs())
 }
 
 impl Traversal for Crossings {
@@ -114,7 +132,7 @@ impl Traversal for Crossings {
     ) -> Result<IndexMap<i64, String>> {
         let mut out: IndexMap<i64, String> = IndexMap::new();
         for i in 1..way.len() {
-            if let Some(thing) = self.thing(way[i - 1].cell, way[i].cell) {
+            if let Some(thing) = self.thing(way, i) {
                 let named = name(&HashSet::from([thing]))?;
                 out.insert(i as i64, own("p-through", &[("thing", &named)]));
             }
@@ -140,7 +158,7 @@ impl Traversal for Crossings {
         let mut out: Vec<Leg> = Vec::new();
         for leg in legs {
             let cell = way[(leg.end - 1) as usize].cell;
-            let Some(thing) = self.thing(cell, way[leg.end as usize].cell) else {
+            let Some(thing) = self.thing(way, leg.end as usize) else {
                 out.push(leg);
                 continue;
             };

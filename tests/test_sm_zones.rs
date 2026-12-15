@@ -12,6 +12,7 @@ use crate::core::rom::Rom;
 use crate::games::sm::field::parts;
 use crate::games::sm::field::zones::{self, Area, Shape, SunZones};
 use crate::games::sm::rom::text::{SunText, TEXT_ARCHIVES};
+use crate::games::sm::{MOON, SUN, ULTRA_MOON};
 use crate::py;
 
 const ROUTE: i64 = 0x0;
@@ -355,6 +356,44 @@ fn test_a_warp_a_takes_the_player_through_keeps_the_place_before_it() {
     assert_eq!(across.front, None);
 }
 
+/// Wela Volcano Park's paths 305 and 306 join two of its parts, lying apart in one zone:
+/// walking into 305 puts the player where 306's record says a player coming in through it is,
+/// 150 units inside it and 1,347 units higher, and back. A warp into another zone holds none.
+#[test]
+fn test_a_warp_walked_into_another_of_its_own_zone_crosses_to_where_that_one_puts_the_player() {
+    let park = 0x56;
+    let walked = |x: f64, z: f64, to: i64, number: i64, pair: i64, put: [f64; 3]| -> Vec<u8> {
+        let mut data = warp(x, z, park, to, zones::WARP_OPENING);
+        for (at, value) in [(zones::NUMBER, number), (zones::WARP_PAIR, pair)] {
+            data[at as usize..at as usize + 4].copy_from_slice(&u32le(value));
+        }
+        let front = zones::WARP_FRONT as usize;
+        data[front..front + 12].copy_from_slice(&f32s(&put));
+        data
+    };
+    let east = walked(9660.0, 5040.0, park, 305, 306, [9810.0, 246.5, 5045.0]);
+    let west = walked(3713.0, 5560.0, park, 306, 305, [3563.0, 1593.8, 5580.0]);
+    let out = walked(8422.0, 11965.0, 0x47, 301, 302, [8295.0, -773.2, 11885.0]);
+    let shaped = |data: Vec<u8>, shape: Vec<u8>| (data, Some(shape), Some(zones::WARP_SHAPE));
+    let events = event_data(&IndexMap::from([(
+        zones::WARPS,
+        vec![part(vec![
+            shaped(east, line(9660.0, 4923.0, 9660.0, 5152.0)),
+            shaped(west, line(3713.0, 5439.0, 3713.0, 5676.0)),
+            shaped(out, r#box(8422.0, 11965.0, 266.0, 411.0)),
+        ])],
+    )]));
+    let area = zones::area(&events).unwrap();
+    let [into_west, into_east, left] = &area.warps[0][..] else {
+        panic!("{:?}", area.warps[0])
+    };
+    // Each float as an f32 holds it.
+    let held = |x: f64, y: f64, z: f64| vec![(x, y as f32 as f64, z)];
+    assert_eq!(into_west.crosses, held(3563.0, 1593.8, 5580.0));
+    assert_eq!(into_east.crosses, held(9810.0, 246.5, 5045.0));
+    assert!(left.crosses.is_empty());
+}
+
 #[test]
 fn test_the_zone_table_says_which_zones_are_outdoors() {
     let rom = route_1();
@@ -545,11 +584,65 @@ fn test_an_area_keeps_every_model_and_finds_one_by_its_place() {
     assert!(found.is_some_and(|found| found.code == 0x87));
 }
 
-/// Verdant Cavern's last chamber as its events have it, cut down (spike 335): a rock is a model
-/// and a `BREAK` action under one number. A rock in the sea is drawn as another model, and an
-/// action of another type stands at no model: neither is a rock.
+/// Lusamine's room's step on its teleporter's panel, as area 235 has it: work 0x4185 at 2,
+/// over a box 50 by 150 (`zones.Record.armed`).
 #[test]
-fn test_a_rock_on_land_is_its_action_with_the_model_under_its_number() {
+fn test_a_story_step_keeps_its_box_and_the_work_and_value_that_arm_it() {
+    let door = warp(900.0, 1290.0, 0x117, 0x116, zones::WARP_OUT);
+    let step = record(
+        zones::STEP_RECORD,
+        0,
+        899.8,
+        288.8,
+        34803,
+        &[
+            (zones::STEP_WORK, "<I", 0x4185),
+            (zones::STEP_VALUE, "<I", 2),
+        ],
+    );
+    let area = zones::area(&event_data(&IndexMap::from([
+        (
+            zones::WARPS,
+            vec![part(vec![(
+                door,
+                Some(line(500.0, 1290.0, 1300.0, 1290.0)),
+                Some(zones::WARP_SHAPE),
+            )])],
+        ),
+        (
+            zones::STEPS,
+            vec![part(vec![(
+                step,
+                Some(r#box(899.8, 288.8, 50.0, 150.0)),
+                Some(zones::STEP_SHAPE),
+            )])],
+        ),
+    ])))
+    .unwrap();
+    let [found] = &area.steps[0][..] else {
+        panic!("{:?}", area.steps[0])
+    };
+    assert_eq!(
+        (found.number, found.zone, found.armed),
+        (34803, Some(0x117), Some((0x4185, 2)))
+    );
+    let shape = found.shape.as_ref().expect("a box");
+    for (value, expected) in [
+        (shape.west, 874.8),
+        (shape.north, 213.8),
+        (shape.east, 924.8),
+        (shape.south, 363.8),
+    ] {
+        assert!((value - expected).abs() <= 1e-6 * expected, "{shape:?}");
+    }
+}
+
+/// Verdant Cavern's last chamber as its events have it, cut down (spike 335): a rock is a model
+/// and a `BREAK` action under one number. A rock in the water, which the Sharpedo Jet breaks, is
+/// drawn as another model and is a rock too (sun_sharpedo_jet); an action of another type
+/// stands at no model, and a `BREAK` under a model of something else is no rock.
+#[test]
+fn test_a_rock_is_its_action_with_the_model_under_its_number() {
     let door = warp(1656.9, 3460.2, 0x19, 0x18, zones::WARP_OUT);
 
     let model = |x: f64, z: f64, number: i64, drawn: i64| -> Vec<u8> {
@@ -589,6 +682,7 @@ fn test_a_rock_on_land_is_its_action_with_the_model_under_its_number() {
                 (model(2287.0, 1941.0, 0x1F5, 0xB), None, None),
                 (model(2480.0, 1069.8, 0x1F6, 0xC), None, None),
                 (model(3102.0, 2659.2, 0x200, 0xD), None, None),
+                (model(3300.0, 2700.0, 0x201, 0x20), None, None),
             ])],
         ),
         (
@@ -597,6 +691,7 @@ fn test_a_rock_on_land_is_its_action_with_the_model_under_its_number() {
                 (action(2287.0, 1941.0, 0x1F5, zones::BREAK), None, None),
                 (action(2480.0, 1069.8, 0x1F6, zones::BREAK), None, None),
                 (action(3102.0, 2659.2, 0x200, zones::BREAK), None, None),
+                (action(3300.0, 2700.0, 0x201, zones::BREAK), None, None),
                 (action(1063.0, 4298.0, 0x191, 0), None, None),
             ])],
         ),
@@ -608,8 +703,8 @@ fn test_a_rock_on_land_is_its_action_with_the_model_under_its_number() {
         .collect();
     // pytest.approx: within a millionth.
     let approx = |value: f64, expected: f64| (value - expected).abs() <= 1e-6 * expected.abs();
-    let [first, second] = rocks.as_slice() else {
-        panic!("two rocks: {rocks:?}");
+    let [first, second, third] = rocks.as_slice() else {
+        panic!("three rocks: {rocks:?}");
     };
     assert_eq!(*first, (2287.0, 1941.0, 0xB, Some(0x19)));
     assert!(
@@ -617,6 +712,10 @@ fn test_a_rock_on_land_is_its_action_with_the_model_under_its_number() {
             && approx(second.1, 1069.8)
             && (second.2, second.3) == (0xC, Some(0x19)),
         "{second:?}"
+    );
+    assert!(
+        third.0 == 3102.0 && approx(third.1, 2659.2) && (third.2, third.3) == (0xD, Some(0x19)),
+        "{third:?}"
     );
 }
 
@@ -853,6 +952,28 @@ fn test_the_rom_s_areas_are_read_file_by_file_from_their_events() {
     assert_eq!((door.zone, door.leads_to), (Some(TOWN), Some(0x25)));
     assert_eq!(loaded.place(TOWN).unwrap(), Some("Iki Town".to_string()));
     assert_eq!(loaded.parts.keys().copied().collect::<Vec<i64>>(), vec![0]);
+}
+
+/// A ROM has an event archive for either version of its pair and leaves the other's empty:
+/// Moon read Sun's, and had no names, no scenes and no ways (the Moon and Ultra Moon ROMs).
+#[test]
+fn test_each_version_reads_its_own_event_archive() {
+    for (title, kept, empty) in [
+        (SUN, zones::EVENTS, zones::MOON_EVENTS),
+        (MOON, zones::MOON_EVENTS, zones::EVENTS),
+        (ULTRA_MOON, zones::MOON_EVENTS, zones::EVENTS),
+    ] {
+        let data = event_data(&IndexMap::from([(zones::WARPS, vec![u32le(0)])]));
+        let archive = garc_with(&[data.into()], 0x0600);
+        let tmp_path = TmpDir::new();
+        let path = tmp_path.path().join("game.3ds");
+        std::fs::write(&path, rom_image(&[(kept, &archive), (empty, b"")], title)).unwrap();
+        let rom = Rom::new(&path).unwrap();
+        let files = zones::AreaFiles::of(&rom).unwrap();
+        assert_eq!(files.archive, kept, "{title:#x}");
+        let events = files.read(0, 0).unwrap().expect("the area's events");
+        assert_eq!(&events[..2], zones::ED, "{title:#x}");
+    }
 }
 
 /// Hau'oli City's Marina: the place names are in pairs, a place and its part, the part's

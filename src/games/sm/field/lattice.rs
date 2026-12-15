@@ -28,7 +28,8 @@
 //!
 //! Bound by:
 //! - ADR-0024: in Sun a way is found over the moves the pad makes, round walls and bodies by the
-//!   player's radius, a turn costing a step; a door is ended at before it, faced (`SPOT`); on a
+//!   player's radius, a turn costing a step; a door is ended at before it, faced (`SPOT`), and
+//!   reached from anywhere before it within `OPENS`, the way to face it said (`faced`); on a
 //!   ride the way is ridden as far as the ride fits and walked from there, "dismount" said where
 //!   it is left (`Search`, its `rider`); over water the body is Lapras's, and the shore is jumped,
 //!   onto the water only by a way that surfs (`Search`, its `boards`).
@@ -47,7 +48,7 @@ use crate::games::common::field::cross::Hops;
 use crate::games::common::field::ground;
 use crate::games::sm::field::navmesh::Ways;
 use crate::games::sm::field::walls::{
-    BUCKET, Level, Point, RADIUS, STEP, Walls, apart, nearest, segments_apart, to_segment,
+    BUCKET, Level, PUSHED, Point, RADIUS, STEP, Walls, apart, nearest, segments_apart, to_segment,
     whole_range,
 };
 use crate::py::{self, Error, Result};
@@ -63,6 +64,19 @@ pub const TURN: f64 = 2.0;
 /// their radius may come along the first move: pressed against a counter, they are 37 from it to
 /// the float's last digit, and every move off it would be refused.
 pub const EDGE: f64 = 0.5;
+/// World units on along a key's way a move into a wall must still go, pushed out of it, to be
+/// walked (`Walls.push`): a body walked at a slant into a wall goes on along it, as the game pushes
+/// it out, and Wela Volcano Park's channel up to an item ball, 80 units across where the body is 74,
+/// was walked up from the foot of its slope at 13 of 31 camera angles while every move ended its
+/// body's radius off the walls (sun_volcano_park_pathfinding). Within 60 degrees of the wall a move
+/// goes on so; past that it all but stops. Nor may the push take the body further from where it was
+/// walked from than the move goes, by more than `PUSHED`: the game pushes a body out of a wall, not
+/// on past it.
+pub const SLID: f64 = PITCH / 2.0;
+/// World units nearer a wall than its radius the straight line of a move the walls push may come:
+/// the game walks it a frame at a time, pushed out at each, and the line cuts a corner it goes round
+/// by up to 4.3 units over a diagonal move.
+pub const SLIP: f64 = 5.0;
 /// Nodes a search looks at before it gives up: at half a step Route 1 is about 450,000 nodes,
 /// and a search that finds nothing would take a minute. Hau'oli City from its boutique's door is
 /// 46,000 of them walls alone, and with its fences crossed more than the 60,000 this was: the way to
@@ -112,6 +126,8 @@ thread_local! {
     /// `WEDGED` as this thread has it: a test lowers it, where Python's monkeypatches the
     /// module's constant, and threads side by side keep their own.
     pub(crate) static WEDGED_NOW: Slot<i64> = const { Slot::new(WEDGED) };
+    /// `SLID` likewise, which a test raises so that no move slides.
+    pub(crate) static SLID_NOW: Slot<f64> = const { Slot::new(SLID) };
 }
 /// World units a way through what a move clears must save over the way round it to be the way
 /// with HMs (`Search.find`): five steps, as the cells' search charges a bush or a rock
@@ -138,6 +154,13 @@ pub const ONTO: f64 = RADIUS + PITCH / 2.0;
 /// walking into it does nothing (spike 337). A node apart, so one is always that near; the place is
 /// 60 units off the door's wall, and a node 25 aside of it sees the door 20 degrees off.
 pub const SPOT: f64 = PITCH;
+/// World units from a door's own place within which a player standing in front of it has reached
+/// it, and is told the way to face it (`Search.faced`): A opened a door faced from 124 units out at
+/// a slant and from the corner beside it, 52 off (spike 337), so nowhere within this does it fail.
+/// A way from further off still ends at the place before it (`SPOT`): at Route 8's Pokémon Center a
+/// player within a cell of the door was sent round to that place, "1 south, 1 north, then
+/// interact" (route8_pathfinding_glitch).
+pub const OPENS: f64 = 90.0;
 /// World units aside of the walker's way a rider's is looked for (`Search`, its `rider`): room to
 /// go round a gap the ride does not fit, six steps. ponytail: a wider way further off than this is
 /// not taken, and the ride is left at the gap; search the rider's own way whole if one is missed.
@@ -262,12 +285,16 @@ pub struct Lattice {
     /// Each node looked at, with the floor it is walked on, None where none is near enough the
     /// floor of the node it was first walked to from.
     floors: SyncRefCell<HashMap<Node, Option<Level>>>,
-    /// Each move looked at, from a node by a key, with whether the floor and the walls let the
-    /// body walk it, but off the start or where a crossing puts the player.
-    walled: SyncRefCell<HashMap<State, bool>>,
+    /// Each move looked at, from a node by a key, with where it was walked from and to and
+    /// whether the walls let the body walk it, but off the start or where a crossing puts the
+    /// player.
+    walled: SyncRefCell<HashMap<State, (Point, Point, bool)>>,
     /// The node each way found ends at, with the floor it ends on: a crossing or a ledge puts
     /// the player on a floor no move walks into (`floor`).
     ends: SyncRefCell<HashMap<Node, Level>>,
+    /// Each move into a wall looked at, from a node by a key, with where it was walked from and
+    /// where the walls push the body (`Walls.push`), or None.
+    pushes: SyncRefCell<HashMap<State, (Point, Option<Point>)>>,
 }
 
 /// One entry of a search's frontier, `(f, cost, state)`, popped least first as `heapq` pops its
@@ -312,9 +339,47 @@ impl Ord for Entry {
     }
 }
 
-/// A way over the nodes, each with the key walked into it, whether it reaches a goal, and the
-/// floor it ends on.
-type Walked = (Vec<(Node, i64)>, bool, Level);
+/// A way over the nodes, each with the key walked into it and where the body stands in it,
+/// whether it reaches a goal, and the floor it ends on.
+type Walked = (Vec<(Node, i64, Point)>, bool, Level);
+/// How near a wall and each body the player stands at a node no move walks into (`Lattice.search`).
+type Stood = (f64, Vec<f64>);
+
+/// What one walk of `Lattice.search` has found of its states: in Python the locals its `relax`
+/// closes over.
+struct Reaching<'a> {
+    estimate: &'a dyn Fn(Point) -> f64,
+    spent: HashMap<State, f64>,
+    /// Each state walked to, with the state before it on its cheapest way there and the key walked
+    /// from it, or `CROSS`.
+    came: HashMap<State, (State, i64)>,
+    /// Where the body stands in each state, by its cheapest way there until it is walked from
+    /// (`gone`).
+    at: HashMap<State, Point>,
+    /// Each state walked from. A cheaper way to one comes to it only where the body stands as it
+    /// did: from where else it stood, the moves made from the state already were said from a place
+    /// they are not made from, as a crossing pressed in the cell beside, said "1 way-" in Hau'oli
+    /// City (sun_battle_and_z_moves).
+    gone: HashSet<State>,
+    frontier: BinaryHeap<Entry>,
+}
+
+impl Reaching<'_> {
+    fn relax(&mut self, to: State, price: f64, state: State, way: i64, there: Point) {
+        if price < self.spent.get(&to).copied().unwrap_or(f64::INFINITY)
+            && (!self.gone.contains(&to) || self.at[&to] == there)
+        {
+            self.spent.insert(to, price);
+            self.came.insert(to, (state, way));
+            self.at.insert(to, there);
+            self.frontier.push(Entry {
+                f: price + (self.estimate)(there) / PITCH,
+                cost: price,
+                state: to,
+            });
+        }
+    }
+}
 
 impl Lattice {
     pub fn new(start: Point, level: Level, up: f64, walls: Arc<Walls>, under: Under) -> Lattice {
@@ -327,11 +392,14 @@ impl Lattice {
             floors: SyncRefCell::new(HashMap::new()),
             walled: SyncRefCell::new(HashMap::new()),
             ends: SyncRefCell::new(HashMap::new()),
+            pushes: SyncRefCell::new(HashMap::new()),
         }
     }
 
-    /// Where a node lies: `node` steps of `PITCH` along the way right walks, then down.
-    pub fn point(&self, node: Node) -> Point {
+    /// Where a node lies on the lattice: `node` steps of `PITCH` along the way right walks,
+    /// then down. Python keeps each it was asked for (`_places`), a move asking for two; here
+    /// working one out again costs no more than looking it up.
+    pub fn place(&self, node: Node) -> Point {
         let (cos, sin) = (self.up.cos(), self.up.sin());
         let (i, j) = (node.0 as f64, node.1 as f64);
         (
@@ -398,13 +466,13 @@ impl Lattice {
         let steps: Vec<Point> = KEYS
             .iter()
             .map(|&key| {
-                let at = self.point(key);
+                let at = self.place(key);
                 (at.0 - self.start.0, at.1 - self.start.1)
             })
             .collect();
         // How near a wall and each body the player stands at the start and where a crossing
         // puts them, which the first move off may come as near (`keep`).
-        let stood: RefCell<HashMap<Node, (f64, Vec<f64>)>> = RefCell::new(HashMap::new());
+        let stood: RefCell<HashMap<Node, Stood>> = RefCell::new(HashMap::new());
         // Each body, in every bucket from which a move may come within `radius` of it: a
         // listing's searches walk round a score of people and props, and a move is near one or
         // two.
@@ -427,100 +495,170 @@ impl Lattice {
         // Each node looked at, with whether a way may end there by its place alone.
         let placed: RefCell<HashMap<Node, bool>> = RefCell::new(HashMap::new());
 
-        let stand = |node: Node, level: Level| -> Result<()> {
-            let at = self.point(node);
+        let stand = |node: Node, at: Point, level: Level| -> Result<()> {
             let near = self.walls.on(at, at)?.apart(at, at, level)?;
             let each: Vec<f64> = bodies.iter().map(|body| body.apart(at, at)).collect();
             stood.borrow_mut().insert(node, (near, each));
             Ok(())
         };
 
-        // The floor of the node the move from (i, j), at `here`, by `way` walks to, from the
-        // floor `was`, or None where it is not walked.
-        let walks =
-            |i: i64, j: i64, here: Point, way: usize, was: Level| -> Result<Option<Level>> {
-                let node = (i + KEYS[way].0, j + KEYS[way].1);
-                let there = (here.0 + steps[way].0, here.1 + steps[way].1);
-                let known = open.borrow().get(&node).copied();
-                let walked = match known {
-                    Some(walked) => walked,
-                    None => {
-                        let walked = walkable(there)?;
-                        open.borrow_mut().insert(node, walked);
-                        walked
-                    }
-                };
-                if !walked {
-                    return Ok(None);
+        // The floor of `node`, the body at `there` in it, walked to from the floor `was`;
+        // None where `walkable` keeps the player out or no floor is within a step of `was`.
+        let enter = |node: Node, there: Point, was: Level| -> Result<Option<Level>> {
+            let known = open.borrow().get(&node).copied();
+            let walked = match known {
+                Some(walked) => walked,
+                None => {
+                    let walked = walkable(there)?;
+                    open.borrow_mut().insert(node, walked);
+                    walked
                 }
-                let known = self.floors.borrow().get(&node).copied();
-                let level = match known {
-                    Some(level) => level,
-                    None => {
-                        let level = floor((self.under)(there)?, was);
-                        self.floors.borrow_mut().insert(node, level);
-                        level
-                    }
-                };
-                let Some(level) = level else {
-                    return Ok(None);
-                };
-                if apart(whole_range(level), whole_range(was)) > STEP as f64 {
-                    return Ok(None);
+            };
+            if !walked {
+                return Ok(None);
+            }
+            let known = self.floors.borrow().get(&node).copied();
+            let level = match known {
+                Some(level) => level,
+                None => {
+                    let level = floor((self.under)(there)?, was);
+                    self.floors.borrow_mut().insert(node, level);
+                    level
                 }
-                let first = stood.borrow().get(&(i, j)).cloned();
-                if let Some(first) = first {
-                    return Ok(
-                        if self.clear(here, there, was, level, bodies, Some(&first))? {
-                            Some(level)
-                        } else {
-                            None
-                        },
-                    );
+            };
+            Ok(level.filter(|&level| apart(whole_range(level), whole_range(was)) <= STEP as f64))
+        };
+
+        // Whether the move from `here` to `there` keeps the body off every other's: no
+        // nearer than it stands, `EDGE` less, on the first move off where the player stands or
+        // a crossing puts them (`first`). Whose walls it keeps off is asked only with one
+        // near: asked of every move, it was a third of the time a search took.
+        let beside = |here: Point, there: Point, first: Option<&Stood>| -> Result<bool> {
+            if let Some((_near, each)) = first {
+                let off = self.walls.on(here, there)?.radius;
+                return Ok(bodies
+                    .iter()
+                    .zip(each)
+                    .all(|(body, &stood)| body.apart(here, there) >= keep(Some(stood), off)));
+            }
+            let bucket = (py::floor(here.0 / BUCKET)?, py::floor(here.1 / BUCKET)?);
+            let close: &[&Body] = nearby.get(&bucket).map_or(&[], |close| close.as_slice());
+            if close.is_empty() {
+                return Ok(true);
+            }
+            let off = self.walls.on(here, there)?.radius;
+            Ok(close.iter().all(|body| body.apart(here, there) >= off))
+        };
+
+        // Where the walls push the body walked from (i, j), at `here`, by `way` into them,
+        // as the game's do (`Walls.push`): the node it is pushed into, with its floor and the
+        // point pushed to, where that is not (i, j) and lies `SLID` or more on along the key's
+        // way and no further off than `SLID` says; None where not.
+        let slides = |i: i64,
+                      j: i64,
+                      here: Point,
+                      way: usize,
+                      was: Level,
+                      first: Option<&Stood>|
+         -> Result<Option<(Node, Level, Point)>> {
+            let (sx, sz) = steps[way];
+            let known = self.pushes.borrow().get(&(i, j, way as i64)).copied();
+            let pushed = match known {
+                Some((from, pushed)) if from == here => pushed,
+                _ => {
+                    let ahead = (here.0 + sx, here.1 + sz);
+                    let pushed = self.walls.on(here, ahead)?.push(ahead, was)?;
+                    self.pushes
+                        .borrow_mut()
+                        .insert((i, j, way as i64), (here, pushed));
+                    pushed
                 }
+            };
+            let Some(pushed) = pushed else {
+                return Ok(None);
+            };
+            let step = py::hypot(sx, sz);
+            if (pushed.0 - here.0) * sx + (pushed.1 - here.1) * sz < SLID_NOW.with(Slot::get) * step
+                || dist(here, pushed) > step + PUSHED
+            {
+                return Ok(None);
+            }
+            let node = self.node(pushed)?;
+            if node == (i, j) {
+                return Ok(None);
+            }
+            let Some(level) = enter(node, pushed, was)? else {
+                return Ok(None);
+            };
+            let walls = self.walls.on(here, pushed)?;
+            let keep = keep(first.map(|first| first.0), walls.radius) - SLIP;
+            let both = (was.0.min(level.0), was.1.max(level.1));
+            if !walls.clear(here, pushed, both, keep)? {
+                return Ok(None);
+            }
+            Ok(beside(here, pushed, first)?.then_some((node, level, pushed)))
+        };
+
+        // The node the move from (i, j), at `here`, by `way` walks to, with its floor, from
+        // the floor `was`, and where the body stands in it: the next along the key's way, as far
+        // off its place as `here` is off (i, j)'s, or where the walls push a body walked into
+        // them (`slides`); None where it is not walked.
+        let walks = |i: i64,
+                     j: i64,
+                     here: Point,
+                     way: usize,
+                     was: Level|
+         -> Result<Option<(Node, Level, Point)>> {
+            let node = (i + KEYS[way].0, j + KEYS[way].1);
+            let there = if here == self.place((i, j)) {
+                self.place(node)
+            } else {
+                (here.0 + steps[way].0, here.1 + steps[way].1)
+            };
+            let Some(level) = enter(node, there, was)? else {
+                return Ok(None);
+            };
+            let first = stood.borrow().get(&(i, j)).cloned();
+            let first = first.as_ref();
+            let walled = if first.is_some() {
+                self.clear(here, there, was, level, &[], first)?
+            } else {
                 let known = self.walled.borrow().get(&(i, j, way as i64)).copied();
-                let walled = match known {
-                    Some(walled) => walled,
-                    None => {
+                match known {
+                    Some((from, to, walled)) if (from, to) == (here, there) => walled,
+                    _ => {
                         let walled = self.clear(here, there, was, level, &[], None)?;
-                        self.walled.borrow_mut().insert((i, j, way as i64), walled);
-                        if !stood.borrow().contains_key(&node) {
+                        let mut kept = self.walled.borrow_mut();
+                        kept.insert((i, j, way as i64), (here, there, walled));
+                        if walled && !stood.borrow().contains_key(&node) {
                             // The same move back, but off the start or where a crossing puts the
                             // player, which one nearer a wall than their radius walks off and not
                             // onto.
                             let back = py::modulo(way as i64 + 4, KEYS.len() as i64);
-                            self.walled
-                                .borrow_mut()
-                                .insert((node.0, node.1, back), walled);
+                            kept.insert((node.0, node.1, back), (there, here, walled));
                         }
                         walled
                     }
-                };
-                if !walled {
-                    return Ok(None);
                 }
-                let bucket = (py::floor(here.0 / BUCKET)?, py::floor(here.1 / BUCKET)?);
-                let close: &[&Body] = nearby.get(&bucket).map_or(&[], |close| close.as_slice());
-                if !close.is_empty() {
-                    let off = self.walls.on(here, there)?.radius;
-                    if !close.iter().all(|body| body.apart(here, there) >= off) {
-                        return Ok(None);
-                    }
-                }
-                Ok(Some(level))
             };
+            if !walled {
+                return slides(i, j, here, way, was, first);
+            }
+            Ok(beside(here, there, first)?.then_some((node, level, there)))
+        };
 
         // Whether every node the goals' own join is known, `SEAL` or fewer, and no move
         // from one of them comes to the start or where a crossing puts the player: none would
         // then reach them. A goal whose floor is not one alone is not looked at.
         let sealed = || -> Result<bool> {
             let mut seen: IndexMap<Node, Level> = IndexMap::new();
+            let mut points: HashMap<Node, Point> = HashMap::new();
             for &end in ends {
                 let (ci, cj) = self.node(end)?;
                 for di in [-1, 0, 1] {
                     for dj in [-1, 0, 1] {
                         let node = (ci + di, cj + dj);
-                        let at = self.point(node);
+                        let at = self.place(node);
                         if seen.contains_key(&node) || !goal(at, -1)? {
                             continue;
                         }
@@ -528,6 +666,7 @@ impl Lattice {
                         match floors {
                             Some(floors) if floors.len() == 1 => {
                                 seen.insert(node, floors[0]);
+                                points.insert(node, at);
                             }
                             _ => return Ok(false),
                         }
@@ -536,19 +675,26 @@ impl Lattice {
             }
             let mut todo: Vec<Node> = seen.keys().copied().collect();
             while let Some((i, j)) = todo.pop() {
-                let (was, here) = (seen[&(i, j)], self.point((i, j)));
+                let (was, here) = (seen[&(i, j)], points[&(i, j)]);
                 for (way, (di, dj)) in KEYS.iter().enumerate() {
                     let node = (i + di, j + dj);
                     if seen.contains_key(&node) {
                         continue;
                     }
-                    if node.0.abs().max(node.1.abs()) <= 1 || landed(self.point(node))? {
+                    if node.0.abs().max(node.1.abs()) <= 1 || landed(self.place(node))? {
                         return Ok(false);
                     }
-                    let Some(level) = walks(i, j, here, way, was)? else {
+                    let Some((node, level, there)) = walks(i, j, here, way, was)? else {
                         continue;
                     };
+                    if seen.contains_key(&node) {
+                        continue;
+                    }
+                    if node.0.abs().max(node.1.abs()) <= 1 || landed(there)? {
+                        return Ok(false);
+                    }
                     seen.insert(node, level);
+                    points.insert(node, there);
                     if seen.len() > SEAL {
                         return Ok(false);
                     }
@@ -558,9 +704,13 @@ impl Lattice {
             Ok(!seen.is_empty())
         };
 
-        // The way, each node with the key walked into it, whether it reaches a goal, and the
-        // floor it ends on: over the nodes, or over each node and that key (`keyed`), only
-        // through those `near`; None as `search` says.
+        // The way, each node with the key walked into it and where the body stands in it,
+        // whether it reaches a goal, and the floor it ends on: over the nodes, or over each
+        // node and that key (`keyed`), only through those `near`; None as `search` says. Where
+        // the body stands is each state's own, by its cheapest way there: kept for the node
+        // whichever way first came to it, a slide along a wall put a body off the lattice's
+        // rows that every later way through the node then stood at, and Hau'oli City's ways
+        // came out "4 northwest, 2 west, 3 northwest, 1 west".
         let walk = |keyed: bool, near_way: Option<&HashSet<Node>>| -> Result<Option<Walked>> {
             let into = |node: Node, there: Point, way: i64| -> Result<State> {
                 // Over the nodes alone, a move ending a way is a state of its own: kept as the
@@ -583,46 +733,32 @@ impl Lattice {
             let outside = |node: &Node| near_way.is_some_and(|near_way| !near_way.contains(node));
 
             let start: State = (0, 0, if keyed { -1 } else { 0 });
-            let mut spent: HashMap<State, f64> = HashMap::from([(start, 0.0)]);
-            // Each state walked to, with the state before it on its cheapest way there and the
-            // key walked from it, or `CROSS`.
-            let mut came: HashMap<State, (State, i64)> = HashMap::new();
+            let mut way_to = Reaching {
+                estimate,
+                spent: HashMap::from([(start, 0.0)]),
+                came: HashMap::new(),
+                at: HashMap::from([(start, self.start)]),
+                gone: HashSet::new(),
+                frontier: BinaryHeap::from([Entry {
+                    f: estimate(self.start) / PITCH,
+                    cost: 0.0,
+                    state: start,
+                }]),
+            };
             // Each node walked to, with the floor it is walked on.
             let mut levels: HashMap<Node, Level> = HashMap::from([((0, 0), self.level)]);
-            let mut frontier: BinaryHeap<Entry> = BinaryHeap::from([Entry {
-                f: estimate(self.start) / PITCH,
-                cost: 0.0,
-                state: start,
-            }]);
             let mut best = (f64::INFINITY, start);
             let mut looked: i64 = 0;
             let mut found: Option<State> = None;
-            let push = |frontier: &mut BinaryHeap<Entry>,
-                        spent: &mut HashMap<State, f64>,
-                        came: &mut HashMap<State, (State, i64)>,
-                        state: State,
-                        to: State,
-                        price: f64,
-                        way: i64,
-                        there: Point| {
-                if price < spent.get(&to).copied().unwrap_or(f64::INFINITY) {
-                    spent.insert(to, price);
-                    came.insert(to, (state, way));
-                    frontier.push(Entry {
-                        f: price + estimate(there) / PITCH,
-                        cost: price,
-                        state: to,
-                    });
-                }
-            };
             while looked < limit {
-                let Some(Entry { cost, state, .. }) = frontier.pop() else {
+                let Some(Entry { cost, state, .. }) = way_to.frontier.pop() else {
                     break;
                 };
-                if cost > spent.get(&state).copied().unwrap_or(f64::INFINITY) {
+                if cost > way_to.spent.get(&state).copied().unwrap_or(f64::INFINITY) {
                     continue;
                 }
                 looked += 1;
+                way_to.gone.insert(state);
                 if looked % STOP_EVERY == 0 {
                     check_stopped()?;
                 }
@@ -635,8 +771,8 @@ impl Lattice {
                     return Ok(None);
                 }
                 let (i, j, _key) = state;
-                let key = came.get(&state).map_or(-1, |came| came.1);
-                let here = self.point((i, j));
+                let key = way_to.came.get(&state).map_or(-1, |came| came.1);
+                let here = way_to.at[&state];
                 if goal(here, key)? {
                     found = Some(state);
                     break;
@@ -650,7 +786,7 @@ impl Lattice {
                     .ok_or_else(|| Error::key(format!("({i}, {j})")))?;
                 for (lands, height) in hops(here)? {
                     let node = self.node(lands)?;
-                    let there = self.point(node);
+                    let there = self.place(node);
                     if let Vacant(vacant) = levels.entry(node) {
                         if !walkable(there)? || outside(&node) {
                             continue;
@@ -667,25 +803,16 @@ impl Lattice {
                         };
                         vacant.insert(level);
                         if !stood.borrow().contains_key(&node) {
-                            stand(node, level)?;
+                            stand(node, there, level)?;
                         }
                     }
                     let to = into(node, there, CROSS)?;
                     let price = cost + CROSSING + if key != -1 { TURN } else { 0.0 };
-                    push(
-                        &mut frontier,
-                        &mut spent,
-                        &mut came,
-                        state,
-                        to,
-                        price,
-                        CROSS,
-                        there,
-                    );
+                    way_to.relax(to, price, state, CROSS, there);
                 }
                 for (lands, way) in jumps(here)? {
                     let node = self.node(lands)?;
-                    let there = self.point(node);
+                    let there = self.place(node);
                     if let Vacant(vacant) = levels.entry(node) {
                         if !walkable(there)? || outside(&node) {
                             continue;
@@ -699,7 +826,7 @@ impl Lattice {
                         };
                         vacant.insert(level);
                         if !stood.borrow().contains_key(&node) {
-                            stand(node, level)?;
+                            stand(node, there, level)?;
                         }
                     }
                     let to = into(node, there, way)?;
@@ -707,27 +834,19 @@ impl Lattice {
                     let price = cost
                         + py::hypot(here.0 - there.0, here.1 - there.1) / PITCH
                         + if key != -1 && key != way { TURN } else { 0.0 };
-                    push(
-                        &mut frontier,
-                        &mut spent,
-                        &mut came,
-                        state,
-                        to,
-                        price,
-                        way,
-                        there,
-                    );
+                    way_to.relax(to, price, state, way, there);
                 }
                 for (way, (di, dj)) in KEYS.iter().enumerate() {
-                    let node = (i + di, j + dj);
+                    if outside(&(i + di, j + dj)) {
+                        continue;
+                    }
+                    let Some((node, level, there)) = walks(i, j, here, way, was)? else {
+                        continue;
+                    };
                     if outside(&node) {
                         continue;
                     }
-                    let Some(level) = walks(i, j, here, way, was)? else {
-                        continue;
-                    };
                     levels.entry(node).or_insert(level);
-                    let there = (here.0 + steps[way].0, here.1 + steps[way].1);
                     let way = way as i64;
                     let to = into(node, there, way)?;
                     let price =
@@ -736,16 +855,7 @@ impl Lattice {
                         } else {
                             1.0
                         } + if key != -1 && key != way { TURN } else { 0.0 };
-                    push(
-                        &mut frontier,
-                        &mut spent,
-                        &mut came,
-                        state,
-                        to,
-                        price,
-                        way,
-                        there,
-                    );
+                    way_to.relax(to, price, state, way, there);
                 }
             }
             let reached = found.is_some();
@@ -755,7 +865,7 @@ impl Lattice {
                 None => best.1,
             };
             let mut chain = vec![found];
-            while let Some(&(before, _way)) = came.get(&chain[chain.len() - 1]) {
+            while let Some(&(before, _way)) = way_to.came.get(&chain[chain.len() - 1]) {
                 chain.push(before);
             }
             Ok(Some((
@@ -763,8 +873,8 @@ impl Lattice {
                     .iter()
                     .rev()
                     .map(|state| {
-                        let key = came.get(state).map_or(-1, |came| came.1);
-                        ((state.0, state.1), key)
+                        let key = way_to.came.get(state).map_or(-1, |came| came.1);
+                        ((state.0, state.1), key, way_to.at[state])
                     })
                     .collect(),
                 reached,
@@ -772,14 +882,14 @@ impl Lattice {
             )))
         };
 
-        stand((0, 0), self.level)?;
+        stand((0, 0), self.start, self.level)?;
         let Some((mut chain, reached, mut ends_on)) = walk(false, None)? else {
             return Ok(None);
         };
         if reached {
             // Where no goal is reached, the way as near as the first got is said as it is.
             let mut near_way: HashSet<Node> = HashSet::new();
-            for &((i, j), _key) in &chain {
+            for &((i, j), _key, _at) in &chain {
                 for di in -NEAR..=NEAR {
                     for dj in -NEAR..=NEAR {
                         near_way.insert((i + di, j + dj));
@@ -795,7 +905,7 @@ impl Lattice {
             .insert(chain[chain.len() - 1].0, ends_on);
         let way: Vec<(Point, i64)> = chain
             .iter()
-            .map(|&(node, key)| (self.point(node), key))
+            .map(|&(_node, key, point)| (point, key))
             .collect();
         Ok(Some(moves(&way)))
     }
@@ -965,7 +1075,13 @@ impl Search {
             afters.extend(boards.get(&cell).into_iter().flatten().copied());
             afloat.insert(cell, afters);
         }
-        let (walked, surfed) = (brinks(&ledges), brinks(&afloat));
+        let mut shores: HashSet<(Cell, Cell)> = HashSet::new();
+        for (&land, waters) in &boards {
+            for &water in waters {
+                shores.extend([(land, water), (water, land)]);
+            }
+        }
+        let (walked, surfed) = (brinks(&ledges, &shores), brinks(&afloat, &shores));
         let leaps = [(ledges, walked), (afloat, surfed)];
         Search {
             lattice,
@@ -1052,6 +1168,15 @@ impl Search {
             .filter(|(cell, _face)| cleared.contains(*cell) || !standing.contains(*cell))
             .map(|(&cell, &face)| (cell, face))
             .collect();
+        if surf && let Some(navmesh) = &self.navmesh {
+            let there: Vec<Point> = afoot.keys().map(|&cell| (self.centre_of)(cell)).collect();
+            if navmesh.parted(&self.lattice, &there, &self.crossings(hops))? {
+                // Where the mesh joins no way on foot, the way that rides is the way: on Route 12
+                // every way past rough ground was looked for on foot over all the player could
+                // walk to as well, two seconds each (`Navmesh.parted`).
+                return Ok(Some(over));
+            }
+        }
         let on_foot = self.find_over(
             standing, stepped, r#box, start, &afoot, closest, hops, false,
         )?;
@@ -1089,6 +1214,17 @@ impl Search {
                     },
                 )]
             }));
+        }
+        if let Some((cell, key)) = self.opened(goals)? {
+            return Ok(Some(vec![moved(
+                cell,
+                Move {
+                    key,
+                    leg: -1,
+                    along: 0.0,
+                    afoot: false,
+                },
+            )]));
         }
         let lattice = &self.lattice;
         let shut: HashSet<Cell> = standing
@@ -1207,14 +1343,7 @@ impl Search {
             .collect();
         let lands = |point: Point| -> Result<bool> { Ok(landed.contains(&(self.cell_of)(point)?)) };
 
-        let crossings: Vec<(Point, Point)> = hops
-            .iter()
-            .flat_map(|(&cell, hopped)| {
-                hopped.iter().map(move |&(to, _thing, _height)| {
-                    ((self.centre_of)(cell), (self.centre_of)(to))
-                })
-            })
-            .collect();
+        let crossings = self.crossings(hops);
 
         // The way on foot from where `laid` starts: over the mesh, else over `laid` whole, and
         // from a player wedged over `aside`'s, laid half a node over `laid` when first wanted.
@@ -1387,6 +1516,64 @@ impl Search {
                 .map(|(cell, (_point, r#move))| moved(cell, r#move))
                 .collect(),
         ))
+    }
+
+    /// Each place a crossing of `hops` is pressed at with where it puts the player, in world
+    /// units, as the mesh takes them: a comprehension of Python's `find` and `_find` both.
+    fn crossings(&self, hops: &Hops) -> Vec<(Point, Point)> {
+        hops.iter()
+            .flat_map(|(&cell, hopped)| {
+                hopped.iter().map(move |&(to, _thing, _height)| {
+                    ((self.centre_of)(cell), (self.centre_of)(to))
+                })
+            })
+            .collect()
+    }
+
+    /// The goal of a door among `goals` the player stands within `OPENS` of, in front of its
+    /// wall, with the pad's key nearest the way to the door: the player has reached it, and A
+    /// opens it faced.
+    fn opened(&self, goals: &IndexMap<Cell, Option<&'static str>>) -> Result<Option<(Cell, i64)>> {
+        let here = self.lattice.start;
+        for (&cell, face) in goals {
+            let spot = if face.is_none() {
+                self.spots.get(&cell)
+            } else {
+                None
+            };
+            let Some(&((sx, sz), (dx, dz))) = spot else {
+                continue;
+            };
+            if dist(here, (dx, dz)) > OPENS
+                || (here.0 - dx) * (sx - dx) + (here.1 - dz) * (sz - dz) <= 0.0
+            {
+                continue;
+            }
+            let toward = (dx - here.0).atan2(here.1 - dz).to_degrees();
+            let off = |key: i64| {
+                (py::modulo_f(self.lattice.bearing(key) - toward + 180.0, 360.0) - 180.0).abs()
+            };
+            // Python's `min` with a key, the first of the least.
+            let nearest = (0..KEYS.len() as i64)
+                .reduce(|best, key| if off(key) < off(best) { key } else { best });
+            return Ok(nearest.map(|key| (cell, key)));
+        }
+        Ok(None)
+    }
+
+    /// The way to face, as the key that walks it, where `way` is the player's own place at a
+    /// door they have reached (`OPENS`): "Pokémon Center, north-west, then interact". None for
+    /// any other way.
+    pub fn faced(&self, way: &[Step]) -> Option<&'static str> {
+        let [step] = way else {
+            return None;
+        };
+        let r#move = Move::of(step.moved?);
+        if r#move.key < 0 {
+            return None;
+        }
+        let eighth = py::modulo(r#move.key + self.lean, EIGHTHS.len() as i64);
+        Some(EIGHTHS[eighth as usize])
     }
 
     /// As much of `way`, the walker's, as a player riding rides: over `rider`'s nodes within
@@ -1748,6 +1935,10 @@ impl ground::Search for Search {
     fn legs(&self, way: &[Step], legs: &[Leg]) -> Result<Option<Vec<Leg>>> {
         Search::legs(self, way, legs)
     }
+
+    fn faced(&self, way: &[Step]) -> Option<&'static str> {
+        Search::faced(self, way)
+    }
 }
 
 /// How long a way `Search.find` found is, in world units: its legs, a crossing none.
@@ -1803,8 +1994,17 @@ type Leaps = (IndexMap<Cell, Vec<Cell>>, IndexMap<Cell, Vec<(Cell, Cell)>>);
 
 /// Each cell behind one a ledge is jumped from, on the side away from where it lands, with
 /// that cell and where it lands: a node in it within `REACH` of the cell jumps the ledge too
-/// (`Search.find`). Not one beside it: past a ledge's end the face is rock.
-fn brinks(ledges: &IndexMap<Cell, Vec<Cell>>) -> IndexMap<Cell, Vec<(Cell, Cell)>> {
+/// (`Search.find`). Not one beside it: past a ledge's end the face is rock. And each cell
+/// between the two, with itself and where it lands: a body walked at a slant into the wall
+/// along the ledge's top is pushed along it into such a cell, and from there walked back a
+/// node to jump, "2 south, 1 north, 3 south" on Route 1 (sun_kukui_research_lab). Not those of a
+/// jump over a shore, onto the water or off it (`shores`): that is no wall's top, and from them
+/// ways at Brooklet Hill went a step more to the water, "7 southwest, 1 south, Lapras Paddle"
+/// (sun_brooklet_hill_1).
+pub(crate) fn brinks(
+    ledges: &IndexMap<Cell, Vec<Cell>>,
+    shores: &HashSet<(Cell, Cell)>,
+) -> IndexMap<Cell, Vec<(Cell, Cell)>> {
     let mut brink: IndexMap<Cell, Vec<(Cell, Cell)>> = IndexMap::new();
     for (&(x, z), afters) in ledges {
         for &(to_x, to_z) in afters {
@@ -1816,6 +2016,17 @@ fn brinks(ledges: &IndexMap<Cell, Vec<Cell>>) -> IndexMap<Cell, Vec<(Cell, Cell)
                 .entry(behind)
                 .or_default()
                 .push(((x, z), (to_x, to_z)));
+            if shores.contains(&((x, z), (to_x, to_z))) {
+                continue;
+            }
+            let n = (to_x - x).abs().max((to_z - z).abs());
+            for k in 1..n {
+                let part = |whole: i64| {
+                    py::round((whole * k) as f64 / n as f64).expect("a part of two cells apart")
+                };
+                let face = (x + part(to_x - x), z + part(to_z - z));
+                brink.entry(face).or_default().push((face, (to_x, to_z)));
+            }
         }
     }
     brink
@@ -1823,7 +2034,7 @@ fn brinks(ledges: &IndexMap<Cell, Vec<Cell>>) -> IndexMap<Cell, Vec<(Cell, Cell)
 
 /// A lattice laid half a node over from `laid`, along both the pad's up and its right
 /// (`Search.aside`).
-fn half_over(laid: &Lattice) -> Lattice {
+pub fn half_over(laid: &Lattice) -> Lattice {
     let (cos, sin) = (laid.up.cos(), laid.up.sin());
     let half = PITCH / 2.0;
     Lattice::new(

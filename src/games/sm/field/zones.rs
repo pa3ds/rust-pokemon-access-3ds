@@ -9,9 +9,10 @@
 //! own file of story text (the bedroom's is 524, "It's a Wii U!").
 //!
 //! **Event data** — `a/0/8/2` holds eleven files an **area**, and an area's first is its events,
-//! magic 'ED'. The game keeps the number of the area it has loaded in RAM (`field`), so the files
-//! are found by it: area 21, the player's house, is files 231 to 241; area 0 is Route 1 (zones 0, 1
-//! and 6), area 1 Iki Town (zone 0xa).
+//! magic 'ED'. Moon's and Ultra Moon's are at `a/0/8/3`: each ROM has a file for either version
+//! and leaves the other's empty (`events`). The game keeps the number of the area it has loaded in
+//! RAM (`field`), so the files are found by it: area 21, the player's house, is files 231 to 241;
+//! area 0 is Route 1 (zones 0, 1 and 6), area 1 Iki Town (zone 0xa).
 //!
 //! ```text
 //! ED       'ED', u16 16 sections, and a u32 offset a section and one for the end
@@ -27,7 +28,7 @@
 //! ```text
 //! 0  steps    0x3c, a story's step-on events: +0x24 u32 a work and +0x28 u32 a value (Route 1's
 //!             twelve share work 0x4131 at values 0x11 to 0x19, one a step of the story), +0x38
-//!             u32 its shape; not read (`field`)
+//!             u32 its shape; read for the steps on a teleporter's panel alone (`field`)
 //! 1  people   0x78 a record: +0x24 u32 the flag that hides it, which the new game's script
 //!             sets (spike 291; spike 115 took it for a script), +0x34 u32 the model it is
 //!             drawn as (0x77, 0x04, 0x21 in the bedroom, as RAM has them), +0x38 u32 what it
@@ -89,7 +90,8 @@
 //! Bound by:
 //! - ADR-0024: a crossing pressed A at is a move of P's way, to the place its case passes. A door
 //!   is pressed A at from the place its record gives before it (`WARP_FRONT`), and so is every
-//!   other warp A takes the player through (`WARP_ENTERED`).
+//!   other warp A takes the player through (`WARP_ENTERED`). A hole whose partner is in its own
+//!   zone is a crossing, from the place before either end (`through`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -99,9 +101,9 @@ use crate::core::binary::{self, u16, u32};
 use crate::core::rom::{Rom, lz11, pack, unpacked};
 use crate::games::common::garc::{garc_files, garc_spans};
 use crate::games::sm::field::parts::AreaParts;
-use crate::games::sm::layout_of;
 use crate::games::sm::rom::script::{self, ZoneScript};
 use crate::games::sm::rom::text::SunText;
+use crate::games::sm::{MOON, ULTRA_MOON, layout_of};
 use crate::py::{self, Error, Kind, Result};
 
 pub const ZONE_TABLE: &str = "a/0/7/7";
@@ -126,6 +128,10 @@ pub const OUTDOORS: i64 = 3;
 pub const KIND_BITS: i64 = 0x07;
 
 pub const EVENTS: &str = "a/0/8/2";
+/// Moon's and Ultra Moon's event archive. Sun's ROM leaves this file empty, Moon's leaves
+/// `EVENTS` empty, and their other files are alike but the title movies and one archive pa3ds does
+/// not read (Ultra Sun's and Ultra Moon's too).
+pub const MOON_EVENTS: &str = "a/0/8/3";
 /// Files an area has in `EVENTS`, its events first.
 pub const AREA_FILES: i64 = 11;
 /// An area's file of zone scripts, 'ZS', counted from its events (`AREA_FILES`).
@@ -140,6 +146,11 @@ pub const FISHING: i64 = 12;
 pub const SPOTS: i64 = 13;
 pub const MODELS: i64 = 4;
 pub const ACTIONS: i64 = 5;
+pub const STEPS: i64 = 0;
+pub const STEP_RECORD: i64 = 0x3C;
+pub const STEP_WORK: i64 = 0x24;
+pub const STEP_VALUE: i64 = 0x28;
+pub const STEP_SHAPE: i64 = 0x38;
 pub const MODEL_RECORD: i64 = 0x38;
 pub const ACTION_RECORD: i64 = 0x3C;
 pub const MODEL_MODEL: i64 = 0x30;
@@ -169,11 +180,17 @@ pub const PUSH_ENTRY: i64 = 12;
 /// A `frozenset`, only tested.
 pub const BOULDERS: [i64; 1] = [0xCB];
 /// The models a rock on land is drawn as, a big one and a smaller, which Tauros Charge breaks.
-/// Every `BREAK` is drawn as one of these or as 0xd or 0xe, which are not listed: no save has
-/// reached one, so what they are and what breaks them is not known.
 ///
 /// A `frozenset`, only tested.
 pub const ROCKS: [i64; 2] = [0x0B, 0x0C];
+/// The models a rock in the water is drawn as, a big one and a smaller, which the Sharpedo Jet
+/// breaks: 40 in Sun, 13 of them on Route 15, the rest in the Melemele Sea, on Route 8 and in Vast
+/// Poni Canyon (sun_sharpedo_jet, whose tutorial says "Jetting is a special action that can break
+/// some of the rocks blocking your way over the water"). Every `BREAK` is drawn as one of these or
+/// of `ROCKS`.
+///
+/// A `frozenset`, only tested.
+pub const WATER_ROCKS: [i64; 2] = [0x0D, 0x0E];
 pub const PERSON_RECORD: i64 = 0x78;
 pub const SPOT_RECORD: i64 = 0x78;
 pub const FISHING_RECORD: i64 = 0x58;
@@ -185,13 +202,17 @@ pub const NUMBER: i64 = 0x2C;
 pub const PERSON_FLAG: i64 = 0x24;
 pub const PERSON_MODEL: i64 = 0x34;
 pub const PERSON_TALK: i64 = 0x38;
+/// The number of the warp it comes out at, in the zone it comes out in.
+pub const WARP_PAIR: i64 = 0x30;
 pub const WARP_ZONE: i64 = 0x34;
 pub const WARP_TO: i64 = 0x36;
 pub const WARP_TYPE: i64 = 0x38;
 pub const WARP_SHAPE: i64 = 0x54;
-/// Three floats: for a warp A takes the player through (`WARP_ENTERED`), a place before it, the
-/// way it faces: where the game stands a player come out of it, and walks them to before it takes
-/// them in. 70 units out for a door, in all but a few, 45 to 120 for a hole (spike 337).
+/// Three floats, where the game puts a player coming in through the warp. For one A takes the
+/// player through (`WARP_ENTERED`), a place before it, the way it faces, where the game also walks
+/// them to before it takes them in: 70 units out for a door, in all but a few, 45 to 120 for a hole
+/// (spike 337). For one walked across, a place inside it: 150 units past each of Wela Volcano
+/// Park's paths, at a height of its own.
 pub const WARP_FRONT: i64 = 0x3C;
 /// How the player goes in. 0 for every warp walked across, types 0, 8 and 9, all 414 of Sun's
 /// and 482 of Ultra Sun's. Set for every warp A takes them through, faced, with the game's own A
@@ -227,7 +248,11 @@ pub const WARP_UP: i64 = 3;
 /// zone 0x25 on Route 1 and in Vast Poni Canyon.
 pub const WARP_DOWN: i64 = 4;
 /// A box: a hole crawled through on A, to another on its far side: Melemele Meadow's into
-/// Seaward Cave, Po Town's and Vast Poni Canyon's (24 in Sun, 28 in Ultra Sun).
+/// Seaward Cave, Po Town's and Vast Poni Canyon's (24 in Sun, 28 in Ultra Sun). 16 of Sun's and 18
+/// of Ultra Sun's come out in their own zone, each a pair one a side of what they are in, their
+/// places before them 4 to 21 cells apart: Po Town's four, one on Route 16 and
+/// three in Vast Poni Canyon (a census of both, 2026-12-14). Each end's place before it is where
+/// the other puts a player come through it (`WARP_FRONT`).
 pub const WARP_HOLE: i64 = 7;
 /// A line with no door, paired with another: a cave's mouth, the way onto Mahalo Trail, from one
 /// floor of a cave to the next (194 pairs).
@@ -235,16 +260,23 @@ pub const WARP_OPENING: i64 = 8;
 /// A line: the mat out of a building, back through the door that led in.
 pub const WARP_OUT: i64 = 9;
 
-/// The kind of a Pokémon Center's PC (script 0): one in each of Sun's 17 places with a Center,
-/// two in Aether Paradise, and nowhere else, 19 in Sun and 21 in Ultra Sun; facing Route 1's and
-/// pressing A opened the Box (spike 318).
-pub const PC: i64 = 0x08;
+/// The global script's case a PC runs (script 0): a Pokémon Center's, one in each of Sun's 17
+/// places with a Center and two in Aether Paradise, all of kind 8, and Paniola Ranch's house's, of
+/// kind 0x3f, 20 in Sun and 22 in Ultra Sun and no other thing; facing Route 1's and pressing A
+/// opened the Box (spike 318). The ranch's was "object", known by its kind alone, until a player
+/// found it a PC (2026-12-11).
+pub const PC: i64 = 5011;
 /// The kinds of the beds, 11 in Sun and the same 11 in Ultra Sun and nothing else, each running
 /// its zone's own case: the player lies down, "... ... ...", and gets up again with a line of its
 /// own ("It is a surprisingly firm mattress." in Konikoni City), or the story's in the player's
 /// house, Lily's room and Ancient Poni Path. Every one reaches the same natives and no other
 /// thing does (a census of their cases, 2026-12-07). Python's is a `frozenset`, only tested.
 pub const BEDS: [i64; 3] = [0x16, 0x17, 0x18];
+/// The kind of the vending machines, 8 in Sun and the same 8 in Ultra Sun and nothing else, each
+/// running a case of its own of the global script, 50260 to 50267: in Hau'oli City's Marina, on
+/// Routes 2, 8 and 13, two in Heahea City and two in Malie City. Four were found vending machines
+/// in play, "object" before (2026-12-11).
+pub const VENDING_MACHINES: i64 = 0x1D;
 /// The kinds of the things that are signs (script 0), each showing a line of story text file 21,
 /// the game's signs: 0x0e a route's (18 in Sun, "Route 1"), 0x10 a direction sign (16, "↓ Iki
 /// Town"), 0x11 a town's (7, "Iki Town"), 0x12 a building's or a place's (38, "Pokémon Research
@@ -263,7 +295,8 @@ pub const NO_CASE: i64 = 0;
 /// The cases of global script file 33 (`a/0/9/2`) that Zygarde's Cores and Cells run: 5700 to
 /// 5704 one a Core, in five places, and 5705 all 95 Cells, as many as Sun has. The game shows none
 /// until the player has the Zygarde Cube, far into the story, and Route 1's were listed as objects
-/// in play: not listed. Ultra Sun's not checked.
+/// in play: the things are not listed, but each one's model is while the game shows it
+/// (`VersionLayout.zygarde`). In Ultra Sun 94 things run 5705, and none 5700 to 5704.
 pub const ZYGARDE: std::ops::Range<i64> = 5700..5706;
 /// The kinds of the things that, pressed A at, move the player past what they stand in, whose
 /// case's function hands on the place it puts the player (`script.ZoneScript.moves_to`). 0x2a is
@@ -289,10 +322,20 @@ pub const HIDDEN_ITEM: i64 = 0;
 /// hold the record's own floats, equal to the bit in every one of the bedroom's ten.
 pub const SAME: f64 = 0.01;
 
-/// The event archive's files (`EVENTS`), `AREA_FILES` an area, each read from `rom` as it is
+/// The event archive of the version `rom` is.
+pub fn events(rom: &Rom) -> &'static str {
+    if [MOON, ULTRA_MOON].contains(&rom.title_id) {
+        MOON_EVENTS
+    } else {
+        EVENTS
+    }
+}
+
+/// The event archive's files (`events`), `AREA_FILES` an area, each read from `rom` as it is
 /// asked for: the archive is 332 MB, and its readers want a few of its files.
 pub struct AreaFiles<'a> {
     pub rom: &'a Rom,
+    pub archive: &'static str,
     pub start: i64,
     pub spans: Vec<(i64, i64)>,
 }
@@ -300,8 +343,14 @@ pub struct AreaFiles<'a> {
 impl<'a> AreaFiles<'a> {
     /// The archive's files. A RomError where it is not a GARC.
     pub fn of(rom: &'a Rom) -> Result<AreaFiles<'a>> {
-        let (start, spans) = garc_spans(rom, EVENTS)?;
-        Ok(AreaFiles { rom, start, spans })
+        let archive = events(rom);
+        let (start, spans) = garc_spans(rom, archive)?;
+        Ok(AreaFiles {
+            rom,
+            archive,
+            start,
+            spans,
+        })
     }
 
     /// Areas the archive has files for.
@@ -318,7 +367,7 @@ impl<'a> AreaFiles<'a> {
         }
         let (begin, end) = self.spans[at as usize];
         Ok(Some(unpacked(&self.rom.read_part(
-            EVENTS,
+            self.archive,
             self.start + begin,
             end - begin,
         )?)?))
@@ -360,16 +409,28 @@ pub struct Record {
     pub number: i64,
     /// For a crossing (`CROSSINGS`), the world's (x, y, z) each thing of its pair puts the
     /// player, one a side, on both records: the field lists two things at one place as one. A
-    /// tunnel's end stands alone at its place and holds the one place it puts them.
+    /// tunnel's end stands alone at its place and holds the one place it puts them, and so does a
+    /// warp walked across or a hole crawled through into another of its own zone, the place that
+    /// one puts them (`through`).
     pub crosses: Vec<(f64, f64, f64)>,
     /// For a crossing that moves the player only once the story has moved on, the event work it
     /// reads and the least that work holds then, on both records (`script.ZoneScript.opens`): two
     /// of Hau'oli City's gates, their paint wet until work 0x4143 holds 5.
     pub opens: Option<(i64, i64)>,
+    /// For a warp, the number of the warp of `leads_to` it comes out at (`WARP_PAIR`).
+    pub pair: i64,
+    /// For a warp, where the game puts a player coming in through it, the world's x, y and z
+    /// (`WARP_FRONT`).
+    pub put: Option<(f64, f64, f64)>,
     /// For a warp A takes the player through (`WARP_ENTERED`), a door, a hole or the way up or
     /// down a floor, the place before it the game stands a player come out of it (`WARP_FRONT`):
     /// A takes them through from there, faced. None for a warp walked across.
     pub front: Option<(f64, f64)>,
+    /// For a story step, the event work it waits on and the value that work holds while the step
+    /// is armed (`STEP_WORK`, `STEP_VALUE`), as gen 6's triggers are armed (`gen6.field.works`):
+    /// Route 1's step outside its Pokémon Center started Lillie's scene at work 0x4131's 0x16, and
+    /// the next, at 0x17, was armed once it ended (findings, the story's steps).
+    pub armed: Option<(i64, i64)>,
 }
 
 /// One area's records, a list a zone of the area, in the area's order.
@@ -383,7 +444,8 @@ pub struct Area {
     pub items: Vec<Vec<Record>>,
     pub trainers: Vec<Vec<Record>>,
     pub spots: Vec<Vec<Record>>,
-    /// The rocks on land a ride breaks: each `BREAK` action whose model is one of `ROCKS`.
+    /// The rocks a ride breaks: each `BREAK` action whose model is one of `ROCKS`, on land, or
+    /// `WATER_ROCKS`, in the water.
     pub rocks: Vec<Vec<Record>>,
     /// The gaps of the area's pushing puzzles of `BOULDERS`, each the middle of its square
     /// (`_gaps`).
@@ -392,6 +454,8 @@ pub struct Area {
     pub fishing: Vec<Vec<Record>>,
     /// What stands still and is drawn (`MODELS`), each by the model it is drawn as.
     pub models: Vec<Vec<Record>>,
+    /// The story's steps (`STEPS`), each with the work that arms it (`Record.armed`).
+    pub steps: Vec<Vec<Record>>,
 }
 
 /// Sun's zones as its ROM has them: their place names, and every area's records.
@@ -450,7 +514,7 @@ impl SunZones {
                 {
                     return Err(Error::new(
                         Kind::RomError,
-                        format!("{EVENTS} area {number}: {error}"),
+                        format!("{} area {number}: {error}", files.archive),
                     ));
                 }
                 Err(error) => return Err(error),
@@ -469,7 +533,7 @@ impl SunZones {
         if areas.is_empty() {
             return Err(Error::new(
                 Kind::RomError,
-                format!("{EVENTS} holds no event data"),
+                format!("{} holds no event data", files.archive),
             ));
         }
         Ok(SunZones {
@@ -601,6 +665,7 @@ pub(crate) fn area(data: &[u8]) -> Result<Area> {
     for part in parts(data, WARPS)? {
         warps.push(records(&part, WARP_RECORD, warp, None)?);
     }
+    let warps = through(warps);
     let homes: Vec<Option<i64>> = warps
         .iter()
         .map(|part| part.first().and_then(|record| record.zone))
@@ -636,7 +701,7 @@ pub(crate) fn area(data: &[u8]) -> Result<Area> {
                     record.kind == BREAK
                         && models
                             .get(&record.number)
-                            .is_some_and(|code| ROCKS.contains(code))
+                            .is_some_and(|code| ROCKS.contains(code) || WATER_ROCKS.contains(code))
                 })
                 .map(|record| Record {
                     code: models[&record.number],
@@ -656,6 +721,7 @@ pub(crate) fn area(data: &[u8]) -> Result<Area> {
         gaps: gaps(data)?,
         fishing: section(FISHING, FISHING_RECORD, spot)?,
         models: drawn,
+        steps: section(STEPS, STEP_RECORD, step)?,
     })
 }
 
@@ -742,6 +808,30 @@ pub fn ledge_lines(data: &[u8]) -> Result<Vec<LedgeLine>> {
         }
     }
     Ok(found)
+}
+
+/// `warps` with each walked across, or each hole crawled through, into another of its own
+/// zone holding where that one puts the player (`Record.crosses`): Wela Volcano Park's parts lie
+/// apart in one zone, up to 2,846 units over each other, joined by two pairs of paths; Po Town has
+/// four pairs of holes, each end before the other, the ways round the barriers across its
+/// street (`WARP_HOLE`).
+/// ponytail: a warp into another zone of its area is left out, between rooms of one house or a
+/// cave's floors, and so is a ladder within its zone (`WARP_UP`): add them when a way needs
+/// one.
+fn through(mut warps: Vec<Vec<Record>>) -> Vec<Vec<Record>> {
+    let mut puts: HashMap<(Option<i64>, i64), Option<(f64, f64, f64)>> = HashMap::new();
+    for record in warps.iter().flatten() {
+        puts.insert((record.zone, record.number), record.put);
+    }
+    for record in warps.iter_mut().flatten() {
+        if (record.front.is_none() || record.kind == WARP_HOLE)
+            && record.leads_to == record.zone
+            && let Some(&Some(put)) = puts.get(&(record.zone, record.pair))
+        {
+            record.crosses = vec![put];
+        }
+    }
+    warps
 }
 
 /// A section's parts, one a zone of the area, or none for a section the file does not have.
@@ -854,6 +944,8 @@ fn warp(part: &[u8], at: i64, _zone: Option<i64>) -> Result<Record> {
         leads_to: Some(u16(part, at + WARP_TO)?),
         kind,
         number: u32(part, at + NUMBER)?,
+        pair: u32(part, at + WARP_PAIR)?,
+        put: Some((float(&front, 0), float(&front, 1), float(&front, 2))),
         front: (u32(part, at + WARP_ENTERED)? != 0).then(|| (float(&front, 0), float(&front, 2))),
         ..Default::default()
     })
@@ -924,6 +1016,19 @@ fn action(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
         zone,
         kind: u32(part, at + ACTION_TYPE)?,
         number: u32(part, at + NUMBER)?,
+        ..Default::default()
+    })
+}
+
+fn step(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
+    let (x, z) = place(part, at)?;
+    Ok(Record {
+        x,
+        z,
+        shape: shape(part, u32(part, at + STEP_SHAPE)?)?,
+        zone,
+        number: u32(part, at + NUMBER)?,
+        armed: Some((u32(part, at + STEP_WORK)?, u32(part, at + STEP_VALUE)?)),
         ..Default::default()
     })
 }

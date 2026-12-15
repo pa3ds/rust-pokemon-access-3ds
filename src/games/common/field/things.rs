@@ -194,7 +194,9 @@ pub const RIDING: &str = "riding";
 pub const CLIMBING: &str = "climbing";
 
 /// What a teleporter that moves the player within its zone is listed as, under signs, and the
-/// leg that is its teleport said with (`guide.Teleported`): the game names none (spike 258).
+/// leg that is its teleport said with (`guide.Teleported`): the game names none (spike 258). Sun's
+/// panels, which move the player to another zone, are listed as it under exits
+/// (`SunFieldReader._teleporters`).
 pub const TELEPORTER: &str = "teleporter";
 
 /// In the order they are walked and logged.

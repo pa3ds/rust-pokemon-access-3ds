@@ -35,7 +35,8 @@
 //! on the ground, the ones picked up having none. The story's steps, each a `FieldPosEventActor`
 //! that starts a scene walked onto, are not read: the game shows nothing where one is, so they are
 //! neither listed nor walked round (2026-11-29; what they hold is in findings/sun-field.md, spike
-//! 317).
+//! 317). The one exception is a step on a teleporter's panel, which the game draws: listed out of
+//! the ROM's records while its work arms it (`SunFieldReader._teleporters`).
 //!
 //! x is east and z south, as in ORAS: the bedroom's TV is north of the player and the globe on the
 //! desk east of it, as the screenshots have them. Sun has no grid: people and the player stand
@@ -73,11 +74,11 @@ use crate::core::heaps::ReadEach;
 use crate::core::memory::Memory;
 use crate::core::pathfind;
 use crate::core::rtti::ClassNames;
-use crate::games::common::field::ground::{Ground, Of, ROCK_SMASH, STRENGTH};
+use crate::games::common::field::ground::{Ground, JET, Of, ROCK_SMASH, STRENGTH};
 use crate::games::common::field::pad::{self, quarter};
 use crate::games::common::field::things::{
     CameraSettling, EDGE_SOURCE, FURNITURE_SOURCE, Field, Interactable, LeanAt, LeanHere, LeanRead,
-    OBSTACLES, WARP_SOURCE, WATER_SOURCE, place_source,
+    OBSTACLES, TELEPORTER, WARP_SOURCE, WATER_SOURCE, place_source,
 };
 use crate::games::sm::field::camera::{self, turned, turned_box, unturned};
 use crate::games::sm::field::camera_regions::{CameraSource, remainder};
@@ -86,10 +87,10 @@ use crate::games::sm::field::navmesh::Navmesh;
 use crate::games::sm::field::props;
 use crate::games::sm::field::walls::STEP as WALK_UP;
 use crate::games::sm::field::walls::{
-    self, AreaWalls, Block, LAPRAS, Point, RADIUS, SunWalls, nearest,
+    self, AreaWalls, Block, LAPRAS, MUDSDALE, Point, RADIUS, SunWalls, nearest,
 };
 use crate::games::sm::field::zones::{
-    self as sm_zones, BOULDERS, ENCLOSED, OUTDOORS, Record, SunZones,
+    self as sm_zones, BOULDERS, ENCLOSED, OUTDOORS, Record, SunZones, WATER_ROCKS,
 };
 use crate::games::sm::{SUN_LAYOUT, VersionLayout, heaps};
 use crate::py::{self, Result};
@@ -146,8 +147,20 @@ pub const WATERED: [i64; 2] = [OUTDOORS, ENCLOSED];
 pub const PC: &str = "PC";
 /// A bed (`zones.BEDS`), said `kind-bed`: the game describes one and never names it.
 pub const BED: &str = "bed";
+/// A vending machine (`zones.VENDING_MACHINES`), said `kind-vending-machine`: the game never
+/// names one, and opens its list of drinks.
+pub const VENDING_MACHINE: &str = "vending machine";
+/// A hole crawled through on A (`zones.WARP_HOLE`), said `kind-gap`: the game never names one.
+/// Not "hole", gen 6's word for where a big boulder drops. Nor a pushing puzzle's gap, where the
+/// game stands a box Machamp Shove clears, which is never listed (`zones.Area.gaps`).
+pub const GAP: &str = "gap";
 /// An item's actor where nothing lies, listed as gen 6 lists what the Dowsing Machine finds.
 pub const HIDDEN_ITEM: &str = "hidden item";
+/// An item's actor no record of the ROM places: one a broken rock drops, a small speck where the
+/// rock stood until it is picked up, the field building it in its list of items dropped (spike 348's
+/// sun_sharpedo_jet, a Stardust on Route 15). Said `kind-dropped-item`: the game names it only once
+/// it is picked up.
+pub const DROPPED_ITEM: &str = "dropped item";
 /// A byte, 1 while an item's ball is still on the ground: picking one up set it 0 and left the actor
 /// where it was until the zone was next loaded, listed (a Potion on Route 1, 2026-11-26,
 /// sun-field.md). The three bytes after it are never written (the decompile).
@@ -207,18 +220,22 @@ pub const MODEL_NODE: i64 = 0x20;
 /// Route 1 a Youngster's model held 13, a person's record, and another's 102, a trainer's, each
 /// standing on that record's place (sun_route_1_zone_line).
 pub const MODEL_NUMBER: i64 = 0x28;
-/// What the player's model walks as: 1 on foot, 5 on Tauros and 15 on Lapras, from the ride
-/// being called to the player getting off (sun_tauros_charge, spike 339; sun_brooklet_hill_3,
-/// spike 344).
+/// What the player's model walks as: 1 on foot, 5 on Tauros, 13 on Mudsdale and 15 on Lapras,
+/// from the ride being called to the player getting off (sun_tauros_charge, spike 339;
+/// sun_brooklet_hill_3, spike 344; sun_mudsdale_gallop, spike 346).
 pub const MODEL_RIDE: i64 = 0x2C;
+/// What the player's model walks as on Mudsdale (`MODEL_RIDE`), whose way crosses rough ground
+/// (`Ground.galloping`).
+pub const GALLOPING: i64 = 13;
 /// A ride's body, in world units round, by what the player's model walks as on it
 /// (`MODEL_RIDE`): on Tauros all six of the player's collision shapes are 100 round, and the walls
-/// kept the player 100.1 units off them or more at 82 places of 82 (spikes 339 and 340). A ride not
-/// here is walked as on foot.
-/// ponytail: one ride measured; what the model holds on Mudsdale, Stoutland and Machamp, and how
+/// kept the player 100.1 units off them or more at 82 places of 82 (spikes 339 and 340); on
+/// Mudsdale the first wall mesh kept it 100.2 off and no nearer, and it rode over rough ground's
+/// edge (`walls.MUDSDALE`, spike 346). A ride not here is walked as on foot.
+/// ponytail: two rides measured on land; what the model holds on Stoutland and Machamp, and how
 /// wide each is, is to be read off a save that has them. Lapras is not one: on it the player is
 /// only ever on water, whose ways keep its body off the walls (`walls.LAPRAS`).
-pub const RIDES: [(i64, f64); 1] = [(5, 100.0)];
+pub const RIDES: [(i64, f64); 2] = [(5, 100.0), (GALLOPING, MUDSDALE)];
 pub const MODEL_CODE: i64 = 0x6C;
 /// Sun's +0x308, the Ultra games' +0x310 (`sm.VersionLayout`): 1 while the model is drawn, 0
 /// while its model is not loaded (+0x30c 0xffff): unseen, as the living room's five were, one in the
@@ -259,11 +276,11 @@ pub const SLACK: i64 = 2;
 /// Cells out from a thing a path may end (`Ground.reach`): a flower pot's box is 104 units a
 /// side round a record of a unit, and the player stood 42 units from its box to check it.
 pub const REACH: i64 = 3;
-/// Nodes the walk out of a nook looks at for the ground it joins (`SunFieldReader._out`): the
-/// nook is 16 cells at the most, four nodes each.
+/// Nodes the walk out from the player, or from a thing, looks at for the ground it joins
+/// (`SunFieldReader._out`, `_out_to`): about a hundred cells, four nodes each.
 /// ponytail: a way out longer than this through cells the walls close reaches no pocket; raise it,
 /// at about 20 ms a 400 nodes, if a corridor that narrow turns up.
-pub const NOOK_WALK: i64 = 400;
+pub const WALK_OUT: i64 = 400;
 /// An item ball's source: `ITEM_SOURCE | x << 16 | z` of its cell, as a thing's is its cell under
 /// `FURNITURE_SOURCE`.
 pub const ITEM_SOURCE: i64 = 4 << 32;
@@ -354,7 +371,13 @@ struct Sided {
 struct Ridden {
     walls: Arc<AreaWalls>,
     sides: Arc<walls::Walls>,
+    /// Whether the ride is Mudsdale, whose body rides over rough ground's edge (`RIDES`).
+    galloping: bool,
 }
+
+/// Each cell walked out from, with the pad's up then, in degrees, and the cells the walk reached
+/// (`SunFieldReader.out_to`).
+type WalkedOut = HashMap<((i64, i64), i64), Vec<(i64, i64)>>;
 
 /// What the sweeps found.
 #[derive(Default)]
@@ -418,13 +441,18 @@ pub struct SunFieldReader {
     /// How wide the ride's body is, the player riding as `where` last read them; None on
     /// foot (`RIDES`).
     ride: Cell<Option<f64>>,
+    /// Whether the player rides Mudsdale, as `where` last read them (`GALLOPING`).
+    galloping: Cell<bool>,
     /// The area's walls the last way ridden was found over, their sides in buckets as a
     /// ride's body keeps off them: made once an area ridden in (`search`).
     rode: RefCell<Option<Ridden>>,
-    /// The walls and the cell the player last stood in a nook of, with the cells their walk
-    /// out of it reached (`out`).
+    /// The walls and the cell the player last stood in, with the cells their walk out from
+    /// it reached (`out`).
     #[allow(clippy::type_complexity)]
-    nook: RefCell<Option<(Arc<AreaWalls>, (i64, i64), Vec<(i64, i64)>)>>,
+    out_of: RefCell<Option<(Arc<AreaWalls>, (i64, i64), Vec<(i64, i64)>)>>,
+    /// The walls things were last walked out from, with each cell walked from with the
+    /// pad's up then and the cells the walk reached (`out_to`).
+    walked: RefCell<Option<(Arc<AreaWalls>, WalkedOut)>>,
     /// When the angle up is turned by last moved (`TURNED`).
     turned_at: Cell<f64>,
     stood_at: Cell<Option<(f64, f64)>>,
@@ -447,6 +475,8 @@ pub struct SunFieldReader {
     place: i64,
     area_number: i64,
     sprays: &'static [i64],
+    zygarde: &'static [i64],
+    panels: &'static [i64],
     /// A model from its start to where it stands, in one read.
     head: i64,
     props: RefCell<props::Props>,
@@ -547,6 +577,8 @@ impl SunFieldReader {
             place,
             area_number: layout.area_number,
             sprays: layout.sprays,
+            zygarde: layout.zygarde,
+            panels: layout.panels,
             head: place + PLACE_SIZE,
             props: RefCell::new(props::Props::new(
                 {
@@ -585,8 +617,10 @@ impl SunFieldReader {
             lean: Cell::new(0),
             sided: RefCell::new(None),
             ride: Cell::new(None),
+            galloping: Cell::new(false),
             rode: RefCell::new(None),
-            nook: RefCell::new(None),
+            out_of: RefCell::new(None),
+            walked: RefCell::new(None),
             turned_at: Cell::new(f64::NEG_INFINITY),
             stood_at: Cell::new(None),
             moved_at: Cell::new(f64::NEG_INFINITY),
@@ -642,6 +676,11 @@ impl SunFieldReader {
     /// The player's model and the zone, as the last poll read them.
     pub fn visit(&self) -> Option<(i64, i64)> {
         self.visit.get()
+    }
+
+    /// The quarters the camera looked from north at the last poll (`camera`).
+    pub fn turn(&self) -> i64 {
+        self.turn.get()
     }
 
     /// Whether the last listing left out a model it could not yet tell drawn or hidden: list
@@ -895,9 +934,12 @@ impl SunFieldReader {
         let height = self.height(found.2)?;
         let at = (found.3.0 / CELL, found.3.1 / CELL);
         // The floor past a crossing is the player's too, though no walk reaches it (`cross`),
-        // and what the walk out of a nook reaches, which the cells close off (`_out`).
+        // and what Sun's own walk out from where they stand reaches, which the cells may close
+        // (`_out`).
         let mut joined = past(&r#where.interactables, turn);
         joined.extend(self.out(&walls, standing, found.3, height, turn)?);
+        let mine = walls.reachable(standing, height, Some(at));
+        joined.extend(self.out_to(&walls, &r#where.interactables, &mine, turn)?);
         let chunks = walls.chunks(None, 0, Some(standing), turn, height, Some(at), &joined)?;
         let ground = Ground::of(
             r#where,
@@ -961,13 +1003,19 @@ impl SunFieldReader {
         // A rock's cells are cleared by its ride, which a way with HMs goes through and P's own
         // says is needed (`guide._needs`): the game's name for it stands where ORAS has Rock
         // Smash's (`profile`), and a boulder's and its gap's by Machamp Shove, where ORAS has
-        // Strength's.
+        // Strength's. Rough ground is crossed on Mudsdale, as water is on Lapras (`walls.ROUGH`),
+        // and a rock in the water by the Sharpedo Jet, its cells water once it is broken.
         let mut cleared: IndexMap<(i64, i64), i64> = IndexMap::new();
         for cell in shoved {
             cleared.insert(turned(cell, turn), STRENGTH);
         }
-        for cell in broken {
-            cleared.insert(turned(cell, turn), ROCK_SMASH);
+        for (cell, code) in broken {
+            let by = if WATER_ROCKS.contains(&code) {
+                JET
+            } else {
+                ROCK_SMASH
+            };
+            cleared.insert(turned(cell, turn), by);
         }
         let mut ground = Ground {
             standing: closed,
@@ -977,6 +1025,12 @@ impl SunFieldReader {
                 Some(ride) => py::ceil((ride - RADIUS) / CELL)?,
             },
             cleared,
+            rough: walls
+                .rough_cells
+                .iter()
+                .map(|&cell| turned(cell, turn))
+                .collect(),
+            galloping: self.galloping.get(),
             ..ground
         };
         if let Some(zones) = &self.zones
@@ -1057,7 +1111,8 @@ impl SunFieldReader {
     /// `bodies`, each with its cell turned, and not round the cells closed for them, `shaped`; to a
     /// door at the place before it, by its cell turned, facing the door (`spots`).
     /// None where no floor is known under the player. For a player on a ride, with the same
-    /// lattice over walls that keep its body off them (`RIDES`, `lattice.Search`).
+    /// lattice over walls that keep its body off them (`RIDES`, `lattice.Search`): on Mudsdale
+    /// every wall but rough ground's edge, which it rides over (`AreaWalls.galloped`).
     ///
     /// Where no block of the area holds the player's cell, the floor is their own height, as
     /// the lattice runs the ground on there (`Lattice.under`): beside Hau'oli City's way out to
@@ -1099,14 +1154,25 @@ impl SunFieldReader {
         }
         let mut rider = None;
         if let Some(ride) = self.ride.get() {
+            let galloping = self.galloping.get();
             let made = match &*self.rode.borrow() {
-                Some(rode) => !Arc::ptr_eq(&rode.walls, walls) || rode.sides.radius != ride,
+                Some(rode) => {
+                    !Arc::ptr_eq(&rode.walls, walls)
+                        || rode.sides.radius != ride
+                        || rode.galloping != galloping
+                }
                 None => true,
             };
             if made {
+                let kept = if galloping {
+                    &walls.galloped
+                } else {
+                    &walls.sides
+                };
                 *self.rode.borrow_mut() = Some(Ridden {
                     walls: walls.clone(),
-                    sides: Arc::new(walls::Walls::new(&walls.sides, ride)?),
+                    sides: Arc::new(walls::Walls::new(kept, ride)?),
+                    galloping,
                 });
             }
             let sides = self
@@ -1165,13 +1231,29 @@ impl SunFieldReader {
             None => true,
         };
         if made {
-            let afloat: Option<(walls::Afloat, f64)> = if walls.waters.is_empty() {
-                None
-            } else {
+            let mut afloat: Vec<(walls::Afloat, Arc<walls::Walls>)> = Vec::new();
+            if !walls.waters.is_empty() {
                 let held = walls.clone();
-                let wet: walls::Afloat = Arc::new(move |point| Ok(held.wet(cell_of(point)?)));
-                Some((wet, LAPRAS))
-            };
+                let wet: walls::Afloat =
+                    Arc::new(move |p, q| Ok(held.wet(cell_of(p)?) || held.wet(cell_of(q)?)));
+                afloat.push((wet, Arc::new(walls::Walls::new(&walls.sides, LAPRAS)?)));
+            }
+            if !walls.roughs.is_empty() {
+                // Mudsdale rides over rough ground's edge only from rough ground to rough ground: a
+                // move onto it or off it is stopped by the edge, as a walker is, but for the jumps
+                // over it (`AreaWalls.shores`).
+                let held = walls.clone();
+                let across: walls::Afloat =
+                    Arc::new(move |p, q| Ok(held.rough(cell_of(p)?) && held.rough(cell_of(q)?)));
+                let held = walls.clone();
+                let rough: walls::Afloat =
+                    Arc::new(move |p, q| Ok(held.rough(cell_of(p)?) || held.rough(cell_of(q)?)));
+                afloat.push((
+                    across,
+                    Arc::new(walls::Walls::new(&walls.galloped, MUDSDALE)?),
+                ));
+                afloat.push((rough, Arc::new(walls::Walls::new(&walls.sides, MUDSDALE)?)));
+            }
             let sides = Arc::new(walls::Walls::afloat(&walls.sides, RADIUS, afloat)?);
             let mesh = Arc::new(Navmesh::new(walls.clone()));
             *self.sided.borrow_mut() = Some(Sided {
@@ -1186,10 +1268,6 @@ impl SunFieldReader {
             .as_ref()
             .map(|sided| sided.sides.clone())
             .expect("made above");
-        let past = match self.angle.get() {
-            None => 0.0,
-            Some(angle) => pad::past(angle, turn),
-        };
         let under: lattice::Under = {
             let walls = walls.clone();
             Arc::new(move |point| {
@@ -1200,24 +1278,39 @@ impl SunFieldReader {
         Ok(Some(lattice::Lattice::new(
             place,
             level,
-            ((turn * 90) as f64 + past).to_radians(),
+            self.up(turn).to_radians(),
             sides,
             under,
         )))
     }
 
-    /// Where the cells put the player in a nook (`AreaWalls.nook`), the open cells Sun's own
-    /// walk reaches from their place, as one more group of cells whose pockets are one to them
-    /// (`AreaWalls.chunks`); nothing anywhere else.
+    /// Degrees clockwise from north the pad's up walks, the camera's angle at the last poll
+    /// with the field's cells turned `turn` quarters.
+    fn up(&self, turn: i64) -> f64 {
+        (turn * 90) as f64
+            + match self.angle.get() {
+                None => 0.0,
+                Some(angle) => pad::past(angle, turn),
+            }
+    }
+
+    /// The open cells Sun's own walk reaches from the player's place, as one more group of
+    /// cells whose pockets are one to them (`AreaWalls.chunks`).
     ///
+    /// Pockets join side to side, and a wall within half a cell of a cell's centre closes it
+    /// where a body 37 across walks by, so the cells may cut the player's ground from the rest.
     /// Against Route 3's southern wall, by its path to Route 1, the player's pocket was three
     /// cells, and with every other closed P said "no path" to the route's paths, signs, Berry
     /// tree and items: all but its people, whom a way is found to by their bodies. A few steps
     /// east or north it found them (the save route3_pathfinding_glitch). The walk out went
-    /// north through a cell the walls close, and `NOOK_WALK` nodes of it reached 141 cells,
+    /// north through a cell the walls close, and `WALK_OUT` nodes of it reached 141 cells,
     /// all the route's or the nook's and none of the 495 past the wall beside it, in 20 to
-    /// 30 ms; a room that is all a nook is walked whole in less. Kept for the cell stood in:
-    /// the ground is asked for at every poll while P guides.
+    /// 30 ms. It was made only where the player's pockets held 16 cells or fewer, and on Route
+    /// 8 they were a strip of 31 joined to the road by a diagonal alone, from which P had no way
+    /// to anything (sun_route8_pathfinding_glitch); made from every place, it left Route 8's
+    /// places whose walk goes into ground the cells close 61 of 586, from 91, and the most
+    /// cells so closed 52, from 1,040 (spike 345's `reach`). Kept for the cell stood in: the
+    /// ground is asked for at every poll while P guides.
     ///
     /// Only a cell with one floor under it is given: which of two the walk was on, the cell
     /// does not say.
@@ -1229,61 +1322,130 @@ impl SunFieldReader {
         height: Option<f64>,
         turn: i64,
     ) -> Result<Vec<Vec<(i64, i64)>>> {
-        let at = (place.0 / CELL, place.1 / CELL);
-        if !walls.nook(standing, height, Some(at)) {
-            return Ok(Vec::new());
-        }
-        let stale = match &*self.nook.borrow() {
+        let stale = match &*self.out_of.borrow() {
             None => true,
             Some((kept, stood, _cells)) => !Arc::ptr_eq(kept, walls) || *stood != standing,
         };
         if stale {
-            let laid = self.laid(walls, place, height, turn)?;
-            let cells: RefCell<HashSet<(i64, i64)>> = RefCell::new(HashSet::new());
-            // `estimate` cannot raise here, where Python's `cell_of` may: the first error is kept
-            // and raised once the walk is done.
-            let failed: RefCell<Option<py::Error>> = RefCell::new(None);
-            let reached = |point: Point| -> f64 {
-                match cell_of(point) {
-                    Ok(cell) => {
-                        if walls.open(cell) == Some(true) && walls.under(cell).len() == 1 {
-                            cells.borrow_mut().insert(cell);
-                        }
-                    }
-                    Err(error) => {
-                        failed.borrow_mut().get_or_insert(error);
-                    }
-                }
-                0.0
-            };
-            if let Some(laid) = laid {
-                laid.search(
-                    &[],
-                    &|_point| Ok(true),
-                    &|_point, _key| Ok(false),
-                    &reached,
-                    false,
-                    &|_point| Ok(Vec::new()),
-                    &[],
-                    &|_point| Ok(false),
-                    &|_point| Ok(Vec::new()),
-                    NOOK_WALK,
-                )?;
-                if let Some(error) = failed.into_inner() {
-                    return Err(error);
-                }
-            }
-            let mut sorted: Vec<(i64, i64)> = cells.into_inner().into_iter().collect();
-            sorted.sort();
-            *self.nook.borrow_mut() = Some((walls.clone(), standing, sorted));
+            let cells = self.walk_out(walls, place, height, turn)?;
+            *self.out_of.borrow_mut() = Some((walls.clone(), standing, cells));
         }
-        let nook = self.nook.borrow();
-        let cells = &nook.as_ref().expect("kept above").2;
+        let out_of = self.out_of.borrow();
+        let cells = &out_of.as_ref().expect("kept above").2;
         Ok(if cells.is_empty() {
             Vec::new()
         } else {
             vec![cells.clone()]
         })
+    }
+
+    /// For each thing whose open cells are in none of the pockets `mine`, the player's
+    /// (`AreaWalls.reachable`), the open cells Sun's own walk reaches from the first of them,
+    /// as `_out` walks out from the player: a group of cells whose pockets are one to the
+    /// player where it reaches theirs (`AreaWalls.chunks`).
+    ///
+    /// An item ball in Wela Volcano Park lies at the north end of a channel at the foot of a
+    /// cliff, a cell or two wide and running diagonally across the cells, which cut it into a
+    /// dozen pockets of a few cells each; Sun's own walk goes up it from the foot of the slope
+    /// beside it. With the channel closed, the way ended on the cliff's top, 3 cells off and 72
+    /// units over the ball, and P said the player had arrived (spike 345, the save
+    /// volcano_park_pathfinding). The walk from the ball reaches the slope in 400 nodes with
+    /// the pad's up 30 degrees west of north, as the camera there has it, but at 14 of 31 ups
+    /// from 45 west to 45 east the lattice's nodes fall in none of the channel's narrows and it
+    /// stops at the first. Kept for the cell walked from and the pad's up, to the degree:
+    /// kept for the quarter alone, the walk made in another part of the park, its
+    /// camera's up 30 degrees off, was the one asked by the ball, and P said the player had
+    /// arrived on the cliff's top again (sun_wela_volcano_park_full).
+    fn out_to(
+        &self,
+        walls: &Arc<AreaWalls>,
+        things: &[Interactable],
+        mine: &HashSet<i64>,
+        turn: i64,
+    ) -> Result<Vec<Vec<(i64, i64)>>> {
+        let mut held = self.walked.borrow_mut();
+        let walked = match &mut *held {
+            Some((kept, walked)) if Arc::ptr_eq(kept, walls) => walked,
+            held => &mut held.insert((walls.clone(), HashMap::new())).1,
+        };
+        let mut out: Vec<Vec<(i64, i64)>> = Vec::new();
+        for item in things {
+            let cells: Vec<(i64, i64)> = item
+                .cells()
+                .into_iter()
+                .map(|cell| unturned(cell, turn))
+                .filter(|&cell| walls.open(cell) == Some(true))
+                .collect();
+            let theirs = |cell: &(i64, i64)| {
+                walls
+                    .pocket(*cell, item.height)
+                    .is_some_and(|pocket| mine.contains(&pocket))
+            };
+            if cells.is_empty() || cells.iter().any(theirs) {
+                continue;
+            }
+            let key = (cells[0], py::round(self.up(turn))?);
+            let reached = match walked.get(&key) {
+                Some(reached) => reached,
+                None => {
+                    let reached = self.walk_out(walls, centre(cells[0]), item.height, turn)?;
+                    walked.entry(key).or_insert(reached)
+                }
+            };
+            if !reached.is_empty() {
+                out.push(reached.clone());
+            }
+        }
+        Ok(out)
+    }
+
+    /// The open cells with one floor under them that Sun's own walk reaches from `place` within
+    /// `WALK_OUT` nodes, sorted: in Python the body of `_out` and of `_out_to` both.
+    fn walk_out(
+        &self,
+        walls: &Arc<AreaWalls>,
+        place: (f64, f64),
+        height: Option<f64>,
+        turn: i64,
+    ) -> Result<Vec<(i64, i64)>> {
+        let Some(laid) = self.laid(walls, place, height, turn)? else {
+            return Ok(Vec::new());
+        };
+        let cells: RefCell<HashSet<(i64, i64)>> = RefCell::new(HashSet::new());
+        // `estimate` cannot raise here, where Python's `cell_of` may: the first error is kept
+        // and raised once the walk is done.
+        let failed: RefCell<Option<py::Error>> = RefCell::new(None);
+        let reached = |point: Point| -> f64 {
+            match cell_of(point) {
+                Ok(cell) => {
+                    if walls.open(cell) == Some(true) && walls.under(cell).len() == 1 {
+                        cells.borrow_mut().insert(cell);
+                    }
+                }
+                Err(error) => {
+                    failed.borrow_mut().get_or_insert(error);
+                }
+            }
+            0.0
+        };
+        laid.search(
+            &[],
+            &|_point| Ok(true),
+            &|_point, _key| Ok(false),
+            &reached,
+            false,
+            &|_point| Ok(Vec::new()),
+            &[],
+            &|_point| Ok(false),
+            &|_point| Ok(Vec::new()),
+            WALK_OUT,
+        )?;
+        if let Some(error) = failed.into_inner() {
+            return Err(error);
+        }
+        let mut sorted: Vec<(i64, i64)> = cells.into_inner().into_iter().collect();
+        sorted.sort();
+        Ok(sorted)
     }
 
     /// `where` with the people, the things read by facing them and the exits of the field
@@ -1299,7 +1461,8 @@ impl SunFieldReader {
         let mut items = self.people(player, area, r#where.zone)?;
         items.extend(self.things(area, r#where.zone)?);
         items.extend(self.rocks(area, r#where.zone)?);
-        items.extend(self.spray_list(area, r#where.zone)?);
+        items.extend(self.shown_list(area, r#where.zone)?);
+        items.extend(self.teleporters(area, r#where.zone)?);
         if let Some(zones) = &self.zones
             && zones
                 .zone_kind(r#where.zone)?
@@ -1521,7 +1684,7 @@ impl SunFieldReader {
                 .collect()
         };
         let mut out: Vec<Interactable> = Vec::new();
-        for item in shown.values() {
+        for item in ends(shown.values()) {
             let (first, size) = turned_box(item.cell, item.size, self.turn.get());
             out.push(Interactable {
                 cell: first,
@@ -1536,7 +1699,7 @@ impl SunFieldReader {
                     .iter()
                     .map(|&cell| turned(cell, self.turn.get()))
                     .collect(),
-                ..item.clone()
+                ..item
             });
         }
         Ok(out)
@@ -1574,6 +1737,7 @@ impl SunFieldReader {
             None
         });
         let ride = u32(&standing.0, MODEL_RIDE)?;
+        self.galloping.set(ride == GALLOPING);
         self.ride.set(
             RIDES
                 .iter()
@@ -1699,15 +1863,22 @@ impl SunFieldReader {
     }
 
     /// Every model standing on the field but the player's: its model code names it, and a
-    /// trainer is the area's trainer record of the number the model keeps (`MODEL_NUMBER`),
-    /// drawn as the same model, which names that one alone (`Interactable.own`). By the number
-    /// and not by where they stand: a trainer who walks about, looked for within a cell of
-    /// their record's place, lost their name a step off it, and P its way to them.
+    /// trainer or a townsperson is the area's record of the number the model keeps
+    /// (`MODEL_NUMBER`), drawn as the same model, which names that one alone
+    /// (`Interactable.own`). By the number and not by where they stand: a trainer who walks
+    /// about, looked for within a cell of their record's place, lost their name a step off it,
+    /// and P its way to them. A townsperson had no record until naming one old man named every
+    /// old man, with no "only this one" to choose (2026-12-11).
     fn people(&self, player: i64, area: i64, zone: i64) -> Result<Vec<Interactable>> {
         let found = self.zones.as_ref().and_then(|zones| zones.areas.get(&area));
-        let trainers: Vec<&Record> = match found {
+        let kept: Vec<&Record> = match found {
             None => Vec::new(),
-            Some(found) => found.trainers.iter().flatten().collect(),
+            Some(found) => found
+                .trainers
+                .iter()
+                .chain(&found.people)
+                .flatten()
+                .collect(),
         };
         let mut out: Vec<Interactable> = Vec::new();
         let drawn = self.drawn(player, area, zone)?;
@@ -1730,7 +1901,7 @@ impl SunFieldReader {
                 out.extend(self.obstacle(code, &cells, (x, z), zone)?);
                 continue;
             }
-            let record = trainers.iter().find(|record| {
+            let record = kept.iter().find(|record| {
                 record.code == code && record.zone.is_some() && record.number == number
             });
             let height = f32(&head, self.place + 4)?;
@@ -1796,22 +1967,26 @@ impl SunFieldReader {
         Ok(out)
     }
 
-    /// The sprays of water the field shows in the area (`SPRAY`), turned as the pad walks
-    /// them: each static model's actor in the scene that stands where the area's records put a
-    /// spray, its own record that spray's, for the trial's other models share its place (a
-    /// census of Brooklet Hill, spike 342). Read only where the area has a spray.
-    fn spray_list(&self, area: i64, zone: i64) -> Result<Vec<Interactable>> {
+    /// What the field shows at times of the area's models: the sprays of water (`SPRAY`),
+    /// turned as the pad walks them, and Zygarde's Cells and Cores (`VersionLayout.zygarde`),
+    /// from when the player has the Zygarde Cube until each is picked up, named by their models
+    /// as the rocks are. Each is a static model's actor in the scene that stands where the
+    /// area's records put one, its own record that one's, for the trial's other models share a
+    /// spray's place (a census of Brooklet Hill, spike 342). Read only where the area has
+    /// one.
+    fn shown_list(&self, area: i64, zone: i64) -> Result<Vec<Interactable>> {
+        let wanted = |code: i64| self.sprays.contains(&code) || self.zygarde.contains(&code);
         let found = self.zones.as_ref().and_then(|zones| zones.areas.get(&area));
-        let mut sprays: IndexMap<(i64, i64), &Record> = IndexMap::new();
+        let mut places: IndexMap<(i64, i64), &Record> = IndexMap::new();
         if let Some(found) = found {
             for record in found.models.iter().flatten() {
-                if self.sprays.contains(&record.code) {
-                    sprays.insert(cell_of((record.x, record.z))?, record);
+                if wanted(record.code) {
+                    places.insert(cell_of((record.x, record.z))?, record);
                 }
             }
         }
         let mut out: Vec<Interactable> = Vec::new();
-        if sprays.is_empty() {
+        if places.is_empty() {
             return Ok(out);
         }
         let statics = self.tracked.borrow().statics.clone();
@@ -1825,7 +2000,7 @@ impl SunFieldReader {
                 continue;
             };
             if head[STATIC_SHOWN as usize] == 1
-                && cell_at(&head, ACTOR_X)?.is_some_and(|cell| sprays.contains_key(&cell))
+                && cell_at(&head, ACTOR_X)?.is_some_and(|cell| places.contains_key(&cell))
             {
                 heads.push(head);
             }
@@ -1842,10 +2017,11 @@ impl SunFieldReader {
             let (Some(record), Some(cell)) = (record, cell) else {
                 continue;
             };
-            if listed.contains(&cell)
-                || cell_at(&record, 4)? != Some(cell)
-                || !self.sprays.contains(&u32(&record, sm_zones::MODEL_MODEL)?)
-            {
+            if listed.contains(&cell) || cell_at(&record, 4)? != Some(cell) {
+                continue;
+            }
+            let code = u32(&record, sm_zones::MODEL_MODEL)?;
+            if !wanted(code) {
                 continue;
             }
             listed.insert(cell);
@@ -1854,15 +2030,78 @@ impl SunFieldReader {
                 f32(head, ACTOR_Y)?,
                 f32(head, ACTOR_Z)?,
             );
-            let home = sprays[&cell].zone;
+            let home = places[&cell].zone;
             let (first, size) = turned_box(cell, (1, 1), self.turn.get());
+            let (category, kind) = if self.sprays.contains(&code) {
+                ("signs", SPRAY)
+            } else {
+                (
+                    "items",
+                    self.models.get(&code).map_or("object", String::as_str),
+                )
+            };
             out.push(Interactable {
                 size,
                 source: place_of(FURNITURE_SOURCE, x, z)?,
                 home: Some(home.unwrap_or(zone)),
                 height: Some(y),
-                ..Interactable::new("signs", SPRAY, first)
+                ..Interactable::new(category, kind, first)
             });
+        }
+        Ok(out)
+    }
+
+    /// The area's teleporters the story has armed: a panel on the floor (`VersionLayout.panels`)
+    /// with a story step on it, which moves the player to another zone walked onto. The panel at
+    /// the north end of Lusamine's room was in no list, though it is the only way on after "Go
+    /// after Lusamine" (sun_aether_paradise_story). Each is listed under exits over its step's
+    /// box while the step's work holds the value it is armed at (`zones.Record.armed`), as gen
+    /// 6 lists its teleporters, and over it where the works are not read; P walks round it to
+    /// anything else, as round any warp. Out of the area's records, with no read of its own
+    /// but the work's, made only where the area has a panel.
+    fn teleporters(&self, area: i64, zone: i64) -> Result<Vec<Interactable>> {
+        let found = self.zones.as_ref().and_then(|zones| zones.areas.get(&area));
+        let mut out: Vec<Interactable> = Vec::new();
+        let Some(found) = found else {
+            return Ok(out);
+        };
+        // Python's `functools.cache(self._works)`.
+        let mut read: HashMap<i64, Option<i64>> = HashMap::new();
+        for (part, models) in found.models.iter().enumerate() {
+            let steps: &[Record] = found.steps.get(part).map_or(&[], Vec::as_slice);
+            for model in models {
+                if !self.panels.contains(&model.code) {
+                    continue;
+                }
+                let step = steps.iter().find(|step| {
+                    (step.x - model.x).abs() < CELL && (step.z - model.z).abs() < CELL
+                });
+                let Some((step, (work, least))) =
+                    step.and_then(|step| step.armed.map(|armed| (step, armed)))
+                else {
+                    continue;
+                };
+                let held = match (&self.works, read.get(&work)) {
+                    (None, _) => None,
+                    (Some(_), Some(&held)) => held,
+                    (Some(works), None) => {
+                        let held = works(work)?;
+                        read.insert(work, held);
+                        held
+                    }
+                };
+                if held.is_some_and(|held| held != least) {
+                    continue;
+                }
+                let (first, size) = reach(cell_of((step.x, step.z))?, Some(step))?;
+                let (first, size) = turned_box(first, size, self.turn.get());
+                out.push(Interactable {
+                    size,
+                    source: place_of(WARP_SOURCE, step.x, step.z)?,
+                    home: Some(step.zone.unwrap_or(zone)),
+                    ..Interactable::new("exits", TELEPORTER, first)
+                });
+            }
         }
         Ok(out)
     }
@@ -2162,21 +2401,28 @@ impl SunFieldReader {
             };
             // An actor the loaded area has no record of is the last area's, still there until the
             // next sweep: walking back into the house, Route 1's doors were listed there as six
-            // warps (sun_1.ctm, 2026-09-26).
-            if self.zones.is_some() && record.is_none() {
+            // warps (sun_1.ctm, 2026-09-26). But for an item's, live and still on the ground: the
+            // last area's items are torn down as it goes (`ITEM_LIVE`), and one the ROM places
+            // nowhere is an item a broken rock dropped (`DROPPED_ITEM`).
+            let unplaced = self.zones.is_some() && record.is_none();
+            if unplaced && (name != ITEM || taken) {
                 continue;
             }
-            let Some(item) = made(
-                &name,
-                x,
-                z,
-                record.as_ref(),
-                zone,
-                self.hidden,
-                Some(y),
-                &self.furniture,
-            )?
-            else {
+            let item = if unplaced {
+                Some(dropped(x, z, zone, y)?)
+            } else {
+                made(
+                    &name,
+                    x,
+                    z,
+                    record.as_ref(),
+                    zone,
+                    self.hidden,
+                    Some(y),
+                    &self.furniture,
+                )?
+            };
+            let Some(item) = item else {
                 continue;
             };
             // Only what is listed takes its cell: in Heahea City a thing that runs nothing stands
@@ -2296,6 +2542,16 @@ fn read_in(memory: &dyn Memory, address: i64, size: i64) -> Result<Option<Vec<u8
     }
 }
 
+/// An item a broken rock dropped (`DROPPED_ITEM`), over the one cell its actor lies in.
+fn dropped(x: f64, z: f64, zone: i64, height: f64) -> Result<Interactable> {
+    Ok(Interactable {
+        source: place_of(ITEM_SOURCE, x, z)?,
+        home: Some(zone),
+        height: Some(height),
+        ..Interactable::new("items", DROPPED_ITEM, cell_of((x, z))?)
+    })
+}
+
 /// What an actor, or a record without one, of the class `name` is, in the world's cells: an
 /// exit, a thing or an item ball, as wide as its record's shape, keyed by its
 /// cell. A hidden item only where `hidden` asks for them, None otherwise, and None for a thing
@@ -2313,11 +2569,21 @@ pub(crate) fn made(
     furniture: &IndexMap<i64, String>,
 ) -> Result<Option<Interactable>> {
     let at = cell_of((x, z))?;
+    let crosses: Vec<((i64, i64), f64)> = match record {
+        None => Vec::new(),
+        Some(record) => record
+            .crosses
+            .iter()
+            .map(|&(to_x, to_y, to_z)| Ok((cell_of((to_x, to_z))?, to_y)))
+            .collect::<Result<_>>()?,
+    };
     // A crossing is where it stands, not its range: each of a pair has a box six cells wide
-    // leaning to its own side, and the way to one is to the cells before it (`cross`).
-    let (first, size) = match record {
-        Some(record) if !record.crosses.is_empty() => (at, (1, 1)),
-        _ => reach(at, record)?,
+    // leaning to its own side, and the way to one is to the cells before it (`cross`). A warp
+    // with a place it puts the player is walked into, all of its box (`zones._through`).
+    let (first, size) = if !crosses.is_empty() && name != WARP {
+        (at, (1, 1))
+    } else {
+        reach(at, record)?
     };
     // A thing's zone is its record's, not the player's: Route 1's two zones are one area, and
     // walking from one to the other made the thing P led to "gone", and would have lost the name
@@ -2347,6 +2613,7 @@ pub(crate) fn made(
                 None => Vec::new(),
                 Some(front) => vec![cell_of(front)?],
             },
+            crosses,
             ..Interactable::new("exits", exit(record), first)
         }));
     }
@@ -2398,8 +2665,8 @@ pub(crate) fn made(
             ..Interactable::new("signs", FISHING_SPOT, first)
         }));
     }
-    // A thing facing which runs nothing, or a Zygarde Cell the game does not show yet, is not
-    // worth walking to.
+    // A thing facing which runs nothing is not worth walking to, and a Zygarde Cell's or Core's
+    // is listed by its model, only while the game shows it (`SunFieldReader._shown_list`).
     if let Some(record) = record
         && (record.code == sm_zones::NO_CASE || sm_zones::ZYGARDE.contains(&record.code))
     {
@@ -2411,33 +2678,87 @@ pub(crate) fn made(
         source: place_of(FURNITURE_SOURCE, x, z)?,
         home: Some(home),
         height,
-        crosses: match record {
-            None => Vec::new(),
-            Some(record) => record
-                .crosses
-                .iter()
-                .map(|&(to_x, to_y, to_z)| Ok((cell_of((to_x, to_z))?, to_y)))
-                .collect::<Result<_>>()?,
-        },
+        crosses,
         ..Interactable::new("signs", &thing(record, furniture), first)
     }))
 }
 
 /// The world's cells each crossing of `items` puts the player in, one a side of what it
 /// stands in: their floors are one to the player (`AreaWalls.joined`). One that puts them in
-/// one place alone, an end of Verdant Cavern's tunnel, joins it to where it stands.
+/// one place alone, an end of Verdant Cavern's tunnel, joins it to where it stands; a gap's
+/// end joins it to the place before it, not to what it is in (`_ends`).
 pub(crate) fn past(items: &[Interactable], turn: i64) -> Vec<Vec<(i64, i64)>> {
     items
         .iter()
         .filter(|item| !item.crosses.is_empty())
         .map(|item| {
-            let own = (item.crosses.len() == 1).then_some(item.cell);
+            let own: Vec<(i64, i64)> = if !item.pressed_from.is_empty() {
+                item.pressed_from.clone()
+            } else if item.crosses.len() == 1 {
+                vec![item.cell]
+            } else {
+                Vec::new()
+            };
             own.into_iter()
                 .chain(item.crosses.iter().map(|&(lands, _height)| lands))
                 .map(|cell| unturned(cell, turn))
                 .collect()
         })
         .collect()
+}
+
+/// `items` with each gap's two ends as one, over the box round both, pressed A at from the
+/// place before either and putting the player before the other (`Ground.crossed_from`): a hole
+/// crawled through on A is two warps a cell or more apart, one a side of what it is in, each
+/// putting the player before the other (`zones.WARP_HOLE`), and Po Town's were listed twice,
+/// one a cell north of the player and one two north. Kept by the key of the end whose source
+/// comes first.
+pub(crate) fn ends<'a>(items: impl IntoIterator<Item = &'a Interactable>) -> Vec<Interactable> {
+    let found: Vec<&Interactable> = items.into_iter().collect();
+    let end = |item: &Interactable| item.pressed_from.len() == 1 && item.crosses.len() == 1;
+    let ends: HashMap<(i64, i64), &Interactable> = found
+        .iter()
+        .filter(|item| end(item))
+        .map(|&item| (item.pressed_from[0], item))
+        .collect();
+    let mut joined: HashSet<Key> = HashSet::new();
+    let mut out: Vec<Interactable> = Vec::new();
+    for item in found {
+        if joined.contains(&item.key()) {
+            continue;
+        }
+        let other = if end(item) {
+            ends.get(&item.crosses[0].0).copied()
+        } else {
+            None
+        };
+        let Some(other) = other.filter(|&other| {
+            !std::ptr::eq(other, item) && other.crosses[0].0 == item.pressed_from[0]
+        }) else {
+            out.push(item.clone());
+            continue;
+        };
+        // Python's stable `sorted` by source.
+        let (first, second) = if other.source < item.source {
+            (other, item)
+        } else {
+            (item, other)
+        };
+        joined.extend([first.key(), second.key()]);
+        let cells: Vec<(i64, i64)> = first.cells().into_iter().chain(second.cells()).collect();
+        let least = |part: fn(&(i64, i64)) -> i64| cells.iter().map(part).min().expect("cells");
+        let most = |part: fn(&(i64, i64)) -> i64| cells.iter().map(part).max().expect("cells");
+        let (west, north) = (least(|cell| cell.0), least(|cell| cell.1));
+        let (east, south) = (most(|cell| cell.0), most(|cell| cell.1));
+        out.push(Interactable {
+            cell: (west, north),
+            size: (east - west + 1, south - north + 1),
+            pressed_from: vec![first.pressed_from[0], second.pressed_from[0]],
+            crosses: vec![first.crosses[0], second.crosses[0]],
+            ..first.clone()
+        });
+    }
+    out
 }
 
 /// What a warp is, in ORAS's words, by its type: a door, the mat out of a building, stairs, or
@@ -2453,15 +2774,15 @@ fn exit(record: Option<&Record>) -> &'static str {
         sm_zones::WARP_OPENING => "path",
         sm_zones::WARP_UP => "stairs up",
         sm_zones::WARP_DOWN => "stairs down",
-        sm_zones::WARP_HOLE => "hole",
+        sm_zones::WARP_HOLE => GAP,
         _ => "warp",
     }
 }
 
-/// A signpost as a sign, a Pokémon Center's PC as the PC, a bed as a bed, a thing running one
-/// of the game's shared scripts as the shipped table calls it (`names.FURNITURE`), every
-/// house's TV one of them, and anything else read by facing it as an object, as ORAS says
-/// them.
+/// A signpost as a sign, a PC as the PC, a bed as a bed, a vending machine as one, a thing
+/// running one of the game's shared scripts as the shipped table calls it
+/// (`names.FURNITURE`), every house's TV one of them, and anything else read by facing it as an
+/// object, as ORAS says them.
 pub(crate) fn thing(record: Option<&Record>, furniture: &IndexMap<i64, String>) -> String {
     if let Some(record) = record
         && record.script == 0
@@ -2471,7 +2792,7 @@ pub(crate) fn thing(record: Option<&Record>, furniture: &IndexMap<i64, String>) 
     }
     if let Some(record) = record
         && record.script == 0
-        && record.kind == sm_zones::PC
+        && record.code == sm_zones::PC
     {
         return PC.to_string();
     }
@@ -2479,6 +2800,11 @@ pub(crate) fn thing(record: Option<&Record>, furniture: &IndexMap<i64, String>) 
         && sm_zones::BEDS.contains(&record.kind)
     {
         return BED.to_string();
+    }
+    if let Some(record) = record
+        && record.kind == sm_zones::VENDING_MACHINES
+    {
+        return VENDING_MACHINE.to_string();
     }
     if let Some(record) = record
         && let Some(said) = furniture.get(&record.code)

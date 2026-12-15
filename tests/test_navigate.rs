@@ -16,10 +16,11 @@ use crate::core::speech::{Backend, Category, Speech, default_interrupts};
 use crate::core::{azahar, keyfile};
 use crate::games::common::field::chunk::{ANY_FLOOR, BLOCKED, CHUNK, Chunk, Floor, KIND_SHIFT};
 use crate::games::common::field::climb::Walls;
+use crate::games::common::field::cross::Hops;
 use crate::games::common::field::grind::GrindRails;
 use crate::games::common::field::ground::{
-    CUT, Grid, Ground, IceRoom, NO_ZONE, Of, ROCK_SMASH, STRENGTH, SURF, StepWords, WATERFALL,
-    Word, ZoneOf,
+    CUT, Grid, Ground, IceRoom, NO_ZONE, Of, ROCK_SMASH, STRENGTH, SURF, Search, StepWords,
+    WATERFALL, Word, ZoneOf,
 };
 use crate::games::common::field::guide::{FieldSource, Guidance, Place};
 use crate::games::common::field::keys::{
@@ -1881,6 +1882,66 @@ fn test_a_crossing_putting_the_player_against_a_wall_goes_on_from_the_open_cell_
     assert_eq!(
         way_to_the_person(&mut rig, &r#where),
         ["7 west, through the object, 3 west"]
+    );
+}
+
+/// Wela Volcano Park's parts lie apart in one zone, joined by paths that put the player
+/// where the path they come out at stands them: walked into from beside it, a path is crossed
+/// as a fence's crossing is, and P had no way to the Totem's Den or a Hiker past one. It is
+/// walked into from an open cell beside it, whichever side that is: a fence's crossing is
+/// pressed at from the side away from where it puts the player, and the path's landing, west,
+/// would have it pressed at from east, past the corridor's wall.
+#[test]
+fn test_a_warp_walked_into_within_its_own_ground_is_a_step_of_p_s_way() {
+    let path = Interactable {
+        source: place_source(WARP_SOURCE, 1).unwrap(),
+        zone: Some(0x6),
+        crosses: vec![((92, 172), 0.0)],
+        ..Interactable::new("exits", "path", (100, 165))
+    };
+    let r#where = Field {
+        interactables: vec![path, crossed().interactables[1].clone()],
+        ..crossed()
+    };
+    let mut blocked = fence();
+    blocked.extend((160..166).flat_map(|z| [(99, z), (101, z)]));
+    blocked.push((100, 164));
+    let mut rig = navigator(Want {
+        blocked,
+        ..on(r#where.clone())
+    });
+    assert_eq!(
+        way_to_the_person(&mut rig, &r#where),
+        ["6 north, 4 west, face north, through the path, 3 west"]
+    );
+}
+
+/// Po Town's gaps are two warps one a side of a hedge, each putting the player before the
+/// other, listed as one (`sm.field.reader._ends`), and P had no way past one: from before an
+/// end it is a step of P's way to before the other, said by what the list calls it.
+#[test]
+fn test_a_gap_is_crossed_from_the_place_before_either_end_to_before_the_other() {
+    let gap = Interactable {
+        size: (2, 1),
+        source: place_source(WARP_SOURCE, 1).unwrap(),
+        zone: Some(0x6),
+        pressed_from: vec![(97, 172), (94, 172)],
+        crosses: vec![((94, 172), 0.0), ((97, 172), 0.0)],
+        ..Interactable::new("exits", "gap", (95, 172))
+    };
+    let r#where = Field {
+        interactables: vec![gap, crossed().interactables[1].clone()],
+        ..crossed()
+    };
+    let mut blocked = fence();
+    blocked.extend((160..200).map(|z| (95, z)));
+    let mut rig = navigator(Want {
+        blocked,
+        ..on(r#where.clone())
+    });
+    assert_eq!(
+        way_to_the_person(&mut rig, &r#where),
+        ["7 west, through the gap, 5 west"]
     );
 }
 
@@ -4713,6 +4774,73 @@ fn test_p_goes_by_the_belts_switch_where_the_belts_as_they_run_lead_nowhere() {
 /// A corridor of Lysandre Labs' floor, x 90 to 100 along z 170, walls all round.
 fn corridor() -> Vec<Cell> {
     (90..101).map(|x| (x, 170)).collect()
+}
+
+/// A search of a ground's own, asked nothing: Python's test gives the ground a bare object.
+struct Unasked;
+
+impl Search for Unasked {
+    fn find(
+        &self,
+        _standing: &IndexSet<Cell>,
+        _stepped: &IndexSet<Cell>,
+        _box: pathfind::Box,
+        _start: Cell,
+        _goals: &IndexMap<Cell, Option<&'static str>>,
+        _closest: bool,
+        _hops: &Hops,
+        _through: Option<&IndexSet<Cell>>,
+        _surf: bool,
+    ) -> Result<Option<Vec<pathfind::Step>>> {
+        unreachable!("asked for a way")
+    }
+
+    fn legs(&self, _way: &[pathfind::Step], _legs: &[Leg]) -> Result<Option<Vec<Leg>>> {
+        unreachable!("asked for legs")
+    }
+
+    fn faced(&self, _way: &[pathfind::Step]) -> Option<&'static str> {
+        unreachable!("asked for the way to face")
+    }
+}
+
+/// Route 12: beside Rising Star Leilani, P found ways to Punk Girl Yoko and Punk Guy Lane by
+/// Sun's own walk, through the corner of two cells, which the cells' walk, side to side, never
+/// reached, and Ctrl and P left them out (the save mudsdale_gallop_pathfinding_glitch). On
+/// Sun's ground, whose search is its own and which closes every pocket nothing joins to the
+/// player's, what has an open cell for a way to end on is kept; a sign walled in is not.
+#[test]
+fn test_ctrl_and_p_keeps_in_sun_what_a_way_can_end_beside() {
+    let open = |x: i64, z: i64| {
+        ((90..95).contains(&x) && (165..170).contains(&z))
+            || ((95..100).contains(&x) && (170..175).contains(&z))
+    };
+    let yoko = grunt((97, 172));
+    let sign = Interactable::new("signs", "sign", (110, 180));
+    let walls: Vec<Cell> = (80..120)
+        .flat_map(|x| (160..200).map(move |z| (x, z)))
+        .filter(|&(x, z)| !open(x, z))
+        .collect();
+    for searching in [false, true] {
+        let rig = navigator(Want {
+            blocked: walls.clone(),
+            ..on(Field {
+                interactables: vec![yoko.clone(), sign.clone()],
+                ..Field::new(0x95, (91, 166))
+            })
+        });
+        if searching {
+            *rig.field.edit.borrow_mut() = Some(Rc::new(|ground| Ground {
+                search: Some(Arc::new(Unasked)),
+                ..ground
+            }));
+        }
+        let r#where = rig.field.poll().unwrap().expect("a field");
+        let listed = rig.field.interactables(&r#where).unwrap();
+        let reached = rig.nav.guide.reachable(&listed).unwrap();
+        assert_eq!(reached.contains(&yoko.key()), searching);
+        assert!(!reached.contains(&sign.key()));
+    }
 }
 
 /// Lysandre Labs (zone 0x60): walls but at `walks` and `arrows`, each arrow with the way it

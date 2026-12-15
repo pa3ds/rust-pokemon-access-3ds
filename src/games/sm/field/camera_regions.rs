@@ -51,11 +51,11 @@ use crate::core::binary::{f32, s32, u32};
 use crate::core::rom::{Rom, pack_with, unpacked};
 use crate::games::common::garc::garc_files;
 use crate::games::sm::field::walls::{TRIANGLE, mesh};
-use crate::games::sm::field::zones::{AreaFiles, EVENTS, SunZones};
+use crate::games::sm::field::zones::{AreaFiles, SunZones};
 use crate::games::sm::layout_of;
 use crate::py::{self, Error, Kind, Result};
 
-/// An area's file of camera regions in `EVENTS`, counted from its events.
+/// An area's file of camera regions in the event archive, counted from its events.
 pub const CAMERA_FILE: i64 = 10;
 /// The section of the resident pack (`VersionLayout.resident`) holding the zones' default
 /// cameras.
@@ -277,10 +277,11 @@ fn most(a: f64, b: f64) -> f64 {
 
 /// `area`'s camera regions. A RomError where the ROM has none for it.
 pub fn load(rom: &Rom, area: i64) -> Result<Regions> {
-    let Some(data) = AreaFiles::of(rom)?.read(area, CAMERA_FILE)? else {
+    let files = AreaFiles::of(rom)?;
+    let Some(data) = files.read(area, CAMERA_FILE)? else {
         return Err(Error::new(
             Kind::RomError,
-            format!("{EVENTS} has no camera file for area {area}"),
+            format!("{} has no camera file for area {area}", files.archive),
         ));
     };
     Regions::parse(&data)

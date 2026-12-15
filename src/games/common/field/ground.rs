@@ -64,6 +64,8 @@ pub trait Search: Any + Send + Sync {
     ) -> Result<Option<Vec<Step>>>;
 
     fn legs(&self, way: &[Step], legs: &[Leg]) -> Result<Option<Vec<Leg>>>;
+
+    fn faced(&self, way: &[Step]) -> Option<&'static str>;
 }
 
 pub const CUT: i64 = 15;
@@ -77,6 +79,15 @@ pub const WATERFALL: i64 = 127;
 /// The moves that open a way, by their numbers, the same in every game and each its line in the
 /// move names: "Surf", "なみのり" in both ORAS and X (spike 136).
 pub const ROCK_SMASH: i64 = 249;
+
+/// No move, a number no move has: Sun's Mudsdale Gallop, the ride over rough ground
+/// (`Ground.rough`), said where a move would be.
+pub const GALLOP: i64 = -1;
+
+/// No move either: Sun's Sharpedo Jet, which breaks a rock in the water (`Ground.cleared`,
+/// `sm.field.zones.WATER_ROCKS`). Its cells are water once it is broken, crossed by a way that
+/// surfs.
+pub const JET: i64 = -2;
 
 /// What a step through a big boulder costs on top of its steps, where a bush or a rock costs
 /// `BOARD`: five hundred steps' worth, so Shift and P goes round a boulder wherever a way round
@@ -345,6 +356,12 @@ pub struct Ground {
     /// Smash does, a boulder Strength pushes. Stood in like any other thing, and walked through
     /// where the ground is one to `hm`.
     pub cleared: IndexMap<Cell, i64>,
+    /// Cells of Sun's rough ground, crossed only on Mudsdale, by a way that surfs, as water is
+    /// on Lapras (`GALLOP`, `sm.field.walls.ROUGH`). A `frozenset` only tested.
+    pub rough: HashSet<Cell>,
+    /// Whether the player rides Mudsdale, on rough ground or off it: their way crosses rough
+    /// ground, unsaid, as one already on the water crosses water (`Guide.ground`).
+    pub galloping: bool,
     /// The cells of each big boulder whose pushes are known, with the ways a push moves it: a
     /// step into one goes only those ways (`joined`), and into a boulder no push moves not at
     /// all. In Victory Road the player pushed one into the foot of a corridor, where it stuck,
@@ -562,6 +579,8 @@ impl Default for Ground {
             surf: false,
             far: None,
             cleared: IndexMap::new(),
+            rough: HashSet::new(),
+            galloping: false,
             shoves: IndexMap::new(),
             hm: false,
             filled: HashSet::new(),
@@ -626,6 +645,8 @@ impl fmt::Debug for Ground {
             .field("surf", &self.surf)
             .field("far", &self.far.is_some())
             .field("cleared", &self.cleared)
+            .field("rough", &self.rough)
+            .field("galloping", &self.galloping)
             .field("shoves", &self.shoves)
             .field("hm", &self.hm)
             .field("bike", &self.bike)
@@ -814,9 +835,57 @@ impl Ground {
     /// from (19, 14), at (24, 14) (`cross`). Where it puts them is a cell a way goes on from:
     /// Verdant Cavern's tunnel puts them at its mouth, at (60, 29), nearer the rock than half a
     /// cell, and the way goes on from the first open cell past it, (60, 30), within `reach`.
+    ///
+    /// A warp walked into is crossed from each open cell beside its box, into the cell of it
+    /// beside that, the thing's cell said: Wela Volcano Park's paths stand at a corridor's end,
+    /// and where one puts the player lies anywhere round it.
+    ///
+    /// A gap is pressed at from the place before either end (`Interactable.pressed_from`), and
+    /// from the first open cell out from it, and puts the player at each other place before it,
+    /// or the first open cell out from that: the end nearest the place said. Po Town's place
+    /// before the north end of its south-west gap, (21, 162), is on a cell the hedge closes,
+    /// and the open floor goes on north of it.
     pub fn crossed_from(&self) -> Result<Hops> {
         let mut found: Hops = IndexMap::new();
         for item in &self.crossings {
+            if !item.pressed_from.is_empty() {
+                let cells = item.cells();
+                for &start in &item.pressed_from {
+                    let end = nearest_of(&cells, start);
+                    // Python's set of the two: each is a key of `found` of its own.
+                    let out = self.open_out(start, end)?.unwrap_or(start);
+                    let befores: IndexSet<Cell> = IndexSet::from([start, out]);
+                    for &(lands, height) in &item.crosses {
+                        if lands == start {
+                            continue;
+                        }
+                        let on = self
+                            .open_out(lands, nearest_of(&cells, lands))?
+                            .unwrap_or(lands);
+                        for &before in &befores {
+                            found.entry(before).or_default().push((on, end, height));
+                        }
+                    }
+                }
+                continue;
+            }
+            if item.place_kind() == Some(WARP_SOURCE) {
+                // A set in Python: a cell beside a box is beside one cell of it alone.
+                let cells: IndexSet<Cell> = item.cells().into_iter().collect();
+                for &into in &cells {
+                    for (_way, (dx, dz)) in pathfind::STEPS {
+                        let before = (into.0 - dx, into.1 - dz);
+                        if !cells.contains(&before) && self.open(before)? {
+                            found.entry(before).or_default().extend(
+                                item.crosses
+                                    .iter()
+                                    .map(|&(lands, height)| (lands, into, height)),
+                            );
+                        }
+                    }
+                }
+                continue;
+            }
             let (x, z) = item.cell;
             for &(lands, height) in &item.crosses {
                 let (dx, dz) = (lands.0 - x, lands.1 - z);
@@ -850,6 +919,24 @@ impl Ground {
             }
         }
         Ok(found)
+    }
+
+    /// The first open cell from `cell` on out, away from `end` along the way it lies most,
+    /// within `reach`: `cell` itself where it is open. None where none is.
+    fn open_out(&self, cell: Cell, end: Cell) -> Result<Option<Cell>> {
+        let (dx, dz) = (cell.0 - end.0, cell.1 - end.1);
+        let out = if dx.abs() >= dz.abs() {
+            (dx.signum(), 0)
+        } else {
+            (0, dz.signum())
+        };
+        for step in 0..self.reach + 1 {
+            let there = (cell.0 + out.0 * step, cell.1 + out.1 * step);
+            if self.open(there)? {
+                return Ok(Some(there));
+            }
+        }
+        Ok(None)
     }
 
     /// This ground with something standing in each cell of `solid` that is not listed, with
@@ -1240,6 +1327,13 @@ impl Ground {
             }
         }
         Ok(best)
+    }
+
+    /// The way to face where `way` is the player's own place at a thing reached from there,
+    /// as the game's own search says it: Sun's door, opened with A from anywhere before it
+    /// (`sm.field.lattice.OPENS`). None where the cells' bearing says it.
+    pub fn faced(&self, way: &[Step]) -> Option<&'static str> {
+        self.search.as_ref().and_then(|search| search.faced(way))
     }
 
     /// The floor each cell of `way` is walked on, as its search found it: `ANY_FLOOR` all
@@ -2708,6 +2802,14 @@ fn mine(way: &[Step], from: usize, to: usize) -> Result<Vec<&[i64]>> {
                 .ok_or_else(|| Error::index("tuple index out of range"))
         })
         .collect()
+}
+
+/// The one of `cells` nearest `to`, counting a diagonal step as one.
+fn nearest_of(cells: &[Cell], to: Cell) -> Cell {
+    *cells
+        .iter()
+        .min_by_key(|cell| (cell.0 - to.0).abs().max((cell.1 - to.1).abs()))
+        .expect("a thing has a cell")
 }
 
 /// Whether the cell can be walked, or None when no loaded chunk holds it.

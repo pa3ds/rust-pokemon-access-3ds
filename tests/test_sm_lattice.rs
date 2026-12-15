@@ -7,9 +7,10 @@ use std::sync::Arc;
 use indexmap::{IndexMap, IndexSet};
 
 use crate::core::pathfind::{self, Box, Cell, EAST, Leg, NORTH};
-use crate::games::common::field::cross::Hops;
+use crate::games::common::field::cross::{Crossings, Hops};
 use crate::games::common::field::ground::{Ground, ROCK_SMASH};
 use crate::games::common::field::things::{Interactable, OBSTACLES};
+use crate::games::common::field::traversal::Traversal;
 use crate::games::sm::field::lattice::{self, Body, Lattice, Move, Search};
 use crate::games::sm::field::walls::{self, Level, Point, RADIUS, Side, Walls};
 use crate::py::{self, Result};
@@ -167,8 +168,10 @@ fn test_a_player_wedged_in_a_passage_walks_out_along_the_rows_half_a_node_over()
 fn test_a_passage_the_player_s_rows_miss_from_outside_it_is_not_searched_again() {
     // South of it in the open, the rows half a node over would walk it; searched wherever the
     // player's own reached no goal, they doubled every "no path". The open ground here, under
-    // 2,000 nodes, stands for a city's.
+    // 2,000 nodes, stands for a city's. The player's own rows go into the passage only as its
+    // walls push them, which this keeps from them.
     lattice::WEDGED_NOW.with(|wedged| wedged.set(100));
+    lattice::SLID_NOW.with(|slid| slid.set(f64::INFINITY));
     let way = plain(passage((25.0, 25.0)))
         .find(
             &cells(&[]),
@@ -183,6 +186,7 @@ fn test_a_passage_the_player_s_rows_miss_from_outside_it_is_not_searched_again()
         )
         .unwrap();
     lattice::WEDGED_NOW.with(|wedged| wedged.set(lattice::WEDGED));
+    lattice::SLID_NOW.with(|slid| slid.set(lattice::SLID));
     assert!(way.is_none());
 }
 
@@ -333,6 +337,72 @@ fn test_legs_are_counted_in_steps_rounded_up_and_said_by_the_key() {
     );
 }
 
+/// A search up a channel 80 across, the body 74, running 30 degrees east of north from the
+/// player at (25, 25), shut behind them: Wela Volcano Park's up to an item ball.
+fn channel(up: f64) -> Search {
+    let ((dx, dz), (nx, nz)) = ((0.5, -(3.0_f64.sqrt()) / 2.0), (3.0_f64.sqrt() / 2.0, 0.5));
+    let mut sides: Vec<Side> = [-1.0, 1.0]
+        .iter()
+        .map(|side| {
+            wall(
+                25.0 + side * 40.0 * nx - 50.0 * dx,
+                25.0 + side * 40.0 * nz - 50.0 * dz,
+                25.0 + side * 40.0 * nx + 600.0 * dx,
+                25.0 + side * 40.0 * nz + 600.0 * dz,
+            )
+        })
+        .collect();
+    sides.push(wall(
+        25.0 - 40.0 * nx - 50.0 * dx,
+        25.0 - 40.0 * nz - 50.0 * dz,
+        25.0 + 40.0 * nx - 50.0 * dx,
+        25.0 + 40.0 * nz - 50.0 * dz,
+    ));
+    plain(laid(&sides, (25.0, 25.0), up.to_radians()))
+}
+
+/// The walls push a body walked into them out again, so a key held at a slant up the channel
+/// goes on along it, one leg: at 13 of 31 camera angles Wela Volcano Park's was walked while
+/// every move ended its body's radius off the walls, and up it P said "1 northeast, 1 north, 1
+/// northeast, 1 north" (sun_volcano_park_pathfinding).
+#[test]
+fn test_a_way_up_a_channel_barely_wider_than_the_body_slides_along_its_walls() {
+    let way = |up: i64| {
+        let found = channel(up as f64);
+        let way = found
+            .find(
+                &cells(&[]),
+                &cells(&[]),
+                r#box(-10, -15, 15, 5),
+                (0, 0),
+                &goals(&[((5, -8), None)]),
+                false,
+                &Hops::new(),
+                None,
+                false,
+            )
+            .unwrap();
+        (found, way)
+    };
+    let ups = || (-45..46).step_by(5);
+    for up in ups() {
+        assert!(way(up).1.is_some(), "{up}");
+    }
+    let (found, walked) = way(0);
+    let legs: Vec<String> = found
+        .legs(&walked.expect("a way"), &[])
+        .unwrap()
+        .unwrap_or_default()
+        .iter()
+        .map(|leg| leg.to_string())
+        .collect();
+    assert_eq!(legs, ["9 northeast"]);
+    lattice::SLID_NOW.with(|slid| slid.set(f64::INFINITY));
+    let kept = ups().any(|up| way(up).1.is_none());
+    lattice::SLID_NOW.with(|slid| slid.set(lattice::SLID));
+    assert!(kept, "every move kept its radius off the walls");
+}
+
 #[test]
 fn test_a_fence_is_crossed_from_the_cell_before_it_to_where_it_puts_the_player() {
     // A fence across the passage at z -125, in the crossing's own cell (0, -3): pressed A at from
@@ -381,6 +451,45 @@ fn test_a_fence_is_crossed_from_the_cell_before_it_to_where_it_puts_the_player()
     let hows: Vec<&str> = legs.iter().map(|leg| leg.how.as_str()).collect();
     assert_eq!(hows, ["", "through the fence", ""]);
     assert_eq!(legs[1].end, at as i64);
+}
+
+/// Wela Volcano Park's path at (110, 168) puts the player beside its partner, and P's way to
+/// that one through the first ended "12 north, 1 way-" (sun_wela_volcano_park_full): a way
+/// ending within reach of a goal ends in the goal's cell, here the cell beside where the
+/// crossing puts the player.
+#[test]
+fn test_a_way_ending_where_a_crossing_puts_the_player_says_the_crossing() {
+    let over = || plain(laid_at(&[wall(-400.0, -125.0, 400.0, -125.0)]));
+    let hops: Hops = IndexMap::from([((0, -2), vec![((0, -5), (0, -3), 0.0)])]);
+    let way = over()
+        .find(
+            &cells(&[]),
+            &cells(&[(1, -5)]),
+            r#box(-5, -10, 5, 2),
+            (0, 0),
+            &goals(&[((1, -5), None)]),
+            false,
+            &hops,
+            None,
+            false,
+        )
+        .unwrap()
+        .expect("a way");
+    let last = &way[way.len() - 1];
+    assert_eq!(move_of(last.moved.unwrap()).key, lattice::CROSS);
+    assert_eq!(last.cell, (1, -5));
+    let crossings = Crossings { hops_from: hops };
+    let ground = Ground::default();
+    assert_eq!(
+        crossings
+            .said(&ground, &way, &[], &|_cells| Ok("path".to_string()))
+            .unwrap(),
+        IndexMap::from([(way.len() as i64 - 1, "through the path".to_string())])
+    );
+    let walked = over().legs(&way, &[]).unwrap().unwrap_or_default();
+    let legs = crossings.legs(&ground, &way, &[], walked).unwrap();
+    let last = &legs[legs.len() - 1];
+    assert!(last.crossed.is_some() && last.direction == NORTH);
 }
 
 /// Hau'oli City's gate at (237, 428) puts the player north of it at a height 123 above the
@@ -522,6 +631,62 @@ fn test_a_way_to_a_door_ends_at_the_place_before_it_walked_towards_the_door() {
     // Standing on the place, the player has arrived, whichever way they face.
     let arrived = find(&to(laid(&[], stand, 0.0)), (4, 5)).expect("a way");
     assert_eq!(arrived.len(), 1);
+}
+
+#[test]
+fn test_a_door_is_reached_from_anywhere_before_it_within_reach_and_faced_by_its_key() {
+    // The door faces east, the place before it 70 out: A opens it faced from anywhere before it
+    // within `OPENS` (spike 337), and P says the way to face it, by the key nearest.
+    let (stand, door) = ((200.0, 260.0), (130.0, 260.0));
+    let wanted = goals(&[((4, 5), None)]);
+    let from = |place: Point| {
+        let over = Search::new(
+            laid(&[], place, 0.0),
+            Vec::new(),
+            HashSet::new(),
+            Arc::new(cell_of),
+            Arc::new(centre),
+            0,
+            0,
+            IndexMap::new(),
+            None,
+            IndexMap::from([((4, 5), (stand, door))]),
+            None,
+            IndexMap::new(),
+        );
+        let found = over
+            .find(
+                &cells(&[]),
+                &cells(&[]),
+                OPEN,
+                cell_of(place).unwrap(),
+                &wanted,
+                false,
+                &Hops::new(),
+                None,
+                false,
+            )
+            .unwrap()
+            .expect("a way");
+        (over, found)
+    };
+    // Within a cell of the door, north-east of it, and in the corner north of it: face it.
+    for (place, way) in [
+        ((170.0, 220.0), "south-west"),
+        ((140.0, 205.0), "south"),
+        ((195.0, 262.0), "west"),
+    ] {
+        let (over, found) = from(place);
+        assert!(found.len() == 1 && found[0].cell == (4, 5), "{place:?}");
+        assert_eq!(over.faced(&found), Some(way), "{place:?}");
+    }
+    // Further off, the way goes on to the place before it, and says no way to face.
+    let (over, found) = from((300.0, 260.0));
+    assert!(found.len() > 1 && found[found.len() - 1].cell == (4, 5));
+    assert_eq!(over.faced(&found), None);
+    // Behind its wall, within reach of it, the door is not reached.
+    let (_over, found) = from((100.0, 260.0));
+    assert!(found.len() > 1);
 }
 
 #[test]
@@ -705,6 +870,18 @@ fn test_a_ledge_is_jumped_from_a_node_within_reach_of_the_cell_before_it() {
         .unwrap();
     lattice::WEDGED_NOW.with(|wedged| wedged.set(lattice::WEDGED));
     assert!(found.is_none());
+}
+
+#[test]
+fn test_a_ledge_is_jumped_from_its_face_cells_and_a_shore_only_from_behind_it() {
+    // A body pushed along the wall on a ledge's top, from (0, -3) down to (0, 0), into a cell
+    // over its face jumps it from there; a jump over a shore's cells is no wall's top.
+    let ledge: IndexMap<Cell, Vec<Cell>> = IndexMap::from([((0, -3), vec![(0, 0)])]);
+    let faced = lattice::brinks(&ledge, &HashSet::new());
+    assert_eq!(faced[&(0, -2)], [((0, -2), (0, 0))]);
+    assert_eq!(faced[&(0, -1)], [((0, -1), (0, 0))]);
+    let shore = lattice::brinks(&ledge, &HashSet::from([((0, -3), (0, 0))]));
+    assert_eq!(shore, IndexMap::from([((0, -4), vec![((0, -3), (0, 0))])]));
 }
 
 /// What a ride left at the end of its way is walked on from, and a fill of the mesh goes on
@@ -1374,8 +1551,9 @@ fn ashore(sides: &[Side], start: Point) -> Search {
             vec![FLOOR]
         }))
     });
-    let wet: walls::Afloat = Arc::new(|point: Point| Ok(point.1 < -100.0));
-    let walls = Walls::afloat(sides, RADIUS, Some((wet, LAPRAS))).unwrap();
+    let wet: walls::Afloat = Arc::new(|p: Point, q: Point| Ok(p.1 < -100.0 || q.1 < -100.0));
+    let lapras = Arc::new(Walls::new(sides, LAPRAS).unwrap());
+    let walls = Walls::afloat(sides, RADIUS, vec![(wet, lapras)]).unwrap();
     let xs = -12..13;
     Search::new(
         Lattice::new(start, FLOOR, 0.0, Arc::new(walls), under),

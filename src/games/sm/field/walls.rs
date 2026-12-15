@@ -76,10 +76,10 @@
 //! ledge's cells, Route 1's south of the house among them, whose foot at (575, 408) is two past
 //! (575, 406) (`_ledges`).
 //!
-//! **A nook** (`NOOK`). Pockets join side to side, and a wall within half a cell of a cell's centre
-//! closes it where a body 37 across walks by, so a few cells against a wall may be a pocket of
-//! their own, shut from the ground they are part of. The cells cannot say which ground that is;
-//! `nook` says where to ask the walls' sides (`field.SunFieldReader._out`).
+//! **Ground cut off.** Pockets join side to side, and a wall within half a cell of a cell's centre
+//! closes it where a body 37 across walks by, so cells against a wall may be a pocket of their own,
+//! shut from the ground they are part of. The cells cannot say which ground that is: Sun's own walk
+//! over the walls' sides from where the player stands says (`field.SunFieldReader._out`).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -93,7 +93,7 @@ use crate::games::common::field::chunk::WATER as WATER_BIT;
 use crate::games::common::field::chunk::{BLOCKED, CHUNK, Chunk, KIND_SHIFT};
 use crate::games::common::garc::garc_spans;
 use crate::games::sm::field::camera::{turned, turned_box, unturned};
-use crate::games::sm::field::zones::{AREA_FILES, EVENTS, LedgeLine, ledge_lines};
+use crate::games::sm::field::zones::{AREA_FILES, EVENTS, LedgeLine, events, ledge_lines};
 use crate::py::hypot;
 use crate::py::{self, Error, Kind, Result};
 
@@ -133,6 +133,20 @@ pub const SHORE: usize = 1;
 ///
 /// A `frozenset`, only tested.
 pub const WATER: [i64; 2] = [8, 21];
+/// The wall mesh along the edge of rough ground (`ROUGH`), which a walker is stopped by and
+/// Mudsdale Gallop rides over: on Route 12 the player was kept 60 or more off it on foot and came
+/// within 4 of it on Mudsdale, whose body the first mesh kept 100 off (sun_mudsdale_gallop, spike
+/// 346). In Sun it stands in five areas, every one with floor of kind 20 inside it: Route 11, Route
+/// 12, Haina Desert, Vast Poni Canyon and Resolution Cave; in Ultra Sun those, Ula'ula Beach and
+/// Ultra Desert.
+pub const EDGE: usize = 3;
+/// The floor kinds of the rough ground Mudsdale Gallop rides over, inside walls of `EDGE`.
+///
+/// A `frozenset`, only tested.
+pub const ROUGH: [i64; 1] = [20];
+/// Mudsdale's body, in world units round: on Route 12 the first mesh kept it 100.2 off and no
+/// nearer (sun_mudsdale_gallop, spike 346).
+pub const MUDSDALE: f64 = 100.0;
 /// Closed cells of a shore, in a line, that a jump onto the water or off it crosses at the most
 /// (`AreaWalls.shores`). Brooklet Hill's and Kala'e Bay's close one; the jump lands about three
 /// past the shore's wall: the player calling Lapras from (84.93, 110.66), the wall at z 111.4,
@@ -168,13 +182,6 @@ pub const REACH: f64 = 0.5;
 /// the open cells across the face are at least half a cell further from them than their own side's.
 /// At that counter they were 0.70 from the floor on their side and 1.36 from the floor behind it.
 pub const ACROSS: f64 = 0.5;
-/// The most cells the pockets a player can walk to may hold in all and be a nook
-/// (`AreaWalls.nook`). Pockets join side to side, and a wall within half a cell of a cell's centre
-/// closes it, where a body 37 across walks by: against Route 3's southern wall, by its path to
-/// Route 1, the player stood in a pocket of three cells that touches the route's 17,892 at a corner
-/// alone, and walked north out of it through a cell the walls close (the save
-/// route3_pathfinding_glitch).
-pub const NOOK: i64 = 16;
 /// Cells within which a wall counts as lying exactly on the line between two cells.
 pub const EXACT: f64 = 1e-6;
 /// Where in a cell, each way, floor is looked for: nine points, any of which will do.
@@ -215,8 +222,41 @@ pub const TILE_SETS: i64 = 4;
 /// The player's body, in world units: all six of the player's collision actors are 37 round
 /// (spike 325, sun_boutique).
 pub const RADIUS: f64 = 37.0;
+/// Where in each of two cells diagonal to each other a body may stand to walk from one to the
+/// other (`AreaWalls._corner_pockets`): their centres first, then a quarter of a cell off them each
+/// way. A cell is open with a wall half a cell from its centre, nearer than a body's 37, and on
+/// Route 12 a line of cells one wide meets the ground either side at corners whose centres a body
+/// walks between kept 25 to 35 off the walls, never 37, where Sun's own walk goes through; from the
+/// quarter points it keeps 37. Taken from the centres alone, the cells closed the ground past them,
+/// and from beside Rising Star Leilani P said "no path" to the route's signs, paths and items
+/// (the save mudsdale_gallop_pathfinding_glitch). Route 12 joins 54 pairs of pockets at a corner,
+/// from 17, Wela Volcano Park 42 from 17 and Route 1 41 from 18, in 0.24, 0.07 and 0.57 s
+/// against 0.03, 0.01 and 0.08, on the thread that reads an area's walls (`SunWalls.prefetch`).
+/// ponytail: every pair of points of a corner no body walks through, 81 tests; look nearer the
+/// corner first if an area's walls come too slowly.
+pub const CORNER_POINTS: [(f64, f64); 9] = [
+    (0.5, 0.5),
+    (0.5, 0.25),
+    (0.5, 0.75),
+    (0.25, 0.5),
+    (0.25, 0.25),
+    (0.25, 0.75),
+    (0.75, 0.5),
+    (0.75, 0.25),
+    (0.75, 0.75),
+];
 /// World units square a bucket of wall sides covers (`Walls`).
 pub const BUCKET: f64 = 50.0;
+/// World units past the body's radius a bucket's room is looked for (`Walls._room`): a move
+/// from the bucket's corner, half a bucket and more off its middle, a step and more long.
+pub const ROOM: f64 = 2.0 * BUCKET;
+/// World units past its radius off a wall the game pushes a body it finds in one: by as far as it
+/// went in and this more (`CollisionSolverDefault`'s mesh case, `FUN_106c3d60`; spike 318's
+/// decompile).
+pub const PUSHED: f64 = 0.5;
+/// Rounds of pushes out of every wall near a body before it counts as stuck (`Walls.push`): in a
+/// gap narrower than the body the pushes out of its two sides undo each other.
+pub const PUSHES: i64 = 4;
 
 /// One triangle of a mesh, in world units.
 #[derive(Debug, Clone, PartialEq)]
@@ -458,13 +498,30 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// A patch of water and its shore (`AreaWalls.waters`).
+/// A patch of water and its shore (`AreaWalls.waters`), or of rough ground and its edge
+/// (`AreaWalls.roughs`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Water {
     /// Python's `frozenset`, only tested and its least taken.
     pub inside: HashSet<Cell>,
     /// Its cells beside a cell not of it, where it is walked up to: on a shore, the shore's.
     pub edge: Vec<Cell>,
+}
+
+/// The ground a ride alone goes over, the last five of the arguments Python's `AreaWalls` is made
+/// from, each of them none by default.
+#[derive(Debug, Clone, Default)]
+pub struct Ridden {
+    /// The cells over water, with its height (`AreaWalls.waters`).
+    pub wet: IndexMap<Cell, f64>,
+    /// Those of the closed cells the shore's walls alone reach.
+    pub shore: HashSet<Cell>,
+    /// The cells over rough ground, with its height (`AreaWalls.roughs`).
+    pub rough: IndexMap<Cell, f64>,
+    /// Those its edge's walls alone reach.
+    pub edge: HashSet<Cell>,
+    /// Those walls' sides.
+    pub edges: Vec<Side>,
 }
 
 /// One area's ground: which cells of its blocks the player can stand in, on which floors,
@@ -479,8 +536,6 @@ pub struct AreaWalls {
     open: IndexMap<Block, Vec<u8>>,
     seams: Vec<(Cell, Cell)>,
     side: i64,
-    /// How many floors each pocket holds. Python's `Counter`, a missing pocket holding none.
-    sizes: HashMap<i64, i64>,
     /// The tiles made, by the pockets they leave open (None for all) and the quarter they are
     /// turned by, the last used kept.
     tile_sets: Mutex<TileSets>,
@@ -493,16 +548,29 @@ pub struct AreaWalls {
     pub ledges: IndexMap<Cell, (Cell, Cell)>,
     /// What a body is kept its radius off (`sm.field.lattice`).
     pub sides: Vec<Side>,
+    /// What Mudsdale's body is kept off on rough ground: the sides but those of its edge,
+    /// which it rides over (`EDGE`).
+    pub galloped: Vec<Side>,
     /// Each patch of water with its shore (`_waters`).
     pub waters: Vec<Water>,
     /// Every cell of a patch of water (`wet`). Python's `frozenset`, only tested.
     wet: HashSet<Cell>,
+    /// Each patch of rough ground with its edge, which Mudsdale Gallop rides over as Lapras
+    /// Paddle rides over water (`_waters`, `EDGE`).
+    pub roughs: Vec<Water>,
+    /// The cells Mudsdale is on rough ground in: every one of `roughs` but those of its edge
+    /// beside open ground of no patch. A walker kept off the edge stands in one of those on its
+    /// near side, and counted on rough ground there, stepped over the edge: on Route 12 the way
+    /// from the path into the rough ground's corner went 31 cells across it on foot (spike
+    /// 346). Python's `frozenset`, only tested.
+    pub rough_cells: HashSet<Cell>,
     /// Each open cell Lapras is called from, facing the water, with the cell of the water
-    /// it lands in; and riding back into the shore, landing in the first (`_shores`).
+    /// it lands in; and riding back into the shore, landing in the first (`_shores`). And the
+    /// same across rough ground's edge, on Mudsdale.
     pub shores: Vec<(Cell, Cell)>,
     /// The pockets each patch of water joins, its own and those of the land it is called
-    /// from: one to a player who rides Lapras (`joined`). Python's `frozenset`s, only tested and
-    /// joined into another.
+    /// from: one to a player who rides Lapras (`joined`); and each patch of rough ground, on
+    /// Mudsdale. Python's `frozenset`s, only tested and joined into another.
     afloat: Vec<HashSet<i64>>,
 }
 
@@ -511,7 +579,7 @@ impl AreaWalls {
     /// time from the north-west, 1 where open; `floors` the heights of the open cells' floors,
     /// or None for one floor a cell, every one at the same height; `barriers` the cells of each
     /// of the story's barriers, which `cells` leaves open. No ledges: `with_faces` gives them,
-    /// nor sides, and so no corners (`_corner_pockets`), nor water.
+    /// nor sides, and so no corners (`_corner_pockets`), nor water, nor rough ground.
     pub fn new(
         side: i64,
         cells: IndexMap<Block, Vec<u8>>,
@@ -525,15 +593,14 @@ impl AreaWalls {
             barriers,
             Vec::new(),
             1.0,
-            &IndexMap::new(),
-            HashSet::new(),
+            Ridden::default(),
         )
         .expect("no sides, so no corner is looked at, which alone may raise")
     }
 
     /// Python's `__init__` but for the ledges: the cells numbered into pockets, and with
-    /// `sides`, the pockets a corner joins, and the water (`_waters`), which no ledge changes.
-    #[allow(clippy::too_many_arguments)]
+    /// `sides`, the pockets a corner joins, and the water and the rough ground (`_waters`), which
+    /// no ledge changes.
     fn made(
         side: i64,
         cells: IndexMap<Block, Vec<u8>>,
@@ -541,46 +608,73 @@ impl AreaWalls {
         barriers: Vec<HashSet<Cell>>,
         sides: Vec<Side>,
         cell: f64,
-        wet: &IndexMap<Cell, f64>,
-        shore: HashSet<Cell>,
+        ridden: Ridden,
     ) -> Result<AreaWalls> {
         let floors = floors.unwrap_or_default();
         let (labels, more, seams, corners) = label(&cells, &floors, side);
-        let mut sizes: HashMap<i64, i64> = HashMap::new();
-        for &pocket in labels.values().flatten() {
-            *sizes.entry(pocket as i64).or_default() += 1;
-        }
-        for &pocket in more.values().flatten() {
-            *sizes.entry(pocket).or_default() += 1;
-        }
+        let edges: HashSet<[u64; 6]> = ridden.edges.iter().map(|&side| side_key(side)).collect();
+        let galloped = sides
+            .iter()
+            .copied()
+            .filter(|&found| !edges.contains(&side_key(found)))
+            .collect();
         let mut walls = AreaWalls {
             corners: Vec::new(),
             barriers,
             ledges: IndexMap::new(),
             sides,
+            galloped,
             floors,
             labels,
             more,
             open: cells,
             seams,
             side,
-            sizes,
             tile_sets: Mutex::new(Lru::new(TILE_SETS)),
             waters: Vec::new(),
             wet: HashSet::new(),
+            roughs: Vec::new(),
+            rough_cells: HashSet::new(),
             shores: Vec::new(),
             afloat: Vec::new(),
         };
         walls.corners = walls.corner_pockets(&corners, cell)?;
-        walls.waters = walls.waters_of(wet, shore);
+        walls.waters = walls.waters_of(&ridden.wet, ridden.shore);
         walls.wet = walls
             .waters
             .iter()
             .flat_map(|water| water.inside.iter().copied())
             .collect();
-        walls.shores = walls.shores_of(cell)?;
+        walls.roughs = walls.waters_of(&ridden.rough, ridden.edge);
+        let inside: HashSet<Cell> = walls
+            .roughs
+            .iter()
+            .flat_map(|patch| patch.inside.iter().copied())
+            .collect();
+        let beside = |(x, z): Cell| {
+            (-1..=1).any(|dx| {
+                (-1..=1).any(|dz| {
+                    let near = (x + dx, z + dz);
+                    walls.open(near) == Some(true) && !inside.contains(&near)
+                })
+            })
+        };
+        let rough_cells = inside
+            .iter()
+            .copied()
+            .filter(|&cell| walls.open(cell) == Some(true) || !beside(cell))
+            .collect();
+        walls.rough_cells = rough_cells;
+        let mut shores =
+            walls.shores_of(cell, &walls.waters, &Walls::new(&walls.sides, LAPRAS)?)?;
+        shores.extend(walls.shores_of(
+            cell,
+            &walls.roughs,
+            &Walls::new(&walls.galloped, MUDSDALE)?,
+        )?);
+        walls.shores = shores;
         let mut afloat: Vec<HashSet<i64>> = Vec::new();
-        for patch in &walls.waters {
+        for patch in walls.waters.iter().chain(&walls.roughs) {
             let found: HashSet<i64> = walls
                 .shores
                 .iter()
@@ -596,12 +690,13 @@ impl AreaWalls {
         Ok(walls)
     }
 
-    /// `AreaWalls(side, cells, floors, barriers, faces, cell, sides, wet, shore)`: `faces` the
-    /// floor's triangles steep enough to be a ledge's face, in world units, `cell` of them to a
-    /// cell (`ledges`); `sides` every side of the walls' triangles seen from above, the barriers'
-    /// left out; `wet` the cells over water, with its height, and `shore` those the shore's walls
-    /// alone reach (`waters`). Python's `cell` defaults to 1.0, and `sides`, `wet` and `shore` to
-    /// none.
+    /// `AreaWalls(side, cells, floors, barriers, faces, cell, sides, wet, shore, rough, edge,
+    /// edges)`: `faces` the floor's triangles steep enough to be a ledge's face, in world units,
+    /// `cell` of them to a cell (`ledges`); `sides` every side of the walls' triangles seen from
+    /// above, the barriers' left out; `ridden` the rest (`Ridden`): `wet` the cells over water,
+    /// with its height, and `shore` those the shore's walls alone reach (`waters`); `rough` the
+    /// cells over rough ground, `edge` those its edge's walls alone reach, and `edges` those walls'
+    /// sides (`roughs`). Python's `cell` defaults to 1.0, and `sides` and the rest to none.
     #[allow(clippy::too_many_arguments)]
     pub fn with_faces(
         side: i64,
@@ -611,10 +706,9 @@ impl AreaWalls {
         faces: &[Triangle],
         cell: f64,
         sides: Vec<Side>,
-        wet: &IndexMap<Cell, f64>,
-        shore: HashSet<Cell>,
+        ridden: Ridden,
     ) -> Result<AreaWalls> {
-        let mut walls = AreaWalls::made(side, cells, floors, barriers, sides, cell, wet, shore)?;
+        let mut walls = AreaWalls::made(side, cells, floors, barriers, sides, cell, ridden)?;
         walls.ledges = walls.ledges_of(faces, cell)?;
         Ok(walls)
     }
@@ -693,27 +787,32 @@ impl AreaWalls {
         self.wet.contains(&cell)
     }
 
+    /// Whether Mudsdale is on rough ground in the cell (`rough_cells`).
+    pub fn rough(&self, cell: Cell) -> bool {
+        self.rough_cells.contains(&cell)
+    }
+
     /// Each jump over a shore (`shores`): from an open cell beside a patch of water, across
     /// the patch's closed cells in a line, `LEAP` or fewer, the way the cell before them looks,
-    /// to the first open cell past them that Lapras's body fits in, `LAPRAS` off every wall,
-    /// `FIT` or fewer past the first; none where none fits. Lapras is called facing the water,
-    /// and lands past the shore's wall; it is ridden back into it and the player lands on its
-    /// far side. `cell` world units to a cell. Python's `_shores`.
-    fn shores_of(&self, cell: f64) -> Result<Vec<(Cell, Cell)>> {
+    /// to the first open cell past them that the ride's body fits in, kept off `walls`, `FIT`
+    /// or fewer past the first; none where none fits. Lapras is called facing the water, and
+    /// lands past the shore's wall; it is ridden back into it and the player lands on its far
+    /// side. Mudsdale rides over rough ground's edge, `walls` all but the edge's. `cell` world
+    /// units to a cell. Python's `_shores`.
+    fn shores_of(&self, cell: f64, patches: &[Water], walls: &Walls) -> Result<Vec<(Cell, Cell)>> {
         let mut found: Vec<(Cell, Cell)> = Vec::new();
-        let walls = Walls::new(&self.sides, LAPRAS)?;
 
         let fits = |at: Cell| -> Result<bool> {
             let middle = ((at.0 as f64 + 0.5) * cell, (at.1 as f64 + 0.5) * cell);
             for (level, _pocket) in self.pockets(at) {
-                if walls.apart(middle, middle, level)? >= LAPRAS {
+                if walls.apart(middle, middle, level)? >= walls.radius {
                     return Ok(true);
                 }
             }
             Ok(false)
         };
 
-        for water in &self.waters {
+        for water in patches {
             let mut inside: Vec<Cell> = water.inside.iter().copied().collect();
             inside.sort();
             for (x, z) in inside {
@@ -783,17 +882,17 @@ impl AreaWalls {
     }
 
     /// Each two pockets joined at a corner: two open cells diagonal to each other, the two
-    /// cells beside both closed, whose floors come within `STEP` and between whose centres a
-    /// body walks straight, its radius off every wall. The cells join floors side to side
-    /// alone, and close a cell a wall comes within half a cell of the centre of: a gap one cell
-    /// wide that runs across the cells is to them no gap.
+    /// cells beside both closed, whose floors come within `STEP` and between a point of one and
+    /// a point of the other a body walks straight, its radius off every wall (`CORNER_POINTS`).
+    /// The cells join floors side to side alone, and close a cell a wall comes within half a
+    /// cell of the centre of: a gap one cell wide that runs across the cells is to them no gap.
     ///
     /// In Ten Carat Hill's cave the ramp up to a shelf 78 over the floor starts at such a gap,
     /// (130, 34) to (129, 33) to (128, 32), every wall 37 or more from the line through their
     /// centres: the shelf was a pocket of its own, and P said "no path" to its two item balls
-    /// (the save ten_carat_hill_pathfinding_glitch_maybe, spike 339). Sun has 19,711 corners
-    /// between two pockets and Ultra Sun 23,362, and a body walks through those of 751 pairs of
-    /// pockets and of 873, most of them a cell or two along a wall that runs across the cells.
+    /// (the save ten_carat_hill_pathfinding_glitch_maybe, spike 339). A body walks through the
+    /// corners of 1,755 pairs of pockets in Sun and 2,048 in Ultra Sun, most of them a cell or two
+    /// along a wall that runs across the cells; from the centres alone it was 751 and 873.
     ///
     /// Only cells of one floor each: which of two a corner is on, its cells do not say. None
     /// where the walls' sides are not known, as nothing then says a wall is not in the way.
@@ -820,13 +919,15 @@ impl AreaWalls {
                 sided = Some(Walls::new(&self.sides, RADIUS)?);
             }
             let sided = sided.as_ref().expect("made above");
-            if sided.clear(
-                ((a.0 as f64 + 0.5) * cell, (a.1 as f64 + 0.5) * cell),
-                ((b.0 as f64 + 0.5) * cell, (b.1 as f64 + 0.5) * cell),
-                level,
-                RADIUS,
-            )? {
-                found.insert(pair);
+            let at =
+                |(x, z): Cell, (dx, dz): Point| ((x as f64 + dx) * cell, (z as f64 + dz) * cell);
+            'walked: for p in CORNER_POINTS {
+                for q in CORNER_POINTS {
+                    if sided.clear(at(a, p), at(b, q), level, RADIUS)? {
+                        found.insert(pair);
+                        break 'walked;
+                    }
+                }
             }
         }
         let mut found: Vec<(i64, i64)> = found.into_iter().collect();
@@ -1021,20 +1122,6 @@ impl AreaWalls {
             self.side + 1
         };
         self.below(self.round(standing, height, at, rings))
-    }
-
-    /// Whether the pockets a player standing in the cell can walk to (`reachable`) are a
-    /// nook, `NOOK` cells or fewer in all: too few to say the cells have it right that nothing
-    /// else is theirs, where a body may walk out by a cell a wall closes. Whoever holds the
-    /// walls' sides can say what the walk out reaches, and join it (`chunks`' `joined`).
-    /// Python's `height` and `at` default to None.
-    pub fn nook(&self, standing: Cell, height: Option<f64>, at: Option<(f64, f64)>) -> bool {
-        let total: i64 = self
-            .reachable(standing, height, at)
-            .iter()
-            .map(|pocket| self.sizes.get(pocket).copied().unwrap_or(0))
-            .sum();
-        0 < total && total <= NOOK
     }
 
     /// The pockets of the cell, or of the open cells nearest round it, looked for in `rings`
@@ -1370,17 +1457,22 @@ impl AreaWalls {
     }
 }
 
-/// `Callable[[Point], bool]`: whether a point is on water (`Walls.on`). A Python `cell_of`
-/// raises on a NaN, so this may too.
-pub type Afloat = Arc<dyn Fn(Point) -> Result<bool> + Send + Sync>;
+/// `Callable[[Point, Point], bool]`: whether a move is on a ride's ground (`Walls.on`). A Python
+/// `cell_of` raises on a NaN, so this may too.
+pub type Afloat = Arc<dyn Fn(Point, Point) -> Result<bool> + Send + Sync>;
 
 /// An area's wall sides seen from above (`AreaWalls.sides`), each in every bucket within the
 /// body's `radius` of it, so a move looks at only those in the buckets it crosses: the
-/// player's on foot, or a ride's. With `afloat`, whether a point is on water and Lapras's
-/// radius, a move to or from water keeps Lapras's body off them (`on`).
+/// player's on foot, or a ride's. With `afloat`, whether a move is on a ride's ground, each with
+/// the walls the ride's body keeps off there (`on`): Lapras's off every wall to or from water,
+/// and Mudsdale's off all but rough ground's edge across rough ground, and off every wall to or
+/// from it, which only a jump over the edge crosses (`AreaWalls.shores`).
 pub struct Walls {
-    afloat: Option<(Afloat, std::boxed::Box<Walls>)>,
+    afloat: Vec<(Afloat, Arc<Walls>)>,
     buckets: HashMap<(i64, i64), Vec<usize>>,
+    /// Each bucket a move was checked from, with how near a side comes to its middle
+    /// (`_room`).
+    rooms: Mutex<HashMap<(i64, i64), f64>>,
     sides: Vec<Side>,
     /// How far off a wall, and off another's body, the body walked over these keeps: every
     /// lattice over them is that body's (`lattice.Lattice.search`).
@@ -1388,17 +1480,13 @@ pub struct Walls {
 }
 
 impl Walls {
-    /// Python's `radius` defaults to `RADIUS`, and `afloat` to None.
+    /// Python's `radius` defaults to `RADIUS`, and `afloat` to none.
     pub fn new(sides: &[Side], radius: f64) -> Result<Walls> {
-        Walls::afloat(sides, radius, None)
+        Walls::afloat(sides, radius, Vec::new())
     }
 
     /// `Walls(sides, radius, afloat)`.
-    pub fn afloat(sides: &[Side], radius: f64, afloat: Option<(Afloat, f64)>) -> Result<Walls> {
-        let afloat = match afloat {
-            None => None,
-            Some((wet, lapras)) => Some((wet, std::boxed::Box::new(Walls::new(sides, lapras)?))),
-        };
+    pub fn afloat(sides: &[Side], radius: f64, afloat: Vec<(Afloat, Arc<Walls>)>) -> Result<Walls> {
         let mut buckets: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
         for (number, &(ax, az, bx, bz, _low, _high)) in sides.iter().enumerate() {
             for gx in py::floor((least(ax, bx) - radius) / BUCKET)?
@@ -1414,28 +1502,32 @@ impl Walls {
         Ok(Walls {
             afloat,
             buckets,
+            rooms: Mutex::new(HashMap::new()),
             sides: sides.to_vec(),
             radius,
         })
     }
 
     /// The walls a move from `p` to `q` keeps its body off: Lapras's where either is on
-    /// water, which only a jump over the shore takes a walker onto (`AreaWalls.shores`).
+    /// water, which only a jump over the shore takes a walker onto (`AreaWalls.shores`), and
+    /// Mudsdale's where both are on rough ground, the first of `afloat` the move is on.
     pub fn on(&self, p: Point, q: Point) -> Result<&Walls> {
-        if let Some((wet, lapras)) = &self.afloat
-            && (wet(p)? || wet(q)?)
-        {
-            return Ok(lapras);
+        for (on, walls) in &self.afloat {
+            if on(p, q)? {
+                return Ok(walls);
+            }
         }
         Ok(self)
     }
 
-    /// The widest body a move over these keeps off them: Lapras's where there is water.
+    /// The widest body a move over these keeps off them: a ride's where there is its
+    /// ground.
     pub fn widest(&self) -> f64 {
-        match &self.afloat {
-            None => self.radius,
-            Some((_wet, lapras)) => greatest(self.radius, lapras.radius),
-        }
+        self.afloat
+            .iter()
+            .fold(self.radius, |widest, (_on, walls)| {
+                greatest(widest, walls.radius)
+            })
     }
 
     /// How near the segment from `p` to `q` comes to a wall standing in the way on `level`, a
@@ -1450,12 +1542,76 @@ impl Walls {
     }
 
     /// Whether the segment from `p` to `q` keeps `keep` off every wall standing in the way on
-    /// `level` (`apart`).
+    /// `level` (`apart`). One whose ends lie `keep` or more inside the room of the middle of
+    /// `p`'s bucket (`_room`) does, and no side is looked at: with a body slid off the lattice's
+    /// rows, more than half the moves P's searches looked at did (sun_kukui_catching_tutorial).
     pub fn clear(&self, p: Point, q: Point, level: Level, keep: f64) -> Result<bool> {
+        let (gx, gz) = (py::floor(p.0 / BUCKET)?, py::floor(p.1 / BUCKET)?);
+        let held = locked(&self.rooms).get(&(gx, gz)).copied();
+        let room = match held {
+            Some(room) => room,
+            None => {
+                let room = self.room(gx, gz)?;
+                locked(&self.rooms).insert((gx, gz), room);
+                room
+            }
+        };
+        let (cx, cz) = ((gx as f64 + 0.5) * BUCKET, (gz as f64 + 0.5) * BUCKET);
+        let off = greatest(hypot(p.0 - cx, p.1 - cz), hypot(q.0 - cx, q.1 - cz));
+        if room - off >= keep {
+            return Ok(true);
+        }
         Ok(self
             .standing(p, q, level, keep)?
             .into_iter()
             .all(|(ax, az, bx, bz)| segments_apart(p, q, (ax, az), (bx, bz)) >= keep))
+    }
+
+    /// How near a side comes to the middle of the bucket (gx, gz), at any height, up to
+    /// `ROOM` past the body's `radius`: every segment within that, less `keep`, of the middle
+    /// keeps `keep` off every wall (`clear`).
+    fn room(&self, gx: i64, gz: i64) -> Result<f64> {
+        let cap = self.radius + ROOM;
+        let middle = ((gx as f64 + 0.5) * BUCKET, (gz as f64 + 0.5) * BUCKET);
+        let mut near = cap;
+        let span = py::ceil(cap / BUCKET)?;
+        for x in gx - span..gx + span + 1 {
+            for z in gz - span..gz + span + 1 {
+                for &number in self.buckets.get(&(x, z)).into_iter().flatten() {
+                    let (ax, az, bx, bz, _low, _high) = self.sides[number];
+                    near = least(near, to_segment(middle, (ax, az), (bx, bz)));
+                }
+            }
+        }
+        Ok(near)
+    }
+
+    /// Where the game puts a body walked to `point` on `level`, a floor: out of each wall
+    /// standing in the way that it comes within `radius` of, away from the wall's nearest point,
+    /// by as far as it went in and `PUSHED` more, as the game's "push back" does. A body walked
+    /// at a slant into a wall goes on along it. None where it is still in one after `PUSHES`
+    /// rounds: a gap narrower than the body.
+    pub fn push(&self, point: Point, level: Level) -> Result<Option<Point>> {
+        let (mut x, mut z) = point;
+        for _ in 0..PUSHES {
+            let mut pushed = false;
+            for (ax, az, bx, bz) in self.standing((x, z), (x, z), level, self.radius)? {
+                let (cx, cz) = nearest_on((x, z), (ax, az), (bx, bz));
+                let off = hypot(x - cx, z - cz);
+                if off >= self.radius {
+                    continue;
+                }
+                if off == 0.0 {
+                    return Ok(None);
+                }
+                let by = (self.radius - off + PUSHED) / off;
+                (x, z, pushed) = (x + (x - cx) * by, z + (z - cz) * by, true);
+            }
+            if !pushed {
+                return Ok(Some((x, z)));
+            }
+        }
+        Ok(None)
     }
 
     /// The sides of walls standing in the way on `level` whose bounds come within `keep` of
@@ -1544,7 +1700,9 @@ pub fn rasterize(
             ];
             raster.floor(corners)?;
             if WATER.contains(&triangle.kind) {
-                raster.water(corners)?;
+                Raster::water(corners, &mut raster.wet)?;
+            } else if ROUGH.contains(&triangle.kind) {
+                Raster::water(corners, &mut raster.rough)?;
             }
             let ys = [a.1, b.1, c.1];
             if triangle.normal.1 < SLANT && greatest_of(&ys) - least_of(&ys) >= STEP as f64 {
@@ -1552,11 +1710,13 @@ pub fn rasterize(
             }
         }
     }
-    // Every block's shore first: a cell another wall reaches too is no shore (`AreaWalls`).
-    for shore in [true, false] {
+    // Every block's shore and rough ground's edge first: a cell another wall reaches too is
+    // neither (`AreaWalls`).
+    let mut edges: IndexMap<[u64; 6], Side> = IndexMap::new();
+    for rims in [true, false] {
         for (_floor, walls) in meshes.values() {
             for (index, wall) in walls.iter().enumerate() {
-                if (index == SHORE) != shore {
+                if [SHORE, EDGE].contains(&index) != rims {
                     continue;
                 }
                 if index == BARRIERS {
@@ -1573,10 +1733,13 @@ pub fn rasterize(
                         flat(triangle, cell),
                         triangle.normal,
                         (least_of(&ys), greatest_of(&ys)),
-                        shore,
+                        rims.then_some(index),
                     )?;
                     for side in sides_of(triangle) {
                         sides.entry(side_key(side)).or_insert(side);
+                        if index == EDGE {
+                            edges.entry(side_key(side)).or_insert(side);
+                        }
                     }
                 }
             }
@@ -1598,8 +1761,13 @@ pub fn rasterize(
         if heights { &faces } else { &[] },
         cell,
         sides.into_values().collect(),
-        &raster.wet,
-        raster.shore.difference(&raster.walled).copied().collect(),
+        Ridden {
+            shore: raster.shore.difference(&raster.walled).copied().collect(),
+            edge: raster.edge.difference(&raster.walled).copied().collect(),
+            wet: raster.wet,
+            rough: raster.rough,
+            edges: edges.into_values().collect(),
+        },
     )
 }
 
@@ -1743,16 +1911,18 @@ impl SunWalls {
 
     /// Walls read from this ROM, opened again by its path each time an area is first asked
     /// for. The two archives' file tables are read now: a RomError where either is not a
-    /// GARC.
+    /// GARC. `EVENTS` reads the event archive of the ROM's version (`zones.events`).
     pub fn from_rom(image: &Rom, cell: f64) -> Result<SunWalls> {
         let path = image.path.clone();
-        let mut tables: IndexMap<String, (i64, Vec<(i64, i64)>)> = IndexMap::new();
-        for archive in [EVENTS, MAPS] {
-            tables.insert(archive.to_string(), garc_spans(image, archive)?);
+        // Python's `archives` and `tables`, one by the other's key: the archive read, and its files.
+        type Table = (&'static str, (i64, Vec<(i64, i64)>));
+        let mut tables: IndexMap<&str, Table> = IndexMap::new();
+        for (archive, real) in [(EVENTS, events(image)), (MAPS, MAPS)] {
+            tables.insert(archive, (real, garc_spans(image, real)?));
         }
 
         let read = move |archive: &str, files: &[i64]| -> Result<Vec<Vec<u8>>> {
-            let Some((data, spans)) = tables.get(archive) else {
+            let Some((real, (data, spans))) = tables.get(archive) else {
                 return Err(Error::key(py::repr(archive)));
             };
             if files
@@ -1762,7 +1932,7 @@ impl SunWalls {
                 return Err(Error::new(
                     Kind::RomError,
                     format!(
-                        "{archive} has {} files, not {}",
+                        "{real} has {} files, not {}",
                         spans.len(),
                         files.iter().max().expect("a file out of range") + 1
                     ),
@@ -1773,7 +1943,7 @@ impl SunWalls {
                 .iter()
                 .map(|&file| {
                     let (start, end) = spans[file as usize];
-                    again.read_part(archive, data + start, end - start)
+                    again.read_part(real, data + start, end - start)
                 })
                 .collect()
         };
@@ -1913,7 +2083,11 @@ struct Raster {
     wet: IndexMap<Cell, f64>,
     /// The cells the shore's walls reach (`SHORE`).
     shore: HashSet<Cell>,
-    /// Those of `shore` another wall reaches as well, marked after it.
+    /// The cells whose centre lies over rough ground (`ROUGH`), each with its height.
+    rough: IndexMap<Cell, f64>,
+    /// The cells rough ground's edge reaches (`EDGE`).
+    edge: HashSet<Cell>,
+    /// Those of `shore` or `edge` another wall reaches as well, marked after them.
     walled: HashSet<Cell>,
 }
 
@@ -1927,6 +2101,8 @@ impl Raster {
             walls: IndexMap::new(),
             wet: IndexMap::new(),
             shore: HashSet::new(),
+            rough: IndexMap::new(),
+            edge: HashSet::new(),
             walled: HashSet::new(),
         }
     }
@@ -1995,13 +2171,14 @@ impl Raster {
     }
 
     /// A wall from `span`'s low to its high on every cell whose centre is nearer the
-    /// triangle, seen from above, than `REACH`; noted in `shore` where it is the shore's.
+    /// triangle, seen from above, than `REACH`; noted in `shore` where it is the shore's and
+    /// in `edge` where it is rough ground's edge, `rim` the mesh it is of.
     fn wall(
         &mut self,
         corners: [(f64, f64); 3],
         normal: (f64, f64, f64),
         span: (f64, f64),
-        shore: bool,
+        rim: Option<usize>,
     ) -> Result<()> {
         let xs = [corners[0].0, corners[1].0, corners[2].0];
         let zs = [corners[0].1, corners[1].1, corners[2].1];
@@ -2019,10 +2196,13 @@ impl Raster {
                     <= 0.0;
                 if distance < REACH || (behind && distance < REACH + EXACT) {
                     self.wall_(row, column, span);
-                    if shore {
-                        self.shore.insert((column, row));
-                    } else if self.shore.contains(&(column, row)) {
-                        self.walled.insert((column, row));
+                    let cell = (column, row);
+                    if rim == Some(SHORE) {
+                        self.shore.insert(cell);
+                    } else if rim == Some(EDGE) {
+                        self.edge.insert(cell);
+                    } else if self.shore.contains(&cell) || self.edge.contains(&cell) {
+                        self.walled.insert(cell);
                     }
                 }
             }
@@ -2030,9 +2210,9 @@ impl Raster {
         Ok(())
     }
 
-    /// The triangle's height at each cell's centre it covers, as water (`wet`): x and z in
-    /// cells, y in world units.
-    fn water(&mut self, corners: [(f64, f64, f64); 3]) -> Result<()> {
+    /// The triangle's height at each cell's centre it covers, `into` water's (`wet`) or
+    /// rough ground's (`rough`): x and z in cells, y in world units.
+    fn water(corners: [(f64, f64, f64); 3], into: &mut IndexMap<Cell, f64>) -> Result<()> {
         let [(ax, ay, az), (bx, by, bz), (cx, cy, cz)] = corners;
         let area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
         if area == 0.0 {
@@ -2048,13 +2228,9 @@ impl Raster {
             };
             for column in py::ceil(across.0 - 0.5)?..py::floor(across.1 - 0.5)? + 1 {
                 let y = ay + east * (column as f64 + 0.5 - ax) + south * (row as f64 + 0.5 - az);
-                if y > self
-                    .wet
-                    .get(&(column, row))
-                    .copied()
-                    .unwrap_or(f64::NEG_INFINITY)
-                {
-                    self.wet.insert((column, row), y);
+                let held = into.get(&(column, row)).copied();
+                if y > held.unwrap_or(f64::NEG_INFINITY) {
+                    into.insert((column, row), y);
                 }
             }
         }
@@ -2486,6 +2662,21 @@ pub fn to_segment(point: Point, a: Point, b: Point) -> f64 {
         )
     };
     hypot(point.0 - a.0 - t * dx, point.1 - a.1 - t * dz)
+}
+
+/// The point of the segment `a` to `b` nearest `point`.
+pub fn nearest_on(point: Point, a: Point, b: Point) -> Point {
+    let (dx, dz) = (b.0 - a.0, b.1 - a.1);
+    let length = dx * dx + dz * dz;
+    let t = if length == 0.0 {
+        0.0
+    } else {
+        greatest(
+            0.0,
+            least(1.0, ((point.0 - a.0) * dx + (point.1 - a.1) * dz) / length),
+        )
+    };
+    (a.0 + t * dx, a.1 + t * dz)
 }
 
 /// How near the segments `a` to `b` and `c` to `d` come: 0 where they cross.
