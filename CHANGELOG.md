@@ -1,5 +1,64 @@
 # Changelog
 
+## [0.18.0] - 2026-12-15
+
+### Added
+
+- In Sun and Moon, the Poké Finder has been made accessible. pa3ds says which way the camera looks
+  once you stop turning it, "facing 135 looking down 20", and where each Pokémon is from the
+  crosshair, "Haunter up left". Beeps also lead you to the first Pokémon: turn toward the ear you
+  hear them in, look up or down as they get higher or lower, and take the photo when they speed
+  up. In Acerola's trial, a photo with the Pokémon on the crosshair starts the battle. Photos are
+  not yet described on the selection screen to choose which one to upload. Each is still just
+  called "photobutton" for now until we can figure out a way to dynamically describe them in
+  realtime somehow.
+- While the Poké Finder's camera is up, `J` and `L` choose a Pokémon, `K` says how many degrees to
+  turn to it, `P` starts the beeps, `Alt+P` stops them, and `C` says which way you are looking. A
+  new Poké Finder page in the settings chooses between speech, tones, both or neither, and between
+  degrees and compass directions.
+- The Sharpedo Jet and Mudsdale Gallop now work with pathfinding in Sun and Moon. The rocks in the
+  water that Sharpedo breaks are listed under obstacles, and `Shift+P` guides you through them. It
+  also guides you over the rough ground that only Mudsdale can cross, as on Route 12. While you
+  ride Mudsdale, `P` says "dismount" before anywhere too narrow for it, as it does on Tauros.
+- In Sun and Moon, pathfinding goes through the paths that join the parts of Wela Volcano Park,
+  and the gaps you crawl through in Po Town, "1 north, through the hedge, 3 east".
+- More things are listed or named in Sun and Moon: vending machines, the things to photograph in
+  Acerola's trial, items dropped by rocks you break, the teleporters in Lusamine's room and her
+  collection while the story uses them, and, once you have the Zygarde Cube, Zygarde Cells and
+  Cores.
+- With `descriptions` on, more of Sun and Moon is described: the dances in Kiawe's trial, the
+  Pikachu that runs off after each battle in Acerola's trial, and the story at Aether Paradise,
+  including the scenes that differ in Moon.
+- In X and Y, each Gogoat Shuttle stop in Lumiose City is said by its own name, such as "Café
+  Soleil Stop".
+
+### Changed
+
+- In Sun and Moon, pathfinding now takes into account that you slide along walls, as the game
+  does. `P` finds its way through narrow passages it often missed before, and gives fewer, longer
+  steps.
+- In Sun and Moon, when you are already in front of a door and within about two steps of it, `P`
+  says only which way to face, "Pokémon Center, northwest, then interact".
+- The names you give are now shared between the two games of a pair, so a name given in X is said
+  in Y too. If you named things before, pa3ds joins your files when it starts, and keeps the old
+  ones in a `merged` folder beside them.
+- In Sun and Moon, a hole you crawl through is now a "gap" in the list. They were called holes
+  before, but this might cause confusion with the holes for boulder puzzles.
+
+### Fixed
+
+- In Moon, pathfinding, the names of people, signs and exits, and scene descriptions now work as
+  they do in Sun. Before, pa3ds could not read them properly, because the ROMs stored their maps
+  and data in slightly different places.
+- In Sun and Moon, `P` no longer says "no path" to almost everything from some spots, such as on
+  Routes 8 and 12, and leads to the item in Wela Volcano Park that it stopped on the cliff above.
+- In Sun and Moon, the Pokémon Centers on Mount Hokulani and Mount Lanakila, and the PC at Paniola
+  Ranch, are named.
+- In Sun and Moon, naming a townsperson offers "Only this one", so that everyone who looks like
+  them no longer has to share the name.
+- In Sun and Moon battles, HP is said before a Z-Move starts, an opponent called "???" has its HP
+  said, and the party list says a Pokémon's name before its level.
+
 ## [0.17.0] - 2026-12-11
 
 ### Added
