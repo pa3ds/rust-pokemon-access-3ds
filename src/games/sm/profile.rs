@@ -39,6 +39,7 @@ use crate::core::tones::{Tones, triangle, working};
 use crate::core::words::own;
 use crate::games::common::announce::Announcements;
 use crate::games::common::battle::{MAX_ASKS, REASK};
+use crate::games::common::credits::Credits;
 use crate::games::common::cursors::reader::CursorReader;
 use crate::games::common::cursors::shared::cursors_off;
 use crate::games::common::dialogue::DialogueReader;
@@ -62,9 +63,9 @@ use crate::games::sm::field::reader::{self as field, Fieldmap, SunFieldReader, W
 use crate::games::sm::field::zones::SunZones;
 use crate::games::sm::finder::{self, Beeper, FinderReader};
 use crate::games::sm::heaps::InMemory;
-use crate::games::sm::rom::clothes::Clothes;
 use crate::games::sm::images::Images;
 use crate::games::sm::pelago::PROCESS as PELAGO;
+use crate::games::sm::rom::clothes::Clothes;
 use crate::games::sm::rom::gametext::{
     LAPRAS_PADDLE, MACHAMP_SHOVE, MUDSDALE_GALLOP, SHARPEDO_JET, SunGameText, TAUROS_CHARGE,
 };
@@ -163,6 +164,7 @@ pub struct Options {
     pub contexts: Option<Contexts>,
     /// `[pa3ds.finder]`; None is its default.
     pub poke_finder: Option<PokeFinder>,
+    pub credits: Option<Credits>,
 }
 
 /// Sun's readers, and what each sweep and poll does with them.
@@ -177,6 +179,7 @@ pub struct Options {
 /// the profile.
 pub struct SunProfile {
     contexts: Contexts,
+    credits: Option<RefCell<Credits>>,
     memory: Arc<dyn Memory>,
     /// What P's ways at each listing are read inside, or None where they are not logged
     /// (`app.Settings.ways`).
@@ -346,7 +349,8 @@ impl SunProfile {
     /// is still wet. `ways` is what P's ways at each listing are read inside, or None where
     /// they are not logged (`app.Settings.ways`). `contexts` are the keys of a screen with
     /// keys of its own, the Poké Finder's alone in Sun (`keys.FINDER`), and `poke_finder` how the
-    /// Finder is heard (`[pa3ds.finder]`).
+    /// Finder is heard (`[pa3ds.finder]`). `credits` is what of the credits the player wants
+    /// unsaid (`[pa3ds.ui]`).
     pub fn with(
         memory: Arc<dyn Memory>,
         names: Arc<ClassNames>,
@@ -380,6 +384,7 @@ impl SunProfile {
             played,
             contexts,
             poke_finder,
+            credits,
         } = options;
         // The layout readers follow pointers down each layout's tree to its words, a pointer out
         // of Sun's memory read as zeros.
@@ -738,6 +743,7 @@ impl SunProfile {
         let _ = naming.set(navigator.naming());
         SunProfile {
             contexts: contexts.unwrap_or_else(|| DEFAULT_CONTEXTS.clone()),
+            credits: credits.map(RefCell::new),
             memory,
             ways,
             phase: phases,
@@ -848,9 +854,9 @@ impl SunProfile {
             };
             Ok((started, late, demo))
         })?;
-        if let Some(late) = late {
+        if let Some(late) = &late {
             *self.app.borrow_mut() = Some(late.clone());
-            (self.log)(&format!("app: the one started is {}", demangle(&late)));
+            (self.log)(&format!("app: the one started is {}", demangle(late)));
             // Kevin's battle on Route 1 was named a poll after it started (spike 318).
             if late == apps::BATTLE
                 && let Some(opponents) = &self.opponents
@@ -863,6 +869,15 @@ impl SunProfile {
             if let Some(scenes) = &self.scenes {
                 scenes.borrow_mut().demo(Some(demo), &mut self.narrate())?;
             }
+        }
+        if let Some(credits) = &self.credits
+            && (late.is_some() || started.is_some())
+        {
+            let running = match &started {
+                None => late.as_deref(),
+                Some((_, name)) => name.as_deref(),
+            };
+            credits.borrow_mut().started(running)?;
         }
         let Some((pointer, name)) = started else {
             return Ok(false);
@@ -963,6 +978,9 @@ impl SunProfile {
         }
         let line_objects: HashSet<i64> = self.dialogue.borrow().line_objects().iter().collect();
         let mut screen = self.screen.borrow_mut().poll(&line_objects, true)?;
+        if let Some(credits) = &self.credits {
+            screen = credits.borrow().heard(screen);
+        }
         // The battle's party draws the same plates (sun_battle_and_z_moves).
         if matches!(
             self.app.borrow().as_deref(),

@@ -18,6 +18,7 @@ use crate::core::rpc::Rpc;
 use crate::core::rtti::ClassNames;
 use crate::core::speech::Speech;
 use crate::core::words::{self, Words};
+use crate::games::common::credits::{Credits, Source};
 use crate::games::common::scenes;
 use crate::games::common::session::{Profile, Session, Setup};
 use crate::games::sm::field::camera_regions::{CameraSource, Cameras};
@@ -27,7 +28,7 @@ use crate::games::sm::field::zones::SunZones;
 use crate::games::sm::profile::{Options, REQUIRED, SunProfile, heap_classes};
 use crate::games::sm::rom::clothes::Clothes;
 use crate::games::sm::rom::gametext::SunGameText;
-use crate::games::sm::rom::text::SunText;
+use crate::games::sm::rom::text::{SunText, TEXT_ARCHIVES};
 use crate::games::sm::screens::summary;
 use crate::games::sm::{SunMoon, apps, heaps, savedata};
 use crate::py::{PySet, Result};
@@ -265,10 +266,18 @@ pub fn start(
             played: setup.played,
             contexts: Some(setup.contexts.clone()),
             poke_finder: Some(setup.tables.finder.clone()),
-            // SYNC: owed once `SunProfile`'s `Options` has them: `clothes`, above;
-            // `touch: setup.tables.touch`, `touch_screen: setup.touch_screen` and
-            // `census: setup.census`; and `credits: Credits::of(Source { app: apps::CREDITS,
-            // archives: TEXT_ARCHIVES, names: game.credits, song: None }, &game.name, &setup)`.
+            // SYNC: owed once `SunProfile`'s `Options` has them: `touch: setup.tables.touch`,
+            // `touch_screen: setup.touch_screen` and `census: setup.census`.
+            credits: Some(Credits::of(
+                Source {
+                    app: apps::CREDITS,
+                    archives: IndexMap::from(TEXT_ARCHIVES),
+                    names: game.credits,
+                    song: None,
+                },
+                &game.name,
+                &setup,
+            )),
         },
     ));
 
