@@ -266,8 +266,9 @@ pub fn start(
             played: setup.played,
             contexts: Some(setup.contexts.clone()),
             poke_finder: Some(setup.tables.finder.clone()),
-            // SYNC: owed once `SunProfile`'s `Options` has them: `touch: setup.tables.touch`,
-            // `touch_screen: setup.touch_screen` and `census: setup.census`.
+            touch: Some(setup.tables.touch.clone()),
+            touch_screen: setup.touch_screen.clone(),
+            census: setup.census,
             credits: Some(Credits::of(
                 Source {
                     app: apps::CREDITS,

@@ -26,7 +26,7 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 
-use crate::core::config::{HIDDEN_OFF, Navigation, PARTY_BEEPS, PARTY_OFF, PokeFinder, Ui};
+use crate::core::config::{HIDDEN_OFF, Navigation, PARTY_BEEPS, PARTY_OFF, PokeFinder, Touch, Ui};
 use crate::core::discovery::Found;
 use crate::core::heaps::ReadEach;
 use crate::core::keys::shifted;
@@ -35,7 +35,8 @@ use crate::core::names::{FURNITURE, MODELS, Names};
 use crate::core::pathfind::EIGHTHS;
 use crate::core::rtti::{ClassNames, demangle};
 use crate::core::speech::{Category, Speech};
-use crate::core::tones::{Tones, triangle, working};
+use crate::core::tones::{Tones, sine, triangle, working};
+use crate::core::touch::TouchScreen;
 use crate::core::words::own;
 use crate::games::common::announce::Announcements;
 use crate::games::common::battle::{MAX_ASKS, REASK};
@@ -45,7 +46,9 @@ use crate::games::common::cursors::shared::cursors_off;
 use crate::games::common::dialogue::DialogueReader;
 use crate::games::common::field::ground::{GALLOP, Ground, JET, ROCK_SMASH, STRENGTH, SURF};
 use crate::games::common::field::guide::FieldSource;
-use crate::games::common::field::keys::{Bindings, Contexts, DEFAULT_CONTEXTS, FINDER};
+use crate::games::common::field::keys::{
+    Bindings, Contexts, DEFAULT_CONTEXTS, FINDER, PELAGO as PELAGO_KEYS, PELAGO_BEANS,
+};
 use crate::games::common::field::navigate::{self, Navigator};
 use crate::games::common::field::pad::{ARRIVAL_QUIET, facing_tone};
 use crate::games::common::field::things::{Field, Interactable, Naming};
@@ -56,6 +59,7 @@ use crate::games::common::screen::{self, Pictures, ScreenText, ScreenTextReader}
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer, one_line};
 use crate::games::common::screen_order;
 use crate::games::common::session::{Profile, Ways};
+use crate::games::common::touch::{ModeOptions, Tone, TouchMode, default_touch};
 use crate::games::sm::anchors::{NAME_ENTRY, SunAnchors};
 use crate::games::sm::apps::{self, RunningApp};
 use crate::games::sm::field::camera_regions::CameraSource;
@@ -64,7 +68,7 @@ use crate::games::sm::field::zones::SunZones;
 use crate::games::sm::finder::{self, Beeper, FinderReader};
 use crate::games::sm::heaps::InMemory;
 use crate::games::sm::images::Images;
-use crate::games::sm::pelago::PROCESS as PELAGO;
+use crate::games::sm::pelago::{PROCESS as PELAGO, Pelago};
 use crate::games::sm::rom::clothes::Clothes;
 use crate::games::sm::rom::gametext::{
     LAPRAS_PADDLE, MACHAMP_SHOVE, MUDSDALE_GALLOP, SHARPEDO_JET, SunGameText, TAUROS_CHARGE,
@@ -72,6 +76,7 @@ use crate::games::sm::rom::gametext::{
 use crate::games::sm::rom::text::SunText;
 use crate::games::sm::screens::bag;
 use crate::games::sm::screens::battle::{self, SunBattleReader, SunOpponentsParty};
+use crate::games::sm::screens::beans;
 use crate::games::sm::screens::r#box;
 use crate::games::sm::screens::langselect::{self, LangSelectReader};
 use crate::games::sm::screens::moved::CHASE;
@@ -80,6 +85,7 @@ use crate::games::sm::screens::sources::CursorSources;
 use crate::games::sm::screens::summary;
 use crate::games::sm::screens::{lists, party};
 use crate::games::sm::talk::{self, Speakers};
+use crate::games::sm::touch_targets::SunTouchTargets;
 use crate::games::sm::{SUN_LAYOUT, VersionLayout, lyt, msgwin};
 use crate::py::{self, Log, Result};
 
@@ -165,6 +171,10 @@ pub struct Options {
     /// `[pa3ds.finder]`; None is its default.
     pub poke_finder: Option<PokeFinder>,
     pub credits: Option<Credits>,
+    /// None is `default_touch`.
+    pub touch: Option<Touch>,
+    pub touch_screen: Option<Rc<dyn TouchScreen>>,
+    pub census: bool,
 }
 
 /// Sun's readers, and what each sweep and poll does with them.
@@ -244,6 +254,12 @@ pub struct SunProfile {
     pub field: Rc<SunFieldReader>,
     /// The Poké Finder's view, its compass turned as the field's is (spike 347).
     pub finder: RefCell<FinderReader>,
+    /// The bottom screen's buttons, where a screen needs a touch, and Poké Pelago's beans and
+    /// Pokémon, walked and tapped on the player's keys as in gen 6 (ADR-0009): Python's
+    /// `self.touch` is the navigator's `touch`, which it owns here.
+    pub pelago: Option<Rc<Pelago>>,
+    /// The names `census` last logged, or None where it logs nothing.
+    census: RefCell<Option<Vec<String>>>,
     pub navigator: RefCell<Navigator>,
     /// The name of the place the player was last polled in.
     place: RefCell<Option<String>>,
@@ -350,7 +366,9 @@ impl SunProfile {
     /// they are not logged (`app.Settings.ways`). `contexts` are the keys of a screen with
     /// keys of its own, the Poké Finder's alone in Sun (`keys.FINDER`), and `poke_finder` how the
     /// Finder is heard (`[pa3ds.finder]`). `credits` is what of the credits the player wants
-    /// unsaid (`[pa3ds.ui]`).
+    /// unsaid (`[pa3ds.ui]`). `touch` is how touch mode's keys walk (`[pa3ds.touch]`),
+    /// `touch_screen` what it taps on, None in a replay, and `census` logs its targets as they
+    /// change (`census`).
     pub fn with(
         memory: Arc<dyn Memory>,
         names: Arc<ClassNames>,
@@ -385,6 +403,9 @@ impl SunProfile {
             contexts,
             poke_finder,
             credits,
+            touch,
+            touch_screen,
+            census,
         } = options;
         // The layout readers follow pointers down each layout's tree to its words, a pointer out
         // of Sun's memory read as zeros.
@@ -523,6 +544,9 @@ impl SunProfile {
         let zone: Rc<Cell<Option<i64>>> = Rc::default();
         // The navigator's, built below: Python's `_spoken_to` asks `self.navigator`.
         let naming: Rc<OnceCell<Arc<navigate::Naming>>> = Rc::default();
+        let rotom = game_text
+            .as_ref()
+            .and_then(|game_text| game_text.species_name(talk::ROTOM));
         let speakers = Rc::new(Speakers::with(
             memory.clone(),
             names.clone(),
@@ -531,9 +555,7 @@ impl SunProfile {
                     (people.clone(), spoke.clone(), zone.clone(), naming.clone());
                 Rc::new(move |model| spoken_to(&people, &zone, &spoke, naming.get(), model))
             },
-            game_text
-                .as_ref()
-                .and_then(|game_text| game_text.species_name(talk::ROTOM)),
+            rotom.clone(),
         ));
         let battle = SunBattleReader::new(panes.clone(), names.clone(), layouts.clone());
         // A battle shows no plate: its pages are said as they come, its question before the menu
@@ -687,6 +709,71 @@ impl SunProfile {
                 }),
             );
         }
+        // The bottom screen's buttons, where a screen needs a touch, and Poké Pelago's beans and
+        // Pokémon, walked and tapped on the player's keys as in gen 6 (ADR-0009).
+        let mut pelago: Option<Rc<Pelago>> = None;
+        let mut touch_mode: Option<TouchMode> = None;
+        if let (Some(text), Some(game_text), Some(anchors)) = (&text, &game_text, &anchors) {
+            let line = {
+                let text = text.clone();
+                Rc::new(move |file, line| text.line(file, line))
+            };
+            let isle = Rc::new(Pelago::new(
+                panes.clone(),
+                names.clone(),
+                {
+                    let (app, running) = (app.clone(), running.clone());
+                    Rc::new(move || {
+                        if app.borrow().as_deref() == Some(PELAGO) {
+                            running.borrow().process()
+                        } else {
+                            None
+                        }
+                    })
+                },
+                line.clone(),
+                {
+                    let game_text = game_text.clone();
+                    Rc::new(move |number| game_text.species_name(number))
+                },
+            ));
+            let targets = SunTouchTargets::with(
+                panes.clone(),
+                names.clone(),
+                layouts.clone(),
+                {
+                    let anchors = anchors.clone();
+                    Rc::new(move || anchors.borrow().views())
+                },
+                {
+                    let screen = screen.clone();
+                    Rc::new(move || screen.borrow().on_screen())
+                },
+                line,
+                rotom,
+                {
+                    let isle = isle.clone();
+                    Rc::new(move |free| isle.targets(free))
+                },
+                if ui.pauses { ", " } else { " " },
+            );
+            pelago = Some(isle);
+            touch_mode = Some(TouchMode::new(
+                Rc::new(move || targets.targets()),
+                log.clone(),
+                ModeOptions {
+                    screen: touch_screen,
+                    tone: tones.clone().map(|tones| {
+                        Rc::new(move |across: f64, down: f64| {
+                            // The sound thread not starting, raised to the key's handler in Python.
+                            let _ = tones.play(across, down, sine);
+                        }) as Tone
+                    }),
+                    settings: touch.unwrap_or_else(default_touch),
+                    ..ModeOptions::default()
+                },
+            ));
+        }
         // What breaks a rock is said where ORAS says Rock Smash, what pushes a boulder where it
         // says Strength, and what rides over water where it says Surf, by the game's own name
         // for the ride, and Mudsdale Gallop over rough ground, which ORAS has none of; without
@@ -728,6 +815,7 @@ impl SunProfile {
                     let announcements = announcements.clone();
                     Rc::new(move |player| Ok(announcements.borrow().sides(player)))
                 }),
+                touch: touch_mode,
                 speaker: Some({
                     let spoke = spoke.clone();
                     Rc::new(move || spoke.get())
@@ -784,6 +872,8 @@ impl SunProfile {
             zones,
             field: reader,
             finder: RefCell::new(finder),
+            pelago,
+            census: RefCell::new(census.then(Vec::new)),
             navigator: RefCell::new(navigator),
             place: RefCell::new(None),
             zone,
@@ -944,6 +1034,34 @@ impl SunProfile {
             self.speech.say(help, Category::Screen);
         }
         Ok(true)
+    }
+
+    /// Log touch mode's targets whenever they have changed, where `census` asked for it, as
+    /// `Gen6Profile.census` does: a replay presses no key of pa3ds's, so a tape holds them only
+    /// so (ADR-0041). Others in another order are no change: Poké Pelago's walk about.
+    pub fn census(&self) -> Result<()> {
+        let navigator = self.navigator.borrow();
+        let (Some(last), Some(touch)) = (&mut *self.census.borrow_mut(), &navigator.touch) else {
+            return Ok(());
+        };
+        let names: Vec<String> = self.phase("census", || {
+            Ok(touch
+                .targets()?
+                .into_iter()
+                .map(|target| target.name)
+                .collect())
+        })?;
+        let mut sorted = names.clone();
+        sorted.sort();
+        if sorted != *last {
+            *last = sorted;
+            let listed = names.join(" | ");
+            (self.log)(&format!(
+                "touch targets: {}",
+                if listed.is_empty() { "none" } else { &listed }
+            ));
+        }
+        Ok(())
     }
 
     fn _poll_screen(&self) -> Result<()> {
@@ -1255,6 +1373,19 @@ impl SunProfile {
             .collect())
     }
 
+    /// What one of Poké Pelago's keys says: the player's beans, or the isle.
+    fn _of_pelago(&self, action: &str) -> Result<Option<String>> {
+        let Some(pelago) = &self.pelago else {
+            return Ok(None);
+        };
+        let on_screen = self.screen.borrow().on_screen();
+        if action == PELAGO_BEANS {
+            return beans::yours(&self.layouts, &on_screen, &pelago.beans()?, self.pauses)
+                .map(Some);
+        }
+        beans::isle(&self.layouts, &on_screen, pelago.crate_()?, self.pauses).map(Some)
+    }
+
     /// A tone as the way up walks turns an eighth, as X's for a quarter: the player cannot see
     /// the camera turn, and every way is said by it. None for `ARRIVAL_QUIET` after a zone loads,
     /// an app starts or the field comes back, where X's camera looked south a moment, and none
@@ -1527,7 +1658,8 @@ impl Profile for SunProfile {
         // they were as it closes, and a layout found before it was built is taken in once it is,
         // its cursor with it: between the heaps' whole walks the save prompt's Yes and No, and the
         // X menu's, were read out whole with no cursor over them (sun_3.ctm, spike 123).
-        self.phase("screen", || self._poll_screen())
+        self.phase("screen", || self._poll_screen())?;
+        self.census()
     }
 
     /// Poll where the player is, say the place when it changes, and log what is around them
@@ -1636,12 +1768,14 @@ impl Profile for SunProfile {
         false
     }
 
-    /// Answer a navigation key, by name: the Poké Finder's own while its camera is up, as
-    /// ORAS's screens' (`Gen6Profile.press`). In a phase of its own, so the field's burst of
-    /// heads answers the listing's reads (`SunFieldReader._fetch`).
+    /// Answer a navigation key, by name: the Poké Finder's own while its camera is up and
+    /// Poké Pelago's while it runs, as ORAS's screens' (`Gen6Profile.press`). In a phase of its
+    /// own, so the field's burst of heads answers the listing's reads
+    /// (`SunFieldReader._fetch`).
     fn press(&self, key: &str) -> Result<()> {
         self.phase("keys", || {
-            let action = self.context()?.and_then(|context| {
+            let context = self.context()?;
+            let action = context.and_then(|context| {
                 self.contexts
                     .get(context)
                     .and_then(|keys| shifted(keys, key))
@@ -1649,7 +1783,11 @@ impl Profile for SunProfile {
             let Some(action) = action else {
                 return self.navigator.borrow_mut().press_key(key);
             };
-            let said = self.finder.borrow_mut().press(&action)?;
+            let said = if context == Some(PELAGO_KEYS) {
+                self._of_pelago(&action)?
+            } else {
+                self.finder.borrow_mut().press(&action)?
+            };
             if let Some(said) = said.filter(|said| !said.is_empty()) {
                 (self.log)(&format!("key: {said}"));
                 self.speech.say(&said, Category::Key);
@@ -1658,9 +1796,13 @@ impl Profile for SunProfile {
         })
     }
 
-    /// The Poké Finder, while its camera is up; no other screen of Sun and Moon has keys
-    /// of its own yet.
+    /// The screen up that has keys of its own: the Poké Finder, while its camera is up, or
+    /// Poké Pelago.
     fn context(&self) -> Result<Option<&'static str>> {
-        Ok(self.finder.borrow().open().then_some(FINDER))
+        if self.finder.borrow().open() {
+            return Ok(Some(FINDER));
+        }
+        let pelago = self.pelago.is_some() && self.app.borrow().as_deref() == Some(PELAGO);
+        Ok(pelago.then_some(PELAGO_KEYS))
     }
 }
