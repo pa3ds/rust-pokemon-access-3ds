@@ -762,7 +762,7 @@ impl SunProfile {
     }
 
     fn _poll_app(&self) -> Result<bool> {
-        let (started, late, running, demo) = self.phase("app", || {
+        let (started, late, demo) = self.phase("app", || {
             let started = self.apps.borrow_mut().poll()?;
             let late = if started.is_none() {
                 self.apps.borrow_mut().late_name()?
@@ -778,7 +778,7 @@ impl SunProfile {
                 Some(at) => self.apps.borrow().demo_at(at)?,
                 None => None,
             };
-            Ok((started, late, running, demo))
+            Ok((started, late, demo))
         })?;
         if let Some(late) = late {
             *self.app.borrow_mut() = Some(late.clone());
@@ -790,18 +790,10 @@ impl SunProfile {
                 opponents.borrow_mut().begin();
             }
         }
-        if let (Some(demo), Some(running)) = (demo, &running) {
+        if let Some(demo) = demo {
             (self.log)(&format!("app: demo {demo}"));
-            // The field's demos are numbered apart from the app's, and a scene over one names it.
             if let Some(scenes) = &self.scenes {
-                let app = if running == apps::DEMO {
-                    None
-                } else {
-                    Some(demangle(running))
-                };
-                scenes
-                    .borrow_mut()
-                    .demo(Some(demo), app.as_deref(), &mut self.narrate())?;
+                scenes.borrow_mut().demo(Some(demo), &mut self.narrate())?;
             }
         }
         let Some((pointer, name)) = started else {

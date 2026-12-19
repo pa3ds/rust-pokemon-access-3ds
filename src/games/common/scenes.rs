@@ -31,8 +31,8 @@
 //!
 //! Sun's demos keep their number (`App::AppDemo::AppDemoProc` +0x24), so a scene
 //! of Sun's is found by it, `demo = 6` for the chase after Kukui's call, in no zone and after no
-//! line. The field plays demos of its own, numbered apart (`Field::Demo::FieldDemoProc` +0x38): a
-//! scene over one names the app as well, `demo = 7` with `app = "Field::Demo::FieldDemoProc"`.
+//! line. The field plays demos too (`Field::Demo::FieldDemoProc` +0x38), out of the same archive by
+//! the same numbers, so a scene over one is found the same way, `demo = 7`.
 //! What the field shows between two lines of a talk follows a line of Sun's story text, as ORAS's
 //! do, `story:38:5`, and what Kukui's call shows between his lines, which the player pages through,
 //! a line of its system text, `text:34:3`, said before the player is anywhere.
@@ -41,9 +41,11 @@
 //! of its `id` in the language's `scenes.ftl` (ADR-0040), English's where the language has none.
 //! A name the game shows is never written into a description: `{ POKEMON(383) }` is the game's own
 //! word for Groudon, out of the player's ROM, and so are `TRAINER`, `ITEM` and `PLACE`, a whole
-//! line of the game's text, `{ TEXT(123, 91) }`, and the game's own name, `{ GAME() }`. Words the
-//! game draws as a picture that no line of its text holds are the picture's words in
-//! `pictures.ftl`, `{ PICTURE("push_start") }`, as on any screen. The credits draw the player's own
+//! line of the game's text, `{ TEXT(123, 91) }`, and the game's own name, `{ GAME() }`. A name the
+//! game gives only inside longer lines, as Nebby's in "Save Nebby!" and "N-Nebby...", is what two of
+//! them share, `{ SHARED(35, 15, 283, 9) }`. Words the game draws as a picture that no line of its
+//! text holds are the picture's words in `pictures.ftl`,
+//! `{ PICTURE("push_start") }`, as on any screen. The credits draw the player's own
 //! Pokémon, which the save records as the story goes: `{ MEMORY(24) }` is the one it keeps for the
 //! 24th moment, in the form it keeps, read from the save as the beat is said (spike 222), and
 //! `{ YOURS(24) }` the same Pokémon as the player's: the nickname they gave it, where they still
@@ -113,6 +115,10 @@ pub const NAMED: [(&str, &str); 4] = [
 /// The functions that put in a whole line of the game's text, by its archive: words the game
 /// draws as a picture, `{ TEXT(123, 91) }`, "THE END" over the credits' last shooting stars.
 pub const LINES: [(&str, &str); 2] = [("TEXT", "text"), ("STORY", "story")];
+/// The function that puts in the longest run of words two lines of the story text share, each by
+/// its file and line: a name no line holds alone. Both lines are to be looked at in every language
+/// of the ROM, as they must share nothing longer.
+pub const SHARED: &str = "SHARED";
 /// The functions that take a name from the player's own save or names as a beat is said, not
 /// from the ROM: `{ MEMORY(24) }` is the Pokémon the save keeps for the credits' 24th moment, the
 /// one that won Wally's battle on Victory Road (spike 222), `{ YOURS(24) }` the same Pokémon as the
@@ -173,8 +179,7 @@ pub struct Scene {
     pub demo: Option<i64>,
     pub trigger: Option<i64>,
     /// The app that plays it, by its class, `movie::MovieProc`: said as the app starts, and let
-    /// go as any other starts; with a `demo`, said over that demo of the app's, where the app numbers
-    /// its demos apart from the game's others.
+    /// go as any other starts.
     pub app: Option<String>,
     /// The last page of a line that must be the last of the zone's `since` lines heard before
     /// one of `lines`, where another scene of the zone follows the same words.
@@ -558,6 +563,26 @@ impl Described {
             );
         }
         functions.insert(
+            SHARED.to_string(),
+            Rc::new(move |values| {
+                let [file, number, other, at] = values else {
+                    return None;
+                };
+                let story = |file, number| {
+                    let raw = line("story", whole(file)?, whole(number)?).ok()?;
+                    words(raw.as_deref())
+                };
+                let (one, two) = (story(file, number)?, story(other, at)?);
+                let run = shared(&one, &two);
+                let name = py::strip(&run);
+                if name.is_empty() {
+                    None
+                } else {
+                    Some(name.to_string())
+                }
+            }),
+        );
+        functions.insert(
             GAME.to_string(),
             Rc::new(move |values| {
                 if !values.is_empty() {
@@ -593,6 +618,30 @@ impl Described {
     pub fn said(&self, message: &str) -> Option<String> {
         self.words.get(message, &[])
     }
+}
+
+/// The longest run of characters `one` and `two` share, the first in `one` and then in `two` of
+/// several as long: `SequenceMatcher(None, one, two, autojunk=False).find_longest_match()`, as the
+/// words of its match in `one`.
+fn shared(one: &str, two: &str) -> String {
+    let (one, two): (Vec<char>, Vec<char>) = (one.chars().collect(), two.chars().collect());
+    let (mut start, mut size) = (0, 0);
+    // How long the run ending at the last character of `one` looked at and each of `two` is.
+    let mut runs = vec![0usize; two.len() + 1];
+    for (i, character) in one.iter().enumerate() {
+        let mut next = vec![0usize; two.len() + 1];
+        for (j, other) in two.iter().enumerate() {
+            if character == other {
+                next[j + 1] = runs[j] + 1;
+                if next[j + 1] > size {
+                    size = next[j + 1];
+                    start = i + 1 - size;
+                }
+            }
+        }
+        runs = next;
+    }
+    one[start..start + size].iter().collect()
 }
 
 /// A picture's words by its texture's name (`pictures.words`). `str(texture)` of a number, which
@@ -788,17 +837,16 @@ impl Scenes {
         Ok(())
     }
 
-    /// A scene of the game's own has started, by its number where the game keeps one and the
-    /// app playing it where that app numbers its demos apart: a beat waiting for it comes, or
-    /// else the scene said over it starts.
-    pub fn demo(&mut self, number: Option<i64>, app: Option<&str>, say: Say) -> Result<()> {
+    /// A scene of the game's own has started, by its number where the game keeps one: a beat
+    /// waiting for it comes, or else the scene said over it starts.
+    pub fn demo(&mut self, number: Option<i64>, say: Say) -> Result<()> {
         if self.waiting().is_some_and(|beat| beat.demo) {
             self.came(say)?;
         } else if let Some(number) = number
             && let Some(found) = self
                 .scenes
                 .iter()
-                .position(|scene| scene.demo == Some(number) && scene.app.as_deref() == app)
+                .position(|scene| scene.demo == Some(number))
         {
             self.start(found, say)?;
         }
@@ -819,9 +867,10 @@ impl Scenes {
         {
             self.scene = None;
         }
-        let found = self.scenes.iter().position(|scene| {
-            scene.app.as_deref() == Some(app) && scene.demo.is_none() && scene.zone == zone
-        });
+        let found = self
+            .scenes
+            .iter()
+            .position(|scene| scene.app.as_deref() == Some(app) && scene.zone == zone);
         if let Some(found) = found {
             self.start(found, say)?;
         }
