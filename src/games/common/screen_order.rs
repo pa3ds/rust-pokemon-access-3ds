@@ -20,7 +20,7 @@
 //! - ADR-0013: no commas but under `pauses`; each rule of the order is from live play: replay the
 //!   tapes before and after changing one.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use indexmap::{IndexMap, IndexSet};
 
@@ -356,7 +356,9 @@ pub fn under_their_labels(pieces: Vec<ScreenText>) -> Vec<ScreenText> {
 /// 58, Bubble Beam", where opening it read each down (or_organize_boxes). What a column runs on
 /// with below the one before it is read after their rows: Ultra Sun hangs a move's description
 /// under its values, and with it the values were read after all their labels, "Category Power
-/// Accuracy 40 100" (us_party).
+/// Accuracy 40 100" (us_party). A piece that `follows` one of another table is read after it all
+/// the same: Sun's summary draws Exp. Points' number between two labels' rows, so its values were
+/// a table of their own, read after every label (sun_summary_screen_glitch).
 pub fn columns(pieces: &[ScreenText]) -> Vec<ScreenText> {
     let mut columns: Vec<Vec<ScreenText>> = Vec::new();
     for piece in pieces.iter().filter(|p| p.glyph > 0.0) {
@@ -424,7 +426,7 @@ pub fn columns(pieces: &[ScreenText]) -> Vec<ScreenText> {
             out.extend(in_rows(table.into_iter().next().expect("one column")));
         }
     }
-    out
+    followed(out)
 }
 
 /// What came on screen, with the label already there beside a value that came alone. `kept` is
@@ -437,6 +439,11 @@ pub fn columns(pieces: &[ScreenText]) -> Vec<ScreenText> {
 /// one. Words arriving in a group of their own, as a move's description does, still come alone,
 /// and so does a letter typed into a name beside the letters before it: "R a i d" for the fourth
 /// letter was the name again each time (opening.ctm replay).
+///
+/// Two groups of one piece each, side by side, are a label and its value too where what arrives is
+/// a number: leaving Quit, Sun's Mart brought the count in the bag back beside an "In Bag:" that
+/// had stayed, "11" (us_pokemart). Words are not: X's fitting room has a "Back" button beside an
+/// item's name, and the AreaNav "Berry Trees" beside "View Details".
 pub fn with_row_mates(
     shown: &[ScreenText],
     on_screen: &[ScreenText],
@@ -444,6 +451,11 @@ pub fn with_row_mates(
     labels: &HashSet<String>,
 ) -> Vec<ScreenText> {
     let boxes: HashSet<i64> = shown.iter().map(|piece| piece.r#box).collect();
+    let mut groups: HashMap<(i64, i64), i64> = HashMap::new();
+    for piece in on_screen {
+        *groups.entry((piece.root, piece.parent)).or_default() += 1;
+    }
+    let alone = |piece: &ScreenText| groups.get(&(piece.root, piece.parent)) == Some(&1);
     // Each mate with its place in `on_screen`: `label not in mates` finds the very object it was
     // given before it tries `==`, which a NaN in the object never equals.
     let mut mates: Vec<(usize, &ScreenText)> = Vec::new();
@@ -451,13 +463,16 @@ pub fn with_row_mates(
         if piece.glyph <= 0.0 {
             continue;
         }
+        // `piece.text.strip().isdecimal()`.
+        let text = py::strip(&piece.text);
+        let number = alone(piece) && !text.is_empty() && text.chars().all(py::is_decimal);
         let beside: Vec<(usize, &ScreenText)> = on_screen
             .iter()
             .enumerate()
             .filter(|(_at, other)| {
                 !boxes.contains(&other.r#box)
                     && other.root == piece.root
-                    && other.parent == piece.parent
+                    && (other.parent == piece.parent || (number && alone(other)))
                     && other.glyph > 0.0
                     && (other.row - piece.row).abs() < min_of(other.glyph, piece.glyph) / 2.0
             })
