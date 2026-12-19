@@ -1715,6 +1715,11 @@ impl SunFieldReader {
             out.push(Interactable {
                 cell: first,
                 size,
+                shape: item
+                    .shape
+                    .iter()
+                    .map(|&cell| turned(cell, self.turn.get()))
+                    .collect(),
                 crosses: item
                     .crosses
                     .iter()
@@ -2789,12 +2794,14 @@ pub(crate) fn past(items: &[Interactable], turn: i64) -> Vec<Vec<(i64, i64)>> {
         .collect()
 }
 
-/// `items` with each gap's two ends as one, over the box round both, pressed A at from the
-/// place before either and putting the player before the other (`Ground.crossed_from`): a hole
-/// crawled through on A is two warps a cell or more apart, one a side of what it is in, each
-/// putting the player before the other (`zones.WARP_HOLE`), and Po Town's were listed twice,
-/// one a cell north of the player and one two north. Kept by the key of the end whose source
-/// comes first.
+/// `items` with each gap's two ends as one, over the cells of both and nothing between
+/// them, pressed A at from the place before either and putting the player before the other
+/// (`Ground.crossed_from`): a hole crawled through on A is two warps a cell or more apart, one a
+/// side of what it is in, each putting the player before the other (`zones.WARP_HOLE`), and Po
+/// Town's were listed twice, one a cell north of the player and one two north. Kept by the key
+/// of the end whose source comes first. The box round both was the gap until 2026-12-16: one of
+/// Vast Poni Canyon's runs 11 cells under the ramp up to its top, and P walked round the ramp,
+/// "can't continue" for everything up there (sun_vast_poni_canyon_ledge).
 pub(crate) fn ends<'a>(items: impl IntoIterator<Item = &'a Interactable>) -> Vec<Interactable> {
     let found: Vec<&Interactable> = items.into_iter().collect();
     let end = |item: &Interactable| item.pressed_from.len() == 1 && item.crosses.len() == 1;
@@ -2827,14 +2834,8 @@ pub(crate) fn ends<'a>(items: impl IntoIterator<Item = &'a Interactable>) -> Vec
             (item, other)
         };
         joined.extend([first.key(), second.key()]);
-        let cells: Vec<(i64, i64)> = first.cells().into_iter().chain(second.cells()).collect();
-        let least = |part: fn(&(i64, i64)) -> i64| cells.iter().map(part).min().expect("cells");
-        let most = |part: fn(&(i64, i64)) -> i64| cells.iter().map(part).max().expect("cells");
-        let (west, north) = (least(|cell| cell.0), least(|cell| cell.1));
-        let (east, south) = (most(|cell| cell.0), most(|cell| cell.1));
         out.push(Interactable {
-            cell: (west, north),
-            size: (east - west + 1, south - north + 1),
+            shape: first.cells().into_iter().chain(second.cells()).collect(),
             pressed_from: vec![first.pressed_from[0], second.pressed_from[0]],
             crosses: vec![first.crosses[0], second.crosses[0]],
             ..first.clone()

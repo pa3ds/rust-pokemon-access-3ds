@@ -1837,7 +1837,9 @@ fn test_a_tunnel_s_end_joins_where_it_stands_to_the_one_place_it_puts_the_player
 
 /// Po Town's gap at (21, 163) is two warps a cell apart, each putting the player before the
 /// other, and both were listed: one thing over both cells, pressed at from before either, and
-/// its floors joined at those places, not at the hedge between.
+/// its floors joined at those places, not at the hedge between. Vast Poni Canyon's ends lie
+/// (81, 59) and (91, 53), a ramp between them, and the ramp is not the gap's: taken for it, P
+/// walked round it (sun_vast_poni_canyon_ledge).
 #[test]
 fn test_a_gap_s_two_ends_are_listed_as_one_joined_at_the_places_before_them() {
     let south = Interactable {
@@ -1861,13 +1863,31 @@ fn test_a_gap_s_two_ends_are_listed_as_one_joined_at_the_places_before_them() {
     let [gap, kept] = &joined[..] else {
         panic!("two things, not {}", joined.len());
     };
-    assert_eq!((gap.cell, gap.size, gap.source), ((21, 163), (1, 2), 1));
+    assert_eq!((gap.cells(), gap.source), (vec![(21, 163), (21, 164)], 1));
     assert_eq!(gap.pressed_from, [(21, 162), (21, 165)]);
     assert_eq!(*kept, door);
     assert_eq!(
         field::past(&joined[..1], 0),
         [[(21, 162), (21, 165), (21, 165), (21, 162)]]
     );
+    let low = Interactable {
+        source: 1,
+        pressed_from: vec![(79, 60)],
+        crosses: vec![((92, 53), 555.0)],
+        ..Interactable::new("exits", "gap", (81, 59))
+    };
+    let high = Interactable {
+        source: 2,
+        pressed_from: vec![(92, 53)],
+        crosses: vec![((79, 60), 540.0)],
+        ..Interactable::new("exits", "gap", (91, 53))
+    };
+    let joined = field::ends(&[low, high]);
+    let [far] = &joined[..] else {
+        panic!("one thing, not {}", joined.len());
+    };
+    assert_eq!(far.cells(), [(81, 59), (91, 53)]);
+    assert_eq!(far.bearing((73, 53), None).unwrap(), "8 east 6 south");
 }
 
 /// Lusamine's room ends north in a panel on the floor, a story step on it moving the player
