@@ -165,7 +165,9 @@ pub fn join(pieces: &[ScreenText], pauses: bool) -> String {
             None
         };
         let mut labelled = false;
-        let near = before.is_some_and(|before| touching(before, piece) || counted(before, piece));
+        let near = before.is_some_and(|before| {
+            !pictured(before, piece) && (touching(before, piece) || counted(before, piece))
+        });
         let worded = near && before.is_some_and(|before| worded(before, piece));
         match before {
             None => out = piece.text.clone(),
@@ -286,6 +288,15 @@ fn counted(first: &ScreenText, second: &ScreenText) -> bool {
         && first.left < second.left
         && !first.text.chars().any(py::is_alnum)
         && second.text.chars().next().is_some_and(py::is_digit)
+}
+
+/// Are the two words, one of them what a picture shows? Never one piece: a Z-Move's category is
+/// an icon drawn against the next label, "Category StatusPower —" (sun_battle_and_z_moves).
+fn pictured(first: &ScreenText, second: &ScreenText) -> bool {
+    (first.picture || second.picture)
+        && [first, second].into_iter().all(|piece| {
+            piece.text.chars().count() > 1 && piece.text.chars().next().is_some_and(py::is_alpha)
+        })
 }
 
 /// Is `first` a word of two letters or more and `second` a number beside it? Never one piece,

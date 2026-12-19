@@ -1201,6 +1201,35 @@ fn test_pictures_of_two_groups_side_by_side_are_two() {
     assert_eq!(texts, ["Coolness", "Toughness"]);
 }
 
+/// A Z-Move's category is an icon against the next label, "Category StatusPower —"
+/// (sun_battle_and_z_moves). A digit drawn as a picture still joins what it touches.
+#[test]
+fn test_a_picture_said_in_words_is_no_part_of_the_word_drawn_against_it() {
+    let pieces = measured(&[
+        ("Status", 0.0, 40.0, 0.0, 10.0),
+        ("Power", 41.0, 80.0, 0.0, 10.0),
+    ]);
+    let (status, power) = (&pieces[0], &pieces[1]);
+    let drawn = |piece: &ScreenText, text: &str, picture: bool| ScreenText {
+        text: text.to_string(),
+        picture,
+        ..piece.clone()
+    };
+    assert_eq!(join(&[status.clone(), power.clone()], false), "StatusPower");
+    assert_eq!(
+        join(&[drawn(status, "Status", true), power.clone()], false),
+        "Status Power"
+    );
+    assert_eq!(
+        join(&[status.clone(), drawn(power, "Power", true)], false),
+        "Status Power"
+    );
+    assert_eq!(
+        join(&[drawn(status, "1", true), drawn(power, "2", false)], false),
+        "12"
+    );
+}
+
 /// The Colosseum's BATTLE POKÉMON hangs each Pokémon's gender and level from its icon, the
 /// icons side by side in the button: joined, they read "Fletchinder/Chingling, ♂, L: 23" (Y, a
 /// link battle).
