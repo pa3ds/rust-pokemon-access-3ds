@@ -1985,6 +1985,77 @@ fn test_a_teleporter_s_panel_is_an_exit_while_its_step_is_armed_and_walked_round
     assert_eq!(exits(Some(3)), [door]);
 }
 
+/// What `pick` takes of the bedroom's listing with `steps` its area's and every work holding
+/// `held`, with the ground laid for it.
+fn stepped<T>(steps: [Record; 2], held: i64, pick: impl Fn(&Field, &Ground) -> T) -> T {
+    let base = rom();
+    let mut areas = base.areas.clone();
+    areas[&AREA].steps = vec![steps.to_vec()];
+    let zones = Arc::new(SunZones { areas, ..base });
+    let bedroom = Bedroom::new();
+    let emu = FakeEmulator::new(served(&bedroom.memory));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
+    let reader = SunFieldReader::with_furniture(
+        memory.clone(),
+        names(&memory),
+        Some(zones),
+        Some(TestWalls::walls()),
+        None,
+        bedroom.layout,
+        "off",
+        IndexMap::new(),
+        IndexMap::new(),
+        None,
+        None,
+        None,
+        None,
+        Some(Rc::new(move |_work| Ok(Some(held)))),
+        Rc::new(py::time::monotonic),
+    );
+    reader.track(&bedroom.found);
+    let r#where = reader.poll().unwrap().expect("the player placed");
+    let found = reader.interactables(&r#where).unwrap();
+    pick(&found, &reader.ground(&found).unwrap())
+}
+
+/// "You should stand over there", and nothing listed where: six minutes of looking for a
+/// stone platform in a pool (sun_nebby_story_finale). Its step is the one waiting on work 0x4198,
+/// listed while that holds 2, at its middle, so that a way there goes well over its edge; a step
+/// waiting on any other work is still in no list.
+#[test]
+fn test_the_altar_s_platform_is_a_sign_walked_onto_while_its_step_is_armed() {
+    let steps = [(57.0, field::PLATFORM_WORK), (62.0, 0x4199)].map(|(x, work)| Record {
+        armed: Some((work, 2)),
+        ..record(
+            x * C,
+            59.5 * C,
+            Some(Shape {
+                west: (x - 0.9) * C,
+                north: 58.6 * C,
+                east: (x + 0.9) * C,
+                south: 60.4 * C,
+            }),
+        )
+    });
+    let listed = |held: i64| {
+        stepped(steps.clone(), held, |found, ground| {
+            let signs = found.of("signs");
+            let platforms = signs.iter().filter(|item| item.kind == field::PLATFORM);
+            for cell in platforms.flat_map(|item| item.cells()) {
+                assert!(!ground.stepped.contains(&cell));
+            }
+            found
+                .interactables
+                .iter()
+                .filter(|item| [56, 57, 61, 62].contains(&item.cell.0))
+                .map(|item| (item.kind.clone(), item.cell, item.size))
+                .collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(listed(2), [(field::PLATFORM.to_string(), (57, 59), (1, 1))]);
+    assert_eq!(listed(3), []);
+}
+
 /// Two of Hau'oli City's gates say "Caution! Wet paint!" in place of moving the player while
 /// work 0x4143 holds under 5 (`zones.Record.opens`), and P led through one: its ground crosses
 /// it once the work holds 5, and where the work is not read, as before.

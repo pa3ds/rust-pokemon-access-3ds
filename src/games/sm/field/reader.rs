@@ -35,8 +35,9 @@
 //! on the ground, the ones picked up having none. The story's steps, each a `FieldPosEventActor`
 //! that starts a scene walked onto, are not read: the game shows nothing where one is, so they are
 //! neither listed nor walked round (2026-11-29; what they hold is in findings/sun-field.md, spike
-//! 317). The one exception is a step on a teleporter's panel, which the game draws: listed out of
-//! the ROM's records while its work arms it (`SunFieldReader._teleporters`).
+//! 317). The two exceptions are steps on what the game draws, a teleporter's panel and the altar's
+//! platform, listed out of the ROM's records while their work arms them
+//! (`SunFieldReader._teleporters`, `_platforms`).
 //!
 //! x is east and z south, as in ORAS: the bedroom's TV is north of the player and the globe on the
 //! desk east of it, as the screenshots have them. Sun has no grid: people and the player stand
@@ -134,6 +135,15 @@ pub const STATIC_HEAD: i64 = 0x50;
 /// the pond's own sound and the music (sun_brooklet_hill_3). Listed while its model is shown
 /// (`STATIC_SHOWN`), the first gone once its Wishiwashi is beaten.
 pub const SPRAY: &str = "spray";
+/// A square stone platform in a pool at the altar over Vast Poni Canyon, said `kind-platform`,
+/// where the player stands to play their flute: "you should stand over there", says Lillie from the
+/// one west of it, and a player took six minutes to find it (sun_nebby_story_finale). It is part of
+/// the ground's own mesh, so what is listed is the story's step on it.
+pub const PLATFORM: &str = "platform";
+/// The event work the platform's step waits on. No other step of Sun's, Moon's or Ultra Sun's
+/// waits on it, and each has the step at one place, twice over, in the altar's two zones
+/// (`354_sun_demos.py`'s findings).
+pub const PLATFORM_WORK: i64 = 0x4198;
 /// A patch of the water Lapras Paddle rides over, said `kind-water` as gen 6's is: seen, and in no
 /// list, so a player stumbled round Brooklet Hill's pond looking for where to call Lapras
 /// (sun_brooklet_hill_2).
@@ -1489,6 +1499,7 @@ impl SunFieldReader {
         items.extend(self.rocks(area, r#where.zone)?);
         items.extend(self.shown_list(area, r#where.zone)?);
         items.extend(self.teleporters(area, r#where.zone)?);
+        items.extend(self.platforms(area, r#where.zone)?);
         if let Some(zones) = &self.zones
             && zones
                 .zone_kind(r#where.zone)?
@@ -2162,8 +2173,6 @@ impl SunFieldReader {
         let Some(found) = found else {
             return Ok(out);
         };
-        // Python's `functools.cache(self._works)`.
-        let mut read: HashMap<i64, Option<i64>> = HashMap::new();
         for (part, models) in found.models.iter().enumerate() {
             let steps: &[Record] = found.steps.get(part).map_or(&[], Vec::as_slice);
             for model in models {
@@ -2173,21 +2182,10 @@ impl SunFieldReader {
                 let step = steps.iter().find(|step| {
                     (step.x - model.x).abs() < CELL && (step.z - model.z).abs() < CELL
                 });
-                let Some((step, (work, least))) =
-                    step.and_then(|step| step.armed.map(|armed| (step, armed)))
-                else {
+                let Some(step) = step else {
                     continue;
                 };
-                let held = match (&self.works, read.get(&work)) {
-                    (None, _) => None,
-                    (Some(_), Some(&held)) => held,
-                    (Some(works), None) => {
-                        let held = works(work)?;
-                        read.insert(work, held);
-                        held
-                    }
-                };
-                if held.is_some_and(|held| held != least) {
+                if !self.armed(step)? {
                     continue;
                 }
                 let (first, size) = reach(cell_of((step.x, step.z))?, Some(step))?;
@@ -2201,6 +2199,41 @@ impl SunFieldReader {
             }
         }
         Ok(out)
+    }
+
+    /// The platform the story waits for the player on (`PLATFORM`), while its step is armed:
+    /// under signs, and so walked onto, at its step's middle, where its box's edge is as far as
+    /// a way to the box would lead, short of starting the scene.
+    fn platforms(&self, area: i64, zone: i64) -> Result<Vec<Interactable>> {
+        let found = self.zones.as_ref().and_then(|zones| zones.areas.get(&area));
+        let mut out: Vec<Interactable> = Vec::new();
+        for step in found.iter().flat_map(|found| found.steps.iter().flatten()) {
+            if step.armed.is_none_or(|armed| armed.0 != PLATFORM_WORK) || !self.armed(step)? {
+                continue;
+            }
+            let cell = cell_of((step.x, step.z))?;
+            let (first, size) = turned_box(cell, (1, 1), self.turn.get());
+            out.push(Interactable {
+                size,
+                source: place_of(FURNITURE_SOURCE, step.x, step.z)?,
+                home: Some(step.zone.unwrap_or(zone)),
+                ..Interactable::new("signs", PLATFORM, first)
+            });
+        }
+        Ok(out)
+    }
+
+    /// Whether a story step starts its scene walked onto: its work holds the value it is
+    /// armed at, or the works are not read.
+    fn armed(&self, step: &Record) -> Result<bool> {
+        let Some((work, value)) = step.armed else {
+            return Ok(false);
+        };
+        let held = match &self.works {
+            None => None,
+            Some(works) => works(work)?,
+        };
+        Ok(held.is_none_or(|held| held == value))
     }
 
     /// The area's rocks a ride breaks (`zones.Area.rocks`) that still stand, each over the
