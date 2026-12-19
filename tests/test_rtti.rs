@@ -152,8 +152,7 @@ fn test_find_objects_finds_word_aligned_vtable_pointers() {
     let found = find_objects(
         &IndexMap::from([(heap, page)]),
         &[BASE + VTABLE, BASE + SECONDARY],
-    )
-    .unwrap();
+    );
     assert_eq!(
         found,
         IndexMap::from([

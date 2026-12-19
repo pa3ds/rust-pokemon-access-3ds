@@ -106,7 +106,7 @@ impl Found {
 
     /// Every word-aligned address in the heap's pages that holds one of these addresses.
     pub fn holders(&self, targets: &[i64]) -> Result<Vec<i64>> {
-        Ok(find_objects(&self.pages, targets)?.into_keys().collect())
+        Ok(find_objects(&self.pages, targets).into_keys().collect())
     }
 }
 
@@ -153,7 +153,7 @@ impl Discovery {
 
     /// `image` is the executable from `base`, to find vtables in. `between` is called between a
     /// sweep's chunks. `walk` reads the heap for a profile that says where it may be read: every
-    /// span it may read, by its start, read to the byte and never a page around it, calling
+    /// span it may sweep, by its start, its own bytes and never a page around it, calling
     /// back as it goes. Without it, the heap is wherever `HEAP_SPAN` holds anything, read a page
     /// at a time. `bases` are classes of `classes` whose objects are found with those of every
     /// class built on them, under their name: an app's touch bar is of a class of its module's
@@ -429,7 +429,7 @@ impl Discovery {
         let names: Vec<i64> = self.names.keys().copied().collect();
         let vtables: Vec<i64> = PySet::of_dict(&names).iter().collect();
         let mut out: IndexMap<i64, String> = IndexMap::new();
-        for (address, vtable) in find_objects(pages, &vtables)? {
+        for (address, vtable) in find_objects(pages, &vtables) {
             out.insert(address, self.names[&vtable].clone());
         }
         Ok(out)
@@ -463,7 +463,7 @@ impl Discovery {
         } else {
             self.read(&self.heap.clone())?
         };
-        Ok(find_objects(&pages, &vtables)?.into_keys().collect())
+        Ok(find_objects(&pages, &vtables).into_keys().collect())
     }
 
     /// These spans' bytes by address, whole pages of the heap.

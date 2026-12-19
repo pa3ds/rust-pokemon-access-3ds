@@ -525,3 +525,52 @@ fn test_the_marks_of_many_new_blocks_are_read_a_burst_at_a_time_polling_between(
     assert!(*bursts.borrow().iter().max().unwrap() as i64 <= heaps::BETWEEN_READS);
     assert!(polled.get() > 0);
 }
+
+/// Followed backward as a heap is adopted and forward as it grows, its blocks near and far
+/// (spike 361).
+#[test]
+fn test_a_list_read_ahead_is_the_list_read_a_header_at_a_time() {
+    let memory = FakeMemory::new();
+    let near: Vec<(i64, i64)> = (0..300)
+        .map(|index| (ROOT + 0x100 + index * 0x50, 0x40))
+        .collect();
+    let far: Vec<(i64, i64)> = (0..6)
+        .map(|index| (ROOT + 0x20000 + index * 0x3FF8, 0x40))
+        .collect();
+    alone(&memory, ROOT, &[&near[..100], &far[..3]].concat());
+    let bursts: Rc<RefCell<Vec<usize>>> = Rc::new(RefCell::new(Vec::new()));
+
+    let read_ahead: ReadEach = {
+        let (bursts, memory) = (bursts.clone(), memory.clone());
+        Rc::new(move |reads: &[(i64, i64)]| {
+            bursts.borrow_mut().push(reads.len());
+            let mut replies: IndexMap<i64, Vec<u8>> = IndexMap::new();
+            for &(at, size) in reads {
+                replies.insert(at, memory.read(at, size)?);
+            }
+            Ok(replies)
+        })
+    };
+
+    let mut ahead = Heaps::new(memory.clone(), HEAD, SPAN).reading_ahead(read_ahead);
+    let mut one_by_one = Heaps::new(memory.clone(), HEAD, SPAN);
+    assert_eq!(ahead.adopt(&[ROOT], false).unwrap(), []);
+    assert_eq!(one_by_one.adopt(&[ROOT], false).unwrap(), []);
+    assert!(bursts.borrow().len() < 12);
+    alone(
+        &memory,
+        ROOT,
+        &[&near[..100], &far[..], &near[100..]].concat(),
+    );
+    bursts.borrow_mut().clear();
+    let new = ahead.poll(None).unwrap();
+    assert_eq!(new, one_by_one.poll(None).unwrap());
+    let addresses: HashSet<i64> = new.iter().map(|block| block.address).collect();
+    assert!(
+        far[3..]
+            .iter()
+            .chain(&near[100..])
+            .all(|(block, _size)| addresses.contains(block))
+    );
+    assert!(bursts.borrow().len() < 40);
+}

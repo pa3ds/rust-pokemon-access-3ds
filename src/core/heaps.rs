@@ -48,6 +48,7 @@ use indexmap::IndexMap;
 use crate::core::binary::{u16, u32};
 use crate::core::discovery::within;
 use crate::core::memory::Memory;
+use crate::core::rpc::MAX_READ;
 use crate::py::{self, Error, Kind, Result, time};
 
 /// 'EXPH', where the head starts.
@@ -89,9 +90,24 @@ pub const BETWEEN_READS: i64 = 256;
 /// the emulator answered a read in 5 ms, and 256 headers held polling up 1.3 s (sun_1.ctm, spike
 /// 60, 2026-09-27).
 pub const BETWEEN_SECONDS: f64 = 0.05;
+/// Pages read on from a block its list has led to, for a game whose headers are read ahead: a
+/// heap's blocks mostly lie one after another, and 16 KB takes hardly longer to ask for than one
+/// header (spike 361).
+pub const AHEAD: i64 = 16;
 /// Blocks remembered for one heap before they are read afresh from its list: every block seen is
 /// remembered, freed or not, and a busy heap allocates a few hundred a second.
 pub const KNOWN_LIMIT: i64 = 60_000;
+
+/// The bytes from `low` to `high` out of these pages of `MAX_READ`, or None where one of them is
+/// not here.
+pub fn cut(pages: &IndexMap<i64, Vec<u8>>, low: i64, high: i64) -> Option<Vec<u8>> {
+    let first = low & -MAX_READ;
+    let mut held: Vec<u8> = Vec::new();
+    for page in (first..high).step_by(MAX_READ as usize) {
+        held.extend_from_slice(pages.get(&page)?);
+    }
+    Some(py::slice(&held, low - first, high - first).to_vec())
+}
 
 /// A block a heap has just allocated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -144,6 +160,7 @@ pub type ReadEach = Rc<dyn Fn(&[(i64, i64)]) -> Result<IndexMap<i64, Vec<u8>>>>;
 pub struct Heaps {
     memory: Arc<dyn Memory>,
     read_each: Option<ReadEach>,
+    read_ahead: Option<ReadEach>,
     head: i64,
     count: Option<i64>,
     span: (i64, i64),
@@ -163,10 +180,16 @@ fn dict(pairs: &[(i64, i64)]) -> IndexMap<i64, i64> {
 }
 
 impl Heaps {
-    /// Python's defaults are no `count`, no `largest`, an `unread` that says no to every heap and
-    /// no `read_each`.
+    /// Python's defaults are no `count`, no `largest`, an `unread` that says no to every heap, no
+    /// `read_each` and no `read_ahead`.
     pub fn new(memory: Arc<dyn Memory>, head: i64, span: (i64, i64)) -> Self {
         Heaps::with(memory, head, span, None, None, Rc::new(|_heap| false), None)
+    }
+
+    /// `Heaps(..., read_ahead=read_ahead)`: these heaps, their lists read ahead (`with`).
+    pub fn reading_ahead(mut self, read_ahead: ReadEach) -> Self {
+        self.read_ahead = Some(read_ahead);
+        self
     }
 
     /// `head` is where the SDK's head is in the game's heap object, and `count` where the game
@@ -176,7 +199,9 @@ impl Heaps {
     /// `unread` says yes to as it is adopted has its own blocks left unwalked, and the heaps
     /// inside it watched. `read_each` reads many (address, size) in one pipelined burst, keyed by
     /// address and leaving out any that failed: the marks of the blocks an area load allocates,
-    /// thousands at once, which read one at a time held polling up (issue 4).
+    /// thousands at once, which read one at a time held polling up (issue 4). `read_ahead`, where
+    /// given (`reading_ahead`), reads the pages on from a block so, and a list is followed inside
+    /// them.
     pub fn with(
         memory: Arc<dyn Memory>,
         head: i64,
@@ -189,6 +214,7 @@ impl Heaps {
         Heaps {
             memory,
             read_each,
+            read_ahead: None,
             head,
             count,
             span,
@@ -478,21 +504,24 @@ impl Heaps {
     ) -> Result<Vec<(i64, i64)>> {
         let mut out: Vec<(i64, i64)> = Vec::new();
         let mut passed: HashSet<i64> = HashSet::new();
+        let mut pages: IndexMap<i64, Vec<u8>> = IndexMap::new();
         let mut block = start;
         while block != 0
             && !known.contains_key(&block)
             && !passed.contains(&block)
             && (out.len() as i64) < most
         {
-            let header = match self.memory.read(block, BLOCK) {
+            let made = self.reads;
+            let header = match self.header(block, forward, &mut pages) {
                 Ok(header) => header,
                 Err(error) if error.is(Kind::RpcError) => break,
                 Err(error) => return Err(error),
             };
-            self.reads += 1;
-            if self.reads % BETWEEN_READS == 0 || time::monotonic() - self.called >= BETWEEN_SECONDS
-            {
+            let due = (self.reads > made && self.reads % BETWEEN_READS == 0)
+                || time::monotonic() - self.called >= BETWEEN_SECONDS;
+            if due && self.between.is_some() {
                 self.call_back();
+                pages.clear();
             }
             if u16(&header, 0)? != IN_USE {
                 break;
@@ -505,6 +534,34 @@ impl Heaps {
             block = u32(&header, if forward { 0x0C } else { 0x08 })?;
         }
         Ok(out)
+    }
+
+    /// A block's header: out of `pages`, read again from the block on, the way the list is
+    /// followed, where they do not hold it; or alone, for a game read to the byte.
+    fn header(
+        &mut self,
+        block: i64,
+        forward: bool,
+        pages: &mut IndexMap<i64, Vec<u8>>,
+    ) -> Result<Vec<u8>> {
+        if self.read_ahead.is_some()
+            && let Some(header) = cut(pages, block, block + BLOCK)
+        {
+            return Ok(header);
+        }
+        self.reads += 1;
+        if let Some(read_ahead) = &self.read_ahead {
+            let first = (block & -MAX_READ) - if forward { 0 } else { (AHEAD - 2) * MAX_READ };
+            pages.clear();
+            let reads: Vec<(i64, i64)> = (0..AHEAD)
+                .map(|page| (first + page * MAX_READ, MAX_READ))
+                .collect();
+            pages.extend(read_ahead(&reads)?);
+            if let Some(header) = cut(pages, block, block + BLOCK) {
+                return Ok(header);
+            }
+        }
+        self.memory.read(block, BLOCK)
     }
 
     /// Adopt the children of a heap not yet watched: heaps made since the last look, all they

@@ -143,18 +143,24 @@ pub fn start(
     // and to their small blocks, read to the byte: its 170 heads, a read each, in one pipelined
     // burst (spike 123). Made ahead of `walk`, which forgets in it; nothing is read in making it.
     let watched = Arc::new(ExactCache::new(rpc.clone()));
-    let watch = Rc::new(RefCell::new(Heaps::with(
-        watched.clone() as Arc<dyn Memory>,
-        heaps::HEAD,
-        heaps::SPAN,
-        Some(heaps::COUNT),
-        Some(heaps::SMALL),
-        heaps::unread(exact.clone()),
-        Some({
-            let watched = watched.clone();
-            Rc::new(move |reads: &[(i64, i64)]| watched.read_each(reads))
+    let watch = Rc::new(RefCell::new(
+        Heaps::with(
+            watched.clone() as Arc<dyn Memory>,
+            heaps::HEAD,
+            heaps::SPAN,
+            Some(heaps::COUNT),
+            Some(heaps::SMALL),
+            heaps::unread(exact.clone()),
+            Some({
+                let watched = watched.clone();
+                Rc::new(move |reads: &[(i64, i64)]| watched.read_each(reads))
+            }),
+        )
+        .reading_ahead({
+            let rpc = rpc.clone();
+            Rc::new(move |reads: &[(i64, i64)]| rpc.read_each(reads))
         }),
-    )));
+    ));
 
     let walk: Walk = {
         let (live, watch, roots) = (live.clone(), watch.clone(), roots.clone());

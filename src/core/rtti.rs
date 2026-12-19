@@ -46,17 +46,25 @@ fn pack_u32(value: i64) -> Result<[u8; 4]> {
 ///
 /// Objects start on a word boundary, so a vtable pointer always sits wholly inside one page.
 /// Dead objects are found as readily as live ones; see the module docstring.
-pub fn find_objects(pages: &IndexMap<i64, Vec<u8>>, vtables: &[i64]) -> Result<IndexMap<i64, i64>> {
-    let mut found: IndexMap<i64, i64> = IndexMap::new();
-    for &vtable in vtables {
-        let needle = pack_u32(vtable)?;
-        for (&base, page) in pages {
-            for at in aligned(page, &needle, 4, 0) {
-                found.insert(base + at, vtable);
+///
+/// A page's words are met with the vtables all at once, and only one holding any is gone through:
+/// a heap of 5 MB looked through once for each of a hundred vtables took 454 ms, and 46 so
+/// (spike 358). They come as they did then, a vtable's together.
+pub fn find_objects(pages: &IndexMap<i64, Vec<u8>>, vtables: &[i64]) -> IndexMap<i64, i64> {
+    let mut found: IndexMap<i64, Vec<i64>> =
+        vtables.iter().map(|&vtable| (vtable, Vec::new())).collect();
+    for (&base, page) in pages {
+        for (at, word) in page.chunks_exact(4).enumerate() {
+            let word = i64::from(u32::from_le_bytes(word.try_into().expect("four bytes")));
+            if let Some(places) = found.get_mut(&word) {
+                places.push(base + 4 * at as i64);
             }
         }
     }
-    Ok(found)
+    found
+        .into_iter()
+        .flat_map(|(vtable, places)| places.into_iter().map(move |at| (at, vtable)))
+        .collect()
 }
 
 /// Every primary vtable of the class named `mangled`, found in the executable image, whose

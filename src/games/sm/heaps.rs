@@ -20,7 +20,7 @@
 //! turned out to be one (spike 111). The Azahar it was found on runs Vulkan.
 //!
 //! So nothing is swept whole. The heaps under the dialogue's are walked by their heads, each one's
-//! used blocks by their 16-byte headers, and only blocks of `SMALL` or less are read, to the byte. A
+//! used blocks by their 16-byte headers, and only blocks of `SMALL` or less are swept. A
 //! message window is 0x114 bytes, a TextBox 0x120 and a talk window 0xe4, and a buffer the GPU
 //! renders into is none of those sizes. The table and every heap are checked before they are walked:
 //! an entry's object is a `CTRExpHeap` by RTTI with its own index as its id, and a block's header says
@@ -39,8 +39,8 @@
 //! 2026-11-29 they read only inside the small blocks the last walk found, and anything else as zeros.
 //!
 //! Bound by:
-//! - ADR-0035: in Sun only small allocations are swept, a block of 4 KB or less, and every read is to
-//!   the byte.
+//! - ADR-0035: in Sun only small allocations are swept, a block of 4 KB or less, and a walk reads on
+//!   past each block it comes to.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -51,11 +51,11 @@ use indexmap::IndexMap;
 
 use crate::core::binary::{u16, u32};
 use crate::core::discovery::HEAP_SPAN;
-use crate::core::heaps::Block;
+use crate::core::heaps::{AHEAD, Block, cut};
 use crate::core::memory::Memory;
-use crate::core::rpc::{Rpc, joined, reads_of};
+use crate::core::rpc::{MAX_READ, Rpc};
 use crate::core::rtti::ClassNames;
-use crate::py::{self, Error, Log, PySet, Result};
+use crate::py::{Error, Log, PySet, Result};
 
 pub const CLASS: &str = "N4gfl24heap10CTRExpHeapE";
 pub const ENTRY: i64 = 8;
@@ -138,10 +138,6 @@ impl Walk {
     }
 }
 
-/// What a step of a heap's walk has yet to read: the body of the block before it, (start, end),
-/// and the header at the block, which is zero for none.
-type Step = (i64, Option<(i64, i64)>);
-
 /// Where Sun's small allocations are now, under the heaps its dialogue lives in.
 ///
 /// Shared, as the session hands it to the closure that walks: the one thing that changes is in a
@@ -165,11 +161,9 @@ impl Heaps {
         Heaps::with(rpc, names, Rc::new(|_line| {}), &dialogue, &UNREAD)
     }
 
-    /// `names` should read exactly what it is asked for, as `RpcMemory` does: every read here
-    /// is to the byte, since the byte after a block may be the GPU's.
-    ///
     /// `wanted` and `unread` are `frozenset`s in Python, only ever read in their numbers' order
-    /// (`listed`), so the order they are passed in does not matter.
+    /// (`listed`), so the order they are passed in does not matter. Python's takes an `ahead` too,
+    /// `AHEAD` for all but a spike that timed others (361).
     pub fn with(
         rpc: Arc<dyn Rpc>,
         names: Arc<ClassNames>,
@@ -297,17 +291,12 @@ impl Heaps {
         Ok(heads)
     }
 
-    /// The small used blocks of these expanded heaps and their bodies, walked side by side, a
-    /// block of every heap a round. A block holding another heap's head is that heap's, walked
-    /// as its own.
+    /// The small used blocks of these expanded heaps and their bodies, walked side by side. A
+    /// block holding another heap's head is that heap's, walked as its own.
     ///
-    /// A block's body is read in the round after its header, with the next block's header when
-    /// that follows it, as most do: one read a block rather than a header and then a body. Every
-    /// read is still exactly inside a small block or a header.
-    ///
-    /// A read costs the emulator about 28 us and a round about 140 us more (sun_4.ctm,
-    /// 2026-09-26). Walking each list from both ends as well halved the rounds and took as long,
-    /// since a body read going backwards cannot share a read with the header before it.
+    /// Each round reads `AHEAD` pages on from where each heap's walk has come to, and the walk
+    /// goes on through them until it leaves them. A block a round, each read to the byte, took
+    /// 7 s in the PC Box (spike 361).
     ///
     /// A heap whose list meets a header that is no longer a used block's is walked again from its
     /// head, up to `RESTARTS` times: the game freed it after the block before it was read.
@@ -324,136 +313,84 @@ impl Heaps {
         let mut restarts: IndexMap<i64, i64> = IndexMap::new();
         let (mut walked, mut sent) = (0, 0);
         while !at.is_empty() && walked < MAX_BLOCKS {
-            let reads: Vec<(i64, i64)> = at
-                .values()
-                .flat_map(|&(block, body)| reads(block, body))
-                .collect();
+            let wanted: PySet = PySet::of(at.values().flat_map(|&block| {
+                let first = block & -MAX_READ;
+                (first..first + AHEAD * MAX_READ).step_by(MAX_READ as usize)
+            }));
             if let Some(between) = between
                 && sent >= chunk
             {
                 between();
                 sent = 0;
             }
-            sent += reads.len() as i64;
-            let replies = self.rpc.read_each(&reads)?;
-            let mut following: IndexMap<i64, Step> = IndexMap::new();
+            sent += wanted.len() as i64;
+            let reads: Vec<(i64, i64)> = wanted.iter().map(|page| (page, MAX_READ)).collect();
+            let pages = self.rpc.read_each(&reads)?;
+            let mut following: IndexMap<i64, i64> = IndexMap::new();
             let mut again: Vec<i64> = Vec::new();
-            for (&head, &(block, body)) in &at {
-                let (held, data) = read_back(&replies, block, body);
-                if let (Some(body), Some(held)) = (body, held) {
-                    bodies.insert(body.0, held);
-                }
-                let Some(data) = data else {
-                    continue;
-                };
-                if u16(&data, 0)? != USED_BLOCK {
-                    let restarted = restarts.get(&head).copied().unwrap_or(0);
-                    if restarted < RESTARTS {
-                        restarts.insert(head, restarted + 1);
-                        again.push(head);
-                        (self.log)(&format!(
-                            "heaps: {block:#x} freed under the walk, heap {:#x} walked again",
-                            head - HEAD
-                        ));
+            for (&head, &here) in &at {
+                let mut block = here;
+                while block != 0 && walked < MAX_BLOCKS {
+                    let Some(header) = cut(&pages, block, block + BLOCK_HEADER) else {
+                        // Read next, but for one just asked for: its read failed.
+                        if block != here {
+                            following.insert(head, block);
+                        }
+                        break;
+                    };
+                    if u16(&header, 0)? != USED_BLOCK {
+                        let restarted = restarts.get(&head).copied().unwrap_or(0);
+                        if restarted < RESTARTS {
+                            restarts.insert(head, restarted + 1);
+                            again.push(head);
+                            (self.log)(&format!(
+                                "heaps: {block:#x} freed under the walk, heap {:#x} walked again",
+                                head - HEAD
+                            ));
+                        }
+                        break;
                     }
-                    continue;
+                    let low = block + BLOCK_HEADER;
+                    let high = low + u32(&header, BLOCK_SIZE)?;
+                    if high - low <= SMALL && !holds(heads, (low, high)) {
+                        let body = cut(&pages, low, high);
+                        if body.is_none() && block != here {
+                            following.insert(head, block);
+                            break;
+                        }
+                        spans.insert(low, high);
+                        if let Some(body) = body {
+                            bodies.insert(low, body);
+                        }
+                    }
+                    walked += 1;
+                    block = u32(&header, BLOCK_NEXT)?;
                 }
-                walked += 1;
-                let span = (
-                    block + BLOCK_HEADER,
-                    block + BLOCK_HEADER + u32(&data, BLOCK_SIZE)?,
-                );
-                let small = if span.1 - span.0 <= SMALL && !holds(heads, span) {
-                    spans.insert(span.0, span.1);
-                    Some(span)
-                } else {
-                    None
-                };
-                following.insert(head, (u32(&data, BLOCK_NEXT)?, small));
             }
             following.extend(self.firsts(&again)?);
-            at = following
-                .into_iter()
-                .filter(|(_head, step)| step.0 != 0 || step.1.is_some())
-                .collect();
+            at = following;
         }
         Ok(Walk::new(spans.into_iter().collect(), bodies))
     }
 
-    /// Each heap's first used block, to walk from, with no body before it to read.
-    fn firsts(&self, expanded: &[i64]) -> Result<IndexMap<i64, Step>> {
+    /// Each heap's first used block, to walk from.
+    fn firsts(&self, expanded: &[i64]) -> Result<IndexMap<i64, i64>> {
         if expanded.is_empty() {
             return Ok(IndexMap::new());
         }
         let used: Vec<(i64, i64)> = expanded.iter().map(|&head| (head + USED, 4)).collect();
         let replies = self.rpc.read_each(&used)?;
-        let mut out: IndexMap<i64, Step> = IndexMap::new();
+        let mut out: IndexMap<i64, i64> = IndexMap::new();
         for &head in expanded {
             if replies.get(&(head + USED)).map_or(0, Vec::len) == 4 {
-                out.insert(head, (u32(&replies[&(head + USED)], 0)?, None));
+                let first = u32(&replies[&(head + USED)], 0)?;
+                if first != 0 {
+                    out.insert(head, first);
+                }
             }
         }
         Ok(out)
     }
-}
-
-/// What a step of a heap's walk reads: the body still to be read and the header at `block`,
-/// zero for none, as one span when the header follows the body.
-fn spans(block: i64, body: Option<(i64, i64)>) -> Vec<(i64, i64)> {
-    if let Some(body) = body
-        && body.1 == block
-    {
-        return vec![(body.0, block + BLOCK_HEADER)];
-    }
-    [
-        body,
-        if block != 0 {
-            Some((block, block + BLOCK_HEADER))
-        } else {
-            None
-        },
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
-}
-
-/// A step's spans as reads of `MAX_READ` or less.
-fn reads(block: i64, body: Option<(i64, i64)>) -> Vec<(i64, i64)> {
-    reads_of(&spans(block, body))
-}
-
-/// A step's body and header out of the replies to its reads, each None where a read of it
-/// failed or it was not asked for.
-fn read_back(
-    replies: &IndexMap<i64, Vec<u8>>,
-    block: i64,
-    body: Option<(i64, i64)>,
-) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
-    let parts: Vec<Option<Vec<u8>>> = spans(block, body)
-        .into_iter()
-        .map(|(low, high)| joined(replies, low, high))
-        .collect();
-    let Some(body) = body else {
-        return (None, parts.first().cloned().flatten());
-    };
-    if body.1 == block {
-        let Some(whole) = parts[0].as_ref() else {
-            return (None, None);
-        };
-        return (
-            Some(py::slice(whole, 0, -BLOCK_HEADER).to_vec()),
-            Some(py::slice_from(whole, -BLOCK_HEADER).to_vec()),
-        );
-    }
-    (
-        parts[0].clone(),
-        if parts.len() > 1 {
-            parts[1].clone()
-        } else {
-            None
-        },
-    )
 }
 
 /// Whether any of these heads, sorted, is inside this block.
@@ -615,6 +552,31 @@ impl InMemory {
     pub fn new(memory: Arc<dyn Memory>) -> Self {
         InMemory { memory }
     }
+
+    /// Many reads at once where the memory beneath sends them so (`ExactCache`); one by one
+    /// where it does not. A read outside Sun's memory is left out.
+    pub fn read_each(&self, reads: &[(i64, i64)]) -> Result<IndexMap<i64, Vec<u8>>> {
+        let wanted: Vec<(i64, i64)> = reads
+            .iter()
+            .copied()
+            .filter(|&(at, size)| readable(at, size))
+            .collect();
+        match self.memory.burst(&wanted) {
+            None => wanted
+                .into_iter()
+                .map(|(at, size)| Ok((at, self.memory.read(at, size)?)))
+                .collect(),
+            Some(replies) => replies,
+        }
+    }
+}
+
+/// `bytes(size)`.
+fn zeros(size: i64) -> Result<Vec<u8>> {
+    if size < 0 {
+        return Err(Error::value("negative count"));
+    }
+    Ok(vec![0; size as usize])
 }
 
 impl Memory for InMemory {
@@ -622,9 +584,18 @@ impl Memory for InMemory {
         if readable(address, size) {
             return self.memory.read(address, size);
         }
-        if size < 0 {
-            return Err(Error::value("negative count"));
+        zeros(size)
+    }
+
+    /// Read past what the phase holds (`Memory::fresh`).
+    fn fresh(&self, address: i64, size: i64) -> Result<Vec<u8>> {
+        if readable(address, size) {
+            return self.memory.fresh(address, size);
         }
-        Ok(vec![0; size as usize])
+        zeros(size)
+    }
+
+    fn burst(&self, reads: &[(i64, i64)]) -> Option<Result<IndexMap<i64, Vec<u8>>>> {
+        Some(self.read_each(reads))
     }
 }

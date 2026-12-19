@@ -13,7 +13,7 @@ use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use super::fake_speech::Recorder;
 use crate::core::SyncRefCell;
 use crate::core::discovery::Found;
-use crate::core::heaps::Block;
+use crate::core::heaps::{AHEAD, Block};
 use crate::core::memory::{Memory, RpcMemory};
 use crate::core::rpc::{MAX_READ, Process, Rpc, UdpRpc};
 use crate::core::rtti::ClassNames;
@@ -172,19 +172,19 @@ impl Rpc for Reads {
     }
 }
 
+/// A block a round took 7 s in the PC Box (spike 361). A walk goes on through what it read until
+/// it leaves it, and keeps each small block's body, not a large one's.
 #[test]
-fn test_a_walk_reads_each_small_block_with_the_header_after_it() {
-    // Reading each header and then each body was two reads a block, 27,000 every 2 s on Route 1,
-    // and about 1.1 s of each 2 s (sun_4.ctm, 2026-09-26). A body is read with the header that
-    // follows it, and nothing is read that is not a small block or a header.
+fn test_a_walk_reads_on_past_each_block_it_comes_to() {
     let memory = FakeMemory::new();
     let ctr = FakeClasses::new(memory.clone()).add(heaps::CLASS);
     let first = block(&memory, 0x30001000, 0x30, 0x30001040);
     let second = block(&memory, 0x30001040, 0x500, 0x30001550);
-    block(&memory, 0x30001550, 0x81280, 0x30082800); // the GPU's
-    let last = block(&memory, 0x30082800, 0x20, 0);
+    block(&memory, 0x30001550, 0x81280, 0x300827F0);
+    let last = block(&memory, 0x300827F0, 0x20, 0); // over the end of its page
     memory.write(first.0, b"first");
     memory.write(second.0 + 0x4F0, b"second's end");
+    memory.write(last.0 + 4, b"last");
     heap(&memory, ctr, 0x30000000, 5, 0x30001000, 0, 0);
     let emu = FakeEmulator::new(served(&memory));
     let reads = Reads::new(connect(&emu));
@@ -194,6 +194,7 @@ fn test_a_walk_reads_each_small_block_with_the_header_after_it() {
     assert_eq!(walked.spans, [first, second, last]);
     assert!(walked.bodies[&first.0].starts_with(b"first"));
     assert_eq!(walked.bodies[&second.0][0x4F0..0x4FC], b"second's end"[..]);
+    assert_eq!(walked.bodies[&last.0][4..8], b"last"[..]);
     let sizes: IndexMap<i64, usize> = walked
         .bodies
         .iter()
@@ -203,27 +204,36 @@ fn test_a_walk_reads_each_small_block_with_the_header_after_it() {
         sizes,
         IndexMap::from([(first.0, 0x30), (second.0, 0x500), (last.0, 0x20)])
     );
-    let blocks = [
-        (first.0 - 0x10, first.1 + 0x10),
-        (second.0, second.1 + 0x10),
-        (0x30001550, 0x30001560),
-        (last.0 - 0x10, last.1),
-    ];
-    let walk_reads: Vec<Span> = reads
+    let mut walk_reads: Vec<Span> = reads
         .asked
         .borrow()
         .iter()
         .copied()
         .filter(|read| read.0 >= 0x30001000)
         .collect();
-    assert!(walk_reads.iter().all(|&(at, size)| {
-        blocks
-            .iter()
-            .any(|&(low, high)| low <= at && at + size <= high)
-    }));
-    // a header, its body with the next header in two, the GPU's header with the body before it,
-    // the last header, and the last body
-    assert_eq!(walk_reads.len(), 6);
+    walk_reads.sort();
+    let pages: Vec<Span> = [0x30001000, 0x30082400]
+        .into_iter()
+        .flat_map(|start| (0..AHEAD).map(move |page| (start + page * 0x400, 0x400)))
+        .collect();
+    assert_eq!(walk_reads, pages);
+}
+
+#[test]
+fn test_a_block_that_runs_past_what_was_read_is_read_from_its_start() {
+    let memory = FakeMemory::new();
+    let ctr = FakeClasses::new(memory.clone()).add(heaps::CLASS);
+    let ahead = AHEAD * 0x400;
+    let first = block(&memory, 0x30001000, 0x20, 0x30001000 + ahead - 0x20);
+    let second = block(&memory, 0x30001000 + ahead - 0x20, 0x1000, 0);
+    memory.write(second.1 - 4, b"end!");
+    heap(&memory, ctr, 0x30000000, 5, 0x30001000, 0, 0);
+    let emu = FakeEmulator::new(served(&memory));
+    let walked = Heaps::new(connect(&emu), names(&memory))
+        .walk(None, heaps::CHUNK)
+        .unwrap();
+    assert_eq!(walked.spans, [first, second]);
+    assert!(walked.bodies[&second.0].ends_with(b"end!"));
 }
 
 #[test]
@@ -250,8 +260,8 @@ fn test_the_field_s_own_blocks_are_not_walked_but_the_heaps_inside_it_are() {
 fn test_a_walk_polls_as_it_goes() {
     let memory = FakeMemory::new();
     let ctr = FakeClasses::new(memory.clone()).add(heaps::CLASS);
-    for at in (0x30001000..0x30001400).step_by(0x40) {
-        let following = if at < 0x300013C0 { at + 0x40 } else { 0 };
+    for at in (0x30001000..0x30101000).step_by(0x10000) {
+        let following = if at != 0x300F1000 { at + 0x10000 } else { 0 };
         block(&memory, at, 0x30, following);
     }
     heap(&memory, ctr, 0x30000000, 5, 0x30001000, 0, 0);
@@ -259,10 +269,10 @@ fn test_a_walk_polls_as_it_goes() {
     let emu = FakeEmulator::new(served(&memory));
     let rpc = connect(&emu);
     let walked = Heaps::new(rpc, names(&memory))
-        .walk(Some(&|| polls.borrow_mut().push(1)), 4)
+        .walk(Some(&|| polls.borrow_mut().push(1)), 4 * AHEAD)
         .unwrap();
     assert_eq!(walked.spans.len(), 16);
-    assert_eq!(polls.borrow().len(), 4);
+    assert_eq!(polls.borrow().len(), 3);
 }
 
 /// Naming Rowlet, a walk met a block freed after the one before it was read, and lost the X

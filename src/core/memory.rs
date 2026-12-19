@@ -30,11 +30,19 @@ pub fn nowhere(address: i64, size: i64) -> bool {
 pub trait Memory: Send + Sync {
     fn read(&self, address: i64, size: i64) -> Result<Vec<u8>>;
 
-    /// `memory.fresh(memory, address, size)`.
-    // SYNC: upstream aaa9cf76's `memory.fresh`, and `PageCache`'s and `ExactCache`'s own, which
-    // read past what the phase in progress holds, are the core lane's.
+    /// Read what is there now, past what the phase in progress holds (`PageCache`, `ExactCache`):
+    /// for a read made again because the first looks torn.
+    ///
+    /// Python's is a function of the module, which asks a memory for its own `fresh` and reads as
+    /// ever where it has none.
     fn fresh(&self, address: i64, size: i64) -> Result<Vec<u8>> {
         self.read(address, size)
+    }
+
+    /// `getattr(memory, "read_each", None)`, called: many reads at once where this memory sends
+    /// them so, or None where it has only `read`.
+    fn burst(&self, _reads: &[(i64, i64)]) -> Option<Result<IndexMap<i64, Vec<u8>>>> {
+        None
     }
 }
 
@@ -272,6 +280,15 @@ impl Memory for PageCache {
         let start = (address - first) as usize;
         Ok(data[start..start + size as usize].to_vec())
     }
+
+    /// Read past the phase's pages (`Memory::fresh`).
+    fn fresh(&self, address: i64, size: i64) -> Result<Vec<u8>> {
+        RpcMemory::new(self.rpc.clone()).read(address, size)
+    }
+
+    fn burst(&self, reads: &[(i64, i64)]) -> Option<Result<IndexMap<i64, Vec<u8>>>> {
+        Some(self.read_each(reads))
+    }
 }
 
 impl Cache for PageCache {
@@ -409,6 +426,15 @@ impl Memory for ExactCache {
             reads.insert((address, size));
         }
         Ok(data)
+    }
+
+    /// Read past what the phase holds (`Memory::fresh`).
+    fn fresh(&self, address: i64, size: i64) -> Result<Vec<u8>> {
+        self.exact.read(address, size)
+    }
+
+    fn burst(&self, reads: &[(i64, i64)]) -> Option<Result<IndexMap<i64, Vec<u8>>>> {
+        Some(self.read_each(reads))
     }
 }
 

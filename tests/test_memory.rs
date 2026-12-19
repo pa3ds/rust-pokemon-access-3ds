@@ -9,6 +9,7 @@ use super::fake_emulator::FakeEmulator;
 use crate::core::SyncCell;
 use crate::core::memory::{Cache, ExactCache, Memory, PageCache, RpcMemory, phase};
 use crate::core::rpc::{MAX_READ, Process, Rpc, UdpRpc};
+use crate::games::sm::heaps::InMemory;
 use crate::py::{Error, Kind, Result};
 
 const M: usize = MAX_READ as usize;
@@ -225,6 +226,33 @@ fn test_an_exact_phase_fetches_the_reads_it_made_last_time_and_no_byte_more() {
     })
     .unwrap();
     assert_eq!(cache.read(0x08001010, 4).unwrap(), [0xAA; 4]);
+}
+
+/// Words that look torn are read again in the phase that tore them: answered from its batch,
+/// the options' "Normal" read "Norm" both times (us_options).
+#[test]
+fn test_a_read_made_again_goes_past_what_the_phase_holds() {
+    fn goes_past<C: Cache + 'static>(name: &str, made: impl Fn(Arc<dyn Rpc>) -> C) {
+        let emu = FakeEmulator::new(filled(&[(0x08001000, 0)]));
+        let cache = Arc::new(made(connect(&emu)));
+        let panes = InMemory::new(cache.clone());
+        phase(&*cache, "screen", || {
+            assert_eq!(panes.read(0x08001010, 2)?, [0; 2], "{name}");
+            Ok(())
+        })
+        .unwrap();
+        phase(&*cache, "screen", || {
+            emu.set_page(0x08001000, vec![0xAA; M]);
+            assert_eq!(panes.read(0x08001010, 2)?, [0; 2], "{name}");
+            assert_eq!(panes.fresh(0x08001010, 2)?, [0xAA; 2], "{name}");
+            assert_eq!(panes.fresh(0, 2)?, [0; 2], "{name}");
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    goes_past("PageCache", PageCache::new);
+    goes_past("ExactCache", ExactCache::new);
 }
 
 #[test]
