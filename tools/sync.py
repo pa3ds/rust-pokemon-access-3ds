@@ -167,7 +167,7 @@ def layout() -> int:
             + [p.name for p in folder.iterdir() if p.is_dir() and (p / "mod.rs").exists()])
         text = parent.read_text(encoding="utf-8") if parent.exists() else ""
         missing = [c for c in children
-                   if not re.search(rf"^\s*(pub(\(crate\))? )?mod {c};", text, re.M)]
+                   if not re.search(rf"^\s*(pub(\(crate\))? )?mod (r#)?{c};", text, re.M)]
         if missing:
             text = text.rstrip("\n") + ("\n\n" if text.strip() else "")
             text += "".join(f"pub mod {c};\n" for c in missing)
