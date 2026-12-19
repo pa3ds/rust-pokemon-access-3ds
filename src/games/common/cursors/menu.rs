@@ -28,7 +28,7 @@ use crate::games::common::layout::Layouts;
 use crate::games::common::lyt;
 use crate::games::common::screen::ScreenText;
 use crate::games::common::screen_order::{distinct, in_rows};
-use crate::py::Result;
+use crate::py::{PySet, Result};
 
 /// Units a cursor's width or height may differ from the pane it sits on: the Bag's is 157 by 42
 /// on rows of 150 by 30, the Pokéblock Case's 52 by 52 on cells of 50 by 50 (spike 196).
@@ -80,8 +80,22 @@ impl MenuCursors {
     /// once found is read on every poll after: menus are rebuilt where they were, and a sweep
     /// takes seconds to find a new one. Cursor pictures are found in the layouts themselves.
     pub fn track(&mut self, windows: impl IntoIterator<Item = i64>) -> Result<()> {
-        for window in windows {
-            if !self.windows.contains(&window) && self.shaped(window)? {
+        // `dict.fromkeys(windows)`: each once, in the order they first came.
+        let new: Vec<i64> = windows
+            .into_iter()
+            .collect::<IndexSet<i64>>()
+            .into_iter()
+            .filter(|window| !self.windows.contains(window))
+            .collect();
+        let heads = self.layouts.read_ahead(new.iter().copied(), false)?;
+        let mut roots: PySet = PySet::new();
+        for head in heads.values() {
+            roots.add(u32(head, lyt::PARENT)?);
+        }
+        let roots = roots.difference(&PySet::of([0]));
+        self.layouts.read_ahead(roots.iter(), false)?;
+        for window in new {
+            if self.shaped(window, heads.get(&window).map(Vec::as_slice))? {
                 self.windows.push(window);
             }
         }
@@ -222,9 +236,14 @@ impl MenuCursors {
     ///
     /// A window holding panes is a box its words are drawn in: the Poké Mart's Yes and No are
     /// two TextBoxes in one, alone under its root, and read as a cursor it said "Yes No" and
-    /// never moved (spike 98). The corners of an app menu's cursor hold nothing.
-    fn shaped(&self, window: i64) -> Result<bool> {
-        if self.names.of_object(window)?.as_deref() != Some(lyt::WINDOW_CLASS) {
+    /// never moved (spike 98). The corners of an app menu's cursor hold nothing. `head` is its
+    /// head just read, if it was.
+    fn shaped(&self, window: i64, head: Option<&[u8]>) -> Result<bool> {
+        let name = match head {
+            None => self.names.of_object(window)?,
+            Some(head) => self.names.of_vtable(u32(head, 0)?)?,
+        };
+        if name.as_deref() != Some(lyt::WINDOW_CLASS) {
             return Ok(false);
         }
         let head = self.layouts.pane(window)?;
@@ -250,7 +269,7 @@ impl MenuCursors {
 
     /// Where the cursor is, or None when it is not shaped as a cursor or not on screen.
     fn rect(&self, cursor: i64) -> Result<Option<Rect>> {
-        if !self.shaped(cursor)? {
+        if !self.shaped(cursor, None)? {
             return Ok(None);
         }
         self.panes.rect(cursor)

@@ -25,6 +25,7 @@ use std::sync::Arc;
 use indexmap::{IndexMap, IndexSet};
 
 use crate::core::binary::{f32, u16, u32};
+use crate::core::heaps::ReadEach;
 use crate::core::memory::{Memory, PAGE};
 use crate::core::rtti::ClassNames;
 use crate::games::common::lyt;
@@ -241,6 +242,9 @@ pub struct Layouts {
     /// The page at an address where the poll has read it already (`PageCache.cached`), which
     /// a pool that goes is looked for again in; none, and it is not.
     cached: Option<Cached>,
+    /// Many reads at once, for a tree walked where no page read answers its neighbours'
+    /// (`ahead`); none, and each pane is read alone.
+    burst: Option<ReadEach>,
     /// Page a watched pool lay in -> pool polls left to look in it for a pool made there.
     gone: RefCell<IndexMap<i64, i64>>,
 }
@@ -256,15 +260,27 @@ impl Layouts {
         Layouts::with_cached(memory, names, shape, None)
     }
 
-    /// `Layouts(memory, names, shape, cached)`.
+    /// `Layouts(memory, names, shape, cached)`; Python's default `burst` is None.
     pub fn with_cached(
         memory: Arc<dyn Memory>,
         names: Arc<ClassNames>,
         shape: lyt::PaneShape,
         cached: Option<Cached>,
     ) -> Self {
+        Layouts::with_burst(memory, names, shape, cached, None)
+    }
+
+    /// `Layouts(memory, names, shape, cached, burst)`.
+    pub fn with_burst(
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
+        shape: lyt::PaneShape,
+        cached: Option<Cached>,
+        burst: Option<ReadEach>,
+    ) -> Self {
         Layouts {
             memory,
+            burst,
             cached,
             gone: RefCell::new(IndexMap::new()),
             names,
@@ -748,6 +764,37 @@ impl Layouts {
         self.head(address, self.shape.textbox_head)
     }
 
+    /// Read these panes' heads, or TextBoxes', anew and in one burst, for `pane` and `textbox`
+    /// to answer from until `refresh`. Nothing where no burst is to be had, and each is read as
+    /// it is asked about.
+    pub fn read_ahead(
+        &self,
+        panes: impl IntoIterator<Item = i64>,
+        textboxes: bool,
+    ) -> Result<IndexMap<i64, Vec<u8>>> {
+        let Some(burst) = &self.burst else {
+            return Ok(IndexMap::new());
+        };
+        let size = if textboxes {
+            self.shape.textbox_head
+        } else {
+            self.shape.head
+        };
+        let reads: Vec<(i64, i64)> = panes.into_iter().map(|pane| (pane, size)).collect();
+        let mut heads = burst(&reads)?;
+        heads.retain(|_, head| head.len() as i64 == size);
+        let mut panes = self.panes.borrow_mut();
+        for (&pane, head) in &heads {
+            panes.insert((pane, size), head.clone());
+            panes.insert(
+                (pane, self.shape.head),
+                py::slice(head, 0, self.shape.head).to_vec(),
+            );
+        }
+        drop(panes);
+        Ok(heads)
+    }
+
     /// A pane's name as its layout file gives it, NUL-padded, read once until `refresh`.
     pub fn name(&self, address: i64) -> Result<Vec<u8>> {
         Ok(py::slice(
@@ -998,6 +1045,8 @@ impl Layouts {
 
     /// Read every pane under `root` into `contents`, depth first in child order.
     fn walk(&self, root: i64) -> Result<()> {
+        let size = self.shape.name + lyt::NAME_SIZE;
+        let ahead = self.ahead(root, size)?;
         let mut contents: IndexMap<i64, String> = IndexMap::new();
         let mut stack: Vec<i64> = vec![root];
         let mut names: Vec<String> = Vec::new();
@@ -1007,7 +1056,10 @@ impl Layouts {
             if contents.contains_key(&pane) {
                 continue;
             }
-            let head = self.memory.read(pane, self.shape.name + lyt::NAME_SIZE)?;
+            let head = match ahead.get(&pane).filter(|head| !head.is_empty()) {
+                Some(head) => head.clone(),
+                None => self.memory.read(pane, size)?,
+            };
             let Some(name) = self.names.of_vtable(u32(&head, 0)?)? else {
                 continue;
             };
@@ -1020,8 +1072,12 @@ impl Layouts {
             let mut node = u32(&head, lyt::CHILD_LIST)?;
             while node != 0 && node != pane + lyt::CHILD_LIST && (children.len() as i64) < MAX_PANES
             {
-                children.push(node - lyt::NODE);
-                node = u32(&self.memory.read(node, 4)?, 0)?;
+                let child = node - lyt::NODE;
+                children.push(child);
+                node = match ahead.get(&child) {
+                    Some(head) => u32(head, lyt::NODE)?,
+                    None => u32(&self.memory.read(node, 4)?, 0)?,
+                };
                 if children.contains(&(node - lyt::NODE)) {
                     break;
                 }
@@ -1044,6 +1100,46 @@ impl Layouts {
         self.children.borrow_mut().insert(root, children);
         self.walked.borrow_mut().insert(root, self.tracks.get());
         Ok(())
+    }
+
+    /// The heads of the panes under `root`, read in bursts, each the first child and the next
+    /// sibling of every pane the last one read. Nothing where no burst is to be had.
+    ///
+    /// Read alone, a head and then its link to the next, the PC Box's layouts took 5,236 reads
+    /// and 0.7 s at every whole sweep, and as much as each screen opened, its cursor waiting it
+    /// out (us_pc).
+    fn ahead(&self, root: i64, size: i64) -> Result<IndexMap<i64, Vec<u8>>> {
+        let mut heads: IndexMap<i64, Vec<u8>> = IndexMap::new();
+        let Some(burst) = &self.burst else {
+            return Ok(heads);
+        };
+        // Pane -> its parent, whose list of children ends where it starts.
+        let mut wanted: IndexMap<i64, i64> = IndexMap::from([(root, 0)]);
+        while !wanted.is_empty() && (heads.len() as i64) < MAX_PANES {
+            let mut following: IndexMap<i64, i64> = IndexMap::new();
+            let reads: Vec<(i64, i64)> = wanted.keys().map(|&pane| (pane, size)).collect();
+            for (pane, head) in burst(&reads)? {
+                let Some(name) = self.names.of_vtable(u32(&head, 0)?)? else {
+                    continue;
+                };
+                if !name.starts_with(lyt::CLASS_PREFIX) {
+                    continue;
+                }
+                let parent = wanted[&pane];
+                let (first, next) = (u32(&head, lyt::CHILD_LIST)?, u32(&head, lyt::NODE)?);
+                heads.insert(pane, head);
+                for (link, above) in [(first, pane), (next, parent)] {
+                    if link != 0 && above != 0 && link != above + lyt::CHILD_LIST {
+                        following.insert(link - lyt::NODE, above);
+                    }
+                }
+            }
+            wanted = following
+                .into_iter()
+                .filter(|(pane, _)| !heads.contains_key(pane))
+                .collect();
+        }
+        Ok(heads)
     }
 
     /// (table, capacity) for memory laid out as a layout pool, or None.

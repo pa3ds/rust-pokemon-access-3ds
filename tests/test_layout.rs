@@ -1,13 +1,17 @@
 //! Layout tests: layouts taken in from a layout pool, as spike 64 read the battle's.
 
+use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
 use super::fake_layouts::FakeLayouts;
-use super::fake_memory::{FakeClasses, FakeMemory};
+use super::fake_memory::{CODE, FakeClasses, FakeMemory};
+use crate::core::heaps::ReadEach;
 use crate::core::memory::{Memory, PAGE};
-use crate::games::common::layout::{self, BUILT_POLLS, SETTLE_WALKS};
+use crate::core::rtti::ClassNames;
+use crate::games::common::layout::{self, BUILT_POLLS, Layouts, SETTLE_WALKS};
 use crate::games::common::lyt;
 
 const POOL: i64 = 0x14A9F008;
@@ -338,4 +342,55 @@ fn test_a_pane_under_one_faded_out_with_its_children_is_not_shown() {
         let placement = fake.layouts.placement(label).unwrap();
         assert_eq!(placement.map(|placement| placement.shown), Some(shown));
     }
+}
+
+/// Sun's layouts are read so, the PC Box's 5,236 reads a walk in about as many bursts as its
+/// longest list of children (us_pc). Every pane once, and nothing past a list's end.
+#[test]
+fn test_a_tree_read_in_bursts_is_the_tree_read_a_pane_at_a_time() {
+    let memory = FakeMemory::new();
+    let fake = FakeLayouts::new(&memory, &FakeClasses::new(memory.clone()));
+    let (work, group) = fake.screen(0x33000000);
+    let panes: Vec<i64> = (1..8).map(|n| group + 0x1000 * n).collect();
+    let parents = [group, group, group, panes[0], panes[0], panes[4], panes[2]];
+    for (&at, parent) in panes.iter().zip(parents) {
+        fake.pane(at, parent);
+    }
+    let asked: Rc<RefCell<Vec<i64>>> = Rc::new(RefCell::new(Vec::new()));
+    let burst: ReadEach = {
+        let (asked, memory) = (asked.clone(), memory.clone());
+        Rc::new(move |reads: &[(i64, i64)]| {
+            asked.borrow_mut().extend(reads.iter().map(|&(at, _)| at));
+            reads
+                .iter()
+                .map(|&(at, size)| Ok((at, memory.read(at, size)?)))
+                .collect()
+        })
+    };
+
+    let bursts = Layouts::with_burst(
+        memory.clone(),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
+        lyt::ORAS,
+        None,
+        Some(burst),
+    );
+    for layouts in [&*fake.layouts, &bursts] {
+        layouts.track([work]).unwrap();
+    }
+    let root = group - 0x200;
+    let listed = |layouts: &Layouts| -> Vec<i64> { layouts.tree(root).keys().copied().collect() };
+    assert_eq!(listed(&bursts), listed(&fake.layouts));
+    let every: Vec<i64> = [root, group].into_iter().chain(panes).collect();
+    for &pane in &every {
+        assert_eq!(
+            bursts.children(root, pane),
+            fake.layouts.children(root, pane)
+        );
+    }
+    let mut asked = asked.borrow().clone();
+    asked.sort();
+    let mut once = every;
+    once.sort();
+    assert_eq!(asked, once);
 }
