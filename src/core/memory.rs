@@ -29,6 +29,13 @@ pub fn nowhere(address: i64, size: i64) -> bool {
 /// Anything that reads bytes by address: `PageCache`, `RpcMemory`, a `Snapshot`, or a fake.
 pub trait Memory: Send + Sync {
     fn read(&self, address: i64, size: i64) -> Result<Vec<u8>>;
+
+    /// `memory.fresh(memory, address, size)`.
+    // SYNC: upstream aaa9cf76's `memory.fresh`, and `PageCache`'s and `ExactCache`'s own, which
+    // read past what the phase in progress holds, are the core lane's.
+    fn fresh(&self, address: i64, size: i64) -> Result<Vec<u8>> {
+        self.read(address, size)
+    }
 }
 
 /// A cache a poll reads through in phases: [`PageCache`] or [`ExactCache`].

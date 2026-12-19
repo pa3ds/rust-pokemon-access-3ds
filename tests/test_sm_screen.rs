@@ -17,7 +17,7 @@ use crate::games::common::cursors::reader::CursorReader;
 use crate::games::common::cursors::shared::Buttons;
 use crate::games::common::lyt;
 use crate::games::common::screen::{ScreenText, ScreenTextReader};
-use crate::games::common::screen_order::join;
+use crate::games::common::screen_order::{join, panels_of};
 use crate::games::sm::field::reader as field;
 use crate::games::sm::lyt::SHAPE;
 use crate::games::sm::msgwin;
@@ -713,6 +713,43 @@ fn test_the_pc_box_s_level_in_a_group_of_its_own_is_said_all_the_same() {
             .into_iter()
             .any(|piece| piece.text == "Lv.")
     );
+}
+
+/// The Hall of Fame writes "Lv." in a TextBox of its own under the root, one for the whole
+/// team, eight units below the level it touches: "Lv.", then "dart 58"
+/// (sun_champion's_chamber).
+#[test]
+fn test_the_hall_of_fames_level_is_said_with_its_number_after_the_name() {
+    let title = Title::new();
+    let (words, member) = (MENU + 0x5000, MENU + 0x6000);
+    title.text_box_aligned(words, title.root, "Lv.", (101.0, -90.0), LEFT, LEFT);
+    title.fake.pane(member, title.root);
+    title.text_box(member + 0x200, member, "dart", (138.0, -70.0));
+    title.text_box_aligned(member + 0x400, member, "58", (124.0, -82.0), LEFT, LEFT);
+    title.fake.track().unwrap();
+    let mut screen = ScreenTextReader::with(
+        title.memory.clone(),
+        Arc::new(ClassNames::new(title.memory.clone(), CODE)),
+        title.fake.layouts.clone(),
+        msgwin::CLASSES.iter().map(|c| c.to_string()).collect(),
+        Some("Lv.".to_string()),
+        None,
+        IndexMap::new(),
+        HashSet::new(),
+    );
+    screen.track([words, member + 0x200, member + 0x400]);
+    let seen: Vec<ScreenText> = screen
+        .poll(&HashSet::new(), false)
+        .unwrap()
+        .texts
+        .into_iter()
+        .filter(|piece| piece.r#box >= words)
+        .collect();
+    let panels: Vec<String> = panels_of(&seen, &[], true)
+        .iter()
+        .map(|panel| join(panel, false))
+        .collect();
+    assert_eq!(panels, ["dart Lv.58"]);
 }
 
 /// The party slot's "/" is the layout file's own, with no tag processor, between the current
