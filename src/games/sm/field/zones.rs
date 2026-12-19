@@ -175,10 +175,11 @@ pub const PUSH_SQUARES: i64 = 0x30;
 /// The most squares across or down a puzzle is read with: the largest is 8 by 10.
 pub const PUSH_LARGEST: i64 = 64;
 pub const WALL_SQUARE: i64 = 1;
-/// What a puzzle's squares are (`Puzzle.squares`): 0 free, these two, and 3 where a boulder
+pub const HOLE_SQUARE: i64 = 2;
+/// What a puzzle's squares are (`Puzzle.squares`): 0 free, these two, and where a boulder
 /// starts, the same squares its lists of boulders and holes give, in every puzzle of both games
 /// (spike 351).
-pub const HOLE_SQUARE: i64 = 2;
+pub const START_SQUARE: i64 = 3;
 /// The models a rock on land is drawn as, a big one and a smaller, which Tauros Charge breaks.
 ///
 /// A `frozenset`, only tested.

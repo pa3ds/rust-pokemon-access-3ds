@@ -12,7 +12,7 @@ use crate::games::common::field::ground::{Ground, STRENGTH};
 use crate::games::common::field::guide::Guide;
 use crate::games::common::field::things::{Field, Interactable, OBSTACLES};
 use crate::games::sm::field::lattice::{Body, CELL, Lattice, Search};
-use crate::games::sm::field::pushing::{Pushing, boulder};
+use crate::games::sm::field::pushing::{FIRST, Pushing, boulder, start};
 use crate::games::sm::field::walls::{Level, Point, RADIUS, Side, Walls};
 use crate::games::sm::field::zones::{Puzzle, WALL_SQUARE};
 use crate::py::{self, Result};
@@ -72,6 +72,38 @@ fn test_a_model_is_a_boulder_only_drawn_as_the_puzzle_s_and_on_its_squares() {
             .unwrap()
             .moving
     );
+}
+
+/// The Ruins of Hope's three are 3001 to 3003 from the north (sun_machamp_shove), and the one
+/// of Ultra Sun's area 284's second puzzle follows its first's two.
+#[test]
+fn test_a_boulder_s_number_says_where_it_starts_on_through_the_area_s_puzzles() {
+    let hope = hope();
+    let other = Arc::new(Puzzle {
+        code: 0xCD,
+        squares: vec![vec![0, 3]],
+        ..(*hope).clone()
+    });
+    let puzzles = [hope.clone(), other.clone()];
+    let starts: Vec<_> = (-1..5).map(|n| start(&puzzles, FIRST + n)).collect();
+    let first = |square| Some((hope.clone(), square));
+    assert_eq!(
+        starts,
+        [
+            None,
+            first((0, 2)),
+            first((1, 4)),
+            first((0, 6)),
+            Some((other, (1, 0))),
+            None
+        ]
+    );
+    let middles: Vec<Point> = starts[..4]
+        .iter()
+        .flatten()
+        .map(|(puzzle, square)| puzzle.middle(*square))
+        .collect();
+    assert_eq!(middles, STARTS);
 }
 
 #[test]

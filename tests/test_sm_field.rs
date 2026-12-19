@@ -33,6 +33,7 @@ use crate::games::sm::field::camera_regions::{CameraSource, Circle, FOLLOW, Regi
 use crate::games::sm::field::lattice;
 use crate::games::sm::field::parts::{self, AreaParts};
 use crate::games::sm::field::props;
+use crate::games::sm::field::pushing;
 use crate::games::sm::field::reader::{self as field, SunFieldReader, Walls};
 use crate::games::sm::field::walls::{AreaWalls, Block, Floors, Ridden, Side};
 use crate::games::sm::field::zones::{self, Area, Record, Shape, SunZones};
@@ -2955,6 +2956,9 @@ fn test_a_pushing_puzzle_s_boulder_and_its_hole_are_obstacles_until_one_fills_th
     let with_it = Arc::new(SunZones { areas, ..held });
     // Meowth drawn as the boulder.
     bedroom.memory.u32(MEOWTH + field::MODEL_CODE, &[0xCC]);
+    bedroom
+        .memory
+        .u32(MEOWTH + field::MODEL_NUMBER, &[pushing::FIRST]);
     let r#box = [
         0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 75.0, 75.0, 150.0,
     ];
@@ -2972,6 +2976,8 @@ fn test_a_pushing_puzzle_s_boulder_and_its_hole_are_obstacles_until_one_fills_th
         None,
         Vec::new(),
     )));
+
+    let moved: RefCell<Vec<(i64, i64)>> = RefCell::new(Vec::new());
 
     type Listed = (String, i64, Option<Vec<(&'static str, bool)>>);
     let obstacles = || -> (Vec<Listed>, HashSet<(i64, i64)>) {
@@ -3000,6 +3006,14 @@ fn test_a_pushing_puzzle_s_boulder_and_its_hole_are_obstacles_until_one_fills_th
         let ground = reader.ground(&listed).unwrap();
         assert!(ground.cleared.values().all(|&r#move| r#move == STRENGTH));
         assert!((ground.cleared.keys()).all(|cell| ground.standing.contains(cell)));
+        *moved.borrow_mut() = listed
+            .interactables
+            .iter()
+            .filter_map(|item| {
+                let start = item.start?;
+                Some((item.cell.0 - start.0, item.cell.1 - start.1))
+            })
+            .collect();
         let listed = listed
             .interactables
             .iter()
@@ -3021,6 +3035,7 @@ fn test_a_pushing_puzzle_s_boulder_and_its_hole_are_obstacles_until_one_fills_th
         ),
     ];
     assert_eq!(obstacles(), (here.clone(), shut.clone()));
+    assert_eq!(*moved.borrow(), [(0, 0)]);
     // Its model is loaded only near the player, and it stands there from the first: the hole known
     // and the boulder not, P said "can't continue" from across the cave (sun_tauros_charge).
     bedroom.memory.u32(MEOWTH + field::MODEL_SHOWN, &[0]);
@@ -3040,6 +3055,14 @@ fn test_a_pushing_puzzle_s_boulder_and_its_hole_are_obstacles_until_one_fills_th
             "to push west: object, 3 west"
         ]
     );
+    // Pushed a square east of where the puzzle starts it.
+    floats(
+        &bedroom.memory,
+        MEOWTH + SUN_LAYOUT.model_place,
+        &[49.5 * C, 0.0, 60.5 * C],
+    );
+    obstacles();
+    assert_eq!(*moved.borrow(), [(3, 0)]);
     let dropped = [43.5 * C, -150.0, 60.5 * C];
     floats(&bedroom.memory, MEOWTH + SUN_LAYOUT.model_place, &dropped);
     floats(&bedroom.memory, BODY + props::PROP_X, &dropped);

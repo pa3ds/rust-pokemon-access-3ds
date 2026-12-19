@@ -1934,10 +1934,22 @@ impl SunFieldReader {
                 // by its number within the area, which it keeps as it is pushed.
                 let cells = one.puzzle.cells(one.square, CELL)?.into_iter().collect();
                 let source = place_source(FURNITURE_SOURCE, number & 0xFFFF)?;
+                let began = found.and_then(|found| pushing::start(&found.puzzles, number));
+                let start = match began {
+                    None => None,
+                    Some((puzzle, square)) => {
+                        let cells = puzzle.cells(square, CELL)?;
+                        cells
+                            .into_iter()
+                            .map(|cell| turned(cell, self.turn.get()))
+                            .min()
+                    }
+                };
                 let item = self.obstacle(self.model(code), &cells, source, zone, code);
                 out.extend(item.map(|item| Interactable {
                     move_model: true,
                     pushes: Some(puzzles.pushes(&one, self.turn.get())),
+                    start,
                     ..item
                 }));
                 continue;

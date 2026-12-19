@@ -21,12 +21,14 @@ use crate::games::common::field::boulder::{self, Boulders};
 use crate::games::sm::field::camera::turned;
 use crate::games::sm::field::lattice::{BEHIND, CELL};
 use crate::games::sm::field::walls::Point;
-use crate::games::sm::field::zones::{HOLE_SQUARE, Puzzle, Square, WALL_SQUARE};
+use crate::games::sm::field::zones::{HOLE_SQUARE, Puzzle, START_SQUARE, Square, WALL_SQUARE};
 use crate::py::{self, Result};
 
 /// World units a boulder may stand off the middle of a square and be standing in it, not on its way
 /// to the next.
 pub const OFF: f64 = 5.0;
+/// The number of an area's first boulder (`reader.MODEL_NUMBER`).
+pub const FIRST: i64 = 3001;
 
 /// One of a puzzle's boulders where it stands now.
 #[derive(Debug, Clone, PartialEq)]
@@ -69,6 +71,19 @@ pub fn boulder(
         }
     }
     Ok(None)
+}
+
+/// Where the area's boulder numbered `number` starts, or None for none of them: numbered on
+/// through its puzzles in the order their squares have them, row by row, which is the order of
+/// every puzzle's own list of boulders, in both games.
+pub fn start(puzzles: &[Arc<Puzzle>], number: i64) -> Option<(Arc<Puzzle>, Square)> {
+    let mut starts = puzzles.iter().flat_map(|puzzle| {
+        let squares = puzzle.squares_of(START_SQUARE);
+        squares
+            .into_iter()
+            .map(move |square| (puzzle.clone(), square))
+    });
+    starts.nth(usize::try_from(number - FIRST).ok()?)
 }
 
 /// Python's `(id(puzzle), square)`.
