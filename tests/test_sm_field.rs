@@ -2183,6 +2183,60 @@ fn test_a_gate_whose_paint_is_still_wet_is_crossed_only_once_the_story_opens_it(
     assert_eq!(crossings(None), 1);
 }
 
+/// Vast Poni Canyon's way on leads to one altar in the player's own world and to the other in
+/// the world through it, two warps at one place, each hidden by a flag: pa3ds said the first
+/// in both. Where the flags are not read, the first is said as before.
+#[test]
+fn test_of_two_ways_at_one_place_the_one_the_story_has_there_is_listed() {
+    let base = rom();
+    let mut areas = base.areas.clone();
+    let door = areas[&AREA].warps[0][0].clone();
+    areas[&AREA].warps = vec![vec![
+        Record {
+            when: Some((0x2DD, 0)),
+            ..door.clone()
+        },
+        Record {
+            leads_to: Some(LIVING_ROOM),
+            when: Some((0x2DE, 0)),
+            ..door
+        },
+    ]];
+    let worlds = Arc::new(SunZones { areas, ..base });
+
+    let leads = |flags: [Option<i64>; 2]| -> Vec<Option<i64>> {
+        let bedroom = Bedroom::new();
+        let emu = FakeEmulator::new(served(&bedroom.memory));
+        let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
+        let reader = SunFieldReader::with_furniture(
+            memory.clone(),
+            names(&memory),
+            Some(worlds.clone()),
+            None,
+            None,
+            bedroom.layout,
+            "off",
+            IndexMap::new(),
+            IndexMap::new(),
+            None,
+            None,
+            None,
+            None,
+            Some(Rc::new(move |number| Ok(flags[(number - 0x2DD) as usize]))),
+            Rc::new(py::time::monotonic),
+        );
+        reader.track(&bedroom.found);
+        let r#where = reader.poll().unwrap().expect("the player placed");
+        let listed = reader.interactables(&r#where).unwrap();
+        listed.of("exits").iter().map(|item| item.zone).collect()
+    };
+
+    assert_eq!(leads([Some(0), Some(1)]), [Some(OUTSIDE)]);
+    assert_eq!(leads([Some(1), Some(0)]), [Some(LIVING_ROOM)]);
+    assert_eq!(leads([Some(1), Some(1)]), []);
+    assert_eq!(leads([None, None]), [Some(OUTSIDE)]);
+}
+
 /// Mahalo Trail's two blocks were in variant 2 with the Plank Bridge broken, and P led across
 /// it read whole (spike 317): each loaded block's variant goes to the walls.
 #[test]

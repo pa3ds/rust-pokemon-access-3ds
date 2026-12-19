@@ -22,7 +22,9 @@
 //! The event works are the save's +0x1590 (+0x15d8 in Ultra Sun), where the camera's own code asks
 //! `Field::EventWork::GetEventWorkAdrs` for a region's work (FieldRo's `FUN_107464c0`); read live
 //! there, its vtable `Field::EventWork`'s, on sun_route_1_zone_line (spike 325, `works`). Work `w`,
-//! from 0x4000, is a u16 at its +4 + (w - 0x4000) * 2.
+//! from 0x4000, is a u16 at its +4 + (w - 0x4000) * 2, and its flags, numbered below 0x4000 as the
+//! game numbers them in one run with the works, are bits from its +0x7d4 (`CheckEventFlag`, the same
+//! in both decompiles).
 //!
 //! Bound by:
 //! - ADR-0035: as amended for the save, reads to the byte, along the game's own pointers, of an
@@ -39,7 +41,7 @@ use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::games::common::text::LANGUAGES;
 use crate::games::sm::VersionLayout;
-use crate::py::{Kind, Result};
+use crate::py::{self, Kind, Result};
 
 pub const INSTANCE: &str = "_ZN4gfl24base9SingletonIN7GameSys11GameManagerEE10m_instanceE";
 pub const LANGUAGE_GETTER: &str = "_ZNK8Savedata8MyStatus17GetPokeLanguageIdEv";
@@ -50,6 +52,10 @@ pub const EVENT_WORK: &str = "N5Field9EventWorkE";
 pub const FIRST_WORK: i64 = 0x4000;
 pub const WORK_COUNT: i64 = 1000;
 pub const WORKS_FROM: i64 = 4;
+pub const FLAGS_FROM: i64 = WORKS_FROM + WORK_COUNT * 2;
+/// The event flags after the works, a bit each from flag 0: Sun has this many and Ultra Sun 0x1340,
+/// which none the ROM's warps wait on reaches (`zones.WARP_HIDDEN`).
+pub const FLAG_COUNT: i64 = 0xF80;
 pub const GAME_DATA: i64 = 0x24;
 pub const SAVE: i64 = 0x04;
 /// `ldrb r0, [r0, #imm12]`, the getter's first instruction, with its offset in the low 12 bits.
@@ -100,14 +106,20 @@ impl Save {
         }
     }
 
-    /// The work's value, or None where `number` is no work: a camera region may count only
-    /// while one holds a value (`camera_regions`).
+    /// The work's value, or a flag's, 1 where it is set, or None where `number` is neither: a
+    /// camera region may count only while one holds a value (`camera_regions`).
     pub fn work(&self, number: i64) -> Result<Option<i64>> {
+        let flag = 0 < number && number < FLAG_COUNT;
         if self.instance.is_none()
-            || !(0 <= number - FIRST_WORK && number - FIRST_WORK < WORK_COUNT)
+            || !(flag || (0 <= number - FIRST_WORK && number - FIRST_WORK < WORK_COUNT))
         {
             return Ok(None);
         }
+        let at = if flag {
+            FLAGS_FROM + py::floordiv(number, 8)
+        } else {
+            WORKS_FROM + (number - FIRST_WORK) * 2
+        };
         let read = || -> Result<Option<Vec<u8>>> {
             let save = self.save()?;
             let Some(save) = save else {
@@ -116,10 +128,10 @@ impl Save {
             if self.names.of_object(save + self.works)?.as_deref() != Some(EVENT_WORK) {
                 return Ok(None);
             }
-            Ok(Some(self.memory.read(
-                save + self.works + WORKS_FROM + (number - FIRST_WORK) * 2,
-                2,
-            )?))
+            Ok(Some(
+                self.memory
+                    .read(save + self.works + at, if flag { 1 } else { 2 })?,
+            ))
         };
         let data = match read() {
             Ok(Some(data)) => data,
@@ -127,6 +139,11 @@ impl Save {
             Err(error) if error.is(Kind::RpcError) => return Ok(None),
             Err(error) => return Err(error),
         };
+        if flag {
+            return Ok(data
+                .first()
+                .map(|&byte| byte as i64 >> py::modulo(number, 8) & 1));
+        }
         Ok(if data.len() == 2 {
             Some(u16(&data, 0)?)
         } else {

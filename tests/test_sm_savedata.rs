@@ -138,7 +138,14 @@ fn test_a_rom_without_the_names_reads_nothing() {
 
 /// `_works(at, class_name)`.
 fn works_at(at: i64, class_name: &str) -> (Arc<dyn Memory>, Arc<ClassNames>) {
-    let memory = FakeMemory::new();
+    let (_fake, memory, names) = works_in(at, class_name);
+    (memory, names)
+}
+
+/// `works_at`, with the fake itself to write more of the save in.
+fn works_in(at: i64, class_name: &str) -> (Arc<FakeMemory>, Arc<dyn Memory>, Arc<ClassNames>) {
+    let fake = FakeMemory::new();
+    let memory = fake.clone();
     let vtable = FakeClasses::new(memory.clone()).add(class_name);
     memory.u32(INSTANCE_AT, &[MANAGER]);
     memory.u32(MANAGER + 0x24, &[GAME_DATA]);
@@ -147,7 +154,7 @@ fn works_at(at: i64, class_name: &str) -> (Arc<dyn Memory>, Arc<ClassNames>) {
     memory.write(SAVE + at + 4 + (0x4131 - 0x4000) * 2, &4u16.to_le_bytes());
     let memory: Arc<dyn Memory> = memory;
     let names = Arc::new(ClassNames::new(memory.clone(), CODE));
-    (memory, names)
+    (fake, memory, names)
 }
 
 /// Route 1's steps' work, 4 on sun_route_1_zone_line's save (spike 325, `works`); one not set
@@ -163,6 +170,20 @@ fn test_an_event_work_is_its_u16_in_the_save_s_event_works() {
             works.work(0x3FFF).unwrap()
         ),
         (Some(4), Some(0), None)
+    );
+}
+
+/// Flag 0x2dd, set in the world through the altar, hides the canyon's way to one altar and
+/// flag 0x2de the other's (`zones.WARP_HIDDEN`).
+#[test]
+fn test_an_event_flag_is_its_bit_after_the_works() {
+    let (fake, memory, names) = works_in(SUN_LAYOUT.event_works, EVENT_WORK);
+    let at = SAVE + SUN_LAYOUT.event_works + 0x7D4 + 0x2DD / 8;
+    fake.write(at, &[1 << (0x2DD % 8)]);
+    let works = Save::new(memory, names, &exports(), SUN_LAYOUT);
+    assert_eq!(
+        [0x2DD, 0x2DE, 0].map(|number| works.work(number).unwrap()),
+        [Some(1), Some(0), None]
     );
 }
 

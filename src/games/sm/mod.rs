@@ -16,6 +16,10 @@ pub const SUN: i64 = 0x0004000000164800;
 pub const MOON: i64 = 0x0004000000175E00;
 pub const ULTRA_SUN: i64 = 0x00040000001B5000;
 pub const ULTRA_MOON: i64 = 0x00040000001B5100;
+/// What each game's own data calls its version: a warp placed in one alone says which.
+///
+/// A dict, only looked up.
+pub const VERSIONS: [(i64, i64); 4] = [(SUN, 30), (MOON, 31), (ULTRA_SUN, 32), (ULTRA_MOON, 33)];
 
 /// Where a pair of versions keeps what Sun's readers read, where it is not where Sun keeps it.
 /// The readers name text files by Sun's numbers and ask this for their own.

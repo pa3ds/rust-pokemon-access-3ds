@@ -523,9 +523,9 @@ impl SunFieldReader {
     /// player (`anchors.SunAnchors.held`), and `holding` the same as the chains last read it,
     /// with no read of its own (`anchors.SunAnchors.holding`); `cameras` the ROM's camera
     /// regions, without which each leg of a way is said by the camera now; `works` the save's
-    /// event works (`savedata.Save.work`), read as P lays out a way, without which every
-    /// crossing is crossed; `clock` times the camera's turns and the player's steps
-    /// (`Field.camera_settling`).
+    /// event works and flags (`savedata.Save.work`), read as P lays out a way and as an exit the
+    /// story places is listed, without which every crossing is crossed and every exit listed;
+    /// `clock` times the camera's turns and the player's steps (`Field.camera_settling`).
     ///
     /// `read_each` is `memory`'s own where it has one (see the field). Hidden items off
     /// (`with_hidden` says otherwise).
@@ -1133,6 +1133,17 @@ impl SunFieldReader {
             }
         }
         Ok(out)
+    }
+
+    /// Whether the story has a warp placed now (`zones.Record.when`): the field builds an actor
+    /// for one it does not place, and in the world through the altar Vast Poni Canyon's way on
+    /// was said to lead to the Altar of the Sunne as it led to the Altar of the Moone (heard in
+    /// play). One whose flag or work is not read is.
+    fn stands(&self, record: &Record) -> Result<bool> {
+        let (Some((number, value)), Some(works)) = (record.when, &self.works) else {
+            return Ok(true);
+        };
+        Ok(works(number)?.is_none_or(|held| held == value))
     }
 
     /// The way-finding of Sun's own over `walls`, from the player's `place` on the floor nearest
@@ -2577,7 +2588,7 @@ impl SunFieldReader {
                         FISHING => sm_zones::FISHING,
                         _ => sm_zones::THINGS,
                     };
-                    zones.record(area, section, x, z)?
+                    zones.record_placed(area, section, x, z, &|record| self.stands(record))?
                 }
             };
             // An actor the loaded area has no record of is the last area's, still there until the
@@ -2650,6 +2661,7 @@ impl SunFieldReader {
                     };
                     if seen.contains(&(category.to_string(), Some(zone)))
                         || said.contains(&(actor, at))
+                        || !self.stands(record)?
                     {
                         continue;
                     }

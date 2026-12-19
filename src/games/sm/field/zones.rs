@@ -34,9 +34,11 @@
 //!             drawn as (0x77, 0x04, 0x21 in the bedroom, as RAM has them), +0x38 u32 what it
 //!             runs when talked to, a case of the zone's script below 0x100 and a global
 //!             script's (`a/0/9/2`) from there, +0x70 and +0x74 offsets to more of its own
-//! 2  warps    0x58: +0x30 u32 the number of the warp it comes out at, +0x34 u16 its zone,
-//!             +0x36 u16 the zone it comes out in, +0x38 u32 its type (`WARP_*`), +0x3c f32 x,
-//!             y, z where a player coming in through it is put, +0x54 u32 its shape
+//! 2  warps    0x58: +0x20 u32 the version it is placed in, +0x24 u32 the flag that hides it or
+//!             the work that places it, +0x28 u32 that work's value (`WARP_VERSION`), +0x30 u32
+//!             the number of the warp it comes out at, +0x34 u16 its zone, +0x36 u16 the zone
+//!             it comes out in, +0x38 u32 its type (`WARP_*`), +0x3c f32 x, y, z where a player
+//!             coming in through it is put, +0x54 u32 its shape
 //! 3  things   0x3c, read by facing them: +0x24 u32 script, +0x28 u32 1 on 100 of them, the
 //!             95 Zygarde Cells among them (`ZYGARDE`), +0x30 u32 the case it runs, of the
 //!             zone's script or a global one's (`NO_CASE`), +0x34 u32 its kind where the
@@ -105,7 +107,7 @@ use crate::games::common::garc::{garc_files, garc_spans};
 use crate::games::sm::field::parts::AreaParts;
 use crate::games::sm::rom::script::{self, ZoneScript};
 use crate::games::sm::rom::text::SunText;
-use crate::games::sm::{MOON, ULTRA_MOON, layout_of};
+use crate::games::sm::{MOON, ULTRA_MOON, VERSIONS, layout_of};
 use crate::py::{self, Error, Kind, Result};
 
 pub const ZONE_TABLE: &str = "a/0/7/7";
@@ -203,6 +205,15 @@ pub const NUMBER: i64 = 0x2C;
 pub const PERSON_FLAG: i64 = 0x24;
 pub const PERSON_MODEL: i64 = 0x34;
 pub const PERSON_TALK: i64 = 0x38;
+pub const WARP_VERSION: i64 = 0x20;
+pub const WARP_HIDDEN: i64 = 0x24;
+/// When the game places the warp (Ultra Sun's `FUN_107f99ec`): in the version it names
+/// (`VERSIONS`), 0 for both; and by the story, its flag not set, or its event work, 0x4000 on, at the
+/// value after it. 25 of Sun's warps have one and 43 of Ultra Sun's. The altars' and the lakes' have
+/// both: Vast Poni Canyon's way to the Altar of the Sunne stands a unit from its way to the Altar of
+/// the Moone, one placed in the player's own world and the other in the one reached through the altar,
+/// flag 0x2dd set there and 0x2de where they began, 0x3e1 and 0x3e2 in Ultra Sun.
+pub const WARP_HELD: i64 = 0x28;
 /// The number of the warp it comes out at, in the zone it comes out in.
 pub const WARP_PAIR: i64 = 0x30;
 pub const WARP_ZONE: i64 = 0x34;
@@ -428,6 +439,11 @@ pub struct Record {
     pub opens: Option<(i64, i64)>,
     /// For a warp, the number of the warp of `leads_to` it comes out at (`WARP_PAIR`).
     pub pair: i64,
+    /// For a warp, the one version the game places it in, or 0 (`WARP_VERSION`).
+    pub version: i64,
+    /// For a warp placed only while the story allows it, the flag or event work it waits on and
+    /// the value that holds then, 0 for a flag: not set (`WARP_HIDDEN`).
+    pub when: Option<(i64, i64)>,
     /// For a warp, where the game puts a player coming in through it, the world's x, y and z
     /// (`WARP_FRONT`).
     pub put: Option<(f64, f64, f64)>,
@@ -593,13 +609,17 @@ impl SunZones {
         // Each area's first file alone, a few KB: the whole archive is 332 MB, and reading it
         // all held 660 MB at every start.
         let files = AreaFiles::of(rom)?;
+        let version = VERSIONS
+            .iter()
+            .find(|&&(title, _version)| title == rom.title_id)
+            .map_or(0, |&(_title, version)| version);
         let mut areas: IndexMap<i64, Area> = IndexMap::new();
         for number in 0..files.areas() {
             let data = files.read(number, 0)?;
             let Some(data) = data.filter(|data| py::slice(data, 0, 2) == ED) else {
                 break;
             };
-            match area(&data) {
+            match area_of(&data, version) {
                 Ok(found) => {
                     areas.insert(number, found);
                 }
@@ -710,8 +730,21 @@ impl SunZones {
 
     /// The record of `section` (`WARPS`, `THINGS`, `PEOPLE`, `ITEMS`, `TRAINERS`, `MODELS`,
     /// `FISHING` or `SPOTS`) this area places at (x, z), or None: a person who has walked is
-    /// not.
+    /// not. Python's `placed` left out (`record_placed`).
     pub fn record(&self, area: i64, section: i64, x: f64, z: f64) -> Result<Option<Record>> {
+        self.record_placed(area, section, x, z, &|_record| Ok(true))
+    }
+
+    /// `record`, `placed` whether the story has a record placed now (`Record.when`), two of them
+    /// standing at one place.
+    pub fn record_placed(
+        &self,
+        area: i64,
+        section: i64,
+        x: f64,
+        z: f64,
+        placed: &dyn Fn(&Record) -> Result<bool>,
+    ) -> Result<Option<Record>> {
         let lists: &[Vec<Record>] = match self.areas.get(&area) {
             None => &[],
             Some(found) => match section {
@@ -728,7 +761,7 @@ impl SunZones {
         };
         for records in lists {
             for record in records {
-                if (record.x - x).abs() < SAME && (record.z - z).abs() < SAME {
+                if (record.x - x).abs() < SAME && (record.z - z).abs() < SAME && placed(record)? {
                     return Ok(Some(record.clone()));
                 }
             }
@@ -756,10 +789,19 @@ impl SunZones {
 /// What a record reader is handed: the part, the record's offset and the part's zone.
 type Reader = fn(&[u8], i64, Option<i64>) -> Result<Record>;
 
+/// Python's `version` defaults to 0.
+#[cfg(test)]
 pub(crate) fn area(data: &[u8]) -> Result<Area> {
+    area_of(data, 0)
+}
+
+/// An area's records out of its events, less the warps of the other version than `version`.
+pub(crate) fn area_of(data: &[u8], version: i64) -> Result<Area> {
     let mut warps: Vec<Vec<Record>> = Vec::new();
     for part in parts(data, WARPS)? {
-        warps.push(records(&part, WARP_RECORD, warp, None)?);
+        let mut found = records(&part, WARP_RECORD, warp, None)?;
+        found.retain(|record| version == 0 || [0, version].contains(&record.version));
+        warps.push(found);
     }
     let warps = through(warps);
     let homes: Vec<Option<i64>> = warps
@@ -1037,6 +1079,7 @@ fn warp(part: &[u8], at: i64, _zone: Option<i64>) -> Result<Record> {
     let (x, z) = place(part, at)?;
     let kind = u32(part, at + WARP_TYPE)?;
     let front = binary::take::<12>(part, at + WARP_FRONT)?;
+    let hidden = u32(part, at + WARP_HIDDEN)?;
     Ok(Record {
         x,
         z,
@@ -1046,6 +1089,11 @@ fn warp(part: &[u8], at: i64, _zone: Option<i64>) -> Result<Record> {
         kind,
         number: u32(part, at + NUMBER)?,
         pair: u32(part, at + WARP_PAIR)?,
+        version: u32(part, at + WARP_VERSION)?,
+        when: match hidden {
+            0 => None,
+            _ => Some((hidden, u32(part, at + WARP_HELD)?)),
+        },
         put: Some((float(&front, 0), float(&front, 1), float(&front, 2))),
         front: (u32(part, at + WARP_ENTERED)? != 0).then(|| (float(&front, 0), float(&front, 2))),
         ..Default::default()

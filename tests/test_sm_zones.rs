@@ -356,6 +356,44 @@ fn test_a_warp_a_takes_the_player_through_keeps_the_place_before_it() {
     assert_eq!(across.front, None);
 }
 
+/// Vast Poni Canyon's ways to the two altars, a unit apart: two for Sun, 30, and two for Moon,
+/// each hidden by a flag of its own.
+#[test]
+fn test_a_warp_is_its_own_version_s_and_says_what_the_story_waits_on() {
+    let ways = [
+        (0xF6, 30, 0x2DD),
+        (0xF8, 30, 0x2DE),
+        (0xF8, 31, 0x2DD),
+        (0xF6, 31, 0x2DE),
+    ];
+    let ways = (0..).zip(ways).map(|(at, (to, version, flag))| {
+        let z = 933.0 - at as f64;
+        let mut way = warp(2320.0, z, 0xF5, to, zones::WARP_OPENING);
+        let placed = zones::WARP_VERSION as usize;
+        way[placed..placed + 12].copy_from_slice(&[u32le(version), u32le(flag), u32le(0)].concat());
+        let shape = cylinder(2320.0, z, 70.0, 300.0);
+        (way, Some(shape), Some(zones::WARP_SHAPE))
+    });
+    let events = event_data(&IndexMap::from([(
+        zones::WARPS,
+        vec![part(ways.collect())],
+    )]));
+    let read = |version: i64| zones::area_of(&events, version).unwrap().warps[0].clone();
+    let sun: Vec<_> = read(30)
+        .iter()
+        .map(|way| (way.leads_to, way.when))
+        .collect();
+    assert_eq!(
+        sun,
+        [
+            (Some(0xF6), Some((0x2DD, 0))),
+            (Some(0xF8), Some((0x2DE, 0)))
+        ]
+    );
+    // A ROM of no version known keeps them all.
+    assert_eq!(read(0).len(), 4);
+}
+
 /// Wela Volcano Park's paths 305 and 306 join two of its parts, lying apart in one zone:
 /// walking into 305 puts the player where 306's record says a player coming in through it is,
 /// 150 units inside it and 1,347 units higher, and back. A warp into another zone holds none.
