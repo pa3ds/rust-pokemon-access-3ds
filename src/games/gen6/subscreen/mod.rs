@@ -817,6 +817,7 @@ impl Subscreens {
             picked,
             wrong.clone(),
             clock.clone(),
+            on_screen.clone(),
         )));
         // Its Head It drops balls of yarn at the party's Pokémon, and names neither the Pokémon nor
         // which one each ball falls at; the game's "!" says when to tap, where the player asks.

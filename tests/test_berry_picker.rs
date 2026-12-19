@@ -13,8 +13,9 @@ use super::test_battle::record_of;
 use crate::core::SyncCell;
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
-use crate::games::common::field::keys::{BERRIES, BERRY_PICKER, POKEMON};
+use crate::games::common::field::keys::{BERRIES, BERRY_PICKER, POKEMON, SCORE_KEY};
 use crate::games::common::layout::Layouts;
+use crate::games::common::screen::ScreenText;
 use crate::games::common::touch::Target;
 use crate::games::common::{lyt, pokemon, strbuf};
 use crate::games::gen6::rom::cries::Crier;
@@ -515,6 +516,46 @@ fn test_a_key_with_nothing_to_do_plays_the_games_error_sound_or_says_why() {
     assert!(sounding.press(BERRIES[6]).is_empty());
     assert!(sounding.press(BERRIES[2]).is_empty());
     assert_eq!(*sounding.played.borrow(), ["wrong", "pick"]);
+}
+
+/// The game draws them as a picture of a digit and nothing else
+/// (or_amie_berry_picker_unlimited); a timed round has none.
+#[test]
+fn test_r_says_the_chances_an_unlimited_round_has_left() {
+    let shown = Rc::new(RefCell::new(vec![
+        ScreenText::new(1, "HIGH SCORE:", false),
+        ScreenText::new(2, "0", false),
+    ]));
+    let found = Rc::new(RefCell::new(picker(None).found));
+    let mut touched = Touched {
+        picker: found.clone(),
+        given: Vec::new(),
+    };
+    let mut pressing = berry_picker::BerryKeys::with_clock(
+        found,
+        words(),
+        Rc::new(str::to_string),
+        Rc::new(str::to_string),
+        Rc::new(String::new),
+        {
+            let shown = shown.clone();
+            Rc::new(move || shown.borrow().clone())
+        },
+    );
+    let mut press = || {
+        pressing
+            .press(SCORE_KEY, Some(berry_picker::APP), &mut touched)
+            .unwrap()
+    };
+    let digit = |text: &str| ScreenText {
+        picture: true,
+        ..ScreenText::new(3, text, false)
+    };
+    assert_eq!(press(), "no score");
+    shown.borrow_mut().push(digit("2"));
+    assert_eq!(press(), "2 chances left");
+    shown.borrow_mut()[2] = digit("1");
+    assert_eq!(press(), "1 chance left");
 }
 
 /// A player lowers Azahar's speed limit for a higher score, and a drag is timed by the game's
