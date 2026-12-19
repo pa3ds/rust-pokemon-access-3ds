@@ -201,11 +201,16 @@ fn ramps(legs: Vec<Leg>, ways: &HashMap<i64, &'static str>) -> Vec<Leg> {
     out
 }
 
-/// What is left of `leg` from the path's `at`th cell: a player past its first cell has
-/// climbed its handholds already.
-fn rest(leg: &Leg, at: i64) -> Leg {
+/// What is left of the `i`th of a path's `legs` from its `at`th cell: a player past its first
+/// cell has climbed its handholds already. Sun's path has two places to a step, and each leg was
+/// said twice as long once the player reached it: "5 northwest, 3 northeast, 7 north", and then
+/// "6 northeast".
+pub(crate) fn rest(legs: &[Leg], i: usize, at: i64) -> Result<Leg> {
+    let leg = &legs[i];
+    let cells = leg.end - if i > 0 { legs[i - 1].end } else { 0 };
+    let ahead = leg.end - at;
     let mut left = Leg {
-        steps: leg.end - at,
+        steps: ahead.min(py::ceil((leg.steps * ahead) as f64 / cells as f64)?),
         ..leg.clone()
     };
     if let Some(held) = left.held
@@ -213,7 +218,7 @@ fn rest(leg: &Leg, at: i64) -> Leg {
     {
         left.held = Some(climb::Held { before: 0, ..held });
     }
-    left
+    Ok(left)
 }
 
 /// What a leg is said with where the ROM's move names cannot be read: pa3ds's own word for where
@@ -1076,7 +1081,7 @@ fn left(guidance: &Guidance, at: i64, r#where: &Field) -> Result<String> {
         .expect("a leg ends past the cell");
     let mut legs = vec![Leg {
         lean: None,
-        ..rest(&guidance.legs[leg], at)
+        ..rest(&guidance.legs, leg, at)?
     }];
     legs.extend_from_slice(&guidance.legs[leg + 1..]);
     spoken(&legs, r#where, &guidance.crossings)
@@ -2575,19 +2580,20 @@ impl Guide {
                     .iter()
                     .all(|one| carried(&one.how).is_some())
             };
-            let (now, rest) = {
+            let (now, first, rest) = {
                 let mut guidance = guidance.borrow_mut();
                 guidance.leg = leg;
                 guidance.camera = r#where.bearing;
                 let now = guidance.legs[leg as usize].clone();
+                let first = self::rest(&guidance.legs, leg as usize, at)?;
                 let rest: Vec<Leg> = if carried(&now.how).is_some() {
                     py::slice_from(&guidance.legs, leg + 1).to_vec()
                 } else {
                     Vec::new()
                 };
-                (now, rest)
+                (now, first, rest)
             };
-            let mut run = vec![self::rest(&now, at)];
+            let mut run = vec![first];
             run.extend(rest.into_iter().take_while(|one| one.how == now.how));
             if !riding && !now.teleported {
                 let text = spoken(&run, r#where, &guidance.borrow().crossings)?;

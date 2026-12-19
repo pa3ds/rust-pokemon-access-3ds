@@ -22,7 +22,7 @@ use crate::games::common::field::ground::{
     CUT, Grid, Ground, IceRoom, NO_ZONE, Of, ROCK_SMASH, STRENGTH, SURF, Search, StepWords,
     WATERFALL, Word, ZoneOf,
 };
-use crate::games::common::field::guide::{FieldSource, Guidance, Place};
+use crate::games::common::field::guide::{FieldSource, Guidance, Place, rest};
 use crate::games::common::field::keys::{
     BERRIES, BERRY_PICKER, CATEGORY_NEXT, CATEGORY_PREVIOUS, COORDINATES, DEFAULT_BINDINGS,
     DEFAULT_CONTEXTS, DIRECTION, EAST, ENEMY_SIDE, ITEM_COORDINATES, ITEM_NEXT, ITEM_PREVIOUS,
@@ -1746,6 +1746,32 @@ fn test_p_says_the_way_leg_by_leg_and_the_next_leg_at_each_turn() {
     step(&mut rig, &[(95, 174), (95, 173)]);
     assert_eq!(from(&rig.backend, 1), ["2 north", "door, 1 north"]);
     assert!(!rig.nav.guiding());
+}
+
+/// Sun's path has two places to a step: P said "5 northwest, 3 northeast, 7 north", and at the
+/// first turn "6 northeast".
+#[test]
+fn test_what_is_left_of_a_leg_is_counted_in_its_steps_not_the_places_along_the_path() {
+    let left = |legs: &[Leg], asked: &[(usize, i64)]| -> Vec<i64> {
+        asked
+            .iter()
+            .map(|&(i, at)| rest(legs, i, at).unwrap().steps)
+            .collect()
+    };
+    let sun = [
+        Leg::new("northwest", 5, 10),
+        Leg::new("northeast", 3, 16),
+        Leg::new("north", 7, 29),
+    ];
+    assert_eq!(
+        left(&sun, &[(0, 0), (1, 10), (1, 13), (2, 16), (2, 28)]),
+        [5, 3, 2, 7, 1]
+    );
+    let grid = [Leg::new("east", 5, 5), Leg::new("north", 2, 7)];
+    assert_eq!(
+        left(&grid, &[(0, 0), (0, 3), (1, 5), (1, 6)]),
+        [5, 2, 2, 1]
+    );
 }
 
 /// Sun's camera regions turn up 45 degrees west past the street's corner: the leg north from
