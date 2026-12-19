@@ -54,7 +54,7 @@ fn test_a_read_of_exactly_whole_packets_needs_no_remainder() {
         .read(0x08001000, 2 * MAX_READ)
         .unwrap();
     assert_eq!(data, [vec![7; M], vec![8; M]].concat());
-    assert_eq!(emu.reads(), 2);
+    assert_eq!(emu.reads(), 1, "the two are asked for in one packet");
 }
 
 /// Every read was a packet of its own: the dialogue reader made 12.7 a poll (spike 62).
@@ -297,10 +297,6 @@ impl Rpc for Stalling {
 
     fn reply_seconds(&self) -> f64 {
         unreachable!("the Python's Stalling has no `reply_seconds`")
-    }
-
-    fn reads_beside_gpu(&self) -> bool {
-        unreachable!("the Python's Stalling has no `reads_beside_gpu`")
     }
 
     fn unsure(&self) -> bool {

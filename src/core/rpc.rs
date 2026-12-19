@@ -1,25 +1,25 @@
 //! Client for Azahar's RPC server.
 //!
 //! Written from the wire format in the emulator's own `src/core/rpc/packet.h`, not from the
-//! `citra.py` client that ships alongside it. pa3ds only ever reads; `WriteMemory` exists in the
-//! protocol and is deliberately not implemented here.
+//! `citra.py` client that ships alongside it. pa3ds only ever reads, but for a touch (`Rpc.touch`);
+//! `WriteMemory` exists in the protocol and is deliberately not implemented here.
 //!
 //! ```text
 //! header  16 bytes little-endian: version, id, packet type, data size
-//! data    up to MAX_READ bytes
+//! data    up to LONGEST bytes
 //! ```
 //!
-//! Azahar has spoken two versions of it, and answers a packet of the other with an empty reply:
-//! 1 until azahar-emu/azahar#2631 (merged 2026-10-04), 2 since, which also runs every request on the
-//! emulation thread and answers none while emulation is paused. `processes` finds which by asking.
+//! Azahar runs every request on the emulation thread, in the order it came, and answers none while
+//! emulation is paused (azahar-emu/azahar#2631, its protocol's version 2).
 //!
-//! Per-read size is capped at MAX_READ and round-trip latency is flat in size, so a read should
-//! always ask for the full page: packet count is the cost, not bytes. `read_many` pipelines a
-//! whole batch and matches replies by the header id, which is roughly three times faster per read
-//! than waiting for each reply in turn.
+//! Packet count is the cost, not bytes: a read of 32 KiB takes 76 to 100 us alone, as one of 1 KiB
+//! does. A read asks for a page at most (`MAX_READ`); `read_many` and `read_each` pipeline a whole
+//! batch, matching replies by the header id, and ask for the reads that lie near one another in
+//! memory in one packet (`runs`): 8 MiB in 12 ms, where a page a packet took 235 (spike 358).
 //!
 //! Bound by:
 //! - ADR-0001: the game is read over Azahar's RPC, and nothing patches the ROM.
+//! - ADR-0009: a touch is the one input ever sent, and no button.
 
 use crate::core::{RLock, SyncCell, SyncRefCell};
 use std::net::{SocketAddr, UdpSocket};
@@ -32,11 +32,22 @@ use crate::py::{Error, Kind, Result, time};
 pub const HEADER_SIZE: usize = 16;
 pub const ARGS_SIZE: usize = 8;
 pub const PROCESS_INFO_SIZE: usize = 20;
+/// An input request: the buttons, what else is in it (`TOUCHED`), the touch's x and y in the touch
+/// screen's pixels, the Circle Pad's x and y. Azahar holds it until the next one.
+pub const INPUT_SIZE: usize = 16;
+/// An input request's touch is down.
+pub const TOUCHED: u32 = 1 << 2;
 
-/// The versions the client speaks, the one tried first first.
-pub const PROTOCOL_VERSIONS: [u32; 2] = [2, 1];
-/// Largest payload the server will return in one packet.
+/// Azahar's since 2126.2. A server of another answers every packet with nothing (`RpcOldError`).
+pub const PROTOCOL_VERSION: u32 = 2;
+/// Most bytes one read asks for, a page.
 pub const MAX_READ: i64 = 1024;
+/// Largest payload the server returns in one packet.
+pub const LONGEST: i64 = 32 * MAX_READ;
+/// Most bytes between two reads that share a packet: they cost about 1.5 us to fetch, a packet of
+/// its own 40. Less than a page of the console's memory, 4 KB, so nothing between two reads of
+/// mapped memory is unmapped (spike 361).
+pub const NEAR: i64 = MAX_READ;
 pub const DEFAULT_HOST: &str = "127.0.0.1";
 pub const DEFAULT_PORT: u16 = 45987;
 /// The environment variable an `Rpc` given no port takes its port from, before `DEFAULT_PORT`.
@@ -72,6 +83,40 @@ pub fn reads_of(spans: &[(i64, i64)]) -> Vec<(i64, i64)> {
         .collect()
 }
 
+/// Reads near one another in memory, asked for as one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Run {
+    pub start: i64,
+    pub size: i64,
+    pub reads: Vec<(i64, i64)>,
+}
+
+/// These (address, size) reads by address, each joined to the run before it where it starts
+/// inside that run or within `near` bytes of its end and the two hold `longest` bytes at most.
+///
+/// Python's default is a `near` of `NEAR`.
+pub fn runs(reads: &[(i64, i64)], longest: i64, near: i64) -> Vec<Run> {
+    let mut reads = reads.to_vec();
+    reads.sort();
+    let mut out: Vec<Run> = Vec::new();
+    for (at, size) in reads {
+        match out.last_mut() {
+            Some(last)
+                if at <= last.start + last.size + near && at + size - last.start <= longest =>
+            {
+                last.size = last.size.max(at + size - last.start);
+                last.reads.push((at, size));
+            }
+            _ => out.push(Run {
+                start: at,
+                size,
+                reads: vec![(at, size)],
+            }),
+        }
+    }
+    out
+}
+
 /// The span's bytes out of the replies to `reads_of` it, or None where a read of it failed.
 pub fn joined(replies: &IndexMap<i64, Vec<u8>>, low: i64, high: i64) -> Option<Vec<u8>> {
     let mut data = Vec::new();
@@ -95,6 +140,7 @@ pub enum PacketType {
     WriteMemory = 2,
     ProcessList = 3,
     SetGetProcess = 4,
+    SetInput = 11,
 }
 
 /// One entry from the emulator's process list.
@@ -110,8 +156,16 @@ pub struct Process {
 /// [`UdpRpc`] asks a running Azahar; a tape (`crate::tape`) answers from a recorded run; a test
 /// may answer from memory. Methods take `&self` because readers share one connection, as every
 /// Python reader held the same `Rpc`.
+///
+/// A tape or a test's stand-in has no `port` and no `touch`, as Python duck-types it: neither is
+/// asked of one.
 pub trait Rpc: Send + Sync {
-    /// Read `size` bytes. Sizes above MAX_READ are refused by the server, not truncated.
+    /// The port of the emulator read.
+    fn port(&self) -> u16 {
+        unimplemented!("a stand-in for the emulator has no port")
+    }
+
+    /// Read `size` bytes, `MAX_READ` at most.
     fn read(&self, address: i64, size: i64) -> Result<Vec<u8>>;
 
     /// Read many equal-sized blocks, pipelined. Missing replies are retried.
@@ -122,19 +176,18 @@ pub trait Rpc: Send + Sync {
         self.read_each(&reads)
     }
 
-    /// Read each (address, size), pipelined, keyed by address: `read_many` for reads of
-    /// different sizes, where reading a byte more than asked is not safe (`games.sm.heaps`).
+    /// Read each (address, size), pipelined, keyed by address.
     fn read_each(&self, reads: &[(i64, i64)]) -> Result<IndexMap<i64, Vec<u8>>>;
 
-    /// How long the emulator took to answer each read of the last request, or of the last
+    /// Put the finger down on the touch screen at this pixel of it, or with None lift it: all
+    /// pa3ds ever sends the game, no button in it (ADR-0009). `core.touch.Finger` alone asks.
+    fn touch(&self, _at: Option<(i64, i64)>) -> Result<()> {
+        unimplemented!("a stand-in for the emulator takes no touch")
+    }
+
+    /// How long the emulator took to answer the last request, or each packet of the last
     /// burst: 0.01 to 0.05 ms, and 2 to 20 ms while it loads an area (sun_10.ctm, 2026-09-27).
     fn reply_seconds(&self) -> f64;
-
-    /// Whether memory the GPU draws into can be read safely: a server of version 2 serves
-    /// every read on the emulation thread (azahar-emu/azahar#2631, in Azahar 2126.2), where
-    /// version 1 flushes the GPU's copy from its own thread and can crash Azahar (spike 149,
-    /// azahar-emu/azahar#2619). Known once `processes` has asked.
-    fn reads_beside_gpu(&self) -> bool;
 
     /// Whether the emulator may have lost our selection since it last answered: it stalled,
     /// or has been quiet for `QUIET`. Never, before a process is selected.
@@ -162,7 +215,6 @@ pub struct UdpRpc {
     addr: SocketAddr,
     window: usize,
     reply_seconds: SyncCell<f64>,
-    version: SyncCell<u32>,
     next_id: SyncCell<u32>,
     pid: SyncCell<Option<i64>>,
     stalled: SyncCell<bool>,
@@ -183,6 +235,28 @@ fn args(first: i64, second: i64) -> Result<[u8; ARGS_SIZE]> {
     let mut out = [0u8; ARGS_SIZE];
     out[..4].copy_from_slice(&wire_u32(first)?.to_le_bytes());
     out[4..].copy_from_slice(&wire_u32(second)?.to_le_bytes());
+    Ok(out)
+}
+
+/// `INPUT.pack(...)`: the buttons, the flags, the touch's x and y, the Circle Pad's x and y.
+fn input(
+    buttons: u32,
+    flags: u32,
+    x: i64,
+    y: i64,
+    across: i16,
+    up: i16,
+) -> Result<[u8; INPUT_SIZE]> {
+    let half = |value: i64| {
+        u16::try_from(value).map_err(|_| Error::unpack("'H' format requires 0 <= number <= 65535"))
+    };
+    let mut out = [0u8; INPUT_SIZE];
+    out[..4].copy_from_slice(&buttons.to_le_bytes());
+    out[4..8].copy_from_slice(&flags.to_le_bytes());
+    out[8..10].copy_from_slice(&half(x)?.to_le_bytes());
+    out[10..12].copy_from_slice(&half(y)?.to_le_bytes());
+    out[12..14].copy_from_slice(&across.to_le_bytes());
+    out[14..].copy_from_slice(&up.to_le_bytes());
     Ok(out)
 }
 
@@ -215,13 +289,12 @@ impl UdpRpc {
             addr,
             window,
             reply_seconds: SyncCell::new(0.0),
-            version: SyncCell::new(PROTOCOL_VERSIONS[0]),
             next_id: SyncCell::new(1),
             pid: SyncCell::new(None),
             stalled: SyncCell::new(false),
             last_reply: SyncCell::new(0.0),
             sock,
-            buffer: SyncRefCell::new(vec![0; HEADER_SIZE + MAX_READ as usize]),
+            buffer: SyncRefCell::new(vec![0; HEADER_SIZE + LONGEST as usize]),
             lock: RLock::default(),
         })
     }
@@ -238,7 +311,7 @@ impl UdpRpc {
         self.next_id.set(request_id.wrapping_add(1));
         let mut packet = Vec::with_capacity(HEADER_SIZE + payload.len());
         for word in [
-            self.version.get(),
+            PROTOCOL_VERSION,
             request_id,
             packet_type as u32,
             payload.len() as u32,
@@ -301,16 +374,14 @@ impl UdpRpc {
     // -- processes --------------------------------------------------------------
 
     pub fn processes(&self) -> Result<Vec<Process>> {
-        let mut data = self.call(PacketType::ProcessList, &args(0, MAX_PROCESSES)?)?;
+        let data = self.call(PacketType::ProcessList, &args(0, MAX_PROCESSES)?)?;
         if data.is_empty() {
-            // A list holds its count even when empty: nothing at all is a server of the other
-            // version refusing the packet. Every exchange after this speaks its version.
-            let other = PROTOCOL_VERSIONS
-                .into_iter()
-                .find(|&v| v != self.version.get())
-                .expect("two versions");
-            self.version.set(other);
-            data = self.call(PacketType::ProcessList, &args(0, MAX_PROCESSES)?)?;
+            // A list holds its count even when empty: nothing at all is a server of another
+            // version refusing the packet.
+            return Err(Error::new(
+                Kind::RpcOldError,
+                "the emulator speaks an older RPC protocol than pa3ds",
+            ));
         }
         if data.len() < 4 {
             return Err(Error::new(Kind::RpcError, "process list reply too short"));
@@ -373,6 +444,10 @@ impl UdpRpc {
 }
 
 impl Rpc for UdpRpc {
+    fn port(&self) -> u16 {
+        self.addr.port()
+    }
+
     fn read(&self, address: i64, size: i64) -> Result<Vec<u8>> {
         if !(0 < size && size <= MAX_READ) {
             return Err(Error::value(format!(
@@ -386,17 +461,17 @@ impl Rpc for UdpRpc {
     fn read_each(&self, reads: &[(i64, i64)]) -> Result<IndexMap<i64, Vec<u8>>> {
         // Python's `_read_each`, inside `with self._lock`.
         let _held = self.lock.hold();
-        let mut todo: Vec<(i64, i64)> = reads.to_vec();
-        let (began, count) = (time::perf_counter(), todo.len());
-        for &(_address, size) in &todo {
+        for &(_address, size) in reads {
             if !(0 < size && size <= MAX_READ) {
                 return Err(Error::value(format!(
                     "size must be 1..{MAX_READ}, got {size}"
                 )));
             }
         }
+        let mut todo = runs(reads, LONGEST, NEAR);
+        let (began, count) = (time::perf_counter(), todo.len());
         let mut out = IndexMap::new();
-        let mut in_flight: IndexMap<u32, (i64, i64)> = IndexMap::new();
+        let mut in_flight: IndexMap<u32, Run> = IndexMap::new();
         let (mut stalls, mut resets) = (0, 0);
         while !todo.is_empty() || !in_flight.is_empty() {
             let step = (|| -> Result<(u32, Vec<u8>)> {
@@ -404,9 +479,9 @@ impl Rpc for UdpRpc {
                     self.check()?;
                 }
                 while !todo.is_empty() && in_flight.len() < self.window {
-                    let read = todo.pop().expect("not empty");
-                    let id = self.send(PacketType::ReadMemory, &args(read.0, read.1)?)?;
-                    in_flight.insert(id, read);
+                    let run = todo.pop().expect("not empty");
+                    let id = self.send(PacketType::ReadMemory, &args(run.start, run.size)?)?;
+                    in_flight.insert(id, run);
                 }
                 self.recv()
             })();
@@ -437,15 +512,17 @@ impl Rpc for UdpRpc {
                     // The real clock: the client's own waits are inside the calls a tape answers
                     // whole, so a tape never sees them.
                     std::thread::sleep(Duration::from_secs_f64(BACKOFF * stalls as f64));
-                    todo.extend(in_flight.values().copied());
-                    in_flight.clear();
+                    todo.extend(std::mem::take(&mut in_flight).into_values());
                     continue;
                 }
                 Err(error) => return Err(error),
             };
             stalls = 0;
-            if let Some(read) = in_flight.shift_remove(&request_id) {
-                out.insert(read.0, data);
+            if let Some(run) = in_flight.shift_remove(&request_id) {
+                for &(at, size) in &run.reads {
+                    let from = at - run.start;
+                    out.insert(at, crate::py::slice(&data, from, from + size).to_vec());
+                }
             }
         }
         if count > 0 {
@@ -455,12 +532,17 @@ impl Rpc for UdpRpc {
         Ok(out)
     }
 
-    fn reply_seconds(&self) -> f64 {
-        self.reply_seconds.get()
+    fn touch(&self, at: Option<(i64, i64)>) -> Result<()> {
+        let (x, y) = at.unwrap_or((0, 0));
+        self.call(
+            PacketType::SetInput,
+            &input(0, if at.is_some() { TOUCHED } else { 0 }, x, y, 0, 0)?,
+        )?;
+        Ok(())
     }
 
-    fn reads_beside_gpu(&self) -> bool {
-        self.version.get() >= 2
+    fn reply_seconds(&self) -> f64 {
+        self.reply_seconds.get()
     }
 
     fn unsure(&self) -> bool {

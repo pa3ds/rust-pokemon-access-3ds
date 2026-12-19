@@ -175,6 +175,11 @@ pub fn wait_for_game(
         match rpc.attach() {
             Ok(process) => return Ok(Some(process)),
             Err(error) if error.is(Kind::RpcError) => {
+                if error.is(Kind::RpcOldError)
+                    && let Some(attached) = &settings.attached
+                {
+                    attached(); // its window says how old it is
+                }
                 if !told {
                     speech.say(&own("app-waiting", &[]), Category::System);
                     told = true;

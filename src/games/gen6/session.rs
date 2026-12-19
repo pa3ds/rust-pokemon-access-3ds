@@ -14,7 +14,7 @@ use indexmap::IndexMap;
 use crate::core::clips::sounds;
 use crate::core::discovery::{Found, HEAP_SPAN};
 use crate::core::heaps::{Block, Heaps};
-use crate::core::memory::{Cache, Memory, PageCache, RpcMemory};
+use crate::core::memory::{Cache, PageCache, RpcMemory};
 use crate::core::names::Names;
 use crate::core::pathfind;
 use crate::core::rpc::Rpc;
@@ -135,9 +135,7 @@ pub fn start(
                 .clone()
                 .map(|source| Credits::of(source, &game.name, &setup)),
             played: setup.played,
-            drawn: rpc
-                .reads_beside_gpu()
-                .then(|| Arc::new(RpcMemory::new(rpc.clone())) as Arc<dyn Memory>),
+            drawn: Some(Arc::new(RpcMemory::new(rpc.clone()))),
         },
     ));
     // What the game allocates is found where it was allocated, the look after (spike 110).

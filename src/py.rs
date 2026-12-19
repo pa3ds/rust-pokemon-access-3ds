@@ -44,6 +44,7 @@ pub enum Kind {
     RomError,
     /// `pa3ds.core.rpc.RpcError` and the classes under it.
     RpcError,
+    RpcOldError,
     RpcTimeoutError,
     RpcRefusedError,
     RpcLostError,
@@ -70,7 +71,7 @@ impl Kind {
             IndexError | KeyError => Some(LookupError),
             TimeoutError | ConnectionResetError => Some(OsError),
             RpcError | GdbError => Some(RuntimeError),
-            RpcTimeoutError => Some(RpcError),
+            RpcOldError | RpcTimeoutError => Some(RpcError),
             RpcRefusedError | RpcLostError => Some(RpcTimeoutError),
             GdbTimeoutError => Some(GdbError),
         }
@@ -100,6 +101,7 @@ impl Kind {
             TomlDecodeError => "TOMLDecodeError",
             RomError => "RomError",
             RpcError => "RpcError",
+            RpcOldError => "RpcOldError",
             RpcTimeoutError => "RpcTimeoutError",
             RpcRefusedError => "RpcRefusedError",
             RpcLostError => "RpcLostError",

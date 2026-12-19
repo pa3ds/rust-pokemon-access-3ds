@@ -609,9 +609,8 @@ pub struct AmiePage {
     fields: PlayerFields,
     /// `Player` as read at this poll, none until it is first asked of.
     now: OnceCell<PlayerRead>,
-    /// What the picture of parts is read through, none where it is not read: the GPU draws it,
-    /// and Azahar before 2126.2 can crash when that memory is read (`Rpc.reads_beside_gpu`).
-    /// Reading it flushes it from the GPU's copy, right only from its own first byte on: from the
+    /// What the picture of parts is read through, none where it is not read. The GPU draws it:
+    /// reading it flushes it from the GPU's copy, right only from its own first byte on: from the
     /// pages round it, `PageCache`'s, it came back wrapped as far round as the buffer lies off a
     /// page, 4 to 8 rows on Omega Ruby and half a column on X, and up to half of it gone.
     drawn: Option<Arc<dyn Memory>>,

@@ -327,10 +327,6 @@ impl Rpc for Answering {
         self.0.get()
     }
 
-    fn reads_beside_gpu(&self) -> bool {
-        unimplemented!("only how long the replies took is asked")
-    }
-
     fn unsure(&self) -> bool {
         false
     }
@@ -986,6 +982,28 @@ fn lose_the_emulator(
             real.poll_dialogue()
         })
     })
+}
+
+/// Before 2126.2 nothing is read at all, and the player still hears which version pa3ds needs
+/// (ADR-0045).
+#[test]
+fn test_an_azahar_too_old_to_answer_is_checked_for_its_age() {
+    let checked = Rc::new(Cell::new(false));
+    let emu = FakeEmulator::with_version(HashMap::new(), game(), 0, 0, 1);
+    let attached = checked.clone();
+    run(
+        connect(&emu),
+        Rc::new(Speech::plain(Recorder::new())),
+        Settings {
+            wait: 0.0,
+            attached: Some(Rc::new(move || attached.set(true))),
+            ..Settings::default()
+        },
+        &|| checked.get(),
+        quiet(),
+    )
+    .unwrap();
+    assert!(checked.get());
 }
 
 /// 2026-09-25: a session left running retried its reads into the rig's new emulator before
