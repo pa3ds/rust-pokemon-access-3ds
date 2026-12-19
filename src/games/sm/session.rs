@@ -97,6 +97,10 @@ pub fn start(
             )?
             .map(Arc::new),
     };
+    // SYNC: `clothes`, read here, between the game's text and the walls: None where `text` is,
+    // else `setup.words(|image, _language| Clothes::load(image, text), "the Festival Plaza's
+    // people are not told apart")?`. Owed once `sm::rom::clothes` has its `Clothes` and
+    // `SunProfile`'s `Options` a place for it.
     let walls = setup
         .words(
             |image, _language| SunWalls::from_rom(image, field::CELL),
@@ -254,6 +258,10 @@ pub fn start(
             played: setup.played,
             contexts: Some(setup.contexts.clone()),
             poke_finder: Some(setup.tables.finder.clone()),
+            // SYNC: owed once `SunProfile`'s `Options` has them: `clothes`, above;
+            // `touch: setup.tables.touch`, `touch_screen: setup.touch_screen` and
+            // `census: setup.census`; and `credits: Credits::of(Source { app: apps::CREDITS,
+            // archives: TEXT_ARCHIVES, names: game.credits, song: None }, &game.name, &setup)`.
         },
     ));
 

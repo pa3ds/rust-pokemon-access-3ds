@@ -54,8 +54,8 @@ pub fn find_objects(pages: &IndexMap<i64, Vec<u8>>, vtables: &[i64]) -> IndexMap
     let mut found: IndexMap<i64, Vec<i64>> =
         vtables.iter().map(|&vtable| (vtable, Vec::new())).collect();
     for (&base, page) in pages {
-        for (at, word) in page.chunks_exact(4).enumerate() {
-            let word = i64::from(u32::from_le_bytes(word.try_into().expect("four bytes")));
+        for (at, word) in page.as_chunks::<4>().0.iter().enumerate() {
+            let word = i64::from(u32::from_le_bytes(*word));
             if let Some(places) = found.get_mut(&word) {
                 places.push(base + 4 * at as i64);
             }
