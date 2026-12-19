@@ -227,7 +227,8 @@ pub const EXPLAINED: [(&str, &str); 24] = [
     ),
     (
         SCORE_KEY,
-        "In Head It, says the score, the combo and, in Unlimited, the chances left.",
+        "In Head It, says the score, the combo and, in Unlimited, the chances left; in Berry \
+         Picker's Unlimited, the chances left.",
     ),
     (
         TIME,
@@ -491,6 +492,7 @@ pub static DEFAULT_CONTEXTS: LazyLock<Contexts> = LazyLock::new(|| {
     keys.insert("8".to_string(), POKEMON[0].to_string());
     keys.insert("9".to_string(), POKEMON[1].to_string());
     keys.insert("0".to_string(), POKEMON[2].to_string());
+    keys.insert("r".to_string(), SCORE_KEY.to_string());
     keys.insert("c".to_string(), TIME.to_string());
     IndexMap::from([
         (BERRY_PICKER.to_string(), keys),
