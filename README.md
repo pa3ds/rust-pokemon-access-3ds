@@ -30,15 +30,15 @@ the Game Boy games. Nothing here is taken from its code.
 
 - **Omega Ruby and Alpha Sapphire**: the most complete.
 - **X and Y**: most of what Omega Ruby has, with some screens still silent.
-- **Sun and Moon**: dialogue, menus and screens, the name entry keyboard, battles, a Poké Mart's
-  buy list, the PC Box's slots, and the map's
-  doors, signs, people and items, with pathfinding. Trainers, signs, the things you can check and
-  many buildings' doors are called by the game's own words.
+- **Sun and Moon**: dialogue, menus and screens, the name entry keyboard, battles, Poké Marts,
+  boutiques, the PC Box, and the map's doors, signs, people and items, with pathfinding.
+  Trainers, signs, the things you can check and many buildings' doors are called by the game's
+  own words.
 - **Ultra Sun and Ultra Moon**: read as Sun and Moon are, and checked so far in the opening, up
   to your first Pokémon on Route 1 and its Pokémon Center: dialogue with who is speaking,
   choices, menus, the Bag and the Pokémon you choose there to give or use an item, the party, the
   PC Box, a wild battle and its Bag, catching a Pokémon and its
-  Pokédex entry, a Poké Mart's buy list, and the map's doors, things and people, with
+  Pokédex entry, a Poké Mart, and the map's doors, things and people, with
   pathfinding.
 
 ## What it says
@@ -53,22 +53,27 @@ the Game Boy games. Nothing here is taken from its code.
   side's Pokémon with its name, gender, level and HP. Your HP is said exactly, the enemy's as a
   percentage, because a bar is all the game shows. A move's category, power, accuracy and
   description on the move info screen, where the four moves are said by number, and when a move
-  is to be forgotten. In the Bag, a pocket's page as you turn to it, then the item. Choosing a
-  move's target in a horde, a shiny Pokémon is said so: "Shiny Zigzagoon".
+  is to be forgotten. In Sun and Moon, how well a move works on the Pokémon facing yours, once
+  the game shows it on the move's button: "Super effective". In the Bag, a pocket's page as you
+  turn to it, then the item. Choosing a move's target in a horde, a shiny Pokémon is said so:
+  "Shiny Zigzagoon".
 - **The PC Box, the party, the Bag and the Pokédex**, the habitat map included. A Pokémon's
   summary says each page as you turn to it, then the button under it if it has one, and as you
   switch Pokémon its name, level and item and only the page you are on. In Check Moves each move
   is said in the words of the page you are on: its type and PP, or its contest kind. The PC Box
   says its mode as Start and Select change it, and each box's name as the box turns, by the name
-  you gave it. The Pokédex's first choices say the one you move onto, in X and Y each region
-  with its count. Its list says each entry as you move onto it, and a
-  jump of a page only where it lands; X and Y's by its number and name, "004 Fennekin". In
-  search and sort, each field is said with its name, "COLOR ---", "NAME A", and one left blank
-  by its name alone, "TYPE". Search by shape says each body shape the game draws as a
+  you gave it; in Sun and Moon its tab too as X turns it, boxes, held items or Battle Teams,
+  each slot of the team, what each Pokémon holds on the held items' tab, and the "Switch Box"
+  button below the last row with the view of every box it opens. The Pokédex's first choices say
+  the one you move onto, in X and Y each region with its count. Its list says each entry as you
+  move onto it, and a jump of a page only where it lands; X and Y's by its number and name, "004
+  Fennekin". In search and sort, each field is said with its name, "COLOR ---", "NAME A", and one
+  left blank by its name alone, "TYPE". Search by shape says each body shape the game draws as a
   silhouette in pa3ds's words, "Quadruped", "Multi-winged", and SHAPE its chosen one, "SHAPE
   Finned".
-- **The fitting room** in X and Y's boutiques: each category, and each item with its colour and
-  price.
+- **Boutiques and fitting rooms** in X, Y, Sun and Moon: each category, and each item with its
+  colour, its price and whether you are wearing it. In Sun and Moon a fitting room says what you
+  have on in a category as you turn to it, "Wearing Water Shoes".
 - **A Poké Mart's count**, to buy or to sell, with its price, each time it changes: hold a key and
   every number is said as it passes, each cutting off the last. A jump of a page through the
   Mart's list with left or right says only the item it lands on.
@@ -80,11 +85,19 @@ the Game Boy games. Nothing here is taken from its code.
 - **The Y button's menu**: each registered key item with the way that uses it, "up Mach Bike".
 - **Where you are**: the place name when you arrive somewhere new.
 - **The map**: exits, interactables (signs and the like), people, items, berry spots, obstacles
-  and more, each with its direction and distance, and the way to any of them on foot.
+  and more, each with its direction and distance, and the way to any of them on foot. In the
+  Festival Plaza, staff with the facility they run, and guests by what they wear.
 - **The touch screen**: the buttons on the bottom screen where the game needs a touch, which
   touch mode can tap for you: the PokéNav's and PlayNav's apps, the PSS, the AreaNav's places,
-  Pokémon-Amie and Super Training. A PSS profile's History, a row of icons on the screen, is said
-  as how many times each is shown: "History Battle 3 times, Trade once".
+  Pokémon-Amie and Super Training, and in Sun and Moon the Rotom Dex, the Festival Plaza, Poké
+  Pelago and Pokémon Refresh's buttons. A PSS profile's History, a row of icons on the screen, is
+  said as how many times each is shown: "History Battle 3 times, Trade once".
+- **Poké Pelago's numbers**, each with what it counts: "Plain Beans 134" as you pick one up, the
+  Pokémon and beans you have in the raft hut, and as you fill the crate how many of that bean you
+  have put in, how many in all and how long they last, "Plain Beans 10, 10/20, 03:20". Each isle
+  you can develop is said as you turn to it, then what it takes, "You need Pokémon 15, Plain Beans
+  30". `R` says your beans there, and `C` the isle, with the beans in its crate and how long they
+  last ([Poké Pelago's keys](manual/keys.md#poké-pelago)).
 - **Pokémon-Amie** ([its own page](manual/amie.md)): the arrow keys move a stylus over your
   Pokémon, saying the part it is on, and touch mode pets that part; beckoning, high fives and
   Poké Puffs; your Pokémon's numbers, and what it is doing, each animation in a sentence of its
@@ -112,14 +125,15 @@ the Game Boy games. Nothing here is taken from its code.
 - **Pictures the game never names**: the boy and the girl to choose from as a game begins, and
   the Trainer Passport's photos in Sun and Moon, described in pa3ds's own words.
 - **Scenes without words**, described unless the `descriptions` setting is turned off: many in
-  Omega Ruby and Alpha Sapphire, the story's in X and Y, the opening's in Sun and Ultra Sun, and
-  in Sun Kukui's call, Meowth waking you, the rescue on Mahalo Trail's bridge, the Z-Ring, the
-  island challenge amulet, the dances of Kiawe's trial, each pose they end in, the visit to
-  Aether Paradise from the ferry there to the ferry on to Ula'ula, the Pikachu that runs off
-  after each battle of Acerola's trial, and the story at Aether Paradise from Lusamine's room to
-  the Master Ball Gladion gives you, so far. Pokémon-Amie's Tile
-  Puzzle says which of your Pokémon stand where in each picture it draws, and where the picture
-  is set.
+  Omega Ruby and Alpha Sapphire, the story's in X and Y, down to the sketches behind the credits,
+  and in Sun, Moon, Ultra Sun and Ultra Moon every cutscene of the story that plays by itself,
+  with, in Sun and Moon, much of what the game shows between two lines of a talk: Meowth waking
+  you, the Z-Ring, the island challenge amulet, the dances of Kiawe's trial, each pose they end
+  in, the visit to Aether Paradise, the Pikachu that runs off after each battle of Acerola's
+  trial, the story at Aether Paradise from Lusamine's room to the Master Ball Gladion gives you,
+  the altar on Poni Island and all that follows there, and the Pokémon League, the festival after
+  it and the photos behind the credits. Pokémon-Amie's Tile Puzzle says which of your Pokémon
+  stand where in each picture it draws, and where the picture is set.
 - **Footsteps** where Omega Ruby, Alpha Sapphire, X and Y play none, as on streets, floors and in
   caves: the game's own step sound, as loud as the game and Azahar would play it.
 

@@ -67,7 +67,8 @@ the rock. An item a broken rock drops is listed under items as "dropped item", w
 stood, until you pick it up. Once you have the Zygarde Cube, the Zygarde Cells and Cores the
 game shows are listed under items too, "Zygarde Cell" and "Zygarde Core", each until you collect
 it. The boulders Machamp Shove pushes are obstacles too, each a "big
-heavy-looking boulder": `P` past one says "requires Machamp Shove". So is each patch of water Lapras Paddle rides over, "water" at the edge nearest
+heavy-looking boulder", and so is each "hole" they drop into: `P` past one says "requires Machamp
+Shove", and `Shift+P` says which to push and how far, "Machamp Shove 6 north". So is each patch of water Lapras Paddle rides over, "water" at the edge nearest
 you: `P` to it walks you up to the nearest of its shore you can get to, your last steps toward
 the water, so that you face it there. The water you are riding on is not listed. `P` to
 something across water says "then can't continue, requires Lapras Paddle", and `Shift+P` crosses
@@ -110,6 +111,18 @@ end of Lusamine's room as "teleporter" while the story has it take you on to her
 the panel there that brings you back. Walk onto it to go through. `P` leads you onto it, and
 round it on the way to anything else in the room.
 
+At the altar on Poni Island, in Sun and Moon and the Ultra games, the signs list the stone
+platform you are asked to stand on as "platform", from when the story sends you there until you
+have played the flute. Walk onto it. `P` leads you to its middle.
+
+In the Pokémon League, in Sun and Moon and the Ultra games, the exits list the doors of the four
+chambers, in Sun and Moon each by the type its emblem shows, as "door to Fighting chamber". `P` leads you to
+the end of a door's bridge and says to interact there. The exits also list each round platform
+that takes you on, as "platform", once it lights up: the one in a chamber once you have won there,
+which takes you back to the hall, and the one in the middle of the hall once you have won all
+four, which takes you up to the Champion's chamber. Walk onto it. `P` leads you onto it, and round
+it on the way to anything else.
+
 ## Modes
 
 The list has three **modes**, and the apostrophe steps through them. During a battle or a scene
@@ -123,15 +136,15 @@ The battle's keys work throughout.
 | `'` (apostrophe) | Next mode: list mode, direction mode, touch mode. |
 | `[` and `]` | Previous and next category. |
 | `P` | Find the way on foot to the chosen thing, and guide you along it turn by turn. Where only `Shift+P` reaches it, `P` takes you as far as the spot where a move is needed and says every move and bike the way needs, and anyone standing in it: "then can't continue, requires Acro Bike and Surf, Team Magma Grunt in the way". |
-| `Shift+P` | The same, but also using Surf, Cut, Rock Smash, Strength, Waterfall and the bikes, and in Sun and Moon Tauros Charge, Machamp Shove, Lapras Paddle, Sharpedo Jet and Mudsdale Gallop. It pushes a big boulder only where there is no way round it, and rides a bike over a bumpy slope, onto a rail or up a slope only where no way without one goes. |
+| `Shift+P` | The same, but also using Surf, Cut, Rock Smash, Strength, Waterfall and the bikes, and in Sun and Moon Tauros Charge, Machamp Shove, Lapras Paddle, Sharpedo Jet and Mudsdale Gallop. It pushes big boulders only where there is no way round them, and rides a bike over a bumpy slope, onto a rail or up a slope only where no way without one goes. |
 | `Alt+P` | Stop guiding. |
 | `Ctrl+P` | Leave out of the list everything `Shift+P` finds no way to from where you stand, or put it back. Everything is listed each time pa3ds starts. |
 | `,` and `.` (comma and period) | Previous and next way to the chosen thing, where there is more than one, such as which way to push a big boulder. |
-| `R` | Say what is yours. Your side of the battle again. In a contest, your place. In Pokémon-Amie, your Pokémon's numbers, and in Head It, the score. On Super Training's page, your Pokémon's base stats and the kind of shot it fires, and in a regimen, the score and how full the energy meter is. On the PSS's O-Power screens, the energy left, on the O-Power list its regen rate, which goes up with the steps your 3DS counted that day, and each O-Power running with its time left. In a trade with another player, the Pokémon you have offered. |
+| `R` | Say what is yours. Your side of the battle again. In Poké Pelago, your beans. In a contest, your place. In Pokémon-Amie, your Pokémon's numbers, and in Head It, the score. On Super Training's page, your Pokémon's base stats and the kind of shot it fires, and in a regimen, the score and how full the energy meter is. On the PSS's O-Power screens, the energy left, on the O-Power list its regen rate, which goes up with the steps your 3DS counted that day, and each O-Power running with its time left. In a trade with another player, the Pokémon you have offered. |
 | `Shift+R` | Say what is the other side's. The enemy's side of the battle again. In a contest, everyone else's place. In a trade with another player, the Pokémon they have offered, and choosing your team before a battle with one, the team they chose: each Pokémon's name and level. |
 | `Shift+K` | Give the chosen thing a name of your own. |
 | `Shift+J` | Give whoever spoke last a name of your own. |
-| `C` | Say the square you are standing on, as x and z: x grows going east, z going south. On a screen with a clock, the clock: in Pokémon-Amie's games and a Super Training regimen, the time; choosing your team before a battle with another player, the time left to choose; in a battle, the seconds you have left to choose, the "Command Time" a battle with another player shows. "No timer" where there is none. |
+| `C` | Say the square you are standing on, as x and z: x grows going east, z going south. On a screen with a clock, the clock: in Pokémon-Amie's games and a Super Training regimen, the time; choosing your team before a battle with another player, the time left to choose; in a battle, the seconds you have left to choose, the "Command Time" a battle with another player shows. "No timer" where there is none. In Poké Pelago, the isle: see [Poké Pelago](#poké-pelago). |
 | `Shift+C` | Say the chosen thing's squares the same way. In a battle, the time the battle has left, its "Battle Time", or "no timer". In a Super Training regimen, where your Pokémon stands, as below. |
 | `Y` | Say again the last thing pa3ds said, whatever said it. |
 
@@ -160,7 +173,8 @@ game needs a touch: on the map with the PokéNav Plus and the PSS, in the AreaNa
 Super Training, the PSS's profile and its icon choice, the screen after a trade or battle
 online that asks whether to register someone as a friend, the Colosseum where you and another
 player get ready for a battle you chose in the PSS, and the question after a trade or battle
-whether to do something else with them. Elsewhere, in the Bag, the PC or a
+whether to do something else with them. In Sun, Moon, Ultra Sun and Ultra Moon it works on the map,
+in the Festival Plaza, in Poké Pelago and in Pokémon Refresh (below). Elsewhere, in the Bag, the PC or a
 battle, the game's own buttons do everything a touch does, and touch mode says "nothing to
 touch". A button the game shows greyed out is said with "unavailable" after it, as another
 player's Battle, Trade and O-Power in the PSS are while you are not connected: tapping it does
@@ -179,6 +193,32 @@ it.
 | `K` | The chosen button again. |
 | `U` | Tap the chosen button. |
 | `Shift` | In Pokémon-Amie, pick up the chosen button to drag it, with the PC Box's sound for picking up a Pokémon. Keep Shift down: `J`, `L`, `I` and `O` choose where to, and `K` says where it is. Let go of Shift to drop it there, with another sound. With the `drag` setting at `"toggle"`, press once to pick up and again to drop; with `feedback_sounds` at 0, "holding" and "let go on" are said instead of the sounds. In a Super Training regimen, hold it on a goal to charge a shot, as below. Nothing else drags. You can move drag to another key (Changing keys, below). |
+
+In Sun, Moon, Ultra Sun and Ultra Moon, touch mode offers:
+
+- **On the map**, the Rotom Dex: the Town Map, the Pokédex and Rotom, who says where to go next when
+  you tap them. When Rotom asks you something in Ultra Sun or Ultra Moon, touch mode offers the two
+  answers instead.
+- **In the Festival Plaza**, everything on the bottom screen: battles and trades, the player lists,
+  your profile, your party, the Bag and the internet connection. In a player list, "next list" and
+  "previous list" turn to the others.
+- **In Poké Pelago**, everything on the isle you are looking at: the beans lying about, by their
+  kind, the crate, the beanstalk, the berry plants, the Pokémon and the signs, then the buttons to
+  the other isles, "Back" and the Raft Hut. The beans come first, and one you tap is gone: press `L`
+  and `U` in turn to pick them all. In the bean crate, "Plain Beans up 10" puts ten more in. The
+  first time, the crate does nothing after Mohn has told you about it until you visit his Raft Hut,
+  so touch mode leaves it out until then.
+- **In Pokémon Refresh**, its buttons: the Poké Beans, the grooming and choosing another Pokémon.
+  They go away for a couple of seconds whenever your Pokémon moves about, and touch mode says
+  "nothing to touch" until they are back.
+- **On the pages that explain one of these screens**, as the first time you open Pokémon Refresh or
+  from "help" at the Festival Plaza, "previous page", "next page" and "Back", which closes them. The
+  game's own `L`, `R` and `B` do the same there. The description "help" opens beside a Berry you can
+  plant is closed by "continue", or by the game's own `A` or `B`.
+
+Anywhere else in Poké Pelago and Pokémon Refresh the game's own buttons do nothing, not even `B`: to
+leave, tap "Back" in touch mode. A list too long for the screen, as the Berries you can plant, has
+"scroll down" under its last row and "scroll up" over its first.
 
 In the AreaNav, touch mode offers each place on the map by name, and a tap chooses it.
 
@@ -256,6 +296,16 @@ map's other keys still work, but answer about the field around you.
 Each photo spot's camera turns only so far, some all the way round and some less than a quarter.
 Where it stops before the beeps come to the middle, the Pokémon is past where it turns: wait for
 it to move, or turn the other way round.
+
+## Poké Pelago
+
+In Sun and Moon's Poké Pelago two keys say what you have and how the isle is doing, in every mode.
+Touch mode reaches everything on an isle ([Touch mode](#touch-mode)).
+
+| Key | What it does |
+|---|---|
+| `R` | The beans you have, by their kind: "Plain Beans 162, Patterned Beans 7, Rainbow Beans 1". In the Raft Hut, the Pokémon you have too. |
+| `C` | What the top screen says of the isle, such as who is visiting and how long its beans last, "Wild Pokémon Currently Visiting: Spearow ♀: Modest. Scyther ♀: Hardy, Poké Bean Effects Last For: 06:40", then how many beans are in its crate, "Poké Bean Crate: 20". That number is how many you put in: the game keeps it until their time is up, when the crate is empty, and only the time counts down. |
 
 ## Finding the way
 
@@ -458,6 +508,11 @@ landing. The way to someone on the ground goes back down it first, "down the ram
 
 **Big boulders** say which ways you can push them, from the sides you can get to, or "immoveable".
 Hold the way for a moment to push one a square. Push one into a hole and both leave the list.
+Where there is no way round them, `Shift+P` works out which to push, and in what order, with the
+fewest pushes: "8 north, Strength 2 west, 1 north". If a boulder ends up somewhere else, it finds a
+new way from there. "Big boulder in the way" means no pushes open a way from where the boulders
+stand now. In Sun and Moon, ride Machamp and hold B with the way: each push takes the boulder six
+steps.
 
 **Diagonal steps.** In Santalune Gym, in X and Y, `P` says a step along a diagonal thread of the
 web as "1 northeast": tilt the circle pad that way, or hold both keys.
@@ -478,7 +533,9 @@ first line, "Route 1 sign" or "Trainer Tips sign". Something you can check is th
 says when you do, "It's a Wii U!". A building's door is the building: "Pokémon Center", "Apparel
 Shop", "Malie Library". The game shows a name over a message only for some people: someone you
 talk to with A who has none, or a trainer who walks up to battle you, is said by their name on
-the map, and `Shift+J` names them. What the Rotom Dex says is said as Rotom's.
+the map, and `Shift+J` names them. What the Rotom Dex says is said as Rotom's. In the Festival
+Plaza, staff are said with the facility they run, "Veteran running haunted house Ghosts’ Den ★",
+and guests with the hat and top they wear, "person in Trilby Hat White, Tank Top Red".
 
 People and things drawn alike, such as every Youngster or every big boulder, share a name
 unless you tick **Only this one**, a Tab away from the name and ticked as the box opens. A name
@@ -511,7 +568,8 @@ front of its line: a line you delete is put back the next time pa3ds starts.
 - `[pa3ds.pss.trade]` and `[pa3ds.pss.colosseum]` hold the keys of a trade with another player
   and of choosing your team before a battle with one, taken only while each is up, and
   `[pa3ds.pss.battle]` the keys of a battle's timers, taken in every battle.
-- `[pa3ds.finder]` holds the Poké Finder's keys, taken only while its camera is up.
+- `[pa3ds.finder]` holds the Poké Finder's keys, taken only while its camera is up, and
+  `[pa3ds.pelago]` Poké Pelago's, taken only while you are there.
 - `[azahar]` rebinds Azahar's own buttons, and `[azahar.circle_pad]` and `[azahar.c_stick]` its
   two sticks. Changes apply the next time pa3ds starts with Azahar closed.
 

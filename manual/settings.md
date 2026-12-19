@@ -25,6 +25,8 @@ pa3ds now for them to take effect; otherwise they take effect the next time pa3d
 | `language` | `""` | The language of pa3ds's own words: `en`, `fr`, `de`, `es`, `it`, `ja`, `ko`, `zh-CN` or `zh-TW`. Empty follows your save. See [Languages](languages.md). |
 | `descriptions` | `true` | Describe the scenes the game shows without words, and Tile Puzzle's picture, said as "Narration:". |
 | `trainer_party` | `"text"` | As a trainer's battle opens, after "You are challenged by", how many Pokémon they have, from the balls the game shows: `"text"` says "2 Pokémon", `"beeps"` plays a beep for each, as loud as `tones`, and `"off"` neither. |
+| `credits_names` | `true` | Say the staff's names as they go by in a game's credits. With `false`, the pictures behind them are still described. |
+| `credits_song` | `"own"` | The words of the song in X and Y's credits, which the game writes in your language with the French under it, and the last lines in seven languages at once: `"own"` says them in your language, `"all"` in every one, and `"off"` not at all. When any of the credits is left unsaid, pa3ds writes all of their words from your own game to a file in `user\credits`, such as `X and Y.txt`, as they start. |
 | **`[pa3ds.audio]`** | | How loud pa3ds's own sounds are, beside the game's. Each follows Azahar's volume: 1 as loud as the game, 0.5 half as loud, 1.5 louder, 0 none. |
 | `tones` | `1.0` | The short tone as the map's cursor or touch mode moves: higher the further up, panned the further right. Also the tone as the way up walks you turns, and the pair of tones while `P` looks for a way or a key waits on pa3ds. |
 | `footsteps` | `1.0` | pa3ds's footsteps, where the game plays none. |
@@ -102,9 +104,7 @@ Azahar in `user\config` beside `azahar.exe`. They come from the `[azahar]` table
 
 | Setting | Value | Why |
 |---|---|---|
-| `enable_rpc_server` | `true` | **Required.** pa3ds reads the game through it. Azahar ships it off. |
-| `use_touchpad` | `true` | Required for touch mode: lets pa3ds tap the touch screen. |
-| `controller_touch_device` | pa3ds's own touch device | Required for touch mode: where the taps come from. |
+| `enable_rpc_server` | `true` | **Required.** pa3ds reads the game through it, and touch mode taps through it. Azahar ships it off. |
 | `log_filter` | `*:Info RPC_Server:Error` | Stops Azahar's log from growing by a megabyte a second. |
 | `graphics_api` | `2` (Vulkan) | With OpenGL, Azahar's window is slow to answer the screen reader. |
 | `async_shader_compilation` | `true` | Fewer stutters. |
@@ -126,6 +126,8 @@ all when you move pa3ds. Updating keeps it where it is.
 - `logs\`: what pa3ds did and said in each of the last ten runs, `pa3ds.log` the latest, then
   `pa3ds.1.log` back to `pa3ds.9.log`.
 - `pa3ds.lock`: there while pa3ds runs, so a pa3ds started again can take its place.
+- `credits\`: the words of a game's credits, from your own game, written when any of them is left
+  unsaid (`credits_names` and `credits_song`).
 - `cache\`: what pa3ds worked out from your ROM. Safe to delete; it is built again.
 
 The `data` folder beside `user` is pa3ds's, not yours: its words, the names it gives people and

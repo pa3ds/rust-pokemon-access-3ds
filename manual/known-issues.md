@@ -158,11 +158,24 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 
 ## Sun and Moon
 
-- **Scenes in Moon** are described as in Sun, but Moon plays a few of its own, and only the
-  story at Aether Paradise has been looked at in Moon. Any other scene Moon plays differently
-  may go undescribed.
+- **What happens between the lines of a talk** is described only in some scenes: up to the one
+  just after the altar on Poni Island, and from the Pokémon League to the end. It was mostly
+  written from Sun, so where Moon shows something else, a description may be missing or wrong. The
+  story's cutscenes that play by themselves are described in both games.
+- **In Chinese, Pokémon's names may go unsaid.** The game writes them in characters of its own
+  that a screen reader skips.
 - **The Poké Finder's six photos**, which you choose among after a shoot, are each said
   "photobutton".
+- **In Pokémon Refresh you cannot pet, feed or groom your Pokémon yet**: touch mode offers the
+  screen's buttons, and those are done by dragging. How full each meter is when you choose a Pokémon
+  is not said either.
+- **In Poké Pelago**, the isles for training and for hot springs have not been tried. As you
+  enter, "Poké Bean Effects Last For:" is said without its time; `C` says it.
+- **At the Festival Plaza** the bottom screen is empty until Sophocles has finished showing you
+  around, and touch mode says "nothing to touch" until then. The people who come to play have no
+  name pa3ds can read: each is "person" in the map's list, with the hat and top they wear. Two
+  dressed alike there are said alike.
+- **Changing your contacts at a fitting room** can now and then say a colour the cursor has left.
 - **Townspeople are named by how they look**, "Old woman", "Clerk", "Little boy": the game has
   no word for them, so pa3ds chose one from their clothes and what they say, and one can be
   wrong. A few people, about 15 in the whole game, are still "person".
@@ -179,9 +192,10 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   to Hau'oli City's shuttered Shopping Mall. With `search_in_background` set to `false`,
   pa3ds says nothing and answers no key meanwhile. Either way `P` gives up after 10
   seconds: "no path found in time".
-- **Which way a big boulder is pushed is not said.** `Shift+P` goes through a boulder as
-  through a rock, and pa3ds does not know yet where a push leaves it. Some boulders of another
-  look are still listed as "person".
+- **The four doors of the Pokémon League in Ultra Sun and Ultra Moon are each "door"**, with no
+  type, as nobody has seen their emblems yet.
+- **Some boulders in Ultra Sun and Ultra Moon are called "object"**, as nobody has seen yet what
+  they look like. `Shift+P` pushes them all the same.
 - **On Tauros or Mudsdale, `P` says "dismount" before every ledge**, a step or two from it,
   and has you jump it on foot: pa3ds does not know yet whether either jumps one.
 - **On Tauros or Mudsdale, `P` can say "dismount" at a gap where a wider way goes round
@@ -198,15 +212,10 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   water can take ten seconds or more, so it may give up, and `Shift+P` five or six; and from the
   island in the far west, `P` to the trainers in the east, the long way round by land. Ride out
   onto the water and ask again.
-- **`Shift+P` can say "no path" where `P` leads part of the way**, as to Melemele Sea from
-  Route 1's Hau'oli Outskirts early in the game. Use `P`'s way there.
 - **On the other rides on land, `P` gives a way for someone on foot.** A ride is wider than you
   are, and the way may go through a gap it does not fit. If you are stopped there, get off.
 - **For the first few seconds after a save loads**, `P` can lead through things that stand in
   the way, a rock among them: pa3ds learns of them a moment after the ground. Press `P` again.
-- **Standing on the path from one part of a place into the next**, a way that cannot arrive
-  can say only "no path", where a step further on it leads as near as you can get: step off
-  the line between the parts and press `P` again.
 - **`P` can say "no path" to a thing past a passage about as wide as you are**, though you can
   walk there: on Route 12, the Trainer Tips sign from beside Rising Star Leilani. Go towards it
   by the list's bearing and press `P` again nearer it.
@@ -235,16 +244,22 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   leaving things out, the first list key after each step waits the same way.
 - **`P`'s way can be a step or two longer than the shortest** in Sun and Moon, and have a leg
   more: it is found fast by keeping to straight lines between open ground, and now and then
-  that goes a little out of the way, even a step one way and back, "1 east, 1 west".
+  that goes a little out of the way. Where a way ends a step out and back, "1 south, 1 north",
+  that step turns you to face the thing.
 - **A message can now and then be said half-written**, its start run into the end of the one
   before, and said again whole a moment later.
+- **In Sun's credits, "LEAD" before a name is sometimes left out.** The name itself is said.
 - **`P` during a scene**: a scene moves the camera as the game's own map of its camera never
   says. `P` waits up to a second for a scene's camera to hold still and says the way by it,
   which can be wrong once the scene gives the camera back: press `P` again then.
 - **The PC Box** says each slot as the cursor comes to it, "row 1, column 6, Slowpoke" or "Party
   1, Rowlet" or "row 1, column 5, empty", and then the Pokémon's whole summary on the top screen
   at once, each value after its label, ending with its name and level. The summary comes a
-  moment after the slot, once the game has finished writing it.
+  moment after the slot, once the game has finished writing it. Start and Select say the mode
+  they change to, "swap mode", and X the tab, "held items", where a slot says what its Pokémon
+  holds after its name, "Party 2, Rowlet, Decidium Z". The button below the last row says "Switch
+  Box": it opens a view of every box, each said by its name, with "empty" or "full" where it is.
+  Choosing a box there has not been played with yet.
 - **The Pokédex's list** says each entry where the cursor lands, "001 Rowlet", "012 ?????":
   entries passed while you hold a direction are not said. An entry's page is read whole as it
   opens.
@@ -260,9 +275,6 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   stands where the move it comes from stood,
   first to fourth, and a move with no Z-Move stays in its place, dimmed. `L` and `A` together
   open its details, which end with the move it comes from and that move's PP.
-- **A move with fewer than 10 PP left runs "PP" into the count**, "PP9/10", where one with
-  more says "PP 15/15".
-- **A Z-Move's details say neither its type nor its category**: "Category Power 100".
 
 ## Ultra Sun and Ultra Moon
 
@@ -270,11 +282,10 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   first Pokémon, a wild battle and Hau's, and Route 1's Pokémon Center: dialogue, choices, the
   map and pathfinding, the menu, the Options screen, the Bag, the party, the summary, battles,
   a battle's Bag, its party list and switching, catching a Pokémon, the PC Box, the nurse and
-  the Poké Mart's counter and buy list. The other menus are read as in Sun and Moon but not yet
+  the Poké Mart, buying and selling. The other menus are read as in Sun and Moon but not yet
   checked.
-- **Rotom's questions on the field cannot be answered**: which battle style, day or night, how
-  you feel. Only the touch screen answers them: their choices are said as screen text, but touch
-  mode finds nothing to touch.
 - **Ultra Moon** has not been played: it is read as Ultra Sun.
-- **Only the opening cutscene is described** with `descriptions` on, in English.
+- **What happens between the lines of a talk is not described**, but for a moment at the old
+  bridge. The story's cutscenes that play by themselves are, in both games, from pictures of each
+  one played on its own: none has been heard in play yet, so one may come a little early or late.
 - Everything listed for Sun and Moon above applies too.

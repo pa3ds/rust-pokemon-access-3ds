@@ -115,6 +115,7 @@ one said has gone. A Pokémon waits only about two seconds, and a wrong berry se
 | `6` | Durin Berry, on Hard |
 | `7` | Nomel Berry, on Hard |
 | `8`, `9`, `0` | The round's first, second and third Pokémon, each keeping its key all round. |
+| `R` | In Unlimited, say the misses you have left: "2 chances left". |
 | `C` | Say the time left, once the round has started. |
 
 A berry's key picks it up, and a Pokémon's key then gives it to that Pokémon; with no berry
@@ -185,7 +186,7 @@ and winning there over pa3ds's other keys ([Changing keys](keys.md#changing-keys
   the arrows, `"stylus jump up"` to `"stylus jump right"` on Ctrl and the arrows, and `"stylus
   numbers"` on `R`.
 - `[pa3ds.amie.berry_picker]`: `"first berry"` to `"seventh berry"`, `"first pokemon"` to
-  `"third pokemon"`, and `"time"` on `C`.
+  `"third pokemon"`, `"score"` on `R` and `"time"` on `C`.
 - `[pa3ds.amie.head_it]`: `"left pokemon"`, `"middle pokemon"`, `"right pokemon"`, `"score"`
   and `"time"`.
 - `[pa3ds.amie.tile_puzzle]`: `"time"` on `C`.
