@@ -122,6 +122,13 @@ fn test_the_game_fonts_gender_glyphs_become_the_signs_a_screen_reader_says() {
     );
 }
 
+#[test]
+fn test_fullwidth_digits_are_said_as_plain_ones() {
+    let backend = Rc::new(Recorder::default());
+    Speech::plain(backend.clone()).say("Puka Lv.5 22/\u{ff12}\u{ff12}", Category::Screen);
+    assert_eq!(spoken(&backend), [("Puka Lv.5 22/22".to_string(), false)]);
+}
+
 /// Ultra Sun's adventure rules, said with a gap where each button was (us_opening).
 #[test]
 fn test_the_game_fonts_button_glyphs_become_the_letters_on_the_buttons() {

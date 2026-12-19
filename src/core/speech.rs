@@ -102,7 +102,8 @@ pub const HEARD_ANYWHERE: [Category; 3] = [Category::System, Category::Warning, 
 /// are the font's A, B, X and Y in that order. U+E005 is R: the Poké Finder's tutorial says "Tap on
 /// Rotom or press U+E005", and R opens it, and its manual "press U+E005 or the A Button"
 /// (sun_pokefinder_tutorial). Sun's and Ultra Sun's English text use no other of the font's
-/// buttons.
+/// buttons. And the fullwidth digits as plain ones: Sun writes a Pokémon's maximum HP in them
+/// (us_battle_bag), which a screen reader or a braille display may render otherwise than "22/22".
 pub fn symbol(c: char) -> char {
     match c {
         '\u{e000}' => 'A',
@@ -112,6 +113,7 @@ pub fn symbol(c: char) -> char {
         '\u{e005}' => 'R',
         '\u{e08e}' => '♂',
         '\u{e08f}' => '♀',
+        '\u{ff10}'..='\u{ff19}' => char::from(b'0' + (c as u32 - 0xff10) as u8),
         c => c,
     }
 }
