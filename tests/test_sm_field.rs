@@ -759,7 +759,7 @@ fn test_an_area_s_warps_and_things_are_read_from_its_event_data() {
     put(&mut thing, zones::THING_SCRIPT, &le32(0x378));
     let r#box = [
         le32(1),
-        le32(zones::BOX),
+        le32(zones::CYLINDER),
         f32s(&[2454.0, -5.0, 1977.0, 100.0, 150.0]),
     ]
     .concat();
@@ -2054,6 +2054,41 @@ fn test_the_altar_s_platform_is_a_sign_walked_onto_while_its_step_is_armed() {
     };
     assert_eq!(listed(2), [(field::PLATFORM.to_string(), (57, 59), (1, 1))]);
     assert_eq!(listed(3), []);
+}
+
+/// The platform behind each of the Elite Four, which takes the player back to the hall once
+/// they are beaten, was in no list (sun_elite4_hala). Its step is number 2 of its zone, waiting
+/// for work 0x4001 to hold 1; another step waiting on the same work is not one.
+#[test]
+fn test_the_league_s_platform_is_an_exit_walked_round_while_its_step_is_armed() {
+    let steps = [(57.5, 2), (62.5, 52800)].map(|(x, number)| Record {
+        number,
+        armed: Some((0x4001, 1)),
+        ..record(
+            x * C,
+            59.5 * C,
+            Some(Shape {
+                west: (x - 1.0) * C,
+                north: 58.5 * C,
+                east: (x + 1.0) * C,
+                south: 60.5 * C,
+            }),
+        )
+    });
+    let listed = |held: i64| {
+        stepped(steps.clone(), held, |found, ground| {
+            let exits = found.of("exits");
+            let platforms = exits.iter().filter(|item| item.kind == field::PLATFORM);
+            for cell in platforms.clone().flat_map(|item| item.cells()) {
+                assert!(ground.stepped.contains(&cell));
+            }
+            platforms
+                .map(|item| (item.kind.clone(), item.cell, item.size))
+                .collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(listed(1), [(field::PLATFORM.to_string(), (56, 58), (3, 3))]);
+    assert_eq!(listed(0), []);
 }
 
 /// Two of Hau'oli City's gates say "Caution! Wet paint!" in place of moving the player while

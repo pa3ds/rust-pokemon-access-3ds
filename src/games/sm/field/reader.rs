@@ -35,8 +35,8 @@
 //! on the ground, the ones picked up having none. The story's steps, each a `FieldPosEventActor`
 //! that starts a scene walked onto, are not read: the game shows nothing where one is, so they are
 //! neither listed nor walked round (2026-11-29; what they hold is in findings/sun-field.md, spike
-//! 317). The two exceptions are steps on what the game draws, a teleporter's panel and the altar's
-//! platform, listed out of the ROM's records while their work arms them
+//! 317). The exceptions are steps on what the game draws, a teleporter's panel, the altar's platform
+//! and the Pokémon League's, listed out of the ROM's records while their work arms them
 //! (`SunFieldReader._teleporters`, `_platforms`).
 //!
 //! x is east and z south, as in ORAS: the bedroom's TV is north of the player and the globe on the
@@ -140,6 +140,15 @@ pub const SPRAY: &str = "spray";
 /// one west of it, and a player took six minutes to find it (sun_nebby_story_finale). It is part of
 /// the ground's own mesh, so what is listed is the story's step on it.
 pub const PLATFORM: &str = "platform";
+/// The work and the number of each story step of the Pokémon League's that moves the player to
+/// another zone, a round metal plate in the floor, listed as a platform under exits while it is
+/// armed: the one in the middle of the hall, which takes them up to the Champion's chamber once the
+/// Elite Four are beaten, and the one behind each of the four, which takes them back to the hall once
+/// that one is. The only steps of these in Sun's ROM and Ultra Sun's, at the same places; they were
+/// in no list (sun_elite4_hala, sun_champion's_chamber).
+///
+/// A `frozenset`, only tested.
+pub const LIFTS: [(i64, i64); 2] = [(0x4038, 5), (0x4001, 2)];
 /// The event work the platform's step waits on. No other step of Sun's, Moon's or Ultra Sun's
 /// waits on it, and each has the step at one place, twice over, in the altar's two zones
 /// (`354_sun_demos.py`'s findings).
@@ -1065,7 +1074,7 @@ impl SunFieldReader {
         // A way to a door ends at the place before it, walked there towards the door.
         let mut spots: IndexMap<(i64, i64), (Point, Point)> = IndexMap::new();
         if let Some(area) = area {
-            for record in area.warps.iter().flatten() {
+            for record in area.warps.iter().chain(&area.things).flatten() {
                 if let Some(front) = record.front {
                     spots.insert(turned(cell_of(front)?, turn), (front, (record.x, record.z)));
                 }
@@ -2203,21 +2212,37 @@ impl SunFieldReader {
 
     /// The platform the story waits for the player on (`PLATFORM`), while its step is armed:
     /// under signs, and so walked onto, at its step's middle, where its box's edge is as far as
-    /// a way to the box would lead, short of starting the scene.
+    /// a way to the box would lead, short of starting the scene. And the League's that move the
+    /// player to another zone (`LIFTS`), under exits, over all their step reaches, which P walks
+    /// round to anything else as it does a teleporter.
     fn platforms(&self, area: i64, zone: i64) -> Result<Vec<Interactable>> {
         let found = self.zones.as_ref().and_then(|zones| zones.areas.get(&area));
         let mut out: Vec<Interactable> = Vec::new();
         for step in found.iter().flat_map(|found| found.steps.iter().flatten()) {
-            if step.armed.is_none_or(|armed| armed.0 != PLATFORM_WORK) || !self.armed(step)? {
+            let Some((work, _value)) = step.armed else {
+                continue;
+            };
+            let lift = LIFTS.contains(&(work, step.number));
+            if (!lift && work != PLATFORM_WORK) || !self.armed(step)? {
                 continue;
             }
             let cell = cell_of((step.x, step.z))?;
-            let (first, size) = turned_box(cell, (1, 1), self.turn.get());
+            let (first, size) = if lift {
+                reach(cell, Some(step))?
+            } else {
+                (cell, (1, 1))
+            };
+            let (first, size) = turned_box(first, size, self.turn.get());
+            let (category, kind) = if lift {
+                ("exits", WARP_SOURCE)
+            } else {
+                ("signs", FURNITURE_SOURCE)
+            };
             out.push(Interactable {
                 size,
-                source: place_of(FURNITURE_SOURCE, step.x, step.z)?,
+                source: place_of(kind, step.x, step.z)?,
                 home: Some(step.zone.unwrap_or(zone)),
-                ..Interactable::new("signs", PLATFORM, first)
+                ..Interactable::new(category, PLATFORM, first)
             });
         }
         Ok(out)
@@ -2712,10 +2737,18 @@ pub(crate) fn made(
     // A crossing is where it stands, not its range: each of a pair has a box six cells wide
     // leaning to its own side, and the way to one is to the cells before it (`cross`). A warp
     // with a place it puts the player is walked into, all of its box (`zones._through`).
-    let (first, size) = if !crosses.is_empty() && name != WARP {
+    // A door is where it stands too: walking into it does nothing, and A opens it from before
+    // it, faced; and so every other warp A takes the player through (spike 337), and the
+    // League's doors (`zones.CHAMBER_DOOR`).
+    let front = record.and_then(|record| record.front);
+    let (first, size) = if front.is_some() || (!crosses.is_empty() && name != WARP) {
         (at, (1, 1))
     } else {
         reach(at, record)?
+    };
+    let before = match front {
+        None => Vec::new(),
+        Some(front) => vec![cell_of(front)?],
     };
     // A thing's zone is its record's, not the player's: Route 1's two zones are one area, and
     // walking from one to the other made the thing P led to "gone", and would have lost the name
@@ -2727,13 +2760,6 @@ pub(crate) fn made(
         _ => zone,
     };
     if name == WARP {
-        // A door is where it stands, not its box: walking into it does nothing, and A opens it
-        // from before it, faced; and so every other warp A takes the player through (spike 337).
-        let front = record.and_then(|record| record.front);
-        let (first, size) = match front {
-            Some(_) => (at, (1, 1)),
-            None => (first, size),
-        };
         return Ok(Some(Interactable {
             size,
             zone: record.and_then(|record| record.leads_to),
@@ -2741,10 +2767,7 @@ pub(crate) fn made(
             source: place_of(WARP_SOURCE, x, z)?,
             home: Some(home),
             height,
-            pressed_from: match front {
-                None => Vec::new(),
-                Some(front) => vec![cell_of(front)?],
-            },
+            pressed_from: before,
             crosses,
             ..Interactable::new("exits", exit(record), first)
         }));
@@ -2804,14 +2827,19 @@ pub(crate) fn made(
     {
         return Ok(None);
     }
+    let made = match front {
+        None => Interactable::new("signs", &thing(record, furniture), first),
+        Some(_) => Interactable::new("exits", "door", first),
+    };
     Ok(Some(Interactable {
         size,
         code: record.map_or(0, |record| record.script),
         source: place_of(FURNITURE_SOURCE, x, z)?,
         home: Some(home),
         height,
+        pressed_from: before,
         crosses,
-        ..Interactable::new("signs", &thing(record, furniture), first)
+        ..made
     }))
 }
 

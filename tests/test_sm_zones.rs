@@ -120,11 +120,11 @@ pub(crate) fn record(
     data
 }
 
-fn r#box(x: f64, z: f64, width: f64, depth: f64) -> Vec<u8> {
+fn cylinder(x: f64, z: f64, radius: f64, height: f64) -> Vec<u8> {
     [
         u32le(1),
-        u32le(zones::BOX),
-        f32s(&[x, 0.0, z, width, depth]),
+        u32le(zones::CYLINDER),
+        f32s(&[x, 0.0, z, radius, height]),
     ]
     .concat()
 }
@@ -210,7 +210,7 @@ fn route_1() -> SunZones {
             vec![
                 part(vec![(
                     door,
-                    Some(r#box(29442.5, 21798.7, 70.0, 200.0)),
+                    Some(cylinder(29442.5, 21798.7, 70.0, 200.0)),
                     Some(zones::WARP_SHAPE),
                 )]),
                 part(vec![(edge, Some(to_town), Some(zones::WARP_SHAPE))]),
@@ -222,12 +222,12 @@ fn route_1() -> SunZones {
                 part(vec![
                     (
                         potion,
-                        Some(r#box(22357.5, 20872.5, 60.0, 150.0)),
+                        Some(cylinder(22357.5, 20872.5, 60.0, 150.0)),
                         Some(zones::ITEM_SHAPE),
                     ),
                     (
                         pearl,
-                        Some(r#box(29241.3, 23196.0, 60.0, 150.0)),
+                        Some(cylinder(29241.3, 23196.0, 60.0, 150.0)),
                         Some(zones::ITEM_SHAPE),
                     ),
                 ]),
@@ -246,7 +246,7 @@ fn route_1() -> SunZones {
                     Some(
                         [
                             u32le(1),
-                            u32le(zones::CIRCLE),
+                            u32le(zones::BOX),
                             f32s(&[24636.7, 0.0, 20255.7, 0.0, 0.0, 0.0, 1.0, 80.0]),
                         ]
                         .concat(),
@@ -329,12 +329,12 @@ fn test_a_warp_a_takes_the_player_through_keeps_the_place_before_it() {
         vec![part(vec![
             (
                 door,
-                Some(r#box(25760.57, 19297.38, 100.0, 200.0)),
+                Some(cylinder(25760.57, 19297.38, 100.0, 200.0)),
                 Some(zones::WARP_SHAPE),
             ),
             (
                 hole,
-                Some(r#box(1432.0, 3131.0, 70.0, 300.0)),
+                Some(cylinder(1432.0, 3131.0, 70.0, 300.0)),
                 Some(zones::WARP_SHAPE),
             ),
             (
@@ -380,7 +380,7 @@ fn test_a_warp_walked_into_another_of_its_own_zone_crosses_to_where_that_one_put
         vec![part(vec![
             shaped(east, line(9660.0, 4923.0, 9660.0, 5152.0)),
             shaped(west, line(3713.0, 5439.0, 3713.0, 5676.0)),
-            shaped(out, r#box(8422.0, 11965.0, 266.0, 411.0)),
+            shaped(out, cylinder(8422.0, 11965.0, 266.0, 411.0)),
         ])],
     )]));
     let area = zones::area(&events).unwrap();
@@ -473,7 +473,7 @@ fn test_a_photo_spot_is_read_in_its_part_s_zone() {
             zones::WARPS,
             vec![part(vec![(
                 door,
-                Some(r#box(29442.5, 21798.7, 70.0, 200.0)),
+                Some(cylinder(29442.5, 21798.7, 70.0, 200.0)),
                 Some(zones::WARP_SHAPE),
             )])],
         ),
@@ -504,7 +504,7 @@ fn test_a_fishing_spot_is_read_in_its_part_s_zone() {
             zones::WARPS,
             vec![part(vec![(
                 door,
-                Some(r#box(10350.0, 2555.0, 70.0, 200.0)),
+                Some(cylinder(10350.0, 2555.0, 70.0, 200.0)),
                 Some(zones::WARP_SHAPE),
             )])],
         ),
@@ -554,7 +554,7 @@ fn test_an_area_keeps_every_model_and_finds_one_by_its_place() {
             zones::WARPS,
             vec![part(vec![(
                 door,
-                Some(r#box(10350.0, 2555.0, 70.0, 200.0)),
+                Some(cylinder(10350.0, 2555.0, 70.0, 200.0)),
                 Some(zones::WARP_SHAPE),
             )])],
         ),
@@ -585,9 +585,9 @@ fn test_an_area_keeps_every_model_and_finds_one_by_its_place() {
 }
 
 /// Lusamine's room's step on its teleporter's panel, as area 235 has it: work 0x4185 at 2,
-/// over a box 50 by 150 (`zones.Record.armed`).
+/// over a cylinder 50 round and 150 high (`zones.Record.armed`).
 #[test]
-fn test_a_story_step_keeps_its_box_and_the_work_and_value_that_arm_it() {
+fn test_a_story_step_keeps_its_range_and_the_work_and_value_that_arm_it() {
     let door = warp(900.0, 1290.0, 0x117, 0x116, zones::WARP_OUT);
     let step = record(
         zones::STEP_RECORD,
@@ -613,7 +613,7 @@ fn test_a_story_step_keeps_its_box_and_the_work_and_value_that_arm_it() {
             zones::STEPS,
             vec![part(vec![(
                 step,
-                Some(r#box(899.8, 288.8, 50.0, 150.0)),
+                Some(cylinder(899.8, 288.8, 50.0, 150.0)),
                 Some(zones::STEP_SHAPE),
             )])],
         ),
@@ -626,12 +626,12 @@ fn test_a_story_step_keeps_its_box_and_the_work_and_value_that_arm_it() {
         (found.number, found.zone, found.armed),
         (34803, Some(0x117), Some((0x4185, 2)))
     );
-    let shape = found.shape.as_ref().expect("a box");
+    let shape = found.shape.as_ref().expect("a range");
     for (value, expected) in [
-        (shape.west, 874.8),
-        (shape.north, 213.8),
-        (shape.east, 924.8),
-        (shape.south, 363.8),
+        (shape.west, 849.8),
+        (shape.north, 238.8),
+        (shape.east, 949.8),
+        (shape.south, 338.8),
     ] {
         assert!((value - expected).abs() <= 1e-6 * expected, "{shape:?}");
     }
@@ -671,7 +671,7 @@ fn test_a_rock_is_its_action_with_the_model_under_its_number() {
             zones::WARPS,
             vec![part(vec![(
                 door,
-                Some(r#box(1656.9, 3460.2, 70.0, 200.0)),
+                Some(cylinder(1656.9, 3460.2, 70.0, 200.0)),
                 Some(zones::WARP_SHAPE),
             )])],
         ),
@@ -736,7 +736,7 @@ fn test_a_pushing_puzzle_is_its_squares_from_its_record_s_place_found_by_its_tag
                 zones::WARPS,
                 vec![part(vec![(
                     door,
-                    Some(r#box(1656.9, 3460.2, 70.0, 200.0)),
+                    Some(cylinder(1656.9, 3460.2, 70.0, 200.0)),
                     Some(zones::WARP_SHAPE),
                 )])],
             ),
@@ -827,6 +827,34 @@ fn test_a_thing_keeps_the_kind_that_says_it_is_a_sign() {
     assert_eq!((sign.code, sign.script, sign.zone), (0xB, 0, Some(ROUTE)));
 }
 
+/// The Pokémon League's west door, as Sun's area 178 has it: turned 81 degrees from south to
+/// east, its range a cylinder 450 round it, and the end of its bridge the place before it.
+#[test]
+fn test_a_league_door_is_opened_from_where_its_range_ends_before_it() {
+    let half = 81.0_f64.to_radians() / 2.0;
+    let kind = [(zones::THING_KIND, "<I", zones::CHAMBER_DOOR)];
+    let mut door = record(zones::THING_RECORD, 2, 108.3, 1739.4, 703, &kind);
+    let turned = zones::THING_TURNED as usize;
+    door[turned..turned + 16].copy_from_slice(&f32s(&[0.0, half.sin(), 0.0, half.cos()]));
+    let area = zones::area(&event_data(&IndexMap::from([(
+        zones::THINGS,
+        vec![part(vec![(
+            door,
+            Some(cylinder(108.3, 1739.4, 450.0, 50.0)),
+            Some(zones::THING_SHAPE),
+        )])],
+    )])))
+    .unwrap();
+    let [found] = &area.things[0][..] else {
+        panic!("{:?}", area.things[0])
+    };
+    let front = found.front.expect("a place before it");
+    assert!(
+        (front.0 - 552.8).abs() <= 0.1 && (front.1 - 1809.8).abs() <= 0.1,
+        "{front:?}"
+    );
+}
+
 #[test]
 fn test_an_area_built_with_its_warps_and_things_alone_has_no_people() {
     let rom = SunZones {
@@ -864,7 +892,7 @@ fn test_the_rom_s_areas_are_read_file_by_file_from_their_events() {
             zones::WARPS,
             vec![part(vec![(
                 door,
-                Some(r#box(100.0, 200.0, 70.0, 200.0)),
+                Some(cylinder(100.0, 200.0, 70.0, 200.0)),
                 Some(zones::WARP_SHAPE),
             )])],
         )]))

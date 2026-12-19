@@ -220,6 +220,7 @@ pub const WARP_FRONT: i64 = 0x3C;
 /// drawn over it: 1 for a door (0x2c for two), 0x22 for a hole, and 0x21 for a ladder's foot and
 /// its top, types 3 and 4 (spike 337).
 pub const WARP_ENTERED: i64 = 0x50;
+pub const THING_TURNED: i64 = 0x10;
 pub const THING_SCRIPT: i64 = 0x24;
 pub const THING_CODE: i64 = 0x30;
 pub const THING_KIND: i64 = 0x34;
@@ -232,8 +233,8 @@ pub const TRAINER_FLAGS: i64 = 1000;
 pub const ITEM_ITEM: i64 = 0x30;
 pub const ITEM_LIES: i64 = 0x38;
 pub const ITEM_SHAPE: i64 = 0x3C;
-pub const BOX: i64 = 0;
-pub const CIRCLE: i64 = 1;
+pub const CYLINDER: i64 = 0;
+pub const BOX: i64 = 1;
 pub const LINE: i64 = 2;
 
 /// A line walked across into the next area, paired with one of the same type there: Route 1 to
@@ -273,6 +274,13 @@ pub const PC: i64 = 5011;
 /// house, Lily's room and Ancient Poni Path. Every one reaches the same natives and no other
 /// thing does (a census of their cases, 2026-12-07). Python's is a `frozenset`, only tested.
 pub const BEDS: [i64; 3] = [0x16, 0x17, 0x18];
+/// The kind of the four doors of the Pokémon League's hall, the same four in Sun and Ultra Sun and
+/// nothing else, cases 1 to 4: round doors, each at the end of a bridge and under the emblem of the
+/// type met behind it. One whose Trainer is beaten says "The door has been barred..." (story text 700
+/// line 0). Its range is a cylinder 450 units round it, and it stands so far back that only the
+/// bridge's end is in that: the game draws its A there, nine cells off, where P found no way to the
+/// box a cell deep it took the range for (sun_elite4_hala).
+pub const CHAMBER_DOOR: i64 = 0x3E;
 /// The kind of the vending machines, 8 in Sun and the same 8 in Ultra Sun and nothing else, each
 /// running a case of its own of the global script, 50260 to 50267: in Hau'oli City's Marina, on
 /// Routes 2, 8 and 13, two in Heahea City and two in Malie City. Four were found vending machines
@@ -425,7 +433,8 @@ pub struct Record {
     pub put: Option<(f64, f64, f64)>,
     /// For a warp A takes the player through (`WARP_ENTERED`), a door, a hole or the way up or
     /// down a floor, the place before it the game stands a player come out of it (`WARP_FRONT`):
-    /// A takes them through from there, faced. None for a warp walked across.
+    /// A takes them through from there, faced. None for a warp walked across. For one of the
+    /// League's four doors (`CHAMBER_DOOR`), where its range ends straight before it.
     pub front: Option<(f64, f64)>,
     /// For a story step, the event work it waits on and the value that work holds while the step
     /// is armed (`STEP_WORK`, `STEP_VALUE`), as gen 6's triggers are armed (`gen6.field.works`):
@@ -1045,15 +1054,24 @@ fn warp(part: &[u8], at: i64, _zone: Option<i64>) -> Result<Record> {
 
 fn thing(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
     let (x, z) = place(part, at)?;
+    let (kind, at_shape) = (u32(part, at + THING_KIND)?, u32(part, at + THING_SHAPE)?);
+    let mut front = None;
+    if kind == CHAMBER_DOOR {
+        let raw = binary::take::<16>(part, at + THING_TURNED)?;
+        let (y, w) = (float(&raw, 1), float(&raw, 3));
+        let (turn, reach) = (2.0 * y.atan2(w), radius(part, at_shape)?);
+        front = Some((x + reach * turn.sin(), z + reach * turn.cos()));
+    }
     Ok(Record {
         x,
         z,
-        shape: shape(part, u32(part, at + THING_SHAPE)?)?,
+        shape: shape(part, at_shape)?,
         zone,
         script: u32(part, at + THING_SCRIPT)?,
-        kind: u32(part, at + THING_KIND)?,
+        kind,
         code: u32(part, at + THING_CODE)?,
         number: u32(part, at + NUMBER)?,
+        front,
         ..Default::default()
     })
 }
@@ -1114,10 +1132,21 @@ fn action(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
 
 fn step(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
     let (x, z) = place(part, at)?;
+    let at_shape = u32(part, at + STEP_SHAPE)?;
+    let mut shape = shape(part, at_shape)?;
+    if shape.is_some() && u32(part, at_shape + 4)? == CYLINDER {
+        let reach = radius(part, at_shape)?;
+        shape = Some(Shape {
+            west: x - reach,
+            north: z - reach,
+            east: x + reach,
+            south: z + reach,
+        });
+    }
     Ok(Record {
         x,
         z,
-        shape: shape(part, u32(part, at + STEP_SHAPE)?)?,
+        shape,
         zone,
         number: u32(part, at + NUMBER)?,
         armed: Some((u32(part, at + STEP_WORK)?, u32(part, at + STEP_VALUE)?)),
@@ -1160,13 +1189,22 @@ fn greatest(a: f64, b: f64) -> f64 {
     if b > a { b } else { a }
 }
 
+/// How far round its middle a `CYLINDER` reaches: its first number, its height the next.
+fn radius(part: &[u8], at: i64) -> Result<f64> {
+    Ok(float(&binary::take::<4>(part, at + 0x14)?, 0))
+}
+
 /// Where a shape reaches, or None for a kind not seen.
+/// ponytail: a cylinder is taken as its radius wide and its height deep, and a box as half its
+/// width each way, unturned. A thing is listed by that and a way to it ended beside it, near
+/// enough for every thing but the League's doors; read whole, a way would end beside a range,
+/// past where A works. Right for a step, walked onto (`_step`).
 fn shape(part: &[u8], at: i64) -> Result<Option<Shape>> {
     if at + 8 > part.len() as i64 {
         return Ok(None);
     }
     let kind = u32(part, at + 4)?;
-    if kind == BOX {
+    if kind == CYLINDER {
         let raw = binary::take::<20>(part, at + 8)?;
         let (x, z, width, depth) = (
             float(&raw, 0),
@@ -1181,7 +1219,7 @@ fn shape(part: &[u8], at: i64) -> Result<Option<Shape>> {
             south: z + depth / 2.0,
         }));
     }
-    if kind == CIRCLE {
+    if kind == BOX {
         let raw = binary::take::<12>(part, at + 8)?;
         let (x, z) = (float(&raw, 0), float(&raw, 2));
         let radius = float(&binary::take::<4>(part, at + 0x24)?, 0);
