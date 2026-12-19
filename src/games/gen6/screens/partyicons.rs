@@ -53,6 +53,7 @@
 //! the party's in its order.
 
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -108,14 +109,19 @@ pub const SAVED: i64 = 0x104;
 
 /// The party's list among the addresses holding a PokemonParam: six pointers to them, the
 /// first `COUNT` of them filled, then the count. Of several, the one whose members' encryption
-/// constants are `saved`, the save's party's, in order.
+/// constants are `saved`, the save's party's, in order; else the one with the most of them, the
+/// first of those with as many. After a catch since the save none is the save's in order, and the
+/// first found was a DexNav Pokémon's list of one: "Wingull Fiona" in the Bag's Give (a player's
+/// report).
 pub fn party_of(
     holders: impl IntoIterator<Item = i64>,
     memory: &dyn Memory,
     names: &ClassNames,
     saved: &[i64],
 ) -> Result<Option<i64>> {
-    let mut found: Vec<i64> = Vec::new();
+    // Each list, after how many of the save's party's it has: Python keeps them all and takes the
+    // first of the most.
+    let mut found: Option<(usize, i64)> = None;
     for at in holders {
         let head = memory.read(at, COUNT + 4)?;
         let count = head[COUNT as usize] as i64;
@@ -130,22 +136,27 @@ pub fn party_of(
             }
         }
         if all {
+            let mut members: Vec<i64> = Vec::new();
             if !saved.is_empty() {
-                let mut constants: Vec<i64> = Vec::new();
                 for i in 0..count {
-                    constants.push(u32(
+                    members.push(u32(
                         &memory.read(u32(&head, 4 * i)? + pokemon::RECORD_IN_PARAM, 4)?,
                         0,
                     )?);
                 }
-                if constants == saved {
+                if members == saved {
                     return Ok(Some(at));
                 }
             }
-            found.push(at);
+            let members: HashSet<i64> = members.into_iter().collect();
+            let theirs = saved.iter().copied().collect::<HashSet<_>>();
+            let shared = members.intersection(&theirs).count();
+            if found.is_none_or(|(most, _at)| shared > most) {
+                found = Some((shared, at));
+            }
         }
     }
-    Ok(found.first().copied())
+    Ok(found.map(|(_shared, at)| at))
 }
 
 /// The teams the party list's process was opened with, out of its first bytes

@@ -48,6 +48,34 @@ fn test_the_party_is_six_params_and_a_count() {
     );
 }
 
+/// A Pokémon caught since the save, the live party is the save's in no order, and the first
+/// list found was the DexNav's, of the Wingull shaking the grass: the Bag's Give said "Wingull
+/// Fiona" (a player's report).
+#[test]
+fn test_a_party_changed_since_the_save_is_the_list_with_most_of_its_members() {
+    let memory = FakeMemory::new();
+    let param = FakeClasses::new(memory.clone()).add(pokemon::PARAM_CLASS);
+    let dexnav = PARTY - 0x100;
+    for i in 0..12 {
+        let at = PARAMS + 0x1E4 * i;
+        memory.u32(at, &[param, at + pokemon::RECORD_IN_PARAM]);
+        memory.u32(at + pokemon::RECORD_IN_PARAM, &[0x1000 + i]);
+        memory.u32(if i < 6 { PARTY } else { dexnav } + 4 * (i % 6), &[at]);
+    }
+    memory.u32(PARTY + partyicons::COUNT, &[3]);
+    memory.u32(dexnav + partyicons::COUNT, &[1]);
+    let names = ClassNames::new(memory.clone(), CODE);
+    let found =
+        |saved: &[i64]| partyicons::party_of([dexnav, PARTY], &*memory, &names, saved).unwrap();
+
+    assert_eq!(found(&[0x1000, 0x1001]), Some(PARTY));
+    assert_eq!(found(&[0x1001, 0x1000, 0x1002]), Some(PARTY));
+    // The save's own, in order, before one with as many; and with none of either, the first.
+    assert_eq!(found(&[0x1006]), Some(dexnav));
+    assert_eq!(found(&[0x2000]), Some(dexnav));
+    assert_eq!(found(&[]), Some(dexnav));
+}
+
 /// Choosing the Battle Box or the party, the top screen draws both from twelve textures, the
 /// Battle Box's six first: "L 73 L 71" said no species (or_multi_battle_partners).
 #[test]
