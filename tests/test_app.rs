@@ -20,7 +20,9 @@ use crate::app::{
 };
 use crate::core::SyncCell;
 use crate::core::config::{Tables, Ui};
+use crate::core::discovery::CODE_SPAN;
 use crate::core::memory::{self, Memory};
+use crate::core::modules;
 use crate::core::rpc::{DEFAULT_PORT, MAX_READ, Process, Rpc, UdpRpc};
 use crate::core::speech::{Backend, Category, Speech};
 use crate::core::{config, folders, keyfile, words};
@@ -798,14 +800,18 @@ fn test_a_snapshot_that_cannot_be_taken_is_not_a_second_failure() {
     );
 }
 
-/// An executable naming the message window classes, as the emulator serves it.
 fn emulator_running_a_game() -> HashMap<i64, Vec<u8>> {
+    emulator_naming(&msgwin::CLASSES)
+}
+
+/// An executable naming the message window classes, as the emulator serves it.
+fn emulator_naming(named: &[&str]) -> HashMap<i64, Vec<u8>> {
     let memory = FakeMemory::new();
     // `regions` probes the first page of every 16 KiB, so a code image whose first page is blank
     // is a code image the runtime cannot find at all.
     memory.write(CODE.0, b"fake executable");
     let classes = FakeClasses::new(memory.clone());
-    for mangled in msgwin::CLASSES {
+    for mangled in named {
         classes.add(mangled);
     }
     let image = memory.read(CODE.0, 0x2000).unwrap();
@@ -821,10 +827,12 @@ fn emulator_running_a_game() -> HashMap<i64, Vec<u8>> {
 }
 
 /// A profile that is the catalog's in all but its dialogue poll, which `poll` stands in for:
-/// where the Python's tests patched `DialogueReader.poll`.
+/// where the Python's tests patched `DialogueReader.poll`; and in its look at the app running,
+/// where `app` is given: where they patched `SunProfile.poll_app`.
 struct Patched {
     real: Rc<dyn Profile>,
     poll: Box<dyn Fn(&dyn Profile) -> Result<bool>>,
+    app: Option<Box<dyn Fn() -> bool>>,
 }
 
 impl Profile for Patched {
@@ -832,7 +840,10 @@ impl Profile for Patched {
         self.real.track(found)
     }
     fn poll_app(&self) -> Result<bool> {
-        self.real.poll_app()
+        match &self.app {
+            Some(app) => Ok(app()),
+            None => self.real.poll_app(),
+        }
     }
     fn app_sweep_wanted(&self) -> bool {
         self.real.app_sweep_wanted()
@@ -885,9 +896,113 @@ fn patched(
         session.profile = Rc::new(Patched {
             real: session.profile.clone(),
             poll,
+            app: None,
         });
         Ok(session)
     }
+}
+
+/// The emulator, `learning` called at each look for the modules loaded, which asks for the header
+/// of the code span's first page alone before any other: where Python's test patched
+/// `Discovery.learn`.
+struct Learning {
+    rpc: Arc<dyn Rpc>,
+    learning: Box<dyn Fn() + Send + Sync>,
+}
+
+impl Rpc for Learning {
+    fn port(&self) -> u16 {
+        self.rpc.port()
+    }
+    fn read(&self, address: i64, size: i64) -> Result<Vec<u8>> {
+        self.rpc.read(address, size)
+    }
+    fn read_each(&self, reads: &[(i64, i64)]) -> Result<IndexMap<i64, Vec<u8>>> {
+        if reads == [(CODE_SPAN.0 + modules::HEADER, 4)] {
+            (self.learning)();
+        }
+        self.rpc.read_each(reads)
+    }
+    fn reply_seconds(&self) -> f64 {
+        self.rpc.reply_seconds()
+    }
+    fn unsure(&self) -> bool {
+        self.rpc.unsure()
+    }
+    fn confirm(&self) -> Result<bool> {
+        self.rpc.confirm()
+    }
+    fn attach(&self) -> Result<Process> {
+        self.rpc.attach()
+    }
+}
+
+/// Box Search opened in the PC Box's walk was not known for an app for 10 s (us_pc). Known
+/// between the walk's chunks, its classes are learned once the walk is done.
+#[test]
+fn test_an_app_started_amid_a_walk_of_sun_s_heaps_is_known_before_it_is_done() {
+    let walking = Rc::new(Cell::new(false));
+    // What each look at the app found, and how many looks there had been at each learning.
+    let polled: Arc<Mutex<Vec<bool>>> = Arc::default();
+    let learned: Arc<Mutex<Vec<usize>>> = Arc::default();
+
+    let start = {
+        let (walking, polled) = (walking.clone(), polled.clone());
+        move |game: Running,
+              rpc: Arc<dyn Rpc>,
+              speech: Rc<Speech>,
+              code: (i64, i64),
+              setup: Setup,
+              image: &[u8]| {
+            let mut session = catalog::start(game, rpc, speech, code, setup, image)?;
+            let (walked, seen, polled) = (walking.clone(), walking.clone(), polled.clone());
+            session.walk = Some(Rc::new(move |between: &dyn Fn()| {
+                walked.set(true);
+                between();
+                walked.set(false);
+                Ok(IndexMap::new())
+            }));
+            session.profile = Rc::new(Patched {
+                real: session.profile.clone(),
+                poll: Box::new(|real| real.poll_dialogue()),
+                app: Some(Box::new(move || {
+                    polled.lock().unwrap().push(seen.get());
+                    seen.get()
+                })),
+            });
+            Ok(session)
+        }
+    };
+    let emu = FakeEmulator::with(
+        emulator_naming(&sm::msgwin::CLASSES),
+        vec![(11, sm::SUN as u64, "kujira-1".to_string())],
+        0,
+        0,
+    );
+    let rpc = Arc::new(Learning {
+        rpc: connect(&emu),
+        learning: {
+            let (polled, learned) = (polled.clone(), learned.clone());
+            Box::new(move || {
+                let looks = polled.lock().unwrap().len();
+                learned.lock().unwrap().push(looks);
+            })
+        },
+    });
+    run_with(
+        rpc,
+        Rc::new(Speech::plain(Recorder::new())),
+        Settings {
+            tick: 0.0,
+            ..Settings::default()
+        },
+        &ticks_up_to(3),
+        quiet(),
+        &start,
+    )
+    .unwrap();
+    assert_eq!(polled.lock().unwrap()[..3], [false, true, false]);
+    assert_eq!(learned.lock().unwrap()[..2], [1, 3]);
 }
 
 fn ticks_up_to(count: i64) -> impl Fn() -> bool {

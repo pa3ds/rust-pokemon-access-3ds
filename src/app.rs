@@ -839,16 +839,28 @@ fn session(
             Ok(())
         })
     };
+    // Whether an app started amid a walk, for the loop to learn its classes and sweep for it.
+    let amid = Rc::new(Cell::new(false));
     let between: Rc<dyn Fn()> = {
-        let (poll_dialogue, answer_keys, poll_screen, profile, screen) = (
+        let (poll_dialogue, answer_keys, poll_screen, profile, screen, amid) = (
             poll_dialogue.clone(),
             answer_keys.clone(),
             poll_screen.clone(),
             profile.clone(),
             screen.clone(),
+            amid.clone(),
         );
         let walking = heap_walk.is_some();
+        let tick = settings.tick;
+        // When `between` last polled, in Sun.
+        let polled = Cell::new(0.0);
         Rc::new(move || {
+            // In Sun by the clock and not by the chunk: a chunk of a walk takes 3 ms since its
+            // reads are asked for together, and everything polled at each, 10 ms, was most of a
+            // walk's second in the PC Box (us_pc, spike 361).
+            if walking && time::monotonic() - polled.get() < tick {
+                return;
+            }
             raise(poll_dialogue());
             // Sun's sweep is a walk of its heaps, half a second on Route 1, and the navigation
             // keys, the menus' cursors and the field waited it out every 2 s (sun_4.ctm,
@@ -856,15 +868,21 @@ fn session(
             // halfway through reads what the last walk found, as it would just before this one.
             // A cursor's move is chased here too: a screen's walk comes as it opens, as the
             // player sets off through it, and its first moves waited for the screen poll for
-            // 3.6 s of the party's (us_party).
+            // 3.6 s of the party's (us_party). And the app: a walk of the PC Box's heaps takes 6
+            // to 10 s polled between, and Box Search, opened in one, was known for an app that
+            // late and its first line not said (us_pc).
             if walking {
                 raise(answer_keys());
+                raise(profile.poll_app().map(|started| {
+                    amid.set(started || amid.get());
+                }));
                 raise(profile.poll_menus().map(|polled| {
                     if polled {
                         screen.wait(time::monotonic());
                     }
                 }));
                 raise(poll_screen());
+                polled.set(time::monotonic());
             }
         })
     };
@@ -996,7 +1014,8 @@ fn session(
         let mut reread: Option<String> = None;
         let outcome = attempt(|| {
             answer_keys()?;
-            let app_started = profile.poll_app()?;
+            let app_started = profile.poll_app()? || amid.get();
+            amid.set(false);
             if app_started && profile.app_sweep_wanted() {
                 sweeping.soon(started + settings.app_sweep);
             }
