@@ -1405,7 +1405,7 @@ impl Search {
                 .zip(stands)
                 .map(|((cell, (_point, r#move)), (made, at))| Step {
                     state: vec![0, made],
-                    standing: at,
+                    standing: at.map(Standing::kept),
                     ..moved(cell, r#move)
                 })
                 .collect(),

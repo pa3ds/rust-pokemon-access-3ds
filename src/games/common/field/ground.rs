@@ -1410,9 +1410,7 @@ impl Ground {
     /// Where the big boulders stand at each cell of `way`, as its search has them pushed;
     /// none on a ground with none, or without HMs.
     pub fn standings(&self, way: &[Step]) -> Vec<Arc<Standing>> {
-        way.iter()
-            .filter_map(|step| step.standing.clone())
-            .collect()
+        way.iter().filter_map(Standing::of).collect()
     }
 
     /// The steps of `way` that push a big boulder, each by the index of its last cell.
@@ -1464,7 +1462,7 @@ impl Ground {
         let mut ground = self.clone();
         let mut from = state.map(|step| step.state.clone());
         if let Some(from) = &mut from
-            && let Some(standing) = state.and_then(|step| step.standing.clone())
+            && let Some(standing) = state.and_then(Standing::of)
         {
             ground.boulders = Arc::new(Boulders {
                 planned: Some(standing),
@@ -1480,7 +1478,7 @@ impl Ground {
             cell: first,
             state: now.clone(),
             moved: None,
-            standing: walk.standing(&now),
+            standing: walk.standing(&now).map(Standing::kept),
         }];
         for pair in path.windows(2) {
             let (cell, step) = (pair[0], pair[1]);
@@ -1499,7 +1497,7 @@ impl Ground {
                 cell: step,
                 state: now.clone(),
                 moved: None,
-                standing: walk.standing(&now),
+                standing: walk.standing(&now).map(Standing::kept),
             });
         }
         Ok(out)
@@ -2469,7 +2467,7 @@ impl Ground {
             if let Some(planned) = planned {
                 for step in way.iter_mut().flatten() {
                     step.state.push(0);
-                    step.standing = Some(planned.clone());
+                    step.standing = Some(planned.clone().kept());
                 }
             }
             return Ok(way);
@@ -2547,7 +2545,7 @@ impl Ground {
             },
         )?;
         for step in way.iter_mut().flatten() {
-            step.standing = walk.standing(&step.state);
+            step.standing = walk.standing(&step.state).map(Standing::kept);
         }
         Ok(way)
     }

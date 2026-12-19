@@ -21,6 +21,7 @@
 //!   first is said.
 //! - ADR-0042: of ways as cheap, the one crossing fewest zones comes first (`fewest`).
 
+use std::any::Any;
 use std::cell::{Cell as Slot, RefCell};
 use std::cmp::{Ordering, Reverse};
 use std::collections::{BinaryHeap, HashMap, HashSet};
@@ -32,7 +33,6 @@ use std::time::Duration;
 use indexmap::IndexMap;
 
 use crate::core::words::{own, said};
-use crate::games::common::field::boulder::Standing;
 use crate::games::common::field::climb::Held;
 use crate::games::common::field::ride::DISMOUNT;
 use crate::games::common::field::things::{TELEPORTER, kind_said};
@@ -320,6 +320,17 @@ pub type State = Vec<i64>;
 /// a game's, which this module does not import (ADR-0006's order).
 pub type Moved = (i64, i64, f64, bool, bool);
 
+/// A game's own object as a step holds it, which this module does not know (ADR-0006's order): two
+/// are equal only where they are one object.
+#[derive(Debug, Clone)]
+pub struct Kept(pub Arc<dyn Any + Send + Sync>);
+
+impl PartialEq for Kept {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
 /// One cell of a way, with the state the player is in there (`State`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Step {
@@ -330,8 +341,9 @@ pub struct Step {
     /// the move is here. None for every way a search over cells finds.
     pub moved: Option<Moved>,
     /// Python's `Standing` in `state`, where the big boulders stand there (`boulder.Pushing`):
-    /// `state` has how many pushes the way has made by then in its place, and this is which.
-    pub standing: Option<Arc<Standing>>,
+    /// `state` has how many pushes the way has made by then in its place, and this is which
+    /// (`Standing::of`).
+    pub standing: Option<Kept>,
 }
 
 /// Where a search stands: a cell, the way the player came into it ("" at the start), and their

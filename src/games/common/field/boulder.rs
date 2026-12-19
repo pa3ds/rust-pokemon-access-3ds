@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 
-use crate::core::pathfind::{self, Box, Cell, State};
+use crate::core::pathfind::{self, Box, Cell, Kept, State, Step};
 use crate::games::common::field::ground::Ground;
 use crate::games::common::field::traversal::Traversal;
 use crate::py::{Error, PySet, Result};
@@ -89,6 +89,16 @@ impl PartialEq for Standing {
 }
 
 impl Standing {
+    /// The one `step` holds (`Step.standing`).
+    pub fn of(step: &Step) -> Option<Arc<Standing>> {
+        step.standing.clone()?.0.downcast().ok()
+    }
+
+    /// This as a step holds it.
+    pub fn kept(self: Arc<Self>) -> Kept {
+        Kept(self)
+    }
+
     /// `Standing(0, boulders, shut)`.
     fn still(boulders: Layout, shut: HashSet<Cell>) -> Arc<Standing> {
         Arc::new(Standing {
