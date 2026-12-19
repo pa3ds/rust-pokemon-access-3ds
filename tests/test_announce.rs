@@ -4335,7 +4335,7 @@ fn test_a_name_not_yet_written_is_waited_for_to_lead_a_rewrite() {
         ..args(&rewritten, vec![], &cat(&[&stats, &old[2..]]))
     });
     assert_eq!(said, NOTHING);
-    let now = cat(&[&stats, &[name.clone()]]);
+    let now = cat(&[&stats, std::slice::from_ref(&name)]);
     let mut said = screen.say(Args {
         subject: subject_of("Spark"),
         ..args(&[changed(&name)], vec![], &now)

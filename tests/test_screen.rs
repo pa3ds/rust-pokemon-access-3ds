@@ -736,7 +736,7 @@ fn test_a_word_and_the_lone_digit_drawn_against_it_are_two() {
         ScreenText::placed(4, "10", false, 90.0, 105.0, 45.0, 15.0),
     ];
     let word = ScreenText::placed(1, "PP", false, 51.0, 66.0, 45.0, 15.0);
-    let row = [&[word.clone()], &count[..]].concat();
+    let row = [std::slice::from_ref(&word), &count[..]].concat();
     assert_eq!(join(&row, false), "PP 9/10");
     assert_eq!(join(&row, true), "PP: 9/10");
     let mark = ScreenText {
