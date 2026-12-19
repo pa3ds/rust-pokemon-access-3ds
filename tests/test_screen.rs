@@ -725,6 +725,27 @@ fn test_a_sign_is_joined_to_the_number_after_it() {
     );
 }
 
+/// Sun's battle draws "9" 9 units from "PP" at a glyph width of 15, where two digits come 15
+/// off, and a move short of 10 read "Electric PP9/10" (sun_brooklet_hill_2). The level's mark
+/// stays with its number.
+#[test]
+fn test_a_word_and_the_lone_digit_drawn_against_it_are_two() {
+    let count = [
+        ScreenText::placed(2, "9", false, 75.25, 82.75, 45.0, 15.0),
+        ScreenText::placed(3, "/", false, 84.0, 88.0, 45.0, 15.0),
+        ScreenText::placed(4, "10", false, 90.0, 105.0, 45.0, 15.0),
+    ];
+    let word = ScreenText::placed(1, "PP", false, 51.0, 66.0, 45.0, 15.0);
+    let row = [&[word.clone()], &count[..]].concat();
+    assert_eq!(join(&row, false), "PP 9/10");
+    assert_eq!(join(&row, true), "PP: 9/10");
+    let mark = ScreenText {
+        text: "L".to_string(),
+        ..word
+    };
+    assert_eq!(join(&[mark, count[0].clone()], true), "L9");
+}
+
 /// The Move Reminder draws its details 10 apart at a glyph width of 12.5, and joined they were
 /// "PHYSICALPOWER 120ACCURACY 100" (or_move_reminder_bugs).
 #[test]

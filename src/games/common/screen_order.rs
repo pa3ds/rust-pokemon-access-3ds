@@ -165,13 +165,11 @@ pub fn join(pieces: &[ScreenText], pauses: bool) -> String {
             None
         };
         let mut labelled = false;
+        let near = before.is_some_and(|before| touching(before, piece) || counted(before, piece));
+        let worded = near && before.is_some_and(|before| worded(before, piece));
         match before {
             None => out = piece.text.clone(),
-            Some(before)
-                if (touching(before, piece) || counted(before, piece)) && !before.label =>
-            {
-                out.push_str(&piece.text)
-            }
+            Some(before) if near && !worded && !before.label => out.push_str(&piece.text),
             Some(before) if !pauses || before.text.ends_with(':') => {
                 out.push(' ');
                 out.push_str(&piece.text);
@@ -181,7 +179,7 @@ pub fn join(pieces: &[ScreenText], pauses: bool) -> String {
                 labelled = !valued
                     && !before.plain
                     && !piece.label
-                    && (before.label || labels_value(before, piece));
+                    && (before.label || worded || labels_value(before, piece));
                 // Nor a comma after a sentence, which ends with its own: "What would you like to
                 // do with Puka?, Magnet" (heard in play).
                 let ended = SENTENCE_ENDS.iter().any(|end| before.text.ends_with(end))
@@ -287,6 +285,16 @@ fn counted(first: &ScreenText, second: &ScreenText) -> bool {
         && (first.row - second.row).abs() < glyph
         && first.left < second.left
         && !first.text.chars().any(py::is_alnum)
+        && second.text.chars().next().is_some_and(py::is_digit)
+}
+
+/// Is `first` a word of two letters or more and `second` a number beside it? Never one piece,
+/// however near they are drawn: a battle's move list in Sun draws a lone digit nearer its "PP" than
+/// two, and a move short of 10 read "Electric PP9/10" (sun_brooklet_hill_2). Under `pauses` the
+/// word is the number's label. A letter is the level's mark, "L5".
+fn worded(first: &ScreenText, second: &ScreenText) -> bool {
+    first.text.chars().count() > 1
+        && first.text.chars().all(py::is_alpha)
         && second.text.chars().next().is_some_and(py::is_digit)
 }
 
