@@ -37,7 +37,8 @@
 //! neither listed nor walked round (2026-11-29; what they hold is in findings/sun-field.md, spike
 //! 317). The exceptions are steps on what the game draws, a teleporter's panel, the altar's platform
 //! and the Pokémon League's, listed out of the ROM's records while their work arms them
-//! (`SunFieldReader._teleporters`, `_platforms`).
+//! (`SunFieldReader._teleporters`, `_platforms`), and a boutique's fitting room, listed always
+//! (`_fitting_rooms`).
 //!
 //! x is east and z south, as in ORAS: the bedroom's TV is north of the player and the globe on the
 //! desk east of it, as the screenshots have them. Sun has no grid: people and the player stand
@@ -1509,6 +1510,7 @@ impl SunFieldReader {
         items.extend(self.shown_list(area, r#where.zone)?);
         items.extend(self.teleporters(area, r#where.zone)?);
         items.extend(self.platforms(area, r#where.zone)?);
+        items.extend(self.fitting_rooms(area, r#where.zone)?);
         if let Some(zones) = &self.zones
             && zones
                 .zone_kind(r#where.zone)?
@@ -2244,6 +2246,28 @@ impl SunFieldReader {
                 home: Some(step.zone.unwrap_or(zone)),
                 ..Interactable::new(category, PLATFORM, first)
             });
+        }
+        Ok(out)
+    }
+
+    /// The area's steps numbered as a shared script's case the shipped table names
+    /// (`names.FURNITURE`): a boutique's fitting room, an alcove behind a curtain the player
+    /// walks into, which asks what to try on. Under signs, and so walked onto, at its step's
+    /// middle. No work arms one.
+    fn fitting_rooms(&self, area: i64, zone: i64) -> Result<Vec<Interactable>> {
+        let found = self.zones.as_ref().and_then(|zones| zones.areas.get(&area));
+        let mut out: Vec<Interactable> = Vec::new();
+        for step in found.iter().flat_map(|found| found.steps.iter().flatten()) {
+            if let Some(kind) = self.furniture.get(&step.number) {
+                let cell = cell_of((step.x, step.z))?;
+                let (first, size) = turned_box(cell, (1, 1), self.turn.get());
+                out.push(Interactable {
+                    size,
+                    source: place_of(FURNITURE_SOURCE, step.x, step.z)?,
+                    home: Some(step.zone.unwrap_or(zone)),
+                    ..Interactable::new("signs", kind, first)
+                });
+            }
         }
         Ok(out)
     }

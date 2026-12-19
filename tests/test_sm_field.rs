@@ -1985,8 +1985,8 @@ fn test_a_teleporter_s_panel_is_an_exit_while_its_step_is_armed_and_walked_round
     assert_eq!(exits(Some(3)), [door]);
 }
 
-/// What `pick` takes of the bedroom's listing with `steps` its area's and every work holding
-/// `held`, with the ground laid for it.
+/// What `pick` takes of the bedroom's listing with `steps` its area's, every work holding
+/// `held` and case 5450 of the shared scripts a fitting room's, with the ground laid for it.
 fn stepped<T>(steps: [Record; 2], held: i64, pick: impl Fn(&Field, &Ground) -> T) -> T {
     let base = rom();
     let mut areas = base.areas.clone();
@@ -2003,7 +2003,7 @@ fn stepped<T>(steps: [Record; 2], held: i64, pick: impl Fn(&Field, &Ground) -> T
         None,
         bedroom.layout,
         "off",
-        IndexMap::new(),
+        IndexMap::from([(5450, "fitting room".to_string())]),
         IndexMap::new(),
         None,
         None,
@@ -2054,6 +2054,36 @@ fn test_the_altar_s_platform_is_a_sign_walked_onto_while_its_step_is_armed() {
     };
     assert_eq!(listed(2), [(field::PLATFORM.to_string(), (57, 59), (1, 1))]);
     assert_eq!(listed(3), []);
+}
+
+/// An alcove whose step runs case 5450 of the game's shared scripts, in no list: a player had
+/// no way to find the fitting room. No work arms it; a step of another number is still in no
+/// list.
+#[test]
+fn test_a_boutique_s_fitting_room_is_a_sign_walked_onto() {
+    let steps = [(57.5, 5450), (62.5, 2)].map(|(x, number)| Record {
+        number,
+        armed: Some((0, 0)),
+        ..record(
+            x * C,
+            59.5 * C,
+            Some(Shape {
+                west: (x - 2.0) * C,
+                north: 57.5 * C,
+                east: (x + 2.0) * C,
+                south: 61.5 * C,
+            }),
+        )
+    });
+    let listed = stepped(steps, 1, |found, _ground| {
+        found
+            .of("signs")
+            .iter()
+            .filter(|item| [57, 62].contains(&item.cell.0))
+            .map(|item| (item.kind.clone(), item.cell, item.size))
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(listed, [("fitting room".to_string(), (57, 59), (1, 1))]);
 }
 
 /// The platform behind each of the Elite Four, which takes the player back to the hall once
