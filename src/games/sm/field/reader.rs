@@ -86,6 +86,7 @@ use crate::games::sm::field::camera::{self, turned, turned_box, unturned};
 use crate::games::sm::field::camera_regions::{CameraSource, remainder};
 use crate::games::sm::field::lattice::{self, cell_of, centre};
 use crate::games::sm::field::navmesh::Navmesh;
+use crate::games::sm::field::plaza::Plaza;
 use crate::games::sm::field::props;
 use crate::games::sm::field::pushing::{self, Pushing};
 use crate::games::sm::field::walls::STEP as WALK_UP;
@@ -95,6 +96,8 @@ use crate::games::sm::field::walls::{
 use crate::games::sm::field::zones::{
     self as sm_zones, Area, ENCLOSED, OUTDOORS, Record, SunZones, WATER_ROCKS,
 };
+use crate::games::sm::rom::clothes::Clothes;
+use crate::games::sm::rom::text::SunText;
 use crate::games::sm::{SUN_LAYOUT, VersionLayout, heaps};
 use crate::py::{self, Result};
 
@@ -514,6 +517,10 @@ pub struct SunFieldReader {
     sprays: &'static [i64],
     zygarde: &'static [i64],
     panels: &'static [i64],
+    layout: VersionLayout,
+    /// Who the Festival Plaza's people are (`with_plaza`); None without the field, the words or
+    /// the clothes.
+    plaza: Option<Plaza>,
     /// A model from its start to where it stands, in one read.
     head: i64,
     props: RefCell<props::Props>,
@@ -616,6 +623,8 @@ impl SunFieldReader {
             sprays: layout.sprays,
             zygarde: layout.zygarde,
             panels: layout.panels,
+            layout,
+            plaza: None,
             head: place + PLACE_SIZE,
             props: RefCell::new(props::Props::new(
                 {
@@ -664,6 +673,37 @@ impl SunFieldReader {
             visit: Cell::new(None),
             area: Cell::new(None),
             unsure: Cell::new(false),
+        }
+    }
+
+    /// Python's last two arguments, None each by default: `text` and `clothes` are what the
+    /// Festival Plaza's people are told apart by (`plaza`).
+    pub fn with_plaza(self, text: Option<Rc<SunText>>, clothes: Option<Rc<Clothes>>) -> Self {
+        let (Some(fieldmap), Some(text), Some(clothes)) = (self.fieldmap.clone(), text, clothes)
+        else {
+            return self;
+        };
+        let plaza = Plaza::new(
+            {
+                let memory = self.memory.clone();
+                Rc::new(move |address, size| read_in(&*memory, address, size))
+            },
+            {
+                let read_each = self.read_each.clone();
+                Rc::new(move |starts: &[i64], size| fetch_in(read_each.as_ref(), starts, size))
+            },
+            {
+                let names = self.names.clone();
+                Rc::new(move |address| class_in(&names, address))
+            },
+            fieldmap,
+            text,
+            clothes,
+            self.layout,
+        );
+        SunFieldReader {
+            plaza: Some(plaza),
+            ..self
         }
     }
 
@@ -1957,6 +1997,10 @@ impl SunFieldReader {
         let drawn = self.drawn(player, area, zone)?;
         let (shapes, puzzles) = self.shapes(player, found, &drawn)?;
         *self.shaped.borrow_mut() = shapes.clone();
+        let known = match &self.plaza {
+            Some(plaza) if self.layout.plaza.contains(&zone) => plaza.people()?,
+            _ => IndexMap::new(),
+        };
         for (puzzle, square) in &puzzles.holes {
             let cells = puzzle.cells(*square, CELL)?.into_iter().collect();
             let (x, z) = puzzle.middle(*square);
@@ -2011,6 +2055,7 @@ impl SunFieldReader {
                     .props
                     .borrow()
                     .talked_from(x, z, &shapes, self.turn.get())?,
+                about: known.get(&model).or_else(|| known.get(&number)).cloned(),
                 ..Interactable::new("people", "person", at)
             });
         }

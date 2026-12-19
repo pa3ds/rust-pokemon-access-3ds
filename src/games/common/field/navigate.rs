@@ -267,10 +267,14 @@ impl Naming {
     ///
     /// The place is the game's own word, so a name the player gives an exit comes before it
     /// rather than instead of it (ADR-0023: nothing of ours replaces what the game says); a name
-    /// that already says the place is left as it is.
+    /// that already says the place is left as it is. What tells somebody from the others of the
+    /// same name is beside it too (`Interactable.about`).
     pub fn label(&self, item: &Interactable, zone: i64) -> Result<String> {
-        let called = self.name_of(item, zone)?;
-        Ok(leading(&called, self.destination(item, zone)?.as_deref()))
+        let mut name = self.name_of(item, zone)?;
+        if let Some((message, about)) = &item.about {
+            name = own(message, &[("person", &name), ("about", about)]);
+        }
+        Ok(leading(&name, self.destination(item, zone)?.as_deref()))
     }
 
     /// What the game calls the place this exit from `zone` leads to, or None: for anything that
@@ -1120,7 +1124,8 @@ impl Navigator {
     ///
     /// The place is the game's own word, so a name the player gives an exit comes before it
     /// rather than instead of it (ADR-0023: nothing of ours replaces what the game says); a name
-    /// that already says the place is left as it is.
+    /// that already says the place is left as it is. What tells somebody from the others of the
+    /// same name is beside it too (`Interactable.about`).
     pub fn label(&self, item: &Interactable, zone: i64) -> Result<String> {
         self.naming.label(item, zone)
     }

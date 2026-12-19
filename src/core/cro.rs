@@ -16,17 +16,59 @@
 //!        4 bits, the offset into the segment above them
 //! ```
 //!
+//! A module's own file, `KisekaeData.cro`, is the same format, its segments' addresses places in the
+//! file, and its pointers zero until it is loaded: each is a row of a table (`placed`):
+//!
+//! ```text
+//! +0x128 u32 the pointers' offset    +0x12c  u32 their count, 12 bytes each:
+//!        u32 where the pointer is, a segment and an offset as an export's, u8 its kind, 2 an
+//!        address, u8 the segment it leads into, 2 bytes, u32 the offset into that
+//! ```
+//!
 //! The format is read from Azahar's loader (`ldr_ro/cro_helper.h`), not its code.
 
 use indexmap::IndexMap;
 
-use crate::core::binary::u32;
-use crate::py::{self, Kind, Result};
+use crate::core::binary::{self, u32};
+use crate::py::{self, Error, Kind, Result};
 
 pub const MAGIC: &[u8] = b"CRO0";
 pub const HEADER: i64 = 0x80;
 pub const SEGMENTS: i64 = 0xC8;
 pub const NAMED: i64 = 0xD0;
+pub const POINTERS: i64 = 0x128;
+/// The kind of a pointer that is an address, all a table of data has.
+pub const ADDRESS: i64 = 2;
+
+/// A module's file with each of its pointers to itself written as where in the file it leads;
+/// as it is for a file that is not one.
+pub fn placed(cro: &[u8]) -> Result<Vec<u8>> {
+    let mut out = cro.to_vec();
+    if py::slice(cro, HEADER, HEADER + 4) != MAGIC {
+        return Ok(out);
+    }
+    let (segments_at, segments) = (u32(cro, SEGMENTS)?, u32(cro, SEGMENTS + 4)?);
+    let mut starts: Vec<i64> = Vec::new();
+    for i in 0..segments {
+        starts.push(u32(cro, segments_at + 12 * i)?);
+    }
+    let (pointers_at, count) = (u32(cro, POINTERS)?, u32(cro, POINTERS + 4)?);
+    for i in 0..count {
+        let raw = binary::take::<12>(cro, pointers_at + 12 * i)?;
+        let (tag, offset) = (u32(&raw, 0)?, u32(&raw, 8)?);
+        let (kind, into) = (raw[4] as i64, raw[5] as i64);
+        if kind == ADDRESS && (tag & 0xF).max(into) < segments {
+            let at = (starts[(tag & 0xF) as usize] + (tag >> 4)) as usize;
+            // `struct.pack_into("<I", ...)`.
+            let value = u32::try_from(starts[into as usize] + offset)
+                .map_err(|_| Error::unpack("argument out of range"))?;
+            out.get_mut(at..at + 4)
+                .ok_or_else(|| Error::unpack("pack_into requires a buffer of more bytes"))?
+                .copy_from_slice(&value.to_le_bytes());
+        }
+    }
+    Ok(out)
+}
 
 /// Every named export of a `static.crs`, by its mangled name, at its address; empty for a file
 /// that is not one.

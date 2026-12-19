@@ -121,6 +121,15 @@ pub struct VersionLayout {
     /// its zone 0x13c and the room beyond, and once more in zone 0x153; no movie has shown one. A
     /// `frozenset` only looked in.
     pub panels: &'static [i64],
+    /// Where a Festival Plaza guest, `NetApp::JoinFesta::JFModel`, keeps their move model, what
+    /// they wear 0x38 on (`field.plaza`): 0x34 on in Ultra Sun, in each decompile.
+    pub plaza_guest: i64,
+    /// Where the Plaza's `JoinFestaFacilitiesSystem` keeps its facilities (`field.plaza`): Ultra
+    /// Sun's +0x48, in each decompile.
+    pub plaza_staff: i64,
+    /// The number of the first facility's staff among the Plaza's models, the rest after it in order
+    /// (`field.plaza`): Ultra Sun's 0x3c, in each decompile and seen live.
+    pub plaza_model: i64,
 }
 
 impl VersionLayout {
@@ -173,6 +182,9 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     sprays: &[0x87, 0x8B],
     zygarde: &[0x22, 0x23],
     panels: &[0xE7],
+    plaza_guest: 0x170,
+    plaza_staff: 0x24,
+    plaza_model: 0x32,
 };
 /// Ultra Sun's, read against Sun's in its ROM and its bedroom (spike 317, 2026-11-23): every class
 /// the readers find has Sun's name, and every field of each is where Sun's is but a move model's,
@@ -190,6 +202,9 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
 pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     system_files: &[
         (36, 40),
+        (46, 50),
+        (49, 53),
+        (50, 54),
         (51, 55),
         (55, 60),
         (58, 63),
@@ -230,6 +245,9 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     sprays: &[0x88, 0x8C],
     zygarde: &[0x27, 0x10027],
     panels: &[0xE9],
+    plaza_guest: 0x1A4,
+    plaza_staff: 0x48,
+    plaza_model: 0x3C,
 };
 
 /// `GAME`: a function, since a `String` and a `HashSet` cannot be built in a constant.

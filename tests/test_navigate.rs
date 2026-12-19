@@ -50,7 +50,7 @@ use crate::py::{self, Result};
 /// Python's `Recorder`: what it was given to say, and whether each was said interrupting. The
 /// shared `fake_speech::Recorder` keeps the text alone.
 #[derive(Default)]
-struct Recorder {
+pub(crate) struct Recorder {
     spoken: RefCell<Vec<(String, bool)>>,
 }
 
@@ -537,7 +537,7 @@ fn town() -> Field {
 }
 
 /// `navigator`'s arguments, each as the Python defaults it.
-struct Want {
+pub(crate) struct Want {
     r#where: Option<Field>,
     exits: bool,
     direction: bool,
@@ -582,7 +582,7 @@ impl Default for Want {
 }
 
 /// A `Want` on the field the test names.
-fn on(r#where: Field) -> Want {
+pub(crate) fn on(r#where: Field) -> Want {
     Want {
         r#where: Some(r#where),
         ..Want::default()
@@ -591,15 +591,15 @@ fn on(r#where: Field) -> Want {
 
 /// What `navigator` hands back: the navigator, what it said, what it logged, and the field it
 /// reads, which Python's tests reach through `nav._field`.
-struct Rig {
+pub(crate) struct Rig {
     nav: Navigator,
-    backend: Rc<Recorder>,
+    pub(crate) backend: Rc<Recorder>,
     log: Rc<RefCell<Vec<String>>>,
     field: Rc<FakeField>,
 }
 
 impl Rig {
-    fn press(&mut self, action: &str) {
+    pub(crate) fn press(&mut self, action: &str) {
         self.nav.press(action).unwrap();
     }
 
@@ -610,7 +610,7 @@ impl Rig {
 
 /// A navigator on `where`, moved on to the exits category or into direction mode first if
 /// asked, with what those presses said forgotten.
-fn navigator(want: Want) -> Rig {
+pub(crate) fn navigator(want: Want) -> Rig {
     let backend = Rc::new(Recorder::default());
     let log: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
     let field = Rc::new(FakeField::new(
@@ -664,7 +664,7 @@ fn navigator(want: Want) -> Rig {
     rig
 }
 
-fn said(backend: &Recorder) -> Vec<String> {
+pub(crate) fn said(backend: &Recorder) -> Vec<String> {
     backend
         .spoken
         .borrow()

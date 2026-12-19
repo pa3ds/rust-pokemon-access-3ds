@@ -25,6 +25,7 @@ use crate::games::sm::field::reader as field;
 use crate::games::sm::field::walls::SunWalls;
 use crate::games::sm::field::zones::SunZones;
 use crate::games::sm::profile::{Options, REQUIRED, SunProfile, heap_classes};
+use crate::games::sm::rom::clothes::Clothes;
 use crate::games::sm::rom::gametext::SunGameText;
 use crate::games::sm::rom::text::SunText;
 use crate::games::sm::screens::summary;
@@ -97,10 +98,15 @@ pub fn start(
             )?
             .map(Arc::new),
     };
-    // SYNC: `clothes`, read here, between the game's text and the walls: None where `text` is,
-    // else `setup.words(|image, _language| Clothes::load(image, text), "the Festival Plaza's
-    // people are not told apart")?`. Owed once `sm::rom::clothes` has its `Clothes` and
-    // `SunProfile`'s `Options` a place for it.
+    let clothes = match &text {
+        None => None,
+        Some(text) => setup
+            .words(
+                |image, _language| Clothes::load(image, text),
+                "the Festival Plaza's people are not told apart",
+            )?
+            .map(Rc::new),
+    };
     let walls = setup
         .words(
             |image, _language| SunWalls::from_rom(image, field::CELL),
@@ -254,6 +260,7 @@ pub fn start(
                 let save = save.clone();
                 Rc::new(move |number| save.work(number))
             }),
+            clothes,
             ways: setup.ways.clone(),
             played: setup.played,
             contexts: Some(setup.contexts.clone()),

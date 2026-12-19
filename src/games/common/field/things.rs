@@ -318,6 +318,11 @@ pub struct Interactable {
     /// For a teleporter, whether `arrival` is on streets its own reach only through another,
     /// and so said with no "out at".
     pub lands_apart: bool,
+    /// What tells somebody from others called the same, where the game shows it: the message it
+    /// is said in with what they are called, and what it says of them. Sun's Festival Plaza's, the
+    /// facility somebody runs or the clothes a guest wears (`sm.field.plaza`). Beside the name, so
+    /// never a speaker's.
+    pub about: Option<(String, String)>,
 }
 
 impl Interactable {
@@ -348,6 +353,7 @@ impl Interactable {
             pressed_from: Vec::new(),
             apart: false,
             lands_apart: false,
+            about: None,
         }
     }
 
@@ -783,6 +789,9 @@ fn detail(item: &Interactable, place: Option<&str>) -> String {
     }
     if item.category == POKEMON && !item.move_model {
         return format!(" species {}", item.code);
+    }
+    if let Some((_message, about)) = &item.about {
+        return format!(" ({about})");
     }
     String::new()
 }

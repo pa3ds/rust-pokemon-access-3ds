@@ -62,6 +62,7 @@ use crate::games::sm::field::reader::{self as field, Fieldmap, SunFieldReader, W
 use crate::games::sm::field::zones::SunZones;
 use crate::games::sm::finder::{self, Beeper, FinderReader};
 use crate::games::sm::heaps::InMemory;
+use crate::games::sm::rom::clothes::Clothes;
 use crate::games::sm::rom::gametext::{
     LAPRAS_PADDLE, MACHAMP_SHOVE, MUDSDALE_GALLOP, SHARPEDO_JET, SunGameText, TAUROS_CHARGE,
 };
@@ -152,6 +153,7 @@ pub struct Options {
     pub now: Option<Arc<dyn Memory>>,
     pub cameras: Option<Arc<dyn CameraSource>>,
     pub works: Option<field::Works>,
+    pub clothes: Option<Rc<Clothes>>,
     pub ways: Option<Ways>,
     /// Whether a player is at the keys (`Guide.seek`).
     pub played: bool,
@@ -356,6 +358,7 @@ impl SunProfile {
             now,
             cameras,
             works,
+            clothes,
             ways,
             played,
             contexts,
@@ -554,7 +557,7 @@ impl SunProfile {
         let polled_at = Rc::new(Cell::new(0.0));
         let routes = walls.is_some();
         let named = named.unwrap_or_else(|| Arc::new(Names::default()));
-        let reader = Rc::new(SunFieldReader::with_furniture(
+        let reader = SunFieldReader::with_furniture(
             memory.clone(),
             names.clone(),
             zones.clone(),
@@ -582,7 +585,8 @@ impl SunProfile {
                 let polled_at = polled_at.clone();
                 Rc::new(move || polled_at.get())
             },
-        ));
+        );
+        let reader = Rc::new(reader.with_plaza(text.clone(), clothes));
         // The Poké Finder's view, its compass turned as the field's is (spike 347).
         let heard = poke_finder.unwrap_or_default();
         let finder = FinderReader::new(
