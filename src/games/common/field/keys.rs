@@ -170,6 +170,10 @@ pub const FINDER_AIM_OFF: &str = "finder aim off";
 /// it again in degrees from the crosshair, beep it from there and stop, and say which way the camera
 /// looks (`sm.finder.FinderReader.press`).
 pub const FINDER_FACING: &str = "finder facing";
+pub const PELAGO_BEANS: &str = "pelago beans";
+/// Poké Pelago's keys: say the beans the player has, and what the top screen says of the isle with
+/// the beans in its crate (`sm.screens.beans.yours`, `isle`).
+pub const PELAGO_ISLE: &str = "pelago isle";
 /// Amie's stylus moved a step over the Pokémon, which way across and down the screen each goes
 /// (`amie.StylusKeys`).
 pub const STYLUS_MOVES: [(&str, (i64, i64)); 4] = [
@@ -187,7 +191,7 @@ pub const STYLUS_JUMPS: [(&str, (i64, i64)); 4] = [
     ("stylus jump right", (1, 0)),
 ];
 
-pub const EXPLAINED: [(&str, &str); 24] = [
+pub const EXPLAINED: [(&str, &str); 26] = [
     (
         ENEMY_SIDE,
         "The enemy's Pokémon are said in the order the battle places them. In a horde of five that \
@@ -301,6 +305,16 @@ pub const EXPLAINED: [(&str, &str); 24] = [
         FINDER_FACING,
         "In the Poké Finder, says the camera's compass bearing in degrees, and how far it looks \
          up or down.",
+    ),
+    (
+        PELAGO_BEANS,
+        "In Poké Pelago, says the beans you have of each kind, and in the raft hut your Pokémon \
+         too.",
+    ),
+    (
+        PELAGO_ISLE,
+        "In Poké Pelago, says what the top screen says of the isle, the time its beans have left \
+         among it, and how many beans were put in its crate.",
     ),
 ];
 
@@ -459,6 +473,8 @@ pub const PSS_BATTLE: &str = "pss.battle";
 pub const TILE_PUZZLE: &str = "amie.tile_puzzle";
 /// The Poké Finder while its camera is up, in Sun and Moon: `[pa3ds.finder]` in the keys file.
 pub const FINDER: &str = "finder";
+/// Poké Pelago while it runs: `[pa3ds.pelago]` in the keys file.
+pub const PELAGO: &str = "pelago";
 
 /// Context -> key -> action: keys that mean something only while one screen runs, in every mode,
 /// and are taken from the emulator only then, so a key that is a button of Azahar's elsewhere stays
@@ -482,7 +498,9 @@ pub type Contexts = IndexMap<String, IndexMap<String, String>>;
 /// Battle Time. On the map C and Shift and C keep its squares, and in a round, which has a clock,
 /// Shift and C says where its Pokémon stands, the map's other "where". The Poké Finder has no
 /// clock, and C there says which way its camera looks, the map's "where" too; J, K and L are the
-/// list's, over its Pokémon, and P and Alt and P the guide's, its beeps leading to the one chosen.
+/// list's, over its Pokémon, and P and Alt and P the guide's, its beeps leading to the one chosen. In
+/// Poké Pelago R says the player's beans, and C the isle's clock, the time its beans have left, with
+/// the rest of what the top screen says of it.
 pub static DEFAULT_CONTEXTS: LazyLock<Contexts> = LazyLock::new(|| {
     let mut keys: IndexMap<String, String> = BERRIES
         .iter()
@@ -566,6 +584,13 @@ pub static DEFAULT_CONTEXTS: LazyLock<Contexts> = LazyLock::new(|| {
                 ("p".to_string(), FINDER_AIM.to_string()),
                 ("alt+p".to_string(), FINDER_AIM_OFF.to_string()),
                 ("c".to_string(), FINDER_FACING.to_string()),
+            ]),
+        ),
+        (
+            PELAGO.to_string(),
+            IndexMap::from([
+                ("r".to_string(), PELAGO_BEANS.to_string()),
+                ("c".to_string(), PELAGO_ISLE.to_string()),
             ]),
         ),
     ])
