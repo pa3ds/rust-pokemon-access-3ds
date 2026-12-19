@@ -57,8 +57,8 @@ Settled. Reopen one only by asking the repository's owner first.
 
 - **Announce, never act.** pa3ds never presses buttons and never writes to game memory. The one
   approved exception is a touch on the touch target pa3ds has just named, on the player's keys:
-  a tap, or a drag the player holds from target to target (ADR-0009, amended 2026-10-01: through
-  Azahar's cemuhook touch input, not the mouse; and 2026-10-28, the drag).
+  a tap, or a drag the player holds from target to target (ADR-0009, amended 2026-10-28, the drag;
+  and 2026-12-18: through Azahar's RPC server, whose request could press buttons and never does).
 - **No hardcoded game text.** Every name, label and message *the game itself shows* comes from
   the ROM or RAM. Hardcoded struct layouts and anchor definitions are fine; hardcoded strings are
   not. What the game **never** names — a speaker, a sign, a door — may carry a name of pa3ds's own
