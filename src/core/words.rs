@@ -337,6 +337,32 @@ fn ftl_files(folder: &Path) -> Result<Vec<PathBuf>> {
     Ok(files)
 }
 
+/// What a language calls itself, its `language-name`, read from its `words.ftl` alone, or its
+/// folder's name where that has none. A whole language with English behind it, as `Words` reads
+/// one, took most of a second, and the settings dialog lists all nine: its window went seven
+/// seconds without answering, and Windows let the dialog open behind other windows, out of the
+/// keyboard's reach.
+pub fn language_name(language: &str) -> Result<String> {
+    let locale: LanguageIdentifier = language.parse().unwrap_or_default();
+    let mut bundle = FluentBundle::new(vec![locale]);
+    bundle.set_use_isolating(false);
+    let path = data_path()?.join(COMMON).join(language).join("words.ftl");
+    let resource = match FluentResource::try_new(std::fs::read_to_string(&path)?) {
+        Ok(resource) => resource,
+        Err((resource, _junk)) => resource,
+    };
+    let _ = bundle.add_resource(resource);
+    let said = bundle
+        .get_message("language-name")
+        .and_then(|message| message.value())
+        .map(|pattern| {
+            bundle
+                .format_pattern(pattern, None, &mut Vec::new())
+                .into_owned()
+        });
+    Ok(said.unwrap_or_else(|| language.to_string()))
+}
+
 /// A word that may be pa3ds's own or the game's, as it is said: pa3ds's in the player's
 /// language, `kind-stairs-up` for "stairs up", or the word itself where no message has it, the
 /// game's "PC" and the data's "trash can" already being the player's.

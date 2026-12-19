@@ -39,7 +39,7 @@ use indexmap::IndexMap;
 
 use crate::core::config::{self, Config, Value};
 use crate::core::folders;
-use crate::core::words::{ENGLISH, Words, own};
+use crate::core::words::{ENGLISH, language_name, own};
 use crate::py::{self, Result};
 use crate::ux::dialog::{
     ATOM_BUTTON, ATOM_EDIT, ATOM_STATIC, BS_AUTOCHECKBOX, BS_DEFPUSHBUTTON, Class, DS_MODALFRAME,
@@ -172,8 +172,7 @@ pub fn languages() -> Result<Vec<(String, String)>> {
     };
     let mut out = vec![(String::new(), own("settings-language-game", &[]))];
     for code in found {
-        let said = Words::new(&code, None, IndexMap::new(), Rc::new(|_line: &str| {}))?
-            .say("language-name", &[]);
+        let said = language_name(&code)?;
         out.push((code, said));
     }
     Ok(out)
