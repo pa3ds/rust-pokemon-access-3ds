@@ -2418,6 +2418,39 @@ fn test_a_door_the_player_came_out_of_is_walked_out_of() {
     }
 }
 
+/// From the path into Hau'oli City's Beachfront, whose cells the player stood in, P to the
+/// shut mall said "no path" (sun_pokefinder_tutorial), where from a step further on it led as
+/// near as anything does.
+#[test]
+fn test_a_way_that_ends_short_leaves_the_doorway_the_player_stands_in() {
+    let path = Interactable {
+        size: (5, 5),
+        zone: Some(0xDF),
+        source: place_source(WARP_SOURCE, 0).unwrap(),
+        ..Interactable::new("exits", "path", (88, 178))
+    };
+    let mall = Interactable {
+        source: 0x08D1E9A8,
+        move_model: true,
+        ..Interactable::new("people", "person", (90, 171))
+    };
+    let shutter: Vec<Cell> = (87..94)
+        .flat_map(|x| (168..175).map(move |z| (x, z)))
+        .filter(|&(x, z): &Cell| (x - 90).abs().max((z - 171).abs()) > 1)
+        .collect();
+    let mut rig = navigator(Want {
+        blocked: shutter,
+        ..on(Field {
+            interactables: vec![path, mall],
+            ..Field::new(0x6, (90, 180))
+        })
+    });
+    rig.press(CATEGORY_PREVIOUS);
+    rig.backend.spoken.borrow_mut().clear();
+    rig.press(PATHFIND);
+    assert_eq!(said(&rig.backend), ["5 north, then can't continue"]);
+}
+
 /// Sun's lottery clerk in Festival Plaza stands in her stall, walled in, and P said "no
 /// path"; the game speaks to her from where the range it gives her reaches over the counter,
 /// and P now leads there and no further (spike 318).

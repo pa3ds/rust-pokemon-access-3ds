@@ -2080,8 +2080,18 @@ impl Guide {
         // reaches the thing: on Sun's Route 1 five of them took 10 s to say "then can't
         // continue". Where the widest finds nothing, none of the others is made.
         let nowhere = short && self.nowhere(r#where, item, &ground, heading, push, &both)?;
+        // Where the way never left the doorway, the nearest approach is looked for over its cells
+        // whether or not anything gets there: from the path into Hau'oli City's Beachfront, P to
+        // the shut mall said "no path", and from a step further on it led to the shutter.
+        let mut stuck = short
+            && path
+                .as_ref()
+                .is_none_or(|path| doorway.contains(&path[path.len() - 1].cell));
         for crossed in [&doorway, &both] {
-            if nowhere || !short || !ground.stepped.iter().any(|cell| crossed.contains(cell)) {
+            if !short
+                || (nowhere && !stuck)
+                || !ground.stepped.iter().any(|cell| crossed.contains(cell))
+            {
                 continue;
             }
             let freer = Ground {
@@ -2097,6 +2107,8 @@ impl Guide {
             let over = freer.find(r#where.cell, &aims, heading, Some(item), true, None)?;
             if reached(&freer, item, &aims, &over)? {
                 (ground, goals, path, short) = (freer, aims, over, false);
+            } else if stuck && over.is_some() {
+                (ground, goals, path, stuck) = (freer, aims, over, false);
             }
         }
         let over = if short {
