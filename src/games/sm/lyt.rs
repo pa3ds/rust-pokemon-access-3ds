@@ -10,7 +10,8 @@
 //! ```text
 //! Pane      +0x3c f32 width    +0x40 f32 height
 //!           +0x44 u8 flags, bit 0 visible    +0x45 u8 alpha    +0x46 u8 global alpha
-//!           +0x47 u8 anchor, the low two bits: 0 centre, 1 left, 2 right
+//!           +0x47 u8 anchor, the low two bits: 0 centre, 1 left, 2 right; the two over
+//!           them: 0 centre, 1 top, 2 bottom (spike 360)
 //!           +0x48 the global matrix: +0x48 f32 scale x, +0x54 f32 x, +0x5c f32 scale y,
 //!           +0x64 f32 y
 //!           +0x80 char[16] name

@@ -142,8 +142,9 @@ pub struct PaneShape {
     /// where not measured, as in Sun.
     pub text_colours: Option<i64>,
     /// Alignment codes in NintendoWare's order, centre, left, right, in the low two bits, as Sun
-    /// keeps both a pane's anchor and a TextBox's text position; ORAS keeps its text position
-    /// modulo 3, left, centre, right, and its anchor as `origin` reads it.
+    /// keeps both a pane's anchor and a TextBox's text position, and centre, top, bottom in the
+    /// two over them; ORAS keeps its text position modulo 3, left, centre, right, and its anchor
+    /// as `origin` reads it.
     pub centre_first: bool,
 }
 
@@ -151,7 +152,10 @@ impl PaneShape {
     /// How far across and down a pane its place lies, each 0, 0.5 or 1. ORAS keeps a pane's
     /// base position in the low four bits, across + 3 * down: 0x14 its middle, 0x11 the middle
     /// of its top (Super Training's hanging bag), 0x16 its lower left corner (its button), each
-    /// checked against where the picture is drawn (spike 290). Sun's down is not measured.
+    /// checked against where the picture is drawn (spike 290). Sun keeps its down in the two bits
+    /// over its across, centre, top, bottom: 0x1 the middle of a Berry list's row's left edge,
+    /// 0x5 the upper left corner of the help beside it, 0x6 the upper right of a planting place,
+    /// each against where it is drawn (spike 360).
     ///
     /// Raises `IndexError` where `head` stops short of the anchor, as Python's indexing does.
     pub fn origin(&self, head: &[u8]) -> Result<(f64, f64)> {
@@ -159,7 +163,10 @@ impl PaneShape {
             .get(self.anchor as usize)
             .ok_or_else(|| Error::index("index out of range"))?;
         if self.centre_first {
-            return Ok((LEFT_FIRST[(byte & 3) as usize] as f64 / 2.0, 0.5));
+            return Ok((
+                LEFT_FIRST[(byte & 3) as usize] as f64 / 2.0,
+                LEFT_FIRST[(byte >> 2 & 3) as usize] as f64 / 2.0,
+            ));
         }
         let base = i64::from(byte & 0xF);
         Ok(((base % 3) as f64 / 2.0, (base / 3).min(2) as f64 / 2.0))
