@@ -12,7 +12,9 @@ use super::fake_layouts::FakeLayouts;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
 use crate::core::words::{self, ENGLISH, Words};
+use crate::games::common::cursors::pane::CURSOR as CURSOR_NAME;
 use crate::games::common::cursors::reader::CursorReader;
+use crate::games::common::cursors::shared::Buttons;
 use crate::games::common::lyt;
 use crate::games::common::screen::{ScreenText, ScreenTextReader};
 use crate::games::common::screen_order::join;
@@ -21,6 +23,8 @@ use crate::games::sm::lyt::SHAPE;
 use crate::games::sm::msgwin;
 
 const MENU: i64 = 0x08200000;
+/// `Title.slot`, whose picture's words its reader is made with.
+const SLOT: i64 = MENU + 0x3000;
 const CURSOR: i64 = 0x08300000;
 /// A static tag processor, as the title menu's labels have.
 const TAG: i64 = 0x00673A00;
@@ -69,11 +73,19 @@ struct Title {
     icon: i64,
     cursor: i64,
     screen: ScreenTextReader,
+    buttons: Rc<RefCell<Buttons>>,
     reader: CursorReader,
 }
 
 impl Title {
+    /// `Title()`: `drawn` None, and `cursor` a cursor pane's own name.
     fn new() -> Title {
+        Title::with(None, CURSOR_NAME)
+    }
+
+    /// `drawn` is what the picture on the slot's button draws, in words, and `cursor` the
+    /// cursor pane's name.
+    fn with(drawn: Option<&str>, cursor: &str) -> Title {
         let memory = FakeMemory::new();
         let classes = FakeClasses::new(memory.clone());
         let textbox = classes.add(lyt::TEXTBOX_CLASS);
@@ -93,7 +105,25 @@ impl Title {
             IndexMap::new(),
             HashSet::new(),
         );
-        let reader = CursorReader::with(fake.layouts.clone(), names, None, true, None);
+        let buttons: Rc<RefCell<Buttons>> = Rc::new(RefCell::new(Buttons::new()));
+        let reader = {
+            let (buttons, drawn) = (buttons.clone(), drawn.map(str::to_string));
+            CursorReader::with_buttons(
+                fake.layouts.clone(),
+                names,
+                None,
+                true,
+                Some(Rc::new(move |pane| {
+                    Ok(drawn.clone().filter(|_| pane == SLOT + 0x600))
+                })),
+                None,
+                None,
+                None,
+                Rc::new(|| false),
+                Rc::new(move || Ok(buttons.borrow().clone())),
+                Rc::new(|| Ok(true)),
+            )
+        };
         let mut title = Title {
             memory,
             classes,
@@ -108,6 +138,7 @@ impl Title {
             icon: 0,
             cursor: 0,
             screen,
+            buttons,
             reader,
         };
         title.continue_ = title.button(
@@ -122,18 +153,20 @@ impl Title {
             (304.0, 20.0),
             &[("Mystery Gift", -69.0)],
         );
-        title.slot = title.button(
-            MENU + 0x3000,
-            (1.0, -99.0),
-            (304.0, 20.0),
-            &[("BAG", -99.0)],
-        );
+        title.slot = title.button(SLOT, (1.0, -99.0), (304.0, 20.0), &[("BAG", -99.0)]);
         title.fake.visible(title.slot + 0x400, false);
+        title
+            .fake
+            .pane_with_vtable(title.slot + 0x600, title.slot, Some(picture));
         title.icon = title.button(MENU + 0x4000, (1.0, -129.0), (304.0, 20.0), &[]);
         let (work, cursor_root) = title.fake.screen_with(CURSOR, true, false);
         title.fake.project(work, 400.0);
         title.cursor = CURSOR + 0x800;
         title.fake.pane(title.cursor, cursor_root);
+        title.memory.write(
+            title.cursor + SHAPE.name,
+            &[cursor.as_bytes(), &[0]].concat(),
+        );
         title
             .fake
             .pane_with_vtable(title.cursor + 0x200, title.cursor, Some(picture));
@@ -267,6 +300,24 @@ fn test_moving_the_cursor_pane_says_the_next_button() {
     assert_eq!(title.heard(), said(&[(&["Mystery Gift"], false)]));
 }
 
+/// Before the cursor has moved there, and not between two, as a list slides (ADR-0043).
+#[test]
+fn test_a_cursor_is_on_the_button_its_screen_says() {
+    let mut title = Title::new();
+    let cursor_root = title.fake.layouts.parent(title.cursor).unwrap();
+    title.buttons.borrow_mut().insert(cursor_root, title.gift);
+    title.seen();
+    assert_eq!(title.heard(), said(&[(&["Mystery Gift"], true)]));
+    title.buttons.borrow_mut().insert(cursor_root, 0);
+    title.move_((5.0, 32.0), (312.0, 20.0));
+    assert_eq!(title.heard(), said(&[]));
+    title
+        .buttons
+        .borrow_mut()
+        .insert(cursor_root, title.continue_);
+    assert_eq!(title.heard(), said(&[(&["Continue", "rewq"], false)]));
+}
+
 /// The X menu's slots for entries the story has yet to give: BAG, hidden, on an empty plate.
 #[test]
 fn test_a_button_whose_words_are_hidden_is_said_as_empty() {
@@ -274,6 +325,68 @@ fn test_a_button_whose_words_are_hidden_is_said_as_empty() {
     title.heard();
     title.move_((1.0, -99.0), (304.0, 20.0));
     assert_eq!(title.heard(), said(&[(&["empty"], false)]));
+}
+
+/// The Pokédex's search by shape hides each row's words, and draws the shape (us_pokedex).
+#[test]
+fn test_a_button_its_screen_names_is_not_empty_for_its_words_hidden() {
+    let mut title = Title::new();
+    title.heard();
+    let cursor_root = title.fake.layouts.parent(title.cursor).unwrap();
+    title.buttons.borrow_mut().insert(cursor_root, title.slot);
+    assert_eq!(title.heard(), said(&[]));
+}
+
+/// The Pokédex's body shapes, pictures with a word of pa3ds's own each (us_pokedex).
+#[test]
+fn test_a_button_its_screen_names_is_said_by_what_it_draws() {
+    let mut title = Title::with(Some("Winged"), CURSOR_NAME);
+    title.heard();
+    let cursor_root = title.fake.layouts.parent(title.cursor).unwrap();
+    title.buttons.borrow_mut().insert(cursor_root, title.slot);
+    assert_eq!(title.heard(), said(&[(&["Winged"], false)]));
+}
+
+/// Box Search's choices open on "—", and their letters were said beside it (us_pc).
+#[test]
+fn test_a_row_of_a_dash_alone_is_empty_and_its_list_s_rows_are_known() {
+    let mut title = Title::new();
+    title.text_box(title.icon + 0x400, title.icon, "—", (0.0, -129.0));
+    title.screen.track(title.boxes.borrow().clone());
+    title.heard();
+    title.move_((1.0, -129.0), (304.0, 20.0));
+    let on_screen = title.seen();
+    let items = title.reader.poll(&on_screen).unwrap().items;
+    let [item] = items.as_slice() else {
+        panic!("one item, got {items:?}");
+    };
+    let words: Vec<&str> = item.pieces.iter().map(|p| p.text.as_str()).collect();
+    assert_eq!(words, ["empty"]);
+    assert_eq!(item.pieces[0].r#box, title.icon + 0x400);
+}
+
+/// Box Search's genders, ♂ and ♀, each the font's own sign alone on its row (sun_pc).
+#[test]
+fn test_a_row_of_a_gender_sign_alone_is_the_sign() {
+    let mut title = Title::new();
+    title.text_box(title.icon + 0x400, title.icon, "\u{e08e}", (0.0, -129.0));
+    title.screen.track(title.boxes.borrow().clone());
+    title.heard();
+    title.move_((1.0, -129.0), (304.0, 20.0));
+    let on_screen = title.seen();
+    let items = title.reader.poll(&on_screen).unwrap().items;
+    let [item] = items.as_slice() else {
+        panic!("one item, got {items:?}");
+    };
+    let words: Vec<&str> = item.pieces.iter().map(|p| p.text.as_str()).collect();
+    assert_eq!(words, ["\u{e08e}"]);
+}
+
+/// The Pokédex's background, a pane over pictures alone as a cursor's is, stood over each page
+/// of an entry, whose words were then an item's (us_pokedex).
+#[test]
+fn test_a_background_made_as_a_cursor_is_is_none() {
+    assert_eq!(Title::with(None, "All").heard(), said(&[]));
 }
 
 /// The X menu's SAVE, the poll it opens on, before its words have read the same twice.
@@ -356,6 +469,17 @@ fn test_a_cursor_pane_fitted_to_no_button_says_the_words_inside_it() {
     title.heard();
     title.move_((0.0, -69.0), (200.0, 20.0));
     assert_eq!(title.heard(), said(&[(&["Mystery Gift"], false)]));
+}
+
+/// The credits' photos, in a pane 0 by 0 over names in another pane 0 by 0: fitted to it, each
+/// name that scrolled in had them all said again.
+#[test]
+fn test_a_pane_of_no_size_is_fitted_to_nothing() {
+    let mut title = Title::new();
+    title.heard();
+    title.set(title.gift + 0x200, (0.0, 0.0), (0.0, 0.0));
+    title.move_((0.0, 0.0), (0.0, 0.0));
+    assert_eq!(title.heard(), said(&[]));
 }
 
 const ANSWERS: i64 = 0x08600000;

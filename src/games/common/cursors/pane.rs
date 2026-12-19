@@ -1,6 +1,7 @@
 //! Sun draws a ninth (spike 112), for every menu read so far — the title's, the X menu, the options
 //! and the save prompt's Yes and No: a **cursor pane**, a plain pane alone under the root of a layout
-//! of its own holding only the arrow's pictures, which the game moves and sizes onto the chosen item.
+//! of its own holding only the arrow's pictures, which the game moves and sizes onto the chosen item,
+//! named `Cur_Main` (`CURSOR`).
 //! Each of the menu's buttons keeps an empty pane of exactly that place and size, and the item is
 //! that button: all its words, as the title's Continue says the name, place and play time beside it.
 //! Where the buttons' own panes are hidden and never placed, as the Yes and No's are, the item is
@@ -8,22 +9,34 @@
 //! are pointed at as the Poké Mart's boxes' are, by a picture beside the words on its row, known by
 //! where it stands, alone in a plain pane in the answers' window, since Sun's layout files are not
 //! read to name its texture.
+//!
+//! Where the cursor's own screen says which button it is on (`sm.screens.chosen`), that is the item,
+//! and no pane is searched for.
+//!
+//! Bound by:
+//! - ADR-0043: a screen's cursor is read from its own objects.
 
 use std::rc::Rc;
 
 use indexmap::IndexMap;
 
 use crate::core::words::own;
-use crate::games::common::cursors::picture::PictureCursors;
+use crate::games::common::cursors::picture::{PictureCursors, worded};
 use crate::games::common::cursors::shared::{
-    CursorItem, Panes, SAME_SPOT, Said, Spot, Where, class_of, framed, near, place_of,
+    Buttons, CursorItem, Panes, SAME_SPOT, Said, Spot, Where, framed, near, place_of,
 };
 use crate::games::common::layout::Layouts;
 use crate::games::common::lyt;
 use crate::games::common::pictures::{EMPTY, pane_words};
 use crate::games::common::screen::ScreenText;
-use crate::py::Result;
+use crate::py::{Error, Result};
 
+/// A cursor pane's name, which its layout's making is not enough to tell it by: Ultra Sun's ROM has
+/// 308 layouts of one plain pane with pictures alone under it, and three are cursors, all so named, as
+/// in Sun's. The Pokédex's background is one of the rest, its pane the size any pane is made, 30 by 40:
+/// it fitted the first such pane at the screen's middle, and an entry's pages were said as the item
+/// under it, words of two pages at once (us_pokedex).
+pub const CURSOR: &str = "Cur_Main";
 /// Units a Sun cursor pane may be larger than the pane it is fitted to, each way. The battle's
 /// command menu draws its corners in a pane 64 wide over a `Null_Cur` of 56 (spike 124); every
 /// other menu's fits exactly, and among several panes in one place the nearest in size is taken.
@@ -57,11 +70,13 @@ impl CursorPanes {
         self.fits.keys().copied().collect()
     }
 
-    /// Report the item under each of Sun's cursor panes on screen.
+    /// Report the item under each of Sun's cursor panes on screen, the button its screen
+    /// says it is on (`buttons`) or the one it is drawn on.
     pub fn poll(
         &mut self,
         on_screen: &[ScreenText],
         items: &mut Vec<CursorItem>,
+        buttons: &Buttons,
         pictures: &PictureCursors,
     ) -> Result<()> {
         if !self.panes.cursor_panes {
@@ -79,20 +94,42 @@ impl CursorPanes {
             self.said.forget(pane);
         }
         for (&pane, &top) in &panes {
-            let spot = self.fitted(pane, top)?;
+            let chosen = buttons.get(&self.layouts.parent(pane)?).copied();
+            if chosen == Some(0) {
+                let (x, y) = self.panes.place(pane)?;
+                self.fits.entry(pane).or_insert(Spot {
+                    x,
+                    y,
+                    ..Spot::default()
+                });
+                continue;
+            }
+            let spot = self.fitted(pane, top, chosen)?;
             self.fits.insert(pane, spot);
             if spot.anchor != 0 {
                 let mut item = pictures.item(&spot, top, on_screen)?;
-                let group = self.panes.parent(spot.anchor)?;
-                if item.is_empty() && self.words_hidden(spot.root, group)? {
+                let group = self.panes.button(&spot)?;
+                if item.is_empty() && spot.button == 0 && self.words_hidden(spot.root, group)? {
                     // The X menu keeps a slot for every entry the story has yet to give, its words
                     // hidden, drawn as an empty plate the cursor still stops on (spike 112). A
-                    // button of pictures alone, as a video call's, has no words to hide.
+                    // button of pictures alone, as a video call's, has no words to hide. A button
+                    // its screen names is on no such plate: the Pokédex's search by shape hides
+                    // its rows' words for a picture (us_pokedex).
                     item = vec![ScreenText {
                         top,
                         root: spot.root,
                         parent: group,
                         ..ScreenText::new(group, own(EMPTY, &[]), false)
+                    }];
+                } else if item.is_empty()
+                    && spot.button != 0
+                    && let Some(drawn) = self.drawn(&spot)?
+                {
+                    item = vec![ScreenText {
+                        top,
+                        root: spot.root,
+                        parent: group,
+                        ..ScreenText::new(group, drawn, false)
                     }];
                 } else if item.is_empty()
                     && let Some(named) = self.button_name(spot.root, group)?
@@ -114,11 +151,38 @@ impl CursorPanes {
             let Some(rect) = self.panes.rect(pane)? else {
                 continue;
             };
-            let inside = framed(on_screen, &rect);
+            // Words with no letter or digit are no item here either: a Pokédex search's choices
+            // open on "—", which the cursor fits no button of for a poll, and was said before the
+            // choice's own "empty" (us_pokedex).
+            let mut inside = framed(on_screen, &rect);
+            if !inside.iter().any(|p| worded(&p.text)) {
+                inside = Vec::new();
+            }
             let at = place_of(&rect)?;
             self.said.report(pane, inside, items, at, false);
         }
         Ok(())
+    }
+
+    /// What the first picture shown on the button its screen names draws, where that has
+    /// words: the Pokédex's body shapes, as X's and ORAS's are said (`Panes.pictures`).
+    fn drawn(&self, spot: &Spot) -> Result<Option<String>> {
+        let Some(pictures) = &self.panes.pictures else {
+            return Ok(None);
+        };
+        for (&pane, name) in &self.layouts.tree(spot.root) {
+            if name != lyt::PICTURE_CLASS || !self.panes.below(pane, spot.button)? {
+                continue;
+            }
+            let placed = self.layouts.placement(pane)?;
+            if !placed.is_some_and(|placed| placed.shown) {
+                continue;
+            }
+            if let Some(words) = pictures(pane)?.filter(|words| !words.is_empty()) {
+                return Ok(Some(words));
+            }
+        }
+        Ok(None)
     }
 
     /// The words of a group's pane name, for a group holding no TextBox at all: `Btn_Fight` is
@@ -155,37 +219,50 @@ impl CursorPanes {
         Ok(true)
     }
 
-    /// Cursor pane -> on the top screen, for every plain pane shown alone under its layout's
-    /// root with nothing but pictures under it.
+    /// Cursor pane -> on the top screen, for every one shown, alone under its layout's root.
     fn panes_as_cursors(&self) -> Result<IndexMap<i64, bool>> {
         let mut found: IndexMap<i64, bool> = IndexMap::new();
         for root in self.layouts.roots() {
-            let tree = self.layouts.tree(root);
-            let under = self.layouts.children(root, root);
-            if under.len() != 1 || class_of(&tree, under[0]) != Some(lyt::PANE_CLASS) {
+            if self
+                .layouts
+                .pane_names(root)
+                .get(1)
+                .is_none_or(|name| name != CURSOR)
+            {
                 continue;
             }
-            let pictures: Vec<i64> = tree
-                .keys()
-                .copied()
-                .filter(|&pane| pane != root && pane != under[0])
-                .collect();
-            if pictures.is_empty() || pictures.iter().any(|pane| tree[pane] != lyt::PICTURE_CLASS) {
-                continue;
-            }
-            let placement = self.layouts.placement(under[0])?;
+            let pane = *self
+                .layouts
+                .children(root, root)
+                .first()
+                .ok_or_else(|| Error::index("tuple index out of range"))?;
+            let placement = self.layouts.placement(pane)?;
             if let Some(placement) = placement.filter(|placement| placement.shown) {
-                found.insert(under[0], placement.top);
+                found.insert(pane, placement.top);
             }
         }
         Ok(found)
     }
 
-    /// Where the cursor pane is, and the plain pane shown in another layout on the same screen
-    /// with its place and size, or an anchor of 0 for none. Searched again only when the cursor
-    /// has moved: a screen's every pane is read in the search.
-    fn fitted(&self, cursor: i64, top: bool) -> Result<Spot> {
+    /// Where the cursor pane is, and the button its screen says it is on, `chosen`, where that
+    /// is shown; or the plain pane shown in another layout on the same screen with its place and
+    /// size, or an anchor of 0 for none. Searched again only when the cursor has moved: a
+    /// screen's every pane is read in the search.
+    fn fitted(&self, cursor: i64, top: bool, chosen: Option<i64>) -> Result<Spot> {
         let (x, y) = self.panes.place(cursor)?;
+        if let Some(chosen) = chosen.filter(|&chosen| chosen != 0)
+            && let Some(placed) = self.layouts.placement(chosen)?
+            && placed.shown
+        {
+            return Ok(Spot {
+                x,
+                y,
+                anchor: chosen,
+                root: placed.root,
+                worded: false,
+                button: chosen,
+            });
+        }
         if let Some(last) = self.fits.get(&cursor)
             && near(last.x, x)
             && near(last.y, y)
@@ -193,6 +270,15 @@ impl CursorPanes {
             return Ok(*last);
         }
         let (width, height) = self.panes.size(cursor)?;
+        if width <= 0.0 || height <= 0.0 {
+            // Sun's credits draw their photos under a pane of no size, which fitted the pane of no
+            // size holding every name, and said them all again as each scrolled in.
+            return Ok(Spot {
+                x,
+                y,
+                ..Spot::default()
+            });
+        }
         let own = self.panes.parent(cursor)?;
         let mut fits: Vec<(f64, Spot)> = Vec::new();
         for root in self.layouts.roots() {
@@ -226,7 +312,7 @@ impl CursorPanes {
                             y,
                             anchor: pane,
                             root,
-                            worded: false,
+                            ..Spot::default()
                         },
                     ));
                 }
@@ -236,9 +322,7 @@ impl CursorPanes {
             return Ok(Spot {
                 x,
                 y,
-                anchor: 0,
-                root: 0,
-                worded: false,
+                ..Spot::default()
             });
         };
         // `min(fits, key=...)`: the first of the least.

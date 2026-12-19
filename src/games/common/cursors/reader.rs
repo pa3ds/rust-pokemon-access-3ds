@@ -16,7 +16,7 @@ use crate::games::common::cursors::pane::CursorPanes;
 use crate::games::common::cursors::picture::PictureCursors;
 use crate::games::common::cursors::plate::plates;
 use crate::games::common::cursors::pointer::Pointers;
-use crate::games::common::cursors::shared::{CursorItem, CursorPoll, Panes, Said, Slot};
+use crate::games::common::cursors::shared::{Buttons, CursorItem, CursorPoll, Panes, Said, Slot};
 use crate::games::common::layout::Layouts;
 use crate::games::common::layout_file::LayoutFiles;
 use crate::games::common::screen::{Pictures, ScreenText};
@@ -31,6 +31,8 @@ use crate::py::{PySet, Result};
 pub struct CursorReader {
     panes: Rc<Panes>,
     said: Rc<Said>,
+    buttons: Rc<dyn Fn() -> Result<Buttons>>,
+    keyboard: Rc<dyn Fn() -> Result<bool>>,
     menus: MenuCursors,
     pictures: PictureCursors,
     cursor_panes: CursorPanes,
@@ -77,15 +79,8 @@ impl CursorReader {
         )
     }
 
-    /// `cursor_panes` reads Sun's cursor pane and its boxes' pointers, which ORAS and X have
-    /// none of. `pictures` says what the game calls what a picture draws now, by its image
-    /// (`gen6.rom.textures`), or None. What pa3ds calls a picture the game never names, the
-    /// passport's photos and Omega Ruby's boy and girl, is its own (`pictures`). `occupant`
-    /// names who is in a PC Box's slot while a Pokémon is carried (`slots`), and `slot` the
-    /// slot its pointer is going to, as the game counts them (`slots.nth`). `blank` says what
-    /// a menu cursor framing nothing is on, where its screen names it (`menu.Blank`). `named`
-    /// says whether the screen shows no summary of the slot under its pointer, each slot then
-    /// said with who is in it.
+    /// `CursorReader(..., occupant, slot, blank, named)`: `buttons` left to its default, none, and
+    /// `keyboard` to its own, True.
     #[allow(clippy::too_many_arguments)]
     pub fn with_occupant(
         layouts: Rc<Layouts>,
@@ -97,6 +92,46 @@ impl CursorReader {
         slot: Option<Slot>,
         blank: Option<Blank>,
         named: Rc<dyn Fn() -> bool>,
+    ) -> Self {
+        CursorReader::with_buttons(
+            layouts,
+            names,
+            files,
+            cursor_panes,
+            pictures,
+            occupant,
+            slot,
+            blank,
+            named,
+            Rc::new(|| Ok(Buttons::new())),
+            Rc::new(|| Ok(true)),
+        )
+    }
+
+    /// `cursor_panes` reads Sun's cursor pane and its boxes' pointers, which ORAS and X have
+    /// none of. `pictures` says what the game calls what a picture draws now, by its image
+    /// (`gen6.rom.textures`), or None. What pa3ds calls a picture the game never names, the
+    /// passport's photos and Omega Ruby's boy and girl, is its own (`pictures`). `occupant`
+    /// names who is in a PC Box's slot while a Pokémon is carried (`slots`), and `slot` the
+    /// slot its pointer is going to, as the game counts them (`slots.nth`). `blank` says what
+    /// a menu cursor framing nothing is on, where its screen names it (`menu.Blank`). `named`
+    /// says whether the screen shows no summary of the slot under its pointer, each slot then
+    /// said with who is in it. `buttons` reads the button each cursor's own screen says it is on
+    /// (`Buttons`), of those that say. `keyboard` is whether a keyboard may be on screen, for
+    /// a game that says: looking for its cursor reads every picture there is.
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_buttons(
+        layouts: Rc<Layouts>,
+        names: Arc<ClassNames>,
+        files: Option<Rc<LayoutFiles>>,
+        cursor_panes: bool,
+        pictures: Option<Pictures>,
+        occupant: Option<Occupant>,
+        slot: Option<Slot>,
+        blank: Option<Blank>,
+        named: Rc<dyn Fn() -> bool>,
+        buttons: Rc<dyn Fn() -> Result<Buttons>>,
+        keyboard: Rc<dyn Fn() -> Result<bool>>,
     ) -> Self {
         let panes = Rc::new(Panes::new(
             layouts,
@@ -119,6 +154,8 @@ impl CursorReader {
             pointers: Pointers::new(panes.clone(), said.clone()),
             panes,
             said,
+            buttons,
+            keyboard,
         }
     }
 
@@ -146,6 +183,12 @@ impl CursorReader {
         self.menus.shown.clone()
     }
 
+    /// The cursors drawn as a picture alone on screen, as of the last poll, a battle's
+    /// (`PictureCursors`).
+    pub fn pictures(&self) -> Vec<i64> {
+        self.pictures.shown()
+    }
+
     /// Sun's cursor panes on screen, as of the last poll (`CursorPanes`).
     pub fn cursor_panes(&self) -> Vec<i64> {
         self.cursor_panes.shown()
@@ -169,11 +212,13 @@ impl CursorReader {
     /// kind is read in turn, and a picture or a layout one kind claims is not another's.
     pub fn poll(&mut self, on_screen: &[ScreenText]) -> Result<CursorPoll> {
         let mut items: Vec<CursorItem> = Vec::new();
+        let buttons = (self.buttons)()?;
         self.menus.poll(on_screen, &mut items)?;
         let markers = self.pictures.poll(on_screen, &mut items)?;
         self.cursor_panes
-            .poll(on_screen, &mut items, &self.pictures)?;
-        let keys = self.keys.poll(on_screen, &mut items)?;
+            .poll(on_screen, &mut items, &buttons, &self.pictures)?;
+        let keyed = if (self.keyboard)()? { on_screen } else { &[] };
+        let keys = self.keys.poll(keyed, &mut items)?;
         self.frames.poll(on_screen, &mut items, &self.menus)?;
         let choices = self.choices.poll(on_screen, &mut items, &self.menus)?;
         // A picture another kind already reads is that kind's: the name entry's key cursor is

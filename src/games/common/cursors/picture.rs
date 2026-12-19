@@ -9,6 +9,7 @@ use std::rc::Rc;
 use indexmap::IndexMap;
 
 use crate::core::binary::{f32, u32};
+use crate::core::speech::symbol;
 use crate::core::words::own;
 use crate::games::common::cursors::shared::{
     CursorItem, MARKER_SIZE, Panes, Said, Spot, Where, near,
@@ -43,6 +44,11 @@ impl PictureCursors {
             missed: IndexMap::new(),
             holding: IndexMap::new(),
         }
+    }
+
+    /// The cursor pictures found on a pane at the last poll.
+    pub fn shown(&self) -> Vec<i64> {
+        self.spots.keys().copied().collect()
     }
 
     /// Report the item under each cursor picture on screen, and return them, each with whether
@@ -194,7 +200,7 @@ impl PictureCursors {
                         y,
                         anchor: pane,
                         root,
-                        worded: false,
+                        ..Spot::default()
                     });
                     break;
                 }
@@ -231,7 +237,7 @@ impl PictureCursors {
     fn worded(&self, spot: &Spot, on_screen: &[ScreenText]) -> Result<bool> {
         let group = u32(&self.layouts.pane(spot.anchor)?, lyt::PARENT)?;
         for p in on_screen {
-            if p.text.chars().any(py::is_alnum) && self.panes.below(p.r#box, group)? {
+            if worded(&p.text) && self.panes.below(p.r#box, group)? {
                 return Ok(true);
             }
         }
@@ -246,7 +252,7 @@ impl PictureCursors {
         top: bool,
         on_screen: &[ScreenText],
     ) -> Result<Vec<ScreenText>> {
-        let group = self.panes.parent(spot.anchor)?;
+        let group = self.panes.button(spot)?;
         let mut under: Vec<ScreenText> = Vec::new();
         for piece in on_screen {
             if self.panes.below(piece.r#box, group)? {
@@ -254,15 +260,14 @@ impl PictureCursors {
             }
         }
         let inside = distinct(in_rows(under));
-        if !inside.is_empty() && !inside.iter().any(|p| p.text.chars().any(py::is_alnum)) {
+        if !inside.is_empty() && !inside.iter().any(|p| worded(&p.text)) {
             // Words with no letter or digit are no item: the battle's Bag draws an empty slot
             // dimmed with its times sign still in it, and was heard as "Times" (movie29, spike
-            // 196).
+            // 196). It stands where they do, so the rows beside it are known for its list's: Box
+            // Search's letters, opened on the dash, said "Numbers F G" (us_pc).
             return Ok(vec![ScreenText {
-                top,
-                root: spot.root,
-                parent: group,
-                ..ScreenText::new(group, own(EMPTY, &[]), false)
+                text: own(EMPTY, &[]),
+                ..inside[0].clone()
             }]);
         }
         if !inside.is_empty() {
@@ -313,4 +318,11 @@ impl PictureCursors {
             .ok_or_else(|| Error::new(py::Kind::ValueError, format!("{group} is not in list")))?;
         Ok(at as i64 + 1)
     }
+}
+
+/// Whether words have a letter or a digit in them, or a sign of the game's font that stands
+/// for one, as ♂ and ♀ do (`speech.SYMBOLS`): Box Search's genders, a sign alone each, were said
+/// "empty" (sun_pc).
+pub fn worded(text: &str) -> bool {
+    text.chars().any(|c| py::is_alnum(c) || symbol(c) != c)
 }

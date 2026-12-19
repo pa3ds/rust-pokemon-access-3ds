@@ -47,11 +47,16 @@ pub struct CursorItem {
     /// A keyboard's key (`KeyCursors`): its words are all it is, a digit as much as a letter,
     /// never a count of something the screen names elsewhere.
     pub key: bool,
+    /// Its details follow it as a move's do, though it opened: Sun's Bag list come back on
+    /// another item than its row first read (`sm.screens.bag.BagRows`), its panel's count left
+    /// unsaid where the item before had the same, "Lumiose Galette", "A popular treat ..." with no
+    /// count (sun_bag at 130.42 s).
+    pub details: bool,
 }
 
 impl CursorItem {
-    /// `CursorItem(cursor, pieces, opened)`: `quiet`, `rows` and `key` left to their defaults,
-    /// False, 0 and False.
+    /// `CursorItem(cursor, pieces, opened)`: `quiet`, `rows`, `key` and `details` left to their
+    /// defaults, False, 0, False and False.
     pub fn new(cursor: i64, pieces: Vec<ScreenText>, opened: bool) -> Self {
         CursorItem {
             cursor,
@@ -60,6 +65,7 @@ impl CursorItem {
             quiet: false,
             rows: 0,
             key: false,
+            details: false,
         }
     }
 }
@@ -94,7 +100,7 @@ pub struct Rect {
 }
 
 /// Where a cursor picture was, and the pane it sat on.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Spot {
     pub x: f64,
     pub y: f64,
@@ -102,7 +108,13 @@ pub struct Spot {
     pub root: i64,
     /// Its button had words of its own on screen as it was found (`PictureCursors`).
     pub worded: bool,
+    /// The button itself, where its screen's own object names it, or 0: the anchor's parent.
+    pub button: i64,
 }
+
+/// The button each cursor's own screen says it is on, by the root of the cursor's layout; 0 for a
+/// cursor on its way between two.
+pub type Buttons = IndexMap<i64, i64>;
 
 /// What the Python keeps as `where: object`: where a cursor was when it last said an item, a place
 /// to the unit or the pane it sat on, which is only ever compared for equality. `Nothing` is the
@@ -449,6 +461,14 @@ impl Panes {
                 .any(|&child| class_of(&tree, child) == Some(lyt::TEXTBOX_CLASS)))
     }
 
+    /// The button a cursor at `spot` is on, every word under it the cursor's item.
+    pub fn button(&self, spot: &Spot) -> Result<i64> {
+        if spot.button != 0 {
+            return Ok(spot.button);
+        }
+        self.layouts.parent(spot.anchor)
+    }
+
     /// `u32(self.layouts.pane(pane), lyt.PARENT)`.
     pub fn parent(&self, pane: i64) -> Result<i64> {
         u32(&self.layouts.pane(pane)?, lyt::PARENT)
@@ -606,6 +626,7 @@ impl Said {
                 quiet,
                 rows,
                 key,
+                details: false,
             });
             held.insert(cursor, said);
         }
