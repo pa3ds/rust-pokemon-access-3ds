@@ -26,7 +26,7 @@ use indexmap::{IndexMap, IndexSet};
 use crate::core::binary::u16;
 use crate::core::memory::Memory;
 use crate::core::pathfind::{self, Cell};
-use crate::games::common::field::boulder::Boulders;
+use crate::games::common::field::boulder::{Boulder, Boulders};
 use crate::games::common::field::chunk::HOLE as BOULDER_HOLE;
 use crate::games::common::field::chunk::{
     BIKE_RAILS, BUMPY_SLOPES, CHUNK, CURRENTS, Chunk, DIVE, FALLS, ICE, SHORE, SLOPES,
@@ -531,15 +531,31 @@ impl Landform for Holes {
         if cells.is_empty() {
             return Ok(ground);
         }
-        let filled = dropped(&cells, &(here.people)()?, here.clears);
-        let boulders = Boulders {
-            standing: ground
-                .boulders
-                .standing
+        let people = (here.people)()?;
+        let lying = dropped(&cells, &people, here.clears);
+        let filled: HashSet<Cell> = lying.iter().flat_map(|item| item.cells()).collect();
+        // The field may be listed, without those in holes, or not: the ones over holes are taken
+        // from the models either way.
+        let mut standing: Vec<Boulder> = ground
+            .boulders
+            .standing
+            .iter()
+            .filter(|one| !one.iter().all(|cell| filled.contains(cell)))
+            .cloned()
+            .collect();
+        standing.extend(
+            people
                 .iter()
-                .filter(|one| !one.iter().all(|cell| filled.contains(cell)))
-                .cloned()
-                .collect(),
+                .filter(|item| {
+                    here.clears.get(&item.code) == Some(&STRENGTH)
+                        && item.move_model
+                        && !lying.contains(item)
+                        && item.cells().iter().all(|cell| filled.contains(cell))
+                })
+                .map(|item| item.cells().into_iter().collect()),
+        );
+        let boulders = Boulders {
+            standing,
             holes: cells.difference(&filled).copied().collect(),
             ..(*ground.boulders).clone()
         };
@@ -561,22 +577,30 @@ pub fn holes_found(found: &Found) -> HashSet<Cell> {
     holes(found_as::<Vec<Interactable>>(found))
 }
 
-/// The cells of every big boulder among `items` lying wholly in `holes`: pushed into one, it is
-/// floor the player walks over, its model still there (spike 202).
+/// Every big boulder among `items` lying wholly in `holes`: pushed into one, it is floor the
+/// player walks over, its model still there (spike 202). A hole holds one: another over the same
+/// cells was pushed onto it and stands there.
+///
+/// ponytail: which of two over a hole lies in it is not known, both as high, and the first of
+/// them is taken; only how far each has been pushed could then be said of the other.
 pub fn dropped(
     holes: &HashSet<Cell>,
     items: &[Interactable],
     clears: &IndexMap<i64, i64>,
-) -> HashSet<Cell> {
-    items
-        .iter()
-        .filter(|item| {
-            item.move_model
-                && clears.get(&item.code) == Some(&STRENGTH)
-                && item.cells().iter().all(|cell| holes.contains(cell))
-        })
-        .flat_map(|item| item.cells())
-        .collect()
+) -> Vec<Interactable> {
+    let mut lying: Vec<Interactable> = Vec::new();
+    for item in items {
+        if item.move_model
+            && clears.get(&item.code) == Some(&STRENGTH)
+            && item.cells().iter().all(|cell| holes.contains(cell))
+            && !lying
+                .iter()
+                .any(|one| one.cells().iter().any(|cell| item.cells().contains(cell)))
+        {
+            lying.push(item.clone());
+        }
+    }
+    lying
 }
 
 /// Each patch of the deep water Dive goes down through, listed under exits at its cell nearest

@@ -19,6 +19,7 @@ use crate::core::pathfind;
 use crate::core::rtti::ClassNames;
 use crate::core::speech::Category;
 use crate::core::{SyncRefCell, lock};
+use crate::games::common::field::boulder::Boulder;
 use crate::games::common::field::chunk::{
     ANY_FLOOR, BLOCKED, CHUNK, COUNTER, Chunk, Floor, KIND_SHIFT,
 };
@@ -2906,6 +2907,24 @@ fn test_a_hole_is_listed_until_a_big_boulder_fills_it_and_then_both_are_floor() 
             assert!(!ground.open(cell)?);
         }
     }
+    // A hole holds one: the next pushed onto it stands there, and moves on as from any floor.
+    town.model_sized(6, TOWN, 5, oras::BIG_BOULDER, (104, 175), (2, 2));
+    let r#where = town.r#where()?;
+    let second: Vec<_> = r#where
+        .of("obstacles")
+        .into_iter()
+        .filter(|item| item.cell == (104, 175))
+        .map(|item| (item.code, item.pushes.clone()))
+        .collect();
+    assert_eq!(second, [(oras::BIG_BOULDER, Some(Vec::new()))]);
+    let boulders = town.reader.ground(&r#where)?.boulders;
+    let other = [(100, 179), (100, 180), (101, 179), (101, 180)];
+    assert_eq!(boulders.standing.len(), 2);
+    for cells in [full, other] {
+        let cells: Boulder = cells.into_iter().collect();
+        assert!(boulders.standing.contains(&cells));
+    }
+    assert_eq!(boulders.holes, HashSet::from(empty));
     Ok(())
 }
 

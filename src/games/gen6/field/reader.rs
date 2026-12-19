@@ -1076,12 +1076,17 @@ impl FieldReader {
         {
             items = self.with_other_parts(r#where, parts, items, &people)?;
         }
-        // A boulder in a hole is floor now, and neither it nor the hole is anything to find.
+        // A boulder in a hole is floor now, and neither it nor the hole is anything to find. One
+        // pushed onto it stands there.
         let holes = self.holes(r#where.zone)?;
         if !holes.is_empty() {
-            let gone = dropped(&holes, &items, &self.game.clears);
-            if !gone.is_empty() {
-                items.retain(|item| !item.cells().iter().all(|cell| gone.contains(cell)));
+            let lying = dropped(&holes, &items, &self.game.clears);
+            if !lying.is_empty() {
+                let gone: HashSet<Cell> = lying.iter().flat_map(|item| item.cells()).collect();
+                items.retain(|item| {
+                    !lying.contains(item)
+                        && (item.move_model || !item.cells().iter().all(|cell| gone.contains(cell)))
+                });
             }
         }
         if self.game.rooms.contains(&r#where.zone) {
@@ -1151,11 +1156,12 @@ impl FieldReader {
             }
         }
         let holes = self.holes(zone)?;
-        let filled = dropped(&holes, &people, &self.game.clears);
+        let lying = dropped(&holes, &people, &self.game.clears);
+        let filled: HashSet<Cell> = lying.iter().flat_map(|item| item.cells()).collect();
         let standing: HashSet<Cell> = people
             .iter()
+            .filter(|item| !lying.contains(item))
             .flat_map(|item| item.cells())
-            .filter(|cell| !filled.contains(cell))
             .collect();
         let mut chunks: Vec<Arc<Chunk>> = Vec::new();
         for chunk in self.chunks_loaded()? {
@@ -1168,15 +1174,14 @@ impl FieldReader {
             )
         };
 
+        let open: HashSet<Cell> = holes.difference(&filled).copied().collect();
         let mut out: Vec<Interactable> = Vec::new();
         for mut item in people {
-            if self.game.clears.get(&item.code) == Some(&STRENGTH)
-                && !item.cells().iter().all(|cell| holes.contains(cell))
-            {
+            if self.game.clears.get(&item.code) == Some(&STRENGTH) && !lying.contains(&item) {
                 // Going through a passage out of the room, a poll found its chunks gone and
                 // every boulder immoveable (movie37, spike 202): with no walls, nothing is said.
                 if !chunks.is_empty() {
-                    item.pushes = Some(pushes(item.cells(), &floor, &holes)?);
+                    item.pushes = Some(pushes(item.cells(), &floor, &open)?);
                 }
                 if let Some((zone, index)) = item.record
                     && Some(zone) == home
