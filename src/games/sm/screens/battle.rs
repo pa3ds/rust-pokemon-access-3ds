@@ -134,7 +134,7 @@ pub struct SunBattleReader {
     /// Panels laid out as an HP box at the last poll of a battle, its gauge found or not.
     boxes: HashSet<i64>,
     /// Battle record -> the Pokémon it holds, decrypted once rather than every poll.
-    shown: IndexMap<i64, Option<pokemon::Pokemon>>,
+    shown: IndexMap<i64, pokemon::Pokemon>,
     pending: IndexMap<i64, String>,
     said: IndexMap<i64, String>,
     /// Whether a gauge was counting at the last poll, or its reading held to be said at the
@@ -352,6 +352,10 @@ impl SunBattleReader {
         Ok(out)
     }
 
+    /// The Pokémon a battle record holds, kept once it has decrypted. One that does not is read
+    /// again at the next poll: Dart's failed its checksum once as Mahalo Trail's battle opened,
+    /// and kept so, the player's side went unsaid the whole battle
+    /// (us_iki_town_and_mahalo_trail).
     fn pokemon(&mut self, record: i64) -> Result<Option<pokemon::Pokemon>> {
         if record == 0 {
             return Ok(None);
@@ -363,9 +367,12 @@ impl SunBattleReader {
             } else {
                 None
             };
+            let Some(found) = found else {
+                return Ok(None);
+            };
             self.shown.insert(record, found);
         }
-        Ok(self.shown[&record].clone())
+        Ok(Some(self.shown[&record].clone()))
     }
 
     /// The HP the gauge shows as a percentage of the maximum, or None with no maximum.

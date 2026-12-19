@@ -257,6 +257,23 @@ fn test_an_ultra_games_species_past_suns_last_is_read() {
     );
 }
 
+/// Dart's record failed its checksum on the poll its box was first drawn, and was never read
+/// again: the player's side went unsaid the whole battle (us_iki_town_and_mahalo_trail).
+#[test]
+fn test_a_record_read_torn_is_read_again() {
+    let mut battle = Battle::new();
+    let whole = record_of("Rowlet", pokemon::FEMALE, 722);
+    let at = PARAMS + pokemon::RECORD_IN_PARAM;
+    let mut torn = whole[..8].to_vec();
+    torn.resize(whole.len(), 0);
+    battle.memory.write(at, &torn);
+    let pieces = screen(&battle);
+    assert_eq!(settle(&mut battle, &pieces), strings(&["Popplio♂ L5 100%"]));
+    battle.memory.write(at, &whole);
+    let pieces = screen(&battle);
+    assert_eq!(settle(&mut battle, &pieces), strings(&["Rowlet♀ L5 22/22"]));
+}
+
 /// The story names Nihilego "???" in the Aether Foundation's battle, its panel's name with no
 /// letter or digit in it, and its side went unsaid: the HP key said "no battle", where the bar
 /// was drawn (sun_aether_foundation_nihilego_encounter).
