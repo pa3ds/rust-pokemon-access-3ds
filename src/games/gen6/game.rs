@@ -43,7 +43,7 @@ pub struct CursorShapes {
     /// The Pokémon the summary shows and its pages' lists (`summary.Pages`, spikes 303 and
     /// 304).
     pub summary: Option<summary::Shape>,
-    /// The PC Box's mode and the box its grid shows (`boxes.Mode`, `boxes.shown`, spikes 288
+    /// The PC Box's mode and the box its grid shows (`slots.Mode`, `boxes.shown`, spikes 288
     /// and 298).
     pub r#box: Option<boxes::Shape>,
     /// The place under the AreaNav's map cursor (`townmap.Places`, spike 309).

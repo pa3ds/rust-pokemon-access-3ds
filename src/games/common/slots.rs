@@ -37,7 +37,7 @@ use crate::core::words::own;
 use crate::games::common::layout::Layouts;
 use crate::games::common::layout_file::{LayoutFile, LayoutFiles};
 use crate::games::common::lyt;
-use crate::games::common::pictures::{OFF, ON, mark, words};
+use crate::games::common::pictures::{OFF, ON, TEXTURE, mark, words};
 use crate::games::common::screen::ScreenText;
 use crate::py::{self, Error, PySet, Result, sorted_by_lt};
 
@@ -55,6 +55,9 @@ pub const HELD_SLOT: &str = "slot-held";
 pub type Held = (&'static str, Option<String>, i64);
 /// The name of the Pokémon in a slot (`Held`), or None.
 pub type Occupant = Rc<dyn Fn(&str, Option<&str>, i64) -> Result<Option<String>>>;
+/// The PC Box's modes as gen 6's tabs draw them (`pictures.TEXTURE`): normal, swap and
+/// multi-select. Sun's three buttons do the same, with no words on them either.
+pub const MODE_WORDS: [&str; 3] = ["mode01", "mode02", "mode03"];
 /// The alpha from which a mark's picture is drawn as set: 255 set, 127 not (spike 129).
 pub const SET_ALPHA: i64 = 192;
 /// The texture a slot's Pokémon is drawn with.
@@ -676,4 +679,69 @@ fn size(layouts: &Layouts, pane: i64) -> Result<(f64, f64)> {
 
 fn on(a: (f64, f64), b: (f64, f64)) -> bool {
     (a.0 - b.0).abs() <= SAME_SPOT && (a.1 - b.1).abs() <= SAME_SPOT
+}
+
+/// `Callable[[], int | None]`: the mode by its place in a `Mode`'s words, None out of the Box. It
+/// reads the game, so it can raise.
+pub type ModeShown = Rc<dyn Fn() -> Result<Option<i64>>>;
+
+/// Says the PC Box's mode as Start and Select change it, and on opening where it is not
+/// normal: gen 6's three tabs only pulse as one is chosen and draw nothing to tell them apart
+/// (or_pc_mode_buttons, spike 288), and Sun's light up. And which of Sun's tabs is on, as X turns
+/// them (`sm.screens.box.TAB_WORDS`).
+pub struct Mode {
+    shown: ModeShown,
+    words: Vec<String>,
+    last: Option<i64>,
+    held: Option<i64>,
+}
+
+impl Mode {
+    /// `Mode(shown)`: `words` left to their default, `MODE_WORDS` as a texture's.
+    pub fn new(shown: ModeShown) -> Self {
+        let words = MODE_WORDS.map(|word| format!("{TEXTURE}{word}"));
+        Mode::with_words(shown, words.to_vec())
+    }
+
+    /// `shown` is the mode by its place in `words`, pa3ds's own, None out of the Box.
+    pub fn with_words(shown: ModeShown, words: Vec<String>) -> Self {
+        Mode {
+            shown,
+            words,
+            last: None,
+            held: None,
+        }
+    }
+
+    /// Whether `mode` is not the one last polled, its words still to be said.
+    pub fn turned(&self, mode: Option<i64>) -> bool {
+        self.last.is_some() && self.last != mode
+    }
+
+    /// The mode in words, once a change has held for a poll: the Box zeroes it as it closes,
+    /// a poll before its process goes, and "normal mode" was said on leaving it in swap mode
+    /// (or_touch_pc_party_summary).
+    pub fn poll(&mut self) -> Result<Option<String>> {
+        let Some(mode) = (self.shown)()? else {
+            self.last = None;
+            self.held = None;
+            return Ok(None);
+        };
+        if Some(mode) == self.last || mode >= self.words.len() as i64 {
+            self.held = None;
+            return Ok(None);
+        }
+        if Some(mode) != self.held {
+            self.held = Some(mode);
+            return Ok(None);
+        }
+        let first = self.last.is_none();
+        self.last = Some(mode);
+        self.held = None;
+        Ok(if first && mode == 0 {
+            None
+        } else {
+            Some(own(&self.words[mode as usize], &[]))
+        })
+    }
 }

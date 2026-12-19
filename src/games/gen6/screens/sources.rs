@@ -45,6 +45,7 @@ use crate::games::common::layout_file::{FilesOnScreen, LayoutFiles};
 use crate::games::common::pokemon::Pokemon;
 use crate::games::common::screen::{ScreenPoll, ScreenText};
 use crate::games::common::screen_announce::Heard;
+use crate::games::common::slots;
 use crate::games::gen6::apps::RunningApp;
 use crate::games::gen6::game::CursorShapes;
 use crate::games::gen6::rom::archives::GameText;
@@ -156,7 +157,7 @@ pub struct CursorSources {
     registered: Option<Rc<RefCell<Registered>>>,
     labels: HashSet<String>,
     own: Rc<dyn OwnSources>,
-    box_mode: Option<boxes::Mode>,
+    box_mode: Option<slots::Mode>,
     box_titles: Option<boxes::Titles>,
     bag: Option<Rc<RefCell<bag::Chosen>>>,
     bag_sort: bag_sort::BagSort,
@@ -220,9 +221,9 @@ impl CursorSources {
             })
         };
 
-        let box_mode = shapes
-            .r#box
-            .map(|r#box| boxes::Mode::new(memory.clone(), r#box.mode, box_process));
+        let box_mode = shapes.r#box.map(|r#box| {
+            slots::Mode::new(boxes::shown(memory.clone(), Some(r#box.mode), box_process))
+        });
         // The box turned to, said from the Box's byte before its title is written (spike 298).
         let box_titles = shapes
             .r#box

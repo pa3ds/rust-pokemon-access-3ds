@@ -31,8 +31,6 @@ use indexmap::IndexMap;
 use crate::core::binary::u32;
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
-use crate::core::words::own;
-use crate::games::common::pictures::TEXTURE;
 use crate::games::common::screen_announce::REPEAT_POLLS;
 use crate::games::common::{pokemon, slots};
 use crate::games::gen6::screens::partyicons;
@@ -44,14 +42,12 @@ pub const COUNT: i64 = 31;
 pub const SLOTS: i64 = 30;
 pub const NAME: i64 = 0x22;
 pub const APP: &str = "N3app3box4ProcE";
-/// The Box's modes as its tabs draw them (`pictures.TEXTURE`): normal, swap and multi-select.
-pub const MODE_WORDS: [&str; 3] = ["mode01", "mode02", "mode03"];
 
 /// Where the Box's process keeps its mode and the box its grid shows, each the pointer to
 /// its work block and the byte in it (`work_byte`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Shape {
-    /// The pointer, and the mode: 0 normal, 1 swap, 2 multi-select (`Mode`, spike 288).
+    /// The pointer, and the mode: 0 normal, 1 swap, 2 multi-select (`slots.Mode`, spike 288).
     pub mode: (i64, i64),
     /// The pointer, and the box the grid shows (`shown`, spike 298).
     pub shown: (i64, i64),
@@ -76,8 +72,8 @@ pub fn work_byte(memory: &dyn Memory, r#where: (i64, i64), process: i64) -> Resu
 /// `Callable[[], int | None]`: the box the grid shows. It reads the game, so it can raise.
 pub type Shown = Rc<dyn Fn() -> Result<Option<i64>>>;
 
-/// The box the grid shows, from 0, and 0xFF the Battle Box; None out of the Box or where the
-/// byte is not measured.
+/// The box the grid shows, from 0, and 0xFF the Battle Box, or with `Shape.mode` the Box's
+/// mode; None out of the Box or where the byte is not measured.
 pub fn shown(
     memory: Arc<dyn Memory>,
     r#where: Option<(i64, i64)>,
@@ -129,7 +125,7 @@ impl Titles {
     /// The name of the box just turned to, or None. Nothing on opening, where the cursor's
     /// first slot names the box; nothing for the Battle Box, whose title is the screen's to say;
     /// and a turn to BOX 1 only once it has held a poll, as the Box zeroes its work block as it
-    /// closes (`Mode`).
+    /// closes (`slots.Mode`).
     pub fn poll(&mut self) -> Result<Option<String>> {
         self.polls += 1;
         let byte = (self.shown)()?;
@@ -202,62 +198,6 @@ impl Titles {
             quiet.insert(name.clone());
         }
         Ok(quiet)
-    }
-}
-
-/// Says the PC Box's mode as Start and Select change it, and on opening where it is not
-/// normal: its three tabs only pulse as one is chosen and draw nothing to tell them apart
-/// (or_pc_mode_buttons, spike 288).
-pub struct Mode {
-    memory: Arc<dyn Memory>,
-    r#where: (i64, i64),
-    process: Rc<dyn Fn() -> Option<i64>>,
-    last: Option<i64>,
-    held: Option<i64>,
-}
-
-impl Mode {
-    pub fn new(
-        memory: Arc<dyn Memory>,
-        r#where: (i64, i64),
-        process: Rc<dyn Fn() -> Option<i64>>,
-    ) -> Self {
-        Mode {
-            memory,
-            r#where,
-            process,
-            last: None,
-            held: None,
-        }
-    }
-
-    /// The mode in words, once a change has held for a poll: the Box zeroes it as it closes,
-    /// a poll before its process goes, and "normal mode" was said on leaving it in swap mode
-    /// (or_touch_pc_party_summary).
-    pub fn poll(&mut self) -> Result<Option<String>> {
-        let process = (self.process)();
-        let Some(process) = process else {
-            self.last = None;
-            self.held = None;
-            return Ok(None);
-        };
-        let mode = work_byte(&*self.memory, self.r#where, process)?;
-        if Some(mode) == self.last || mode >= MODE_WORDS.len() as i64 {
-            self.held = None;
-            return Ok(None);
-        }
-        if Some(mode) != self.held {
-            self.held = Some(mode);
-            return Ok(None);
-        }
-        let first = self.last.is_none();
-        self.last = Some(mode);
-        self.held = None;
-        Ok(if first && mode == 0 {
-            None
-        } else {
-            Some(own(&format!("{TEXTURE}{}", MODE_WORDS[mode as usize]), &[]))
-        })
     }
 }
 

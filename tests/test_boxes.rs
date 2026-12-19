@@ -24,12 +24,12 @@ fn test_the_box_says_its_mode_as_it_changes_and_on_opening_only_where_not_normal
     let (process, kept) = (0x08C652BC, 0x0821C560);
     let running: Rc<Cell<Option<i64>>> = Rc::new(Cell::new(Some(process)));
     memory.u32(process + 0x24, &[kept]);
-    let mut mode = boxes::Mode::new(memory.clone(), (0x24, 0x21), {
+    let mut mode = slots::Mode::new(boxes::shown(memory.clone(), Some((0x24, 0x21)), {
         let running = running.clone();
         Rc::new(move || running.get())
-    });
+    }));
 
-    let poll_at = |mode: &mut boxes::Mode, values: &[u8]| -> Vec<Option<String>> {
+    let poll_at = |mode: &mut slots::Mode, values: &[u8]| -> Vec<Option<String>> {
         let mut out: Vec<Option<String>> = Vec::new();
         for value in values {
             memory.write(kept + 0x21, &[*value]);
