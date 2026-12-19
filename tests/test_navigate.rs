@@ -14,6 +14,7 @@ use crate::core::names::Names;
 use crate::core::pathfind::{self, Cell, Leg, nearest};
 use crate::core::speech::{Backend, Category, Speech, default_interrupts};
 use crate::core::{azahar, keyfile};
+use crate::games::common::field::boulder::Boulders;
 use crate::games::common::field::chunk::{ANY_FLOOR, BLOCKED, CHUNK, Chunk, Floor, KIND_SHIFT};
 use crate::games::common::field::climb::Walls;
 use crate::games::common::field::cross::Hops;
@@ -1768,10 +1769,7 @@ fn test_what_is_left_of_a_leg_is_counted_in_its_steps_not_the_places_along_the_p
         [5, 3, 2, 7, 1]
     );
     let grid = [Leg::new("east", 5, 5), Leg::new("north", 2, 7)];
-    assert_eq!(
-        left(&grid, &[(0, 0), (0, 3), (1, 5), (1, 6)]),
-        [5, 2, 2, 1]
-    );
+    assert_eq!(left(&grid, &[(0, 0), (0, 3), (1, 5), (1, 6)]), [5, 2, 2, 1]);
 }
 
 /// Sun's camera regions turn up 45 degrees west past the street's corner: the leg north from
@@ -4184,16 +4182,18 @@ fn test_a_cell_the_way_walks_on_two_floors_is_along_it_on_the_floor_the_player_i
         judged: None,
         nudge: None,
         crossings: IndexMap::new(),
+        boulders: Vec::new(),
+        waiting: false,
     };
     assert_eq!(
         [
-            guidance.at((1, 1), 1).unwrap(),
-            guidance.at((1, 1), 0).unwrap(),
-            guidance.at((1, 1), ANY_FLOOR).unwrap()
+            guidance.at((1, 1), 1, &None).unwrap(),
+            guidance.at((1, 1), 0, &None).unwrap(),
+            guidance.at((1, 1), ANY_FLOOR, &None).unwrap()
         ],
         [Some(2), Some(0), Some(2)]
     );
-    assert_eq!(guidance.at((2, 1), 1).unwrap(), None);
+    assert_eq!(guidance.at((2, 1), 1, &None).unwrap(), None);
 }
 
 /// X's Cyllage Gym (x_gym_2, spike 245): the player walked from the entrance to the blue spot at
@@ -4827,6 +4827,28 @@ impl Search for Unasked {
 
     fn faced(&self, _way: &[pathfind::Step]) -> Option<&'static str> {
         unreachable!("asked for the way to face")
+    }
+
+    fn push(
+        &self,
+        _standing: &IndexSet<Cell>,
+        _stepped: &IndexSet<Cell>,
+        _box: pathfind::Box,
+        _start: Cell,
+        _goals: &IndexMap<Cell, Option<&'static str>>,
+        _hops: &Hops,
+        _surf: bool,
+        _boulders: &Boulders,
+    ) -> Result<Option<Vec<pathfind::Step>>> {
+        unreachable!("asked for a way past boulders")
+    }
+
+    fn pushed(&self, _way: &[pathfind::Step]) -> HashSet<i64> {
+        unreachable!("asked for the pushes")
+    }
+
+    fn stood(&self, _standing: &IndexSet<Cell>) -> IndexSet<Cell> {
+        unreachable!("asked who stands")
     }
 }
 
@@ -5721,7 +5743,8 @@ fn test_p_goes_round_a_bush_or_a_rock_and_shift_p_clears_it() {
 
 /// Fiery Path's boulder fills a path two cells wide (omega_ruby_strength-boulders.ctm): P
 /// walks round it, and Shift and P goes through both its rows, said with Strength, where it is
-/// the one way in.
+/// the one way in. Pushed two cells south it stands before the player, and the way goes on round
+/// it there: it was said on through it, "Strength 2 south, 4 south".
 #[test]
 fn test_p_goes_round_a_big_boulder_and_shift_p_pushes_through_all_of_it() {
     let mut rig = navigator(Want {
@@ -5737,8 +5760,57 @@ fn test_p_goes_round_a_big_boulder_and_shift_p_pushes_through_all_of_it() {
     rig.press_key("shift+p");
     assert_eq!(
         last(&rig.backend),
-        "5 east, 1 south, Strength 2 south, 4 south"
+        "5 east, 1 south, Strength 2 south, 1 west, 4 south, 1 east"
     );
+}
+
+/// Shift and P's way says two pushes south and then a step round the boulder. Pushed as it
+/// says, the way is followed leg by leg; pushed once more, the boulder stands elsewhere than the
+/// way has it, and the way is found again with it there.
+#[test]
+fn test_the_way_past_a_big_boulder_is_found_again_where_it_was_pushed_too_far() {
+    let shove = |rig: &Rig, at: Cell| {
+        let mut r#where = rig.field.r#where.borrow_mut();
+        for item in &mut r#where.as_mut().unwrap().interactables {
+            if item.code == BIG_BOULDER {
+                item.cell = at;
+            }
+        }
+    };
+
+    for further in [false, true] {
+        let mut rig = navigator(Want {
+            blocked: walled(pen(None)),
+            ..on(pen_field())
+        });
+        rig.press(CATEGORY_PREVIOUS);
+        rig.press_key("shift+p");
+        rig.backend.spoken.borrow_mut().clear();
+        let mut walked = cells(91..96, 175);
+        walked.push((95, 176));
+        step(&mut rig, &walked);
+        shove(&rig, (95, 178));
+        step(&mut rig, &[(95, 177)]);
+        shove(&rig, (95, 179));
+        step(&mut rig, &[(95, 178)]);
+        assert_eq!(
+            said(&rig.backend),
+            ["1 south", "Strength 2 south", "1 west"]
+        );
+        if further {
+            shove(&rig, (95, 180));
+            // The game holds the player as they step up after it.
+            rig.field.holding.set(true);
+            step(&mut rig, &[(95, 179), (95, 179)]);
+            assert_eq!(said(&rig.backend).len(), 3);
+            rig.field.holding.set(false);
+            step(&mut rig, &[(95, 179), (95, 179)]);
+            assert_eq!(from(&rig.backend, 3), ["1 west, 3 south, 1 east"]);
+            continue;
+        }
+        step(&mut rig, &[(94, 178)]);
+        assert_eq!(from(&rig.backend, 3), ["4 south"]);
+    }
 }
 
 /// Team Magma's Hideout listed every teleporter of the place, most in rooms the player was not
@@ -5810,22 +5882,17 @@ fn test_shift_p_goes_round_a_big_boulder_wherever_a_way_round_lies() {
 
 /// Victory Road (movie46): a boulder pushed into the foot of a corridor stuck there, and Shift and
 /// P went on saying "Strength 2 south" through it. It goes into a boulder only a way a push moves
-/// it, and the pen's one way in is south through it.
+/// it, and as far as the player must walk into it: the pen's one way in is south through it, a wall
+/// against its south side stops it, and so does one it meets a push short of the player being past
+/// the gap.
 #[test]
 fn test_shift_p_pushes_a_big_boulder_only_a_way_it_moves() {
-    let cases: [Vec<(&'static str, bool)>; 3] = [
-        vec![],
-        vec![("north", false), ("east", false)],
-        vec![("south", false)],
-    ];
-    for pushes in cases {
-        let south = pushes.contains(&("south", false));
-        let mut stuck = pen_field();
-        let boulder = stuck.interactables.len() - 2;
-        stuck.interactables[boulder].pushes = Some(pushes);
+    for wall in [Some(179), Some(180), None] {
+        let mut walls = pen(None);
+        walls.extend(wall.into_iter().flat_map(|z| [(95, z), (96, z)]));
         let mut rig = navigator(Want {
-            blocked: walled(pen(None)),
-            ..on(stuck)
+            blocked: walled(walls),
+            ..on(pen_field())
         });
         rig.press(CATEGORY_PREVIOUS);
         rig.press(PATHFIND);
@@ -5837,12 +5904,37 @@ fn test_shift_p_pushes_a_big_boulder_only_a_way_it_moves() {
             [
                 stopped,
                 "path off",
-                if south {
-                    "5 east, 1 south, Strength 2 south, 4 south"
-                } else {
+                if wall.is_some() {
                     stopped
+                } else {
+                    "5 east, 1 south, Strength 2 south, 1 west, 4 south, 1 east"
                 }
             ]
+        );
+    }
+}
+
+/// As it does of a bush. One no push gets out of the way is in the way, whatever is brought.
+#[test]
+fn test_p_says_the_move_a_big_boulder_needs_only_where_a_push_opens_the_way() {
+    for (wall, why) in [
+        (None, "requires Strength"),
+        (Some(179), "object in the way"),
+    ] {
+        let mut moving = pen_field();
+        let boulder = moving.interactables.len() - 2;
+        moving.interactables[boulder].pushes = Some(vec![("south", false)]);
+        let mut walls = pen(None);
+        walls.extend(wall.into_iter().flat_map(|z| [(95, z), (96, z)]));
+        let mut rig = navigator(Want {
+            blocked: walled(walls),
+            ..on(moving)
+        });
+        rig.press(CATEGORY_PREVIOUS);
+        rig.press(PATHFIND);
+        assert_eq!(
+            last(&rig.backend),
+            format!("5 east, 1 south, then can't continue, {why}")
         );
     }
 }

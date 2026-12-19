@@ -382,6 +382,16 @@ pub fn hypot(x: f64, y: f64) -> f64 {
     vector_norm(&mut [x, y], max, x.is_nan() || y.is_nan())
 }
 
+/// `math.dist(p, q)`, which is the norm of the differences, as `hypot` is of two.
+pub fn dist<const N: usize>(p: [f64; N], q: [f64; N]) -> f64 {
+    let mut apart: [f64; N] = std::array::from_fn(|i| (p[i] - q[i]).abs());
+    let max = apart
+        .into_iter()
+        .fold(0.0, |best: f64, v| if v > best { v } else { best });
+    let nan = apart.iter().any(|v| v.is_nan());
+    vector_norm(&mut apart, max, nan)
+}
+
 /// CPython's `vector_norm` (Modules/mathmodule.c): the norm of the vector, accurate to a
 /// fraction of the last bit, from the vector, its largest member and whether one is a NaN.
 fn vector_norm(vec: &mut [f64], max: f64, found_nan: bool) -> f64 {

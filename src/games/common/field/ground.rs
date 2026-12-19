@@ -18,6 +18,7 @@ use indexmap::{IndexMap, IndexSet};
 
 use crate::core::pathfind::{self, Box, Cell, Leg, Step};
 use crate::games::common::field::arrow::Arrows;
+use crate::games::common::field::boulder::{Boulder, Boulders, Pushing, Standing, pushed_from};
 use crate::games::common::field::chunk::{
     ANY_FLOOR, BLOCKED, BOARD, CHUNK, CLIMB, COUNTER, Chunk, LAUNCH, RISE, SHORE, STONE,
 };
@@ -66,6 +67,23 @@ pub trait Search: Any + Send + Sync {
     fn legs(&self, way: &[Step], legs: &[Leg]) -> Result<Option<Vec<Leg>>>;
 
     fn faced(&self, way: &[Step]) -> Option<&'static str>;
+
+    #[allow(clippy::too_many_arguments)]
+    fn push(
+        &self,
+        standing: &IndexSet<Cell>,
+        stepped: &IndexSet<Cell>,
+        r#box: Box,
+        start: Cell,
+        goals: &IndexMap<Cell, Option<&'static str>>,
+        hops: &Hops,
+        surf: bool,
+        boulders: &Boulders,
+    ) -> Result<Option<Vec<Step>>>;
+
+    fn pushed(&self, way: &[Step]) -> HashSet<i64>;
+
+    fn stood(&self, standing: &IndexSet<Cell>) -> IndexSet<Cell>;
 }
 
 pub const CUT: i64 = 15;
@@ -89,12 +107,9 @@ pub const GALLOP: i64 = -1;
 /// surfs.
 pub const JET: i64 = -2;
 
-/// What a step through a big boulder costs on top of its steps, where a bush or a rock costs
-/// `BOARD`: five hundred steps' worth, so Shift and P goes round a boulder wherever a way round
-/// lies, and through one only where none does (in Seafloor Cavern). Where a
-/// push leaves the boulder is not modelled, and one pushed the wrong way can shut the way it was
-/// pushed to open. A bike's hop, rail or slope up costs as much, so a bike is ridden only where
-/// nothing else goes (`Ground.toll`).
+/// What a bike's hop, rail or slope up costs on top of its steps, where a bush or a rock costs
+/// `BOARD`: five hundred steps' worth, so a bike is ridden only where nothing else goes
+/// (`Ground.toll`), and somebody of a crowd is walked through only where no way goes round them.
 pub const SHOVE: i64 = 1000;
 
 /// The ways a big boulder standing in `cells` moves when pushed, each with whether that push
@@ -365,10 +380,17 @@ pub struct Ground {
     /// The cells of each big boulder whose pushes are known, with the ways a push moves it: a
     /// step into one goes only those ways (`joined`), and into a boulder no push moves not at
     /// all. In Victory Road the player pushed one into the foot of a corridor, where it stuck,
-    /// and Shift and P went on saying "Strength 2 south" through it (movie46, spike 213).
+    /// and Shift and P went on saying "Strength 2 south" through it (movie46, spike 213). Asked of
+    /// the walk out alone (`reached`): a way is found with where each push leaves them
+    /// (`boulders`).
     ///
     /// A `frozenset` is a `HashSet`: it is only tested.
     pub shoves: IndexMap<Cell, HashSet<&'static str>>,
+    /// The big boulders, the holes they drop into and where a push can take one: walls but to a way
+    /// with HMs, which pushes them where none goes round (`boulder.Pushing`, `find`).
+    ///
+    /// An `Arc`, as the copies `replace` makes of a ground share it in Python.
+    pub boulders: Arc<Boulders>,
     /// Whether the way goes through what a move clears, and up a slope: Shift and P's ground.
     pub hm: bool,
     /// The cells of each hole a big boulder has dropped into: floor, though the chunk still has
@@ -582,6 +604,7 @@ impl Default for Ground {
             rough: HashSet::new(),
             galloping: false,
             shoves: IndexMap::new(),
+            boulders: Arc::new(Boulders::default()),
             hm: false,
             filled: HashSet::new(),
             gaps: HashSet::new(),
@@ -648,6 +671,7 @@ impl fmt::Debug for Ground {
             .field("rough", &self.rough)
             .field("galloping", &self.galloping)
             .field("shoves", &self.shoves)
+            .field("boulders", &self.boulders)
             .field("hm", &self.hm)
             .field("bike", &self.bike)
             .field("acro", &self.acro)
@@ -792,6 +816,15 @@ impl Ground {
                 }
             }
         }
+        let boulders = Boulders {
+            standing: r#where
+                .interactables
+                .iter()
+                .filter(|item| item.move_model && clears.get(&item.code) == Some(&STRENGTH))
+                .map(|item| item.cells().into_iter().collect::<Boulder>())
+                .collect(),
+            ..Boulders::default()
+        };
         let mut ground = Ground {
             chunks,
             grid,
@@ -801,6 +834,7 @@ impl Ground {
             far,
             cleared,
             shoves,
+            boulders: Arc::new(boulders),
             heights,
             stacked,
             ..Ground::default()
@@ -1373,6 +1407,27 @@ impl Ground {
         Ok(out)
     }
 
+    /// Where the big boulders stand at each cell of `way`, as its search has them pushed;
+    /// none on a ground with none, or without HMs.
+    pub fn standings(&self, way: &[Step]) -> Vec<Arc<Standing>> {
+        way.iter()
+            .filter_map(|step| step.standing.clone())
+            .collect()
+    }
+
+    /// The steps of `way` that push a big boulder, each by the index of its last cell.
+    pub fn pushed(&self, way: &[Step]) -> HashSet<i64> {
+        if let Some(search) = &self.search {
+            return search.pushed(way);
+        }
+        let standings = self.standings(way);
+        (1..)
+            .zip(standings.windows(2))
+            .filter(|(_at, pair)| !Arc::ptr_eq(&pair[0], &pair[1]))
+            .map(|(at, _pair)| at)
+            .collect()
+    }
+
     /// `legs`, `way`'s, with each traversal's own said as it says them (`Traversal.legs`); a
     /// way the game's own `search` found, its legs so.
     pub fn legs(&self, way: &[Step], legs: Vec<Leg>) -> Result<Vec<Leg>> {
@@ -1399,19 +1454,33 @@ impl Ground {
     ///
     /// ponytail: a step a search would refuse keeps the state, on any floor; neither way crosses
     /// a traversal. Find such a way by the search's own moves if one ever does.
-    pub fn follow(&self, path: &[Cell], state: Option<pathfind::State>) -> Result<Vec<Step>> {
+    ///
+    /// `state` is the step of the way before that Python takes the state of, for where its
+    /// boulders stand, which its ints count from the first of that way's pushes.
+    pub fn follow(&self, path: &[Cell], state: Option<&Step>) -> Result<Vec<Step>> {
         let first = *path
             .first()
             .ok_or_else(|| Error::index("tuple index out of range"))?;
-        let walk = self.walk(first, HashSet::new())?;
-        let mut now: pathfind::State = match state {
-            None => walk.state.clone(),
-            Some(state) => state,
-        };
+        let mut ground = self.clone();
+        let mut from = state.map(|step| step.state.clone());
+        if let Some(from) = &mut from
+            && let Some(standing) = state.and_then(|step| step.standing.clone())
+        {
+            ground.boulders = Arc::new(Boulders {
+                planned: Some(standing),
+                ..(*self.boulders).clone()
+            });
+            // `Pushing` is the last of `TRAVERSALS`, and only the floor comes after its state.
+            let at = from.len() - 1 - usize::from(self.stacked);
+            from[at] = 0;
+        }
+        let walk = ground.walk(first, HashSet::new())?;
+        let mut now: pathfind::State = from.unwrap_or_else(|| walk.state.clone());
         let mut out = vec![Step {
             cell: first,
             state: now.clone(),
             moved: None,
+            standing: walk.standing(&now),
         }];
         for pair in path.windows(2) {
             let (cell, step) = (pair[0], pair[1]);
@@ -1430,6 +1499,7 @@ impl Ground {
                 cell: step,
                 state: now.clone(),
                 moved: None,
+                standing: walk.standing(&now),
             });
         }
         Ok(out)
@@ -1564,7 +1634,7 @@ impl Ground {
     /// What a move from `cell` to `step` costs on top of its steps: going onto water,
     /// through what a move clears, up a waterfall, or into a Pokémon waiting to be ridden, faced
     /// and got on with A (`mounts`), or into a thing it smashes, faced and smashed with A
-    /// (`smashed`); through a big boulder or somebody of `crowd`, or on a bike over a bumpy
+    /// (`smashed`); through somebody of `crowd`, or on a bike over a bumpy
     /// slope, onto a rail or up a slope from its foot, `SHOVE`; along a street a
     /// way it does not run, which the keys never walk and a way takes only where the cells laid
     /// on the grid leave it no other (`lanes`); and off a climbing wall's face onto its ledge or
@@ -1580,13 +1650,17 @@ impl Ground {
 
     // Python's `_toll` sits beside the public `toll`, so it keeps its underscore.
     fn _toll(&self, cell: Cell, step: Cell) -> Result<i64> {
-        if self.cleared.get(&step) == Some(&STRENGTH) || self.crowd.contains(&step) {
+        if self.crowd.contains(&step) {
             return Ok(SHOVE);
         }
         if self.off_lane(cell, step) {
             return Ok(2 * pathfind::TURN);
         }
-        if self.cleared.contains_key(&step)
+        // A big boulder's pushes are planned before the search (`find`), and cost it nothing.
+        if self
+            .cleared
+            .get(&step)
+            .is_some_and(|&clear| clear != STRENGTH)
             || (self.water(step, None)? && !self.water(cell, None)?)
             || (self.mounts.contains(&step) && !self.mounts.contains(&cell))
             || bumps(self, cell, step)
@@ -1895,7 +1969,11 @@ impl Ground {
     /// beam, from or onto ground that is no water (`rails`), and onto a mat out only north, off
     /// one any way but south (`mats`).
     pub fn joined(&self, cell: Cell, step: Cell) -> Result<bool> {
-        let ways = self.shoves.get(&step);
+        let ways = if self.boulders.standing.is_empty() {
+            self.shoves.get(&step)
+        } else {
+            None
+        };
         let way = pathfind::towards(cell, step);
         Ok(
             (!self.cliffs.contains(&(cell, step)) || self.walls.sideways(cell, step))
@@ -2048,6 +2126,19 @@ impl Ground {
             return Ok(ends);
         }
         let cells = item.cells();
+        if item.pushes.is_some() && self.boulders.stride > 1 {
+            // A boulder wider than the player moves only from the middle of a side.
+            let boulder: Boulder = cells.iter().copied().collect();
+            let mut ends = IndexMap::new();
+            for (way, _) in pathfind::STEPS {
+                for cell in pushed_from(&boulder, way, self.boulders.out)? {
+                    if self.by(cell, None)? {
+                        ends.insert(cell, Some(way));
+                    }
+                }
+            }
+            return Ok(ends);
+        }
         // A bush or a rock is walked up to and cleared from there, with HMs or not.
         let mut onto: IndexMap<Cell, Option<&'static str>> = IndexMap::new();
         for &cell in &cells {
@@ -2275,6 +2366,9 @@ impl Ground {
     /// (`diagonal`). A way to a teleporter or an arrow ends on it, though it carries the
     /// player on. Of ways as cheap, the one crossing fewest zones of the grid (`part`).
     ///
+    /// With HMs, a way round every big boulder where there is one, and else one that pushes them:
+    /// the pushes planned first, and the way that makes them found over them (`boulder`).
+    ///
     /// Python's `heading`, `item`, `closest` and `walkable` default to "", None, False and None.
     pub fn find(
         &self,
@@ -2285,31 +2379,83 @@ impl Ground {
         closest: bool,
         walkable: Option<&dyn Fn(Cell) -> Result<bool>>,
     ) -> Result<Option<Vec<Step>>> {
+        if self.hm && !self.boulders.standing.is_empty() && self.boulders.planned.is_none() {
+            let planning = |planned: Arc<Standing>| {
+                Arc::new(Boulders {
+                    planned: Some(planned),
+                    ..(*self.boulders).clone()
+                })
+            };
+            let still = Ground {
+                boulders: planning(self.boulders.now()),
+                ..self.clone()
+            };
+            let mut way = still.find(start, goals, heading, item, false, walkable)?;
+            if way.is_none()
+                && walkable.is_none()
+                && !goals.is_empty()
+                && let Some(planned) = self.boulders.plan(self, start, goals)?
+            {
+                way = Ground {
+                    filled: self.filled.union(&self.boulders.holes).copied().collect(),
+                    boulders: planning(planned),
+                    ..self.clone()
+                }
+                .find(start, goals, heading, item, false, None)?;
+            }
+            return if way.is_none() && closest {
+                still.find(start, goals, heading, item, closest, walkable)
+            } else {
+                Ok(way)
+            };
+        }
         if let Some(search) = &self.search
             && walkable.is_none()
         {
             // With HMs, what a move clears stands in no cell, as `stands` has it: Sun's rocks.
             // But for the one walked to, which is walked up to and cleared from there. The
             // search takes the way through them only where it pays, as `toll` charges a rock.
+            // A big boulder is gone only once the way has pushed it on (`boulder`).
             let own: HashSet<Cell> = match item {
                 None => HashSet::new(),
                 Some(item) => item.cells().into_iter().collect(),
             };
-            let through: Option<IndexSet<Cell>> =
-                (self.hm && !self.cleared.is_empty()).then(|| {
-                    self.standing
-                        .iter()
-                        .filter(|cell| !self.cleared.contains_key(*cell) || own.contains(*cell))
-                        .copied()
-                        .collect()
-                });
-            let r#box = self.r#box(start, goals.keys().copied())?;
+            let cleared: HashSet<Cell> = self
+                .cleared
+                .iter()
+                .filter(|&(_cell, &r#move)| r#move != STRENGTH)
+                .map(|(&cell, _move)| cell)
+                .collect();
+            let through: Option<IndexSet<Cell>> = (self.hm && !cleared.is_empty()).then(|| {
+                self.standing
+                    .iter()
+                    .filter(|cell| !cleared.contains(*cell) || own.contains(*cell))
+                    .copied()
+                    .collect()
+            });
             let hops = if self.crossings.is_empty() {
                 Hops::new()
             } else {
                 self.crossed_from()?
             };
-            return search.find(
+            let planned = &self.boulders.planned;
+            let r#box = self.r#box(start, goals.keys().copied())?;
+            if planned
+                .as_ref()
+                .is_some_and(|planned| planned.after.is_some())
+            {
+                return search.push(
+                    through.as_ref().unwrap_or(&self.standing),
+                    &self.stepped,
+                    r#box,
+                    start,
+                    goals,
+                    &hops,
+                    self.surf,
+                    &self.boulders,
+                );
+            }
+            let mut way = search.find(
                 &self.standing,
                 &self.stepped,
                 r#box,
@@ -2319,7 +2465,14 @@ impl Ground {
                 &hops,
                 through.as_ref(),
                 self.surf,
-            );
+            )?;
+            if let Some(planned) = planned {
+                for step in way.iter_mut().flatten() {
+                    step.state.push(0);
+                    step.standing = Some(planned.clone());
+                }
+            }
+            return Ok(way);
         }
         if goals.keys().any(|cell| self.mats.contains(cell)) {
             return Ground {
@@ -2358,7 +2511,7 @@ impl Ground {
             Some(grid) => grid.of(cell),
             None => Ok(NO_ZONE),
         };
-        pathfind::find(
+        let mut way = pathfind::find(
             start,
             goals,
             walkable,
@@ -2392,7 +2545,11 @@ impl Ground {
                     None
                 },
             },
-        )
+        )?;
+        for step in way.iter_mut().flatten() {
+            step.standing = walk.standing(&step.state);
+        }
+        Ok(way)
     }
 
     /// Whether a player on ice at `cell` slides diagonally onto `step`, ice too, and on that
@@ -2444,19 +2601,19 @@ impl Ground {
             }
             .reached(start, aims);
         }
-        // ponytail: the rotating doors' turns are left out, every way they stand times every cell
-        // being more than a walk can take (`find` through Fortree Gym's seven takes 0.4 to 0.6 s),
-        // so what lies past them is taken to be reached; follow them if that keeps too much.
-        let bare;
-        let ground = if self.doors.is_empty() {
-            self
-        } else {
-            bare = Ground {
+        if !self.doors.is_empty() || !self.boulders.standing.is_empty() {
+            // ponytail: the rotating doors' turns are left out, every way they stand times every
+            // cell being more than a walk can take (`find` through Fortree Gym's seven takes 0.4
+            // to 0.6 s), so what lies past them is taken to be reached; follow them if that keeps
+            // too much. So is what lies past a big boulder pushed the way it is walked into,
+            // whatever the push shuts (`shoves`).
+            return Ground {
                 doors: Vec::new(),
+                boulders: Arc::new(Boulders::default()),
                 ..self.clone()
-            };
-            &bare
-        };
+            }
+            .reached(start, aims);
+        }
         let r#box = if aims.is_empty() {
             self.r#box(start, [start])?
         } else {
@@ -2475,11 +2632,11 @@ impl Ground {
                 ends.insert(cell);
             }
         }
-        let walk = ground.walk(start, ends)?;
+        let walk = self.walk(start, ends)?;
         let through = |state: &[i64], cell: Cell, step: Cell| walk.through(state, cell, step);
         let carry = |cell: Cell, state: &[i64]| walk.carry(cell, state);
         let slants = |cell: Cell, step: Cell| self.slants(cell, step);
-        let slide = |cell: Cell| ground.slide(cell);
+        let slide = |cell: Cell| self.slide(cell);
         let stops = |cell: Cell, state: &[i64]| walk.stops(cell, state);
         let leap = |state: &[i64], cell: Cell| walk.leap(state, cell);
         let hop = |state: &[i64], cell: Cell| walk.hop(state, cell);
@@ -2721,6 +2878,15 @@ impl Walk<'_> {
         }))
     }
 
+    /// Where the big boulders stand in `state`, or None on a ground with none: the `Standing`
+    /// Python's state has (`Step.standing`).
+    fn standing(&self, state: &[i64]) -> Option<Arc<Standing>> {
+        self.ways
+            .iter()
+            .zip(&self.spans)
+            .find_map(|(way, &(from, to))| way.standing(&state[from..to]))
+    }
+
     /// Python's `stops` closure.
     fn stops(&self, cell: Cell, state: &[i64]) -> Result<bool> {
         let floor = self.floor(state);
@@ -2783,7 +2949,7 @@ impl Arrives<'_> {
 ///
 /// Only the crossings' can fail, finding the cells before each in the ground's.
 #[allow(clippy::type_complexity)]
-pub const TRAVERSALS: [fn(&Ground) -> Result<Option<Arc<dyn Traversal>>>; 9] = [
+pub const TRAVERSALS: [fn(&Ground) -> Result<Option<Arc<dyn Traversal>>>; 10] = [
     |ground| Ok(Riding::on(ground)),
     |ground| Ok(Pasture::on(ground)),
     |ground| Ok(Walls::on(ground)),
@@ -2793,6 +2959,7 @@ pub const TRAVERSALS: [fn(&Ground) -> Result<Option<Arc<dyn Traversal>>>; 9] = [
     |ground| Ok(Arrows::on(ground)),
     |ground| Ok(Doors::on(ground)),
     Crossings::on,
+    |ground| Ok(Pushing::on(ground)),
 ];
 
 /// `[step.state[i] for step in way]`: one traversal's own state at each cell of `way`, its run

@@ -85,12 +85,13 @@ use crate::games::sm::field::camera_regions::{CameraSource, remainder};
 use crate::games::sm::field::lattice::{self, cell_of, centre};
 use crate::games::sm::field::navmesh::Navmesh;
 use crate::games::sm::field::props;
+use crate::games::sm::field::pushing::{self, Pushing};
 use crate::games::sm::field::walls::STEP as WALK_UP;
 use crate::games::sm::field::walls::{
     self, AreaWalls, Block, LAPRAS, MUDSDALE, Point, RADIUS, SunWalls, nearest,
 };
 use crate::games::sm::field::zones::{
-    self as sm_zones, BOULDERS, ENCLOSED, OUTDOORS, Record, SunZones, WATER_ROCKS,
+    self as sm_zones, Area, ENCLOSED, OUTDOORS, Record, SunZones, WATER_ROCKS,
 };
 use crate::games::sm::{SUN_LAYOUT, VersionLayout, heaps};
 use crate::py::{self, Result};
@@ -151,9 +152,11 @@ pub const BED: &str = "bed";
 /// names one, and opens its list of drinks.
 pub const VENDING_MACHINE: &str = "vending machine";
 /// A hole crawled through on A (`zones.WARP_HOLE`), said `kind-gap`: the game never names one.
-/// Not "hole", gen 6's word for where a big boulder drops. Nor a pushing puzzle's gap, where the
-/// game stands a box Machamp Shove clears, which is never listed (`zones.Area.gaps`).
+/// Not "hole", the word for where a big boulder drops (`HOLE`).
 pub const GAP: &str = "gap";
+/// A hole of a pushing puzzle (`pushing`), said `kind-hole` as gen 6's are, listed until a boulder
+/// fills it.
+pub const HOLE: &str = "hole";
 /// An item's actor where nothing lies, listed as gen 6 lists what the Dowsing Machine finds.
 pub const HIDDEN_ITEM: &str = "hidden item";
 /// An item's actor no record of the ROM places: one a broken rock drops, a small speck where the
@@ -227,15 +230,20 @@ pub const MODEL_RIDE: i64 = 0x2C;
 /// What the player's model walks as on Mudsdale (`MODEL_RIDE`), whose way crosses rough ground
 /// (`Ground.galloping`).
 pub const GALLOPING: i64 = 13;
+/// What the player's model walks as on Machamp (`MODEL_RIDE`, sun_machamp_shove, spike 351).
+pub const SHOVING: i64 = 14;
 /// A ride's body, in world units round, by what the player's model walks as on it
 /// (`MODEL_RIDE`): on Tauros all six of the player's collision shapes are 100 round, and the walls
 /// kept the player 100.1 units off them or more at 82 places of 82 (spikes 339 and 340); on
 /// Mudsdale the first wall mesh kept it 100.2 off and no nearer, and it rode over rough ground's
-/// edge (`walls.MUDSDALE`, spike 346). A ride not here is walked as on foot.
-/// ponytail: two rides measured on land; what the model holds on Stoutland and Machamp, and how
-/// wide each is, is to be read off a save that has them. Lapras is not one: on it the player is
-/// only ever on water, whose ways keep its body off the walls (`walls.LAPRAS`).
-pub const RIDES: [(i64, f64); 2] = [(5, 100.0), (GALLOPING, MUDSDALE)];
+/// edge (`walls.MUDSDALE`, spike 346); on Machamp the player stopped 100 units off a boulder's face
+/// (spike 351). A ride not here is walked as on foot.
+/// ponytail: what the model holds on Stoutland, and how wide it is, is to be read off a save that has
+/// it. Lapras is not one: on it the player is only ever on water, whose ways keep its body off the
+/// walls (`walls.LAPRAS`).
+pub const RIDES: [(i64, f64); 3] = [(5, 100.0), (GALLOPING, MUDSDALE), (SHOVING, SHOVER)];
+/// Python's `RIDES[SHOVING]`.
+const SHOVER: f64 = 100.0;
 pub const MODEL_CODE: i64 = 0x6C;
 /// Sun's +0x308, the Ultra games' +0x310 (`sm.VersionLayout`): 1 while the model is drawn, 0
 /// while its model is not loaded (+0x30c 0xffff): unseen, as the living room's five were, one in the
@@ -957,20 +965,16 @@ impl SunFieldReader {
             None => Vec::new(),
             Some(area) => each(&area.rocks),
         };
-        // A pushing puzzle's boulder where it stands now, and its gaps (`zones.BOULDERS`).
-        let mut pushed: Vec<(f64, f64)> = match area {
-            None => Vec::new(),
-            Some(area) => area.gaps.iter().map(|gap| (gap.x, gap.z)).collect(),
-        };
-        for (_model, head, place) in &drawn {
-            if BOULDERS.contains(&u32(head, MODEL_CODE)?) {
-                pushed.push(*place);
-            }
+        let (shapes, puzzles) = self.shapes(found.2, area, &drawn)?;
+        let (closed, bodies, broken) = self.props.borrow().closed(standing, &rocks, &shapes)?;
+        let puzzle = puzzles.boulders(turn)?;
+        // Python's `shoved` is a `frozenset`; its order reaches only `cleared`'s, only looked up in.
+        let mut shoved: IndexSet<(i64, i64)> = puzzle.holes.iter().copied().collect();
+        shoved.extend(puzzle.standing.iter().flatten().copied());
+        for (x, z) in puzzles.bodies() {
+            let cells = self.props.borrow().rock_cells(x, z, &shapes)?;
+            shoved.extend(cells.into_iter().map(|cell| turned(cell, turn)));
         }
-        let (closed, bodies, broken, shoved) = self
-            .props
-            .borrow_mut()
-            .closed(standing, found.2, &rocks, &pushed)?;
         let props: IndexSet<(i64, i64)> =
             closed.into_iter().map(|cell| turned(cell, turn)).collect();
         // A story's barrier holds while someone stands in it or beside it, and is open ground
@@ -1000,14 +1004,16 @@ impl SunFieldReader {
         let mut closed = ground.standing.clone();
         closed.extend(props.iter().copied());
         closed.extend(held);
+        closed.extend(shoved.iter().copied());
         // A rock's cells are cleared by its ride, which a way with HMs goes through and P's own
         // says is needed (`guide._needs`): the game's name for it stands where ORAS has Rock
-        // Smash's (`profile`), and a boulder's and its gap's by Machamp Shove, where ORAS has
+        // Smash's (`profile`), and a boulder's and its hole's by Machamp Shove, where ORAS has
         // Strength's. Rough ground is crossed on Mudsdale, as water is on Lapras (`walls.ROUGH`),
         // and a rock in the water by the Sharpedo Jet, its cells water once it is broken.
+        // A boulder or a hole whose solid box is not found yet is in the way by its cells.
         let mut cleared: IndexMap<(i64, i64), i64> = IndexMap::new();
         for cell in shoved {
-            cleared.insert(turned(cell, turn), STRENGTH);
+            cleared.insert(cell, STRENGTH);
         }
         for (cell, code) in broken {
             let by = if WATER_ROCKS.contains(&code) {
@@ -1025,6 +1031,8 @@ impl SunFieldReader {
                 Some(ride) => py::ceil((ride - RADIUS) / CELL)?,
             },
             cleared,
+            boulders: Arc::new(puzzle),
+            shoves: IndexMap::new(),
             rough: walls
                 .rough_cells
                 .iter()
@@ -1064,6 +1072,7 @@ impl SunFieldReader {
                 .collect(),
             props.into_iter().collect(),
             spots,
+            &puzzles,
         )?;
         Ok(match search {
             None => ground,
@@ -1109,7 +1118,8 @@ impl SunFieldReader {
     /// The way-finding of Sun's own over `walls`, from the player's `place` on the floor nearest
     /// `height`, along the pad's ways as the camera turns them now (`sm.field.lattice`): round
     /// `bodies`, each with its cell turned, and not round the cells closed for them, `shaped`; to a
-    /// door at the place before it, by its cell turned, facing the door (`spots`).
+    /// door at the place before it, by its cell turned, facing the door (`spots`); and past the
+    /// boulders of `puzzles`, on Machamp once one is pushed.
     /// None where no floor is known under the player. For a player on a ride, with the same
     /// lattice over walls that keep its body off them (`RIDES`, `lattice.Search`): on Mudsdale
     /// every wall but rough ground's edge, which it rides over (`AreaWalls.galloped`).
@@ -1119,6 +1129,9 @@ impl SunFieldReader {
     /// Route 2, 13 cells of the next area's blocks, there was no search of Sun's, and the
     /// cells' took 14 s each time nothing reached the thing, 29 s to say the way to the
     /// shuttered Shopping Mall and 41 s to a boy in a yard (spike 336).
+    ///
+    /// Python's `spots` defaults to none and `puzzles` to `pushing.NONE`.
+    #[allow(clippy::too_many_arguments)]
     fn search(
         &self,
         walls: &Arc<AreaWalls>,
@@ -1128,6 +1141,7 @@ impl SunFieldReader {
         bodies: Vec<(lattice::Body, (i64, i64))>,
         shaped: HashSet<(i64, i64)>,
         spots: IndexMap<(i64, i64), (Point, Point)>,
+        puzzles: &Pushing,
     ) -> Result<Option<lattice::Search>> {
         let laid = self.laid(walls, place, height, turn)?;
         let navmesh = self.sided.borrow().as_ref().map(|sided| sided.mesh.clone());
@@ -1154,55 +1168,67 @@ impl SunFieldReader {
         }
         let mut rider = None;
         if let Some(ride) = self.ride.get() {
-            let galloping = self.galloping.get();
-            let made = match &*self.rode.borrow() {
-                Some(rode) => {
-                    !Arc::ptr_eq(&rode.walls, walls)
-                        || rode.sides.radius != ride
-                        || rode.galloping != galloping
-                }
-                None => true,
-            };
-            if made {
-                let kept = if galloping {
-                    &walls.galloped
-                } else {
-                    &walls.sides
-                };
-                *self.rode.borrow_mut() = Some(Ridden {
-                    walls: walls.clone(),
-                    sides: Arc::new(walls::Walls::new(kept, ride)?),
-                    galloping,
-                });
-            }
-            let sides = self
-                .rode
-                .borrow()
-                .as_ref()
-                .map(|rode| rode.sides.clone())
-                .expect("made above");
             rider = Some(lattice::Lattice::new(
                 laid.start,
                 laid.level,
                 laid.up,
-                sides,
+                self.ridden(walls, ride, self.galloping.get())?,
                 laid.under.clone(),
             ));
         }
-        Ok(Some(lattice::Search::new(
-            laid,
-            bodies,
-            shaped,
-            Arc::new(move |point| Ok(turned(cell_of(point)?, turn))),
-            Arc::new(move |at| centre(unturned(at, turn))),
-            turn,
-            self.lean.get(),
-            ledges,
-            Some(navmesh),
-            spots,
-            rider,
-            boards,
-        )))
+        let rocks = puzzles.boulders(turn)?.standing;
+        let middles = puzzles.middles(turn)?;
+        let shover = if puzzles.standing.is_empty() {
+            None
+        } else {
+            Some(self.ridden(walls, SHOVER, false)?)
+        };
+        Ok(Some(
+            lattice::Search::new(
+                laid,
+                bodies,
+                shaped,
+                Arc::new(move |point| Ok(turned(cell_of(point)?, turn))),
+                Arc::new(move |at| centre(unturned(at, turn))),
+                turn,
+                self.lean.get(),
+                ledges,
+                Some(navmesh),
+                spots,
+                rider,
+                boards,
+            )
+            .with_rocks(rocks, middles, shover),
+        ))
+    }
+
+    /// The area's walls as a ride's body, `ride` round, keeps off them, kept for the last
+    /// asked for: built for an area in a tenth of a second.
+    fn ridden(
+        &self,
+        walls: &Arc<AreaWalls>,
+        ride: f64,
+        galloping: bool,
+    ) -> Result<Arc<walls::Walls>> {
+        if let Some(rode) = &*self.rode.borrow()
+            && Arc::ptr_eq(&rode.walls, walls)
+            && rode.sides.radius == ride
+            && rode.galloping == galloping
+        {
+            return Ok(rode.sides.clone());
+        }
+        let kept = if galloping {
+            &walls.galloped
+        } else {
+            &walls.sides
+        };
+        let sides = Arc::new(walls::Walls::new(kept, ride)?);
+        *self.rode.borrow_mut() = Some(Ridden {
+            walls: walls.clone(),
+            sides: sides.clone(),
+            galloping,
+        });
+        Ok(sides)
     }
 
     /// Sun's lattice over `walls` from the player's `place`, on the floor nearest `height`,
@@ -1882,23 +1908,33 @@ impl SunFieldReader {
         };
         let mut out: Vec<Interactable> = Vec::new();
         let drawn = self.drawn(player, area, zone)?;
-        let rocks = match found {
-            None => Vec::new(),
-            Some(found) => each(&found.rocks),
-        };
-        let shapes = self.props.borrow_mut().read(player, &rocks)?;
+        let (shapes, puzzles) = self.shapes(player, found, &drawn)?;
         *self.shaped.borrow_mut() = shapes.clone();
+        for (puzzle, square) in &puzzles.holes {
+            let cells = puzzle.cells(*square, CELL)?.into_iter().collect();
+            let (x, z) = puzzle.middle(*square);
+            let source = place_of(FURNITURE_SOURCE, x, z)?;
+            out.extend(self.obstacle(HOLE, &cells, source, zone, 0));
+        }
         for (model, head, (x, z)) in drawn {
-            if self.props.borrow().left(x, z, &shapes) {
+            let (code, number) = (u32(&head, MODEL_CODE)?, u32(&head, MODEL_NUMBER)?);
+            let one = self.boulder(found, &head)?;
+            if one.as_ref().is_some_and(pushing::Boulder::dropped)
+                || self.props.borrow().left(x, z, &shapes)
+            {
                 continue;
             }
-            let (code, number) = (u32(&head, MODEL_CODE)?, u32(&head, MODEL_NUMBER)?);
-            if BOULDERS.contains(&code) {
-                // A pushing puzzle's boulder is a model as a person is, and was listed as one.
-                // ponytail: its source is its place, so a name the player gives it is lost once
-                // it is pushed; name it by its puzzle's record if a player pushes one.
-                let cells = self.props.borrow().rock_cells(x, z, &shapes)?;
-                out.extend(self.obstacle(code, &cells, (x, z), zone)?);
+            if let Some(one) = one {
+                // A pushing puzzle's boulder is a model as a person is, and was listed as one. Told
+                // by its number within the area, which it keeps as it is pushed.
+                let cells = one.puzzle.cells(one.square, CELL)?.into_iter().collect();
+                let source = place_source(FURNITURE_SOURCE, number & 0xFFFF)?;
+                let item = self.obstacle(self.model(code), &cells, source, zone, code);
+                out.extend(item.map(|item| Interactable {
+                    move_model: true,
+                    pushes: Some(puzzles.pushes(&one, self.turn.get())),
+                    ..item
+                }));
                 continue;
             }
             let record = kept.iter().find(|record| {
@@ -1920,6 +1956,50 @@ impl SunFieldReader {
             });
         }
         Ok(out)
+    }
+
+    /// What a thing drawn as the model `code` is listed as (`models`).
+    fn model(&self, code: i64) -> &str {
+        self.models.get(&code).map_or("object", String::as_str)
+    }
+
+    /// The props' shapes round `player` now, without a broken rock's body or that of a boulder
+    /// in a hole (`props.Props.read`), and the area's pushing puzzles as they stand with them,
+    /// their boulders those of `drawn`.
+    fn shapes(
+        &self,
+        player: i64,
+        area: Option<&Area>,
+        drawn: &[(i64, Vec<u8>, (f64, f64))],
+    ) -> Result<(Vec<props::Shape>, Pushing)> {
+        let Some(area) = area else {
+            let shapes = self.props.borrow_mut().read(player, &[], &[])?;
+            return Ok((shapes, Pushing::default()));
+        };
+        let mut boulders: Vec<pushing::Boulder> = Vec::new();
+        for (_model, head, _place) in drawn {
+            boulders.extend(self.boulder(Some(area), head)?);
+        }
+        let dropped: Vec<(f64, f64, f64)> = boulders
+            .iter()
+            .filter(|one| one.dropped())
+            .map(|one| one.place)
+            .collect();
+        let shapes = (self.props.borrow_mut()).read(player, &each(&area.rocks), &dropped)?;
+        Ok((shapes, Pushing::of(&area.puzzles, boulders)))
+    }
+
+    /// The pushing puzzle's boulder a model is, by its head, or None for any other model.
+    fn boulder(&self, area: Option<&Area>, head: &[u8]) -> Result<Option<pushing::Boulder>> {
+        let Some(area) = area else {
+            return Ok(None);
+        };
+        let place = (
+            f32(head, self.place)?,
+            f32(head, self.place + 4)?,
+            f32(head, self.place + 8)?,
+        );
+        pushing::boulder(&area.puzzles, u32(head, MODEL_CODE)?, place)
     }
 
     /// Each patch of the area's water (`walls.AreaWalls.waters`) but the one the player, in
@@ -2120,39 +2200,33 @@ impl SunFieldReader {
         let shaped = self.shaped.borrow().clone();
         for records in &found.rocks {
             for record in records {
-                out.extend(
-                    self.obstacle(
-                        record.code,
-                        &self
-                            .props
-                            .borrow()
-                            .rock_cells(record.x, record.z, &shaped)?,
-                        (record.x, record.z),
-                        record.zone.unwrap_or(zone),
-                    )?,
-                );
+                let cells = self
+                    .props
+                    .borrow()
+                    .rock_cells(record.x, record.z, &shaped)?;
+                let source = place_of(FURNITURE_SOURCE, record.x, record.z)?;
+                let (kind, zone) = (self.model(record.code), record.zone.unwrap_or(zone));
+                out.extend(self.obstacle(kind, &cells, source, zone, record.code));
             }
         }
         Ok(out)
     }
 
-    /// What stands in the player's way at `place` over `cells`, named by its model (`models`),
-    /// or nothing where it closes no cell.
+    /// What stands in the player's way over `cells`, a rock or a boulder drawn as the model
+    /// `code`, or nothing where it closes no cell. Python's `code` defaults to 0.
     fn obstacle(
         &self,
-        code: i64,
+        kind: &str,
         cells: &IndexSet<(i64, i64)>,
-        place: (f64, f64),
+        source: i64,
         zone: i64,
-    ) -> Result<Vec<Interactable>> {
-        if cells.is_empty() {
-            return Ok(Vec::new());
-        }
-        let west = cells.iter().map(|&(x, _z)| x).min().expect("cells");
-        let north = cells.iter().map(|&(_x, z)| z).min().expect("cells");
+        code: i64,
+    ) -> Option<Interactable> {
+        let west = cells.iter().map(|&(x, _z)| x).min()?;
+        let north = cells.iter().map(|&(_x, z)| z).min()?;
         let size = (
-            cells.iter().map(|&(x, _z)| x).max().expect("cells") - west + 1,
-            cells.iter().map(|&(_x, z)| z).max().expect("cells") - north + 1,
+            cells.iter().map(|&(x, _z)| x).max()? - west + 1,
+            cells.iter().map(|&(_x, z)| z).max()? - north + 1,
         );
         let (first, size) = turned_box((west, north), size, self.turn.get());
         // Its own cells, not its box: a round rock leaves the box's corners open, and a way to
@@ -2162,15 +2236,14 @@ impl SunFieldReader {
             .map(|&cell| turned(cell, self.turn.get()))
             .collect();
         shape.sort();
-        let kind = self.models.get(&code).map_or("object", String::as_str);
-        Ok(vec![Interactable {
+        Some(Interactable {
             size,
             code,
-            source: place_of(FURNITURE_SOURCE, place.0, place.1)?,
+            source,
             home: Some(zone),
             shape,
             ..Interactable::new(OBSTACLES, kind, first)
-        }])
+        })
     }
 
     /// Every model on the field but the player's that the game shows or would: its address,
@@ -2250,13 +2323,22 @@ impl SunFieldReader {
                     unloaded.push((*model, head.clone(), *place));
                 }
             }
+            // A puzzle's boulder stands at its place from the area's loading on, its model loaded
+            // only near the player: with the hole known and the boulder not, P said "can't
+            // continue" from across Ten Carat Hill (sun_tauros_charge).
+            let puzzled = self.zones.as_ref().and_then(|zones| zones.areas.get(&area));
+            for one in &unloaded {
+                if self.boulder(puzzled, &one.1)?.is_some() {
+                    out.push(one.clone());
+                }
+            }
             let placed = if unloaded.is_empty() {
                 Vec::new()
             } else {
                 self.persons_placed(area, zone)?
             };
             if !placed.is_empty() {
-                let shapes = self.props.borrow_mut().read(player, &[])?;
+                let shapes = self.props.borrow_mut().read(player, &[], &[])?;
                 for (model, head, (x, z)) in unloaded {
                     let code = u32(&head, MODEL_CODE)?;
                     if placed.iter().any(|&(placed_code, px, pz)| {

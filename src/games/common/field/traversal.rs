@@ -5,7 +5,7 @@
 //! of `ground.TRAVERSALS`: riding (`ride`), a pasture's ride (`pasture`), climbing walls (`climb`),
 //! grind rails (`grind`), vines
 //! (`vines`), teleporters (`teleport`), arrow tiles (`arrow`), Fortree Gym's rotating doors
-//! (`rotating`) and Alola's crossings, pressed A at (`cross`). The search
+//! (`rotating`), Alola's crossings, pressed A at (`cross`), and big boulders (`boulder`). The search
 //! keeps one state for each the ground has, in that order, and the floor after them on a stacked
 //! ground, which is the ground's own and read by all (`Ground._walk`). The search gives back each
 //! step of a way with its state, and each traversal names its own steps from it, "climb",
@@ -27,10 +27,12 @@
 //! is a `Leg` whose `more` is some (`pathfind::Leg::more`).
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
 use crate::core::pathfind::{Cell, Leg, State, Step};
+use crate::games::common::field::boulder::Standing;
 use crate::games::common::field::ground::Ground;
 use crate::py::Result;
 
@@ -132,6 +134,12 @@ pub trait Traversal {
         _floor: i64,
     ) -> Result<Vec<Cell>> {
         Ok(Vec::new())
+    }
+
+    /// Where the big boulders stand in `state`, which Python's state is itself: the big
+    /// boulders' alone (`Step.standing`).
+    fn standing(&self, _state: &[i64]) -> Option<Arc<Standing>> {
+        None
     }
 
     /// How many of the search's state its own part is: one, but the rotating doors' a door each.

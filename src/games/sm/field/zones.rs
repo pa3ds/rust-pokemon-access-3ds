@@ -70,11 +70,12 @@
 //!             26 in Ultra Sun, Hau'oli City's twice over at one place, where the tutorial's
 //!             opens it (a census of both, 2026-12-04)
 //! PR pushes   0x34, the pushing puzzles, by their tag: the section is Sun's fourteenth and not
-//!             Ultra Sun's. +0x00 u32 the model its boulders are drawn as (`BOULDERS`), then
+//!             Ultra Sun's (`Puzzle`). +0x00 u32 the model its boulders are drawn as, then
 //!             f32 x, y, z, the middle of its first square; +0x14 and +0x18 u32 its squares
 //!             across and down, +0x1c u32 a square's side, 300; +0x20 u32 its boulders and
-//!             +0x28 the offset of their list, +0x24 u32 its gaps and +0x2c the offset of
-//!             theirs, an entry three u32s, the square's column and row first (spike 339)
+//!             +0x28 the offset of their list, +0x24 u32 its holes and +0x2c the offset of
+//!             theirs, an entry three u32s, the square's column and row first (spike 339);
+//!             +0x30 the offset of its squares, a u32 each, row by row (spike 351)
 //! shape      u32 1, u32 kind: 0 a box, its centre and f32 width (x) and depth (z); 1 a
 //!             circle, its centre, a quaternion and f32 radius; 2 a line, two ends and f32 a
 //!             height
@@ -94,6 +95,7 @@
 //!   zone is a crossing, from the place before either end (`through`).
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 
@@ -167,18 +169,16 @@ pub const ACTION_SHAPE: i64 = 0x38;
 pub type LedgeLine = ((f64, f64, f64), (f64, f64, f64), (f64, f64));
 pub const PUSHES: &[u8] = b"PR";
 pub const PUSH_RECORD: i64 = 0x34;
+pub const PUSH_ACROSS: i64 = 0x14;
 pub const PUSH_SQUARE: i64 = 0x1C;
-pub const PUSH_GAPS: i64 = 0x24;
-pub const PUSH_GAP_LIST: i64 = 0x2C;
-pub const PUSH_ENTRY: i64 = 12;
-/// The model a pushing puzzle's boulder is drawn as, which Machamp Shove moves: facing one
-/// without the ride, "It's a big heavy-looking boulder. Maybe a powerful Pokémon could move it..."
-/// (spike 339). Six of Sun's nine puzzles and seven of Ultra Sun's twelve are of these; the rest
-/// are drawn as 0xcc and, in Ultra Sun, 0x16c and 0x16d, which are not listed: no save has reached
-/// one, so what they are is not known.
-///
-/// A `frozenset`, only tested.
-pub const BOULDERS: [i64; 1] = [0xCB];
+pub const PUSH_SQUARES: i64 = 0x30;
+/// The most squares across or down a puzzle is read with: the largest is 8 by 10.
+pub const PUSH_LARGEST: i64 = 64;
+pub const WALL_SQUARE: i64 = 1;
+/// What a puzzle's squares are (`Puzzle.squares`): 0 free, these two, and 3 where a boulder
+/// starts, the same squares its lists of boulders and holes give, in every puzzle of both games
+/// (spike 351).
+pub const HOLE_SQUARE: i64 = 2;
 /// The models a rock on land is drawn as, a big one and a smaller, which Tauros Charge breaks.
 ///
 /// A `frozenset`, only tested.
@@ -433,6 +433,92 @@ pub struct Record {
     pub armed: Option<(i64, i64)>,
 }
 
+/// A square of a puzzle, its column and row.
+pub type Square = (i64, i64);
+
+/// A pushing puzzle: squares its boulders are pushed over with Machamp Shove, a square at a
+/// time, and holes they drop into. Facing a boulder without the ride, "It's a big heavy-looking
+/// boulder. Maybe a powerful Pokémon could move it..." (spike 339). Nine in Sun and twelve in
+/// Ultra Sun: Ten Carat Hill's and five more of Sun's with boulders drawn as 0xcb, the Ruins of
+/// Hope's and two more as 0xcc, and one area's of Ultra Sun as 0x16c and 0x16d.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Puzzle {
+    /// The model its boulders are drawn as.
+    pub code: i64,
+    pub x: f64,
+    pub y: f64,
+    /// The middle of its first square, the northwest one.
+    pub z: f64,
+    /// A square's, in world units.
+    pub side: i64,
+    /// What each square is as a new game has it, row by row from the north (`WALL_SQUARE`).
+    pub squares: Vec<Vec<i64>>,
+}
+
+impl Puzzle {
+    /// What a square is, or None for one that is not the puzzle's.
+    pub fn kind(&self, square: Square) -> Option<i64> {
+        let (column, row) = (square.0.try_into().ok(), square.1.try_into().ok());
+        let (column, row): (usize, usize) = (column?, row?);
+        self.squares.get(row)?.get(column).copied()
+    }
+
+    /// The world's x and z of a square's middle.
+    pub fn middle(&self, square: Square) -> (f64, f64) {
+        (
+            self.x + (square.0 * self.side) as f64,
+            self.z + (square.1 * self.side) as f64,
+        )
+    }
+
+    /// The square a place is in, or None for one off the puzzle.
+    pub fn square(&self, x: f64, z: f64) -> Result<Option<Square>> {
+        if !(x.is_finite() && z.is_finite()) {
+            return Ok(None);
+        }
+        let side = self.side as f64;
+        let square = (
+            py::floor((x - self.x) / side + 0.5)?,
+            py::floor((z - self.z) / side + 0.5)?,
+        );
+        Ok(self.kind(square).map(|_kind| square))
+    }
+
+    /// The cells of the world, `cell` units a side, whose middles a square holds: as many
+    /// across as fit it, whatever the puzzle's place.
+    pub fn cells(&self, square: Square, cell: f64) -> Result<Vec<Square>> {
+        let ((x, z), side) = (self.middle(square), self.side as f64);
+        let across = py::round(side / cell)?;
+        let west = py::floor((x - side / 2.0) / cell + 0.5)?;
+        let north = py::floor((z - side / 2.0) / cell + 0.5)?;
+        Ok((0..across)
+            .flat_map(|j| (0..across).map(move |i| (west + i, north + j)))
+            .collect())
+    }
+
+    pub fn squares_of(&self, kind: i64) -> Vec<Square> {
+        self.squares_where(|one| one == kind)
+    }
+
+    /// Every square a boulder can be pushed into.
+    pub fn floor(&self) -> Vec<Square> {
+        self.squares_where(|one| one != WALL_SQUARE)
+    }
+
+    /// The comprehension `squares_of` and `floor` both are in Python.
+    fn squares_where(&self, wanted: impl Fn(i64) -> bool) -> Vec<Square> {
+        let mut out = Vec::new();
+        for (row, kinds) in (0..).zip(&self.squares) {
+            for (column, &one) in (0..).zip(kinds) {
+                if wanted(one) {
+                    out.push((column, row));
+                }
+            }
+        }
+        out
+    }
+}
+
 /// One area's records, a list a zone of the area, in the area's order.
 ///
 /// `Area(warps, things)` is `Area { warps, things, ..Default::default() }`.
@@ -447,9 +533,9 @@ pub struct Area {
     /// The rocks a ride breaks: each `BREAK` action whose model is one of `ROCKS`, on land, or
     /// `WATER_ROCKS`, in the water.
     pub rocks: Vec<Vec<Record>>,
-    /// The gaps of the area's pushing puzzles of `BOULDERS`, each the middle of its square
-    /// (`_gaps`).
-    pub gaps: Vec<Record>,
+    /// The area's pushing puzzles (`_puzzles`), each in an `Arc` as Python's `Pushing` tells one
+    /// from another by which object it is.
+    pub puzzles: Vec<Arc<Puzzle>>,
     /// The fishing spots (`FISHING`).
     pub fishing: Vec<Vec<Record>>,
     /// What stands still and is drawn (`MODELS`), each by the model it is drawn as.
@@ -718,25 +804,23 @@ pub(crate) fn area(data: &[u8]) -> Result<Area> {
         trainers: section(TRAINERS, TRAINER_RECORD, trainer)?,
         spots: section(SPOTS, SPOT_RECORD, spot)?,
         rocks,
-        gaps: gaps(data)?,
+        puzzles: puzzles(data)?,
         fishing: section(FISHING, FISHING_RECORD, spot)?,
         models: drawn,
         steps: section(STEPS, STEP_RECORD, step)?,
     })
 }
 
-/// Where each pushing puzzle of `BOULDERS` has a gap, the second list of its record: the
-/// game stands a solid box there, across the way its boulder is pushed along. Ten Carat Hill's
-/// puzzle is two squares, its boulder in the east one and its gap in the west, the box across
-/// the corridor to the cave's west (sun/big_boulder, spike 339). What opens a gap is not
-/// measured: no save has Machamp Shove.
-fn gaps(data: &[u8]) -> Result<Vec<Record>> {
+/// The area's pushing puzzles. Ten Carat Hill's is two squares, its boulder in the east one and
+/// its hole in the west, across the corridor to the cave's west (sun/big_boulder, spike 339); the
+/// Ruins of Hope's is three across and nine down (sun/machamp_shove, spike 351).
+fn puzzles(data: &[u8]) -> Result<Vec<Arc<Puzzle>>> {
     let sections = pack(data, ED)?;
     let body: &[u8] = sections
         .iter()
         .find(|section| py::slice(section, 0, 2) == PUSHES)
         .map_or(b"", Vec::as_slice);
-    let mut found: Vec<Record> = Vec::new();
+    let mut found: Vec<Arc<Puzzle>> = Vec::new();
     let parts = if body.is_empty() {
         Vec::new()
     } else {
@@ -746,23 +830,30 @@ fn gaps(data: &[u8]) -> Result<Vec<Record>> {
         let count = if part.len() >= 4 { u32(&part, 0)? } else { 0 };
         let mut at = 4;
         while at < 4 + count * PUSH_RECORD {
-            if !BOULDERS.contains(&u32(&part, at)?) {
-                at += PUSH_RECORD;
-                continue;
-            }
-            let ((x, z), side) = (place(&part, at)?, u32(&part, at + PUSH_SQUARE)?);
-            let entries = u32(&part, at + PUSH_GAP_LIST)?;
-            let end = entries + u32(&part, at + PUSH_GAPS)? * PUSH_ENTRY;
-            let mut entry = entries;
-            while entry < end {
-                found.push(Record {
-                    x: x + (u32(&part, entry)? * side) as f64,
-                    z: z + (u32(&part, entry + 4)? * side) as f64,
-                    shape: None,
-                    code: u32(&part, at)?,
-                    ..Default::default()
-                });
-                entry += PUSH_ENTRY;
+            let head = binary::take::<16>(&part, at)?;
+            let (across, down) = (
+                u32(&part, at + PUSH_ACROSS)?,
+                u32(&part, at + PUSH_ACROSS + 4)?,
+            );
+            let (side, squares) = (
+                u32(&part, at + PUSH_SQUARE)?,
+                u32(&part, at + PUSH_SQUARES)?,
+            );
+            if side != 0 && across <= PUSH_LARGEST && down <= PUSH_LARGEST {
+                let mut rows: Vec<Vec<i64>> = Vec::new();
+                for row in 0..down {
+                    let first = squares + 4 * across * row;
+                    let row = (0..across).map(|column| u32(&part, first + 4 * column));
+                    rows.push(row.collect::<Result<_>>()?);
+                }
+                found.push(Arc::new(Puzzle {
+                    code: u32(&head, 0)?,
+                    x: float(&head, 1),
+                    y: float(&head, 2),
+                    z: float(&head, 3),
+                    side,
+                    squares: rows,
+                }));
             }
             at += PUSH_RECORD;
         }

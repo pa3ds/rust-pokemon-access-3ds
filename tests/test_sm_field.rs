@@ -2911,37 +2911,40 @@ fn test_on_mudsdale_p_rides_over_rough_ground_s_edge_and_gets_off_where_it_does_
 }
 
 /// Ten Carat Hill's boulder was listed as "person", and P to the paths west of it led off
-/// north and said "then can't continue" (sun/big_boulder, spike 339). The boulder is a model as a
-/// person is, drawn as the puzzle's own, with a solid box round it: an obstacle over the
-/// box's cells. Its gap is the puzzle's record with a solid box at its place, across the
-/// corridor: both are cleared by the ride that pushes the boulder.
+/// north and said "then can't continue" (sun/big_boulder, spike 339); the Ruins of Hope's were
+/// too, and their holes not at all (sun/machamp_shove, spike 351). The boulder is a model as a
+/// person is, drawn as the puzzle's own, and the hole is the puzzle's: each is an obstacle over
+/// its square until the boulder lies in the hole, under the floor, and both are floor.
 #[test]
-fn test_a_pushing_puzzle_s_boulder_is_an_obstacle_and_p_past_its_gap_says_the_ride() {
+fn test_a_pushing_puzzle_s_boulder_and_its_hole_are_obstacles_until_one_fills_the_other() {
     let bedroom = Bedroom::new();
     let held = rom();
-    let gap = Record {
-        code: 0xCB,
-        ..record(48.5 * C, 60.5 * C, None)
+    let puzzle = zones::Puzzle {
+        code: 0xCC,
+        x: 43.5 * C,
+        y: 0.0,
+        z: 60.5 * C,
+        side: py::round(3.0 * C).unwrap(),
+        squares: vec![vec![2, 3, 0]],
     };
     let mut areas = held.areas.clone();
     areas[&AREA] = Area {
-        gaps: vec![gap],
+        puzzles: vec![Arc::new(puzzle)],
         ..held.areas[&AREA].clone()
     };
-    let puzzle = Arc::new(SunZones { areas, ..held });
-    prop(
-        &bedroom,
-        BODY,
-        BODY_SHAPE,
-        BODIES,
-        (48.5, 60.5),
-        &[60.0, 150.0],
-    );
-    let found = with_heap(&bedroom, &[(BODY, props::PROP)]);
+    let with_it = Arc::new(SunZones { areas, ..held });
+    // Meowth drawn as the boulder.
+    bedroom.memory.u32(MEOWTH + field::MODEL_CODE, &[0xCC]);
+    let r#box = [
+        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 75.0, 75.0, 150.0,
+    ];
+    prop(&bedroom, BODY, BODY_SHAPE, BODIES, (46.5, 60.5), &r#box);
+    prop(&bedroom, PROP, BOX, BODIES, (43.5, 60.5), &r#box);
+    let found = with_heap(&bedroom, &[(BODY, props::PROP), (PROP, props::PROP)]);
     let side = 84;
     let mut cells = vec![0u8; side * side];
     for z in [59, 60, 61] {
-        cells[z * side + 44..z * side + 53].copy_from_slice(&[1u8; 9]);
+        cells[z * side + 39..z * side + 53].copy_from_slice(&[1u8; 14]);
     }
     let walls: Rc<dyn Walls> = Rc::new(TestWalls::new(AreaWalls::new(
         side as i64,
@@ -2949,81 +2952,79 @@ fn test_a_pushing_puzzle_s_boulder_is_an_obstacle_and_p_past_its_gap_says_the_ri
         None,
         Vec::new(),
     )));
-    let rides = SunGameText {
-        rides: ["Tauros Charge", "", "", "Machamp Shove"]
-            .map(String::from)
-            .to_vec(),
-        ..SunGameText::default()
+
+    type Listed = (String, i64, Option<Vec<(&'static str, bool)>>);
+    let obstacles = || -> (Vec<Listed>, HashSet<(i64, i64)>) {
+        let emu = FakeEmulator::new(served(&bedroom.memory));
+        let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
+        let reader = SunFieldReader::with_furniture(
+            memory.clone(),
+            names(&memory),
+            Some(with_it.clone()),
+            Some(walls.clone()),
+            None,
+            SUN_LAYOUT,
+            "off",
+            IndexMap::new(),
+            IndexMap::from([(0xCC, "big heavy-looking boulder".to_string())]),
+            None,
+            None,
+            None,
+            None,
+            None,
+            Rc::new(py::time::monotonic),
+        );
+        reader.track(&found);
+        let r#where = reader.poll().unwrap().expect("the player placed");
+        let listed = reader.interactables(&r#where).unwrap();
+        let ground = reader.ground(&listed).unwrap();
+        assert!(ground.cleared.values().all(|&r#move| r#move == STRENGTH));
+        assert!((ground.cleared.keys()).all(|cell| ground.standing.contains(cell)));
+        let listed = listed
+            .interactables
+            .iter()
+            .filter(|item| item.category == OBSTACLES)
+            .map(|item| (item.kind.clone(), item.cell.0, item.pushes.clone()))
+            .collect();
+        (listed, ground.cleared.keys().copied().collect())
     };
+
+    let shut: HashSet<(i64, i64)> = (42..48)
+        .flat_map(|x| [59, 60, 61].map(|z| (x, z)))
+        .collect();
+    let here: Vec<Listed> = vec![
+        ("hole".to_string(), 42, None),
+        (
+            "big heavy-looking boulder".to_string(),
+            45,
+            Some(vec![("west", true)]),
+        ),
+    ];
+    assert_eq!(obstacles(), (here.clone(), shut.clone()));
+    // Its model is loaded only near the player, and it stands there from the first: the hole known
+    // and the boulder not, P said "can't continue" from across the cave (sun_tauros_charge).
+    bedroom.memory.u32(MEOWTH + field::MODEL_SHOWN, &[0]);
+    assert_eq!(obstacles(), (here, shut));
+    bedroom.memory.u32(MEOWTH + field::MODEL_SHOWN, &[1]);
     let spoken = bedroom.keys(
-        &["l", "l", "p", "shift+p"],
-        Some(walls),
+        &["l", "p"],
+        Some(walls.clone()),
         Some(&found),
-        Some((*puzzle).clone()),
-        Some(rides),
+        Some((*with_it).clone()),
+        None,
     );
     assert_eq!(
-        spoken[spoken.len() - 3..],
+        spoken[spoken.len() - 2..],
         [
-            "person, 3 of 3, 4 west",
-            "1 west, then can't continue, requires Machamp Shove",
-            "1 west, Machamp Shove 2 west"
+            "object, 2 of 4, 3 west, moveable west into a hole",
+            "to push west: object, 3 west"
         ]
     );
-
-    // Meowth drawn as the boulder, the box round him his body.
-    bedroom.memory.u32(MEOWTH + field::MODEL_CODE, &[0xCB]);
-    prop(
-        &bedroom,
-        BODY,
-        BODY_SHAPE,
-        BODIES,
-        (46.5, 60.5),
-        &[40.0, 150.0],
-    );
-    let emu = FakeEmulator::new(served(&bedroom.memory));
-    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
-    let reader = SunFieldReader::with_furniture(
-        memory.clone(),
-        names(&memory),
-        Some(puzzle),
-        Some(TestWalls::walls()),
-        None,
-        SUN_LAYOUT,
-        "off",
-        IndexMap::new(),
-        IndexMap::from([(0xCB, "big heavy-looking boulder".to_string())]),
-        None,
-        None,
-        None,
-        None,
-        None,
-        Rc::new(py::time::monotonic),
-    );
-    reader.track(&found);
-    let r#where = reader.poll().unwrap().expect("the player placed");
-    let listed = reader.interactables(&r#where).unwrap();
-    let body = vec![(45, 60), (46, 59), (46, 60), (46, 61), (47, 60)];
-    let kept: Vec<(String, String, Vec<(i64, i64)>)> = listed
-        .interactables
-        .iter()
-        .filter(|item| item.category == OBSTACLES || item.category == "people")
-        .map(|item| (item.category.clone(), item.kind.clone(), item.cells()))
-        .collect();
-    assert_eq!(
-        kept,
-        [(
-            OBSTACLES.to_string(),
-            "big heavy-looking boulder".to_string(),
-            body.clone()
-        )]
-    );
-    assert_eq!(
-        reader.ground(&listed).unwrap().cleared,
-        body.iter()
-            .map(|&cell| (cell, STRENGTH))
-            .collect::<IndexMap<_, _>>()
-    );
+    let dropped = [43.5 * C, -150.0, 60.5 * C];
+    floats(&bedroom.memory, MEOWTH + SUN_LAYOUT.model_place, &dropped);
+    floats(&bedroom.memory, BODY + props::PROP_X, &dropped);
+    bedroom.memory.u32(PROP + props::PROP_SCENE, &[0]);
+    assert_eq!(obstacles(), (Vec::new(), HashSet::new()));
 }
 
 /// Kukui walks off after his catching lesson as the screen fades, and his model stays drawn

@@ -719,71 +719,50 @@ fn test_a_rock_is_its_action_with_the_model_under_its_number() {
     );
 }
 
-/// Ten Carat Hill's puzzle as its events have it, with a second gap (spike 339): squares 300
-/// a side from the record's place, its boulder in the second across and its gaps in the first
-/// and two down from the boulder's. The section is found by its tag, Sun's fourteenth and not
-/// Ultra Sun's; a puzzle of a model no save has reached is not read.
+/// A puzzle as Ten Carat Hill's events have theirs (spike 339), three squares down: 300 a side
+/// from the record's place, a boulder in the second across and a hole in the first and at the
+/// foot. The section is found by its tag, Sun's fourteenth and not Ultra Sun's.
 #[test]
-fn test_a_pushing_puzzle_s_gaps_are_the_squares_of_its_second_list_found_by_its_tag() {
+fn test_a_pushing_puzzle_is_its_squares_from_its_record_s_place_found_by_its_tag() {
     let door = warp(1656.9, 3460.2, 0x19, 0x18, zones::WARP_OUT);
-
-    let puzzle = |model: i64, boulders: &[[i64; 3]], gaps: &[[i64; 3]]| -> Vec<u8> {
-        let lists = 4 + zones::PUSH_RECORD;
-        let (count, holes) = (boulders.len() as i64, gaps.len() as i64);
-        let mut out = u32le(1);
-        out.extend(u32le(model));
-        out.extend(f32s(&[2420.0, 0.0, 3900.0]));
-        for value in [
-            0,
-            2,
-            3,
-            300,
-            count,
-            holes,
-            lists,
-            lists + 12 * count,
-            lists + 12 * (count + holes),
-        ] {
-            out.extend(u32le(value));
-        }
-        for entry in boulders.iter().chain(gaps) {
-            for &value in entry {
-                out.extend(u32le(value));
-            }
-        }
-        out
+    let mut record = [u32le(1), u32le(0xCB), f32s(&[2420.0, 0.0, 3900.0])].concat();
+    let squares = 4 + zones::PUSH_RECORD;
+    for value in [0, 2, 3, 300, 1, 2, 0, 0, squares, 2, 3, 1, 0, 0, 2] {
+        record.extend(u32le(value));
+    }
+    let area = zones::area(&event_data_tagged(
+        &IndexMap::from([
+            (
+                zones::WARPS,
+                vec![part(vec![(
+                    door,
+                    Some(r#box(1656.9, 3460.2, 70.0, 200.0)),
+                    Some(zones::WARP_SHAPE),
+                )])],
+            ),
+            (9, vec![record]),
+        ]),
+        &IndexMap::from([(9, zones::PUSHES)]),
+    ))
+    .unwrap();
+    let [puzzle] = area.puzzles.as_slice() else {
+        panic!("one puzzle: {:?}", area.puzzles);
     };
-
-    let gaps_of = |model: i64| -> Vec<(f64, f64, i64)> {
-        let area = zones::area(&event_data_tagged(
-            &IndexMap::from([
-                (
-                    zones::WARPS,
-                    vec![part(vec![(
-                        door.clone(),
-                        Some(r#box(1656.9, 3460.2, 70.0, 200.0)),
-                        Some(zones::WARP_SHAPE),
-                    )])],
-                ),
-                (
-                    9,
-                    vec![puzzle(model, &[[1, 0, 1]], &[[0, 0, 1], [1, 2, 5]])],
-                ),
-            ]),
-            &IndexMap::from([(9, zones::PUSHES)]),
-        ))
-        .unwrap();
-        area.gaps
-            .iter()
-            .map(|gap| (gap.x, gap.z, gap.code))
-            .collect()
-    };
-
+    assert_eq!(puzzle.code, 0xCB);
+    assert_eq!(puzzle.squares, [[2, 3], [1, 0], [0, 2]]);
+    let holes = puzzle.squares_of(zones::HOLE_SQUARE);
+    let middles: Vec<(f64, f64)> = holes.iter().map(|&one| puzzle.middle(one)).collect();
+    assert_eq!(middles, [(2420.0, 3900.0), (2720.0, 4500.0)]);
+    assert_eq!(puzzle.floor(), [(0, 0), (1, 0), (1, 1), (0, 2), (1, 2)]);
     assert_eq!(
-        gaps_of(0xCB),
-        [(2420.0, 3900.0, 0xCB), (2720.0, 4500.0, 0xCB)]
+        [(2569.0, 3900.0), (2571.0, 3900.0), (2420.0, 4651.0)]
+            .map(|(x, z)| puzzle.square(x, z).unwrap()),
+        [Some((0, 0)), Some((1, 0)), None]
     );
-    assert_eq!(gaps_of(0xCC), []);
+    // Six cells across from a place that is not on the cells' own lines.
+    let mut cells = puzzle.cells((0, 0), 50.0).unwrap();
+    cells.sort();
+    assert_eq!((cells.len(), cells[0], cells[35]), (36, (45, 75), (50, 80)));
 }
 
 /// Ten Carat Hill's cave as its events have it, cut down (spike 339): the line along its

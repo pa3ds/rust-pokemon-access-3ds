@@ -761,6 +761,7 @@ fn test_standing_on_a_goal_is_a_path_of_one_cell() {
             cell: (1, 0),
             state: Vec::new(),
             moved: None,
+            standing: None,
         }])
     );
 }
@@ -807,6 +808,7 @@ fn test_each_cell_of_a_way_has_the_state_the_search_found_there() {
         cell,
         state: vec![0],
         moved: None,
+        standing: None,
     };
     assert_eq!(jumped, Some(vec![step((0, 0)), step((0, 1)), step((0, 2))]));
 }

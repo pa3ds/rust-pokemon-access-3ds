@@ -43,7 +43,8 @@ use std::sync::{Arc, OnceLock};
 use indexmap::{IndexMap, IndexSet};
 
 use crate::core::SyncRefCell;
-use crate::core::pathfind::{self, Box, Cell, EIGHTHS, Leg, Step, check_stopped};
+use crate::core::pathfind::{self, Box, Cell, EIGHTHS, Leg, STEPS, Step, check_stopped};
+use crate::games::common::field::boulder::{self, Boulder, Boulders, Standing, pushed_from};
 use crate::games::common::field::cross::Hops;
 use crate::games::common::field::ground;
 use crate::games::sm::field::navmesh::Ways;
@@ -161,6 +162,11 @@ pub const SPOT: f64 = PITCH;
 /// player within a cell of the door was sent round to that place, "1 south, 1 north, then
 /// interact" (route8_pathfinding_glitch).
 pub const OPENS: f64 = 90.0;
+/// World units off a big boulder's face the player walks behind it, on its middle line, and a way to
+/// push it ends (`Search.push`): their place was 275 from its middle all along each push. One begun up
+/// to 26 off the line went, and one 50 off did nothing (sun_machamp_shove, spike 351), and a way ends
+/// within `SPOT` of the place.
+pub const BEHIND: f64 = 125.0;
 /// World units aside of the walker's way a rider's is looked for (`Search`, its `rider`): room to
 /// go round a gap the ride does not fit, six steps. ponytail: a wider way further off than this is
 /// not taken, and the ride is left at the gap; search the rider's own way whole if one is missed.
@@ -189,25 +195,39 @@ type Node = (i64, i64);
 type State = (i64, i64, i64);
 
 /// How a node of a way is walked into: by which of the pad's keys (`KEYS`), -1 at the start, in
-/// which leg of the way, from 0, and how far along that leg it lies, in world units; and whether
-/// it is walked on foot by a player who set out on a ride, having got off it on the way.
-/// Python's `afoot` defaults to False.
+/// which leg of the way, from 0, and how far along that leg it lies, in world units; whether
+/// it is walked on foot by a player who set out on a ride, having got off it on the way; and
+/// whether it is walked behind a big boulder, pushing it.
+/// Python's `afoot` and `push` default to False.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Move {
     pub key: i64,
     pub leg: i64,
     pub along: f64,
     pub afoot: bool,
+    pub push: bool,
 }
 
 impl Move {
+    /// `Move(key, leg, along)`.
+    pub fn new(key: i64, leg: i64, along: f64) -> Move {
+        Move {
+            key,
+            leg,
+            along,
+            afoot: false,
+            push: false,
+        }
+    }
+
     /// The move a step holds (`Step.moved`).
-    pub fn of((key, leg, along, afoot): pathfind::Moved) -> Move {
+    pub fn of((key, leg, along, afoot, push): pathfind::Moved) -> Move {
         Move {
             key,
             leg,
             along,
             afoot,
+            push,
         }
     }
 }
@@ -1022,12 +1042,25 @@ pub type CentreOf = Arc<dyn Fn(Cell) -> Point + Send + Sync>;
 /// reaches a thing from as much further off as its body is wider, the game giving the shape
 /// it talks with the body's radius (docs/findings/sun-objects.md); what is walked onto it
 /// rides onto, as a walker does.
+///
+/// `rocks` are the big boulders where they stand, each by its cells, `middles` every square one
+/// can stand in, by its cells, with its middle, and `shover` the walls as they keep Machamp's
+/// body off them, for the way on once one has been pushed (`push`).
+///
+/// The lattices are in an `Arc`, as the copies `push` makes of a search share them in Python,
+/// with all they have looked at.
+#[derive(Clone)]
 pub struct Search {
-    lattice: Lattice,
-    rider: Option<Lattice>,
+    lattice: Arc<Lattice>,
+    rider: Option<Arc<Lattice>>,
+    /// A `frozenset` or a tuple, its order reaching nothing but the order `behind`'s dict is
+    /// filled in, which is only looked up in.
+    rocks: Vec<Boulder>,
+    middles: IndexMap<Boulder, Point>,
+    shover: Option<Arc<Walls>>,
     navmesh: Option<Arc<dyn Ways>>,
     /// The lattice half a node over, laid at the first search that wants it (`aside`).
-    aside: OnceLock<Lattice>,
+    aside: OnceLock<Arc<Lattice>>,
     bodies: Vec<(Body, Cell)>,
     /// A `frozenset`, only tested.
     shaped: HashSet<Cell>,
@@ -1046,7 +1079,8 @@ pub struct Search {
 
 impl Search {
     /// Python's `ledges` defaults to none, `navmesh` to None, `spots` to none, `rider` to
-    /// None and `boards` to none.
+    /// None and `boards` to none; its `rocks`, `middles` and `shover`, none by default too, are
+    /// `with_rocks`'s.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         lattice: Lattice,
@@ -1084,8 +1118,11 @@ impl Search {
         let (walked, surfed) = (brinks(&ledges, &shores), brinks(&afloat, &shores));
         let leaps = [(ledges, walked), (afloat, surfed)];
         Search {
-            lattice,
-            rider,
+            lattice: Arc::new(lattice),
+            rider: rider.map(Arc::new),
+            rocks: Vec::new(),
+            middles: IndexMap::new(),
+            shover: None,
             navmesh,
             aside: OnceLock::new(),
             bodies,
@@ -1096,6 +1133,21 @@ impl Search {
             lean,
             leaps,
             spots,
+        }
+    }
+
+    /// The search with Python's last three arguments, `rocks`, `middles` and `shover`.
+    pub fn with_rocks(
+        self,
+        rocks: Vec<Boulder>,
+        middles: IndexMap<Boulder, Point>,
+        shover: Option<Arc<Walls>>,
+    ) -> Search {
+        Search {
+            rocks,
+            middles,
+            shover,
+            ..self
         }
     }
 
@@ -1113,12 +1165,13 @@ impl Search {
     /// more over the census's 20 tapes and took twice as long over every one that reaches
     /// none (2026-12-06), so it is searched only for a player wedged.
     pub fn aside(&self) -> &Lattice {
-        self.aside.get_or_init(|| half_over(&self.lattice))
+        self.aside
+            .get_or_init(|| Arc::new(half_over(&self.lattice)))
     }
 
     /// The lattice it searches a rider's way over, where the player rides.
     pub fn rider(&self) -> Option<&Lattice> {
-        self.rider.as_ref()
+        self.rider.as_deref()
     }
 
     /// The way from the player's place to any of `goals`, cells each with the way to face
@@ -1189,6 +1242,250 @@ impl Search {
         Ok(Some(over))
     }
 
+    /// The way that makes the pushes `boulders` has planned and then reaches one of `goals`,
+    /// each step with where the boulders stand at it (`Standing`), or None: walked to the place
+    /// behind each boulder in turn, `BEHIND` its face, round the boulders as they stand by then
+    /// and the holes none fills, and on behind it to the next square. From the first push the
+    /// player is on Machamp, whose body is wider (`shover`): the way to a boulder is the shortest
+    /// that body takes, and the walker's, ridden as far as it fits (`ridden`), only where that
+    /// goes nowhere.
+    ///
+    /// No way to a boulder is looked for over the mesh, which has the walls alone: with a boulder
+    /// across the Ruins of Hope's middle it went up to it and back, "5 east, 2 west", and the room
+    /// whole took as long, 0.3 s.
+    /// ponytail: so a boulder a long way off takes a search over everything up to it; look over
+    /// the mesh first from further than a room if one is slow.
+    #[allow(clippy::too_many_arguments)]
+    pub fn push(
+        &self,
+        standing: &IndexSet<Cell>,
+        stepped: &IndexSet<Cell>,
+        r#box: Box,
+        start: Cell,
+        goals: &IndexMap<Cell, Option<&'static str>>,
+        hops: &Hops,
+        surf: bool,
+        boulders: &Boulders,
+    ) -> Result<Option<Vec<Step>>> {
+        let mut rocks = boulders.holes.clone();
+        rocks.extend(boulders.standing.iter().flatten());
+        let (mut search, mut at) = (self.clone(), boulders.planned.clone());
+        let walls = &self.lattice.walls;
+        // Python's `cells`, `nodes` and `stands`; where the boulders stand at each node is kept
+        // with how many pushes of the way come before it, the state `boulder.Pushing` has.
+        let mut cells: Vec<Cell> = vec![start];
+        let mut nodes: Vec<(Point, Move)> = vec![(self.lattice.start, Move::new(-1, -1, 0.0))];
+        let mut stands: Vec<(i64, Option<Arc<Standing>>)> = vec![(0, at.clone())];
+        let mut made = 0;
+        while let Some(now) = at.clone() {
+            // What is shut is whole squares, each a boulder's or an open hole's.
+            search.bodies = self
+                .bodies
+                .iter()
+                .filter(|(_body, cell)| !rocks.contains(cell))
+                .cloned()
+                .collect();
+            for one in self.middles.keys() {
+                if one.iter().all(|cell| now.shut.contains(cell)) {
+                    let first = *one.first().expect("a square has cells");
+                    search.bodies.push((self.r#box(one), first));
+                }
+            }
+            // A boulder the way leads to is none the pushes move, but is stood behind as they are.
+            search.shaped = self.shaped.union(&now.shut).copied().collect();
+            let others = self
+                .rocks
+                .iter()
+                .filter(|one| !boulders.standing.contains(one) && !now.boulders.contains(*one));
+            search.rocks = now.boulders.iter().chain(others).cloned().collect();
+            let behind: IndexMap<Cell, Option<&'static str>>;
+            let ends = if now.after.is_some() {
+                behind = pushed_from(&now.boulder, now.way, boulders.out)?
+                    .into_iter()
+                    .map(|cell| (cell, Some(now.way)))
+                    .collect();
+                &behind
+            } else {
+                goals
+            };
+            let shut: IndexSet<Cell> = standing
+                .iter()
+                .filter(|cell| !rocks.contains(*cell))
+                .chain(now.shut.iter())
+                .copied()
+                .collect();
+            let from = cells[cells.len() - 1];
+            let mut found = None;
+            search.navmesh = if now.after.is_none() {
+                self.navmesh.clone()
+            } else {
+                None
+            };
+            if now.after.is_some()
+                && let Some(rider) = &search.rider
+            {
+                let riding = Search {
+                    lattice: rider.clone(),
+                    rider: None,
+                    ..search.clone()
+                };
+                found = riding.nodes(&shut, stepped, r#box, from, ends, false, hops, surf)?;
+            }
+            if found.is_none() {
+                found = search.nodes(&shut, stepped, r#box, from, ends, false, hops, surf)?;
+            }
+            let Some((way, walked)) = found else {
+                return Ok(None);
+            };
+            let legs = nodes[nodes.len() - 1].1.leg + 1;
+            cells.extend(py::slice_from(&way, 1));
+            nodes.extend(py::slice_from(&walked, 1).iter().map(|&(point, r#move)| {
+                let leg = r#move.leg + legs;
+                (point, Move { leg, ..r#move })
+            }));
+            stands.resize(nodes.len(), (made, at.clone()));
+            let Some(after) = now.after.clone() else {
+                // Where the last push left the player within reach of the goal, nothing is walked:
+                // it is the goal's cell all the same.
+                let last = cells.len() - 1;
+                cells[last] = way[way.len() - 1];
+                break;
+            };
+            let level = search
+                .lattice
+                .floor(nodes[nodes.len() - 1].0)?
+                .unwrap_or(search.lattice.level);
+            let ((x, z), (dx, dz), behind) = self.line(&now.boulder, now.way, boulders.stride)?;
+            let key = self.key(dx.atan2(-dz).to_degrees());
+            let (last, span) = (nodes[nodes.len() - 1].1, boulders.stride as f64 * CELL);
+            let on = last.push && last.key == key;
+            let (leg, along) = if on {
+                (last.leg, last.along)
+            } else {
+                (last.leg + 1, 0.0)
+            };
+            let steps = py::round(span / PITCH)?;
+            for k in 1..steps + 1 {
+                let far = span * k as f64 / steps as f64 - behind;
+                let point = (x + dx * far, z + dz * far);
+                nodes.push((
+                    point,
+                    Move {
+                        push: true,
+                        ..Move::new(key, leg, along + span * k as f64 / steps as f64)
+                    },
+                ));
+                cells.push((self.cell_of)(point)?);
+                stands.push(if k < steps {
+                    (made, at.clone())
+                } else {
+                    (made + 1, Some(after.clone()))
+                });
+            }
+            made += 1;
+            at = Some(after);
+            let here = nodes[nodes.len() - 1].0;
+            let laid = |walls: &Arc<Walls>| {
+                Arc::new(Lattice::new(
+                    here,
+                    level,
+                    self.lattice.up,
+                    walls.clone(),
+                    self.lattice.under.clone(),
+                ))
+            };
+            search.lattice = laid(walls);
+            search.rider = self.shover.as_ref().map(laid);
+            search.aside = OnceLock::new();
+        }
+        Ok(Some(
+            cells
+                .into_iter()
+                .zip(nodes)
+                .zip(stands)
+                .map(|((cell, (_point, r#move)), (made, at))| Step {
+                    state: vec![0, made],
+                    standing: at,
+                    ..moved(cell, r#move)
+                })
+                .collect(),
+        ))
+    }
+
+    /// The steps of `way` walked behind a big boulder, each by its index.
+    pub fn pushed(&self, way: &[Step]) -> HashSet<i64> {
+        (0..)
+            .zip(way)
+            .filter(|(_i, step)| step.moved.is_some_and(|moved| Move::of(moved).push))
+            .map(|(i, _step)| i)
+            .collect()
+    }
+
+    /// `standing` less the cells closed for a body whose own cell is not in it: someone taken
+    /// out of the way leaves the rest of the cells their body closes.
+    pub fn stood(&self, standing: &IndexSet<Cell>) -> IndexSet<Cell> {
+        let near: Vec<&Body> = self
+            .bodies
+            .iter()
+            .filter(|(_body, cell)| standing.contains(cell))
+            .map(|(body, _cell)| body)
+            .collect();
+        standing
+            .iter()
+            .filter(|cell| {
+                let point = (self.centre_of)(**cell);
+                !self.shaped.contains(*cell)
+                    || near
+                        .iter()
+                        .any(|body| body.apart(point, point) < CELL / 2.0)
+            })
+            .copied()
+            .collect()
+    }
+
+    /// A big boulder's body where a push leaves it, or a hole's, as wide.
+    fn r#box(&self, boulder: &Boulder) -> Body {
+        let (x, z) = self.middles[boulder];
+        let half = (boulder.len() as f64).sqrt() * CELL / 2.0;
+        Body {
+            axes: Some(((1.0, 0.0), (0.0, 1.0))),
+            halves: (half, half),
+            ..Body::new(x, z, 0.0)
+        }
+    }
+
+    /// The middle of a big boulder, the way of the world a push `way` takes it, a unit long, and
+    /// how far behind its middle the player walks.
+    fn line(&self, boulder: &Boulder, way: &str, stride: i64) -> Result<(Point, Point, f64)> {
+        let (x, z) = *self
+            .middles
+            .get(boulder)
+            .ok_or_else(|| Error::key("a boulder in no square"))?;
+        let first = boulder
+            .first()
+            .ok_or_else(|| Error::value("min() arg is an empty sequence"))?;
+        let on = boulder::moved([first], way, stride)?;
+        let (ax, az) = (self.centre_of)(*first);
+        let (bx, bz) = (self.centre_of)(*on.first().expect("the one cell moved"));
+        let length = py::hypot(bx - ax, bz - az);
+        Ok((
+            (x, z),
+            ((bx - ax) / length, (bz - az) / length),
+            (boulder.len() as f64).sqrt() * CELL / 2.0 + BEHIND,
+        ))
+    }
+
+    /// The pad's key nearest a way, in degrees clockwise from north.
+    fn key(&self, toward: f64) -> i64 {
+        let off = |key: i64| {
+            (py::modulo_f(self.lattice.bearing(key) - toward + 180.0, 360.0) - 180.0).abs()
+        };
+        // Python's `min` with a key, the first of the least.
+        (0..KEYS.len() as i64)
+            .reduce(|best, key| if off(key) < off(best) { key } else { best })
+            .expect("there are eight")
+    }
+
     /// Python's `_find`, renamed because `find` is the public one.
     #[allow(clippy::too_many_arguments)]
     fn find_over(
@@ -1202,31 +1499,45 @@ impl Search {
         hops: &Hops,
         surf: bool,
     ) -> Result<Option<Vec<Step>>> {
+        let found = self.nodes(standing, stepped, r#box, start, goals, closest, hops, surf)?;
+        Ok(found.map(|(cells, nodes)| {
+            cells
+                .into_iter()
+                .zip(nodes)
+                .map(|(cell, (_point, r#move))| moved(cell, r#move))
+                .collect()
+        }))
+    }
+
+    /// The way `find` gives, as the cell each node lies in and the nodes.
+    #[allow(clippy::too_many_arguments)]
+    fn nodes(
+        &self,
+        standing: &IndexSet<Cell>,
+        stepped: &IndexSet<Cell>,
+        r#box: Box,
+        start: Cell,
+        goals: &IndexMap<Cell, Option<&'static str>>,
+        closest: bool,
+        hops: &Hops,
+        surf: bool,
+    ) -> Result<Option<Nodes>> {
         if goals.is_empty() {
             return Ok(closest.then(|| {
-                vec![moved(
-                    start,
-                    Move {
-                        key: -1,
-                        leg: -1,
-                        along: 0.0,
-                        afoot: false,
-                    },
-                )]
+                (
+                    vec![start],
+                    vec![(self.lattice.start, Move::new(-1, -1, 0.0))],
+                )
             }));
         }
         if let Some((cell, key)) = self.opened(goals)? {
-            return Ok(Some(vec![moved(
-                cell,
-                Move {
-                    key,
-                    leg: -1,
-                    along: 0.0,
-                    afoot: false,
-                },
-            )]));
+            return Ok(Some((
+                vec![cell],
+                vec![(self.lattice.start, Move::new(key, -1, 0.0))],
+            )));
         }
-        let lattice = &self.lattice;
+        let lattice: &Lattice = &self.lattice;
+        let pushes = self.behind(goals)?;
         let shut: HashSet<Cell> = standing
             .iter()
             .filter(|cell| !self.shaped.contains(cell))
@@ -1254,7 +1565,7 @@ impl Search {
             .map(|&cell| (cell, if stepped.contains(&cell) { ONTO } else { REACH }))
             .collect();
 
-        let walker = Reached::new(self, goals, stepped, &reach, 0.0)?;
+        let walker = Reached::new(self, goals, stepped, &reach, &pushes, 0.0)?;
         let goal = |point: Point, key: i64| walker.goal(point, key);
 
         // How far at the least to the goals' cells and their reach, by the crow's flight to a box
@@ -1347,61 +1658,76 @@ impl Search {
 
         // The way on foot from where `laid` starts: over the mesh, else over `laid` whole, and
         // from a player wedged over `aside`'s, laid half a node over `laid` when first wanted.
-        let walk =
-            |laid: &Lattice, aside: &OnceLock<Lattice>| -> Result<Option<Vec<(Point, Move)>>> {
-                let mut nodes = None;
-                if let Some(navmesh) = &self.navmesh {
-                    let way = navmesh.way(
-                        laid, &bodies, &walkable, &goal, &estimate, &centres, &crossings,
-                        &landings, &lands, &jumped, surf,
-                    )?;
-                    nodes = way.map(|way| moves(&way));
-                }
-                // Nodes this search of the player's own rows was let walk to.
-                let looked: Slot<i64> = Slot::new(0);
-
-                let own = |point: Point| -> Result<bool> {
-                    let open = walkable(point)?;
-                    looked.set(looked.get() + open as i64);
-                    Ok(open)
-                };
-
-                if nodes.is_none() {
-                    nodes = laid.search(
-                        &bodies, &own, &goal, &estimate, closest, &landings, &centres, &lands,
-                        &jumped, LIMIT,
-                    )?;
-                }
-                let missed = match &nodes {
-                    None => true,
-                    Some(nodes) => {
-                        let (point, r#move) = nodes[nodes.len() - 1];
-                        !goal(point, r#move.key)?
-                    }
-                };
-                let wedged = WEDGED_NOW.with(Slot::get);
-                if missed
-                    && (laid.looked() as i64 <= wedged || looked.get() < (SEAL as i64).min(wedged))
+        let walk = |laid: &Lattice,
+                    aside: &OnceLock<Arc<Lattice>>|
+         -> Result<Option<Vec<(Point, Move)>>> {
+            let mut nodes = None;
+            if let Some(navmesh) = &self.navmesh {
+                let way = navmesh.way(
+                    laid, &bodies, &walkable, &goal, &estimate, &centres, &crossings, &landings,
+                    &lands, &jumped, surf,
+                )?;
+                nodes = way.map(|way| moves(&way));
+                // The mesh has the walls alone: it went up to a boulder across the way and
+                // back, "4 west, 4 east", before going round the other side
+                // (sun_machamp_shove).
+                if !self.rocks.is_empty()
+                    && nodes.as_ref().is_some_and(|nodes| {
+                        nodes.windows(2).any(|pair| {
+                            let (was, now) = (pair[0].1, pair[1].1);
+                            (0..CROSS).contains(&was.key)
+                                && now.key == (was.key + 4) % KEYS.len() as i64
+                        })
+                    })
                 {
-                    // A player wedged where their own rows go nowhere may walk out along the rows
-                    // half a node over. Its way is said from where the player stands, half a node
-                    // aside of the rows that found it: no leg says a quarter of a step.
-                    let again = aside.get_or_init(|| half_over(laid)).search(
-                        &bodies, &walkable, &goal, &estimate, false, &landings, &centres, &lands,
-                        &jumped, LIMIT,
-                    )?;
-                    if let Some(again) = again {
-                        let mut way: Vec<(Point, i64)> = vec![(laid.start, -1)];
-                        way.extend(
-                            py::slice_from(&again, 1)
-                                .iter()
-                                .map(|&(point, r#move)| (point, r#move.key)),
-                        );
-                        nodes = Some(moves(&way));
-                    }
+                    nodes = None;
                 }
-                Ok(nodes)
+            }
+            // Nodes this search of the player's own rows was let walk to.
+            let looked: Slot<i64> = Slot::new(0);
+
+            let own = |point: Point| -> Result<bool> {
+                let open = walkable(point)?;
+                looked.set(looked.get() + open as i64);
+                Ok(open)
             };
+
+            if nodes.is_none() {
+                nodes = laid.search(
+                    &bodies, &own, &goal, &estimate, closest, &landings, &centres, &lands, &jumped,
+                    LIMIT,
+                )?;
+            }
+            let missed = match &nodes {
+                None => true,
+                Some(nodes) => {
+                    let (point, r#move) = nodes[nodes.len() - 1];
+                    !goal(point, r#move.key)?
+                }
+            };
+            let wedged = WEDGED_NOW.with(Slot::get);
+            if missed
+                && (laid.looked() as i64 <= wedged || looked.get() < (SEAL as i64).min(wedged))
+            {
+                // A player wedged where their own rows go nowhere may walk out along the rows
+                // half a node over. Its way is said from where the player stands, half a node
+                // aside of the rows that found it: no leg says a quarter of a step.
+                let again = aside.get_or_init(|| Arc::new(half_over(laid))).search(
+                    &bodies, &walkable, &goal, &estimate, false, &landings, &centres, &lands,
+                    &jumped, LIMIT,
+                )?;
+                if let Some(again) = again {
+                    let mut way: Vec<(Point, i64)> = vec![(laid.start, -1)];
+                    way.extend(
+                        py::slice_from(&again, 1)
+                            .iter()
+                            .map(|&(point, r#move)| (point, r#move.key)),
+                    );
+                    nodes = Some(moves(&way));
+                }
+            }
+            Ok(nodes)
+        };
 
         let Some(mut nodes) = walk(lattice, &self.aside)? else {
             return Ok(None);
@@ -1416,6 +1742,7 @@ impl Search {
                 goals,
                 stepped,
                 &reach,
+                &pushes,
                 rider.walls.radius - lattice.walls.radius,
             )?;
             let near = |point: Point, key: i64| rides.goal(point, key);
@@ -1460,10 +1787,8 @@ impl Search {
                     (
                         point,
                         Move {
-                            key: r#move.key,
-                            leg: r#move.leg + legs,
-                            along: r#move.along,
                             afoot: true,
+                            ..Move::new(r#move.key, r#move.leg + legs, r#move.along)
                         },
                     )
                 }));
@@ -1509,13 +1834,39 @@ impl Search {
             let last = cells.len() - 1;
             cells[last] = ends.aimed(point)?.unwrap_or(cells[last]);
         }
-        Ok(Some(
-            cells
-                .into_iter()
-                .zip(nodes)
-                .map(|(cell, (_point, r#move))| moved(cell, r#move))
-                .collect(),
-        ))
+        Ok(Some((cells, nodes)))
+    }
+
+    /// For each of `goals` a big boulder is pushed from the way it faces, the place to stand
+    /// there and the boulder's middle.
+    fn behind(
+        &self,
+        goals: &IndexMap<Cell, Option<&'static str>>,
+    ) -> Result<HashMap<(Cell, &'static str), (Point, Point)>> {
+        let mut out = HashMap::new();
+        if self.rocks.is_empty() {
+            return Ok(out);
+        }
+        // Python's is a set of strings, gone over in an order that changes with every run.
+        let ways: IndexSet<&'static str> = goals
+            .values()
+            .filter_map(|way| way.filter(|way| STEPS.iter().any(|(step, _by)| step == way)))
+            .collect();
+        for boulder in &self.rocks {
+            let stride = py::round((boulder.len() as f64).sqrt())?;
+            for &way in &ways {
+                let sides = pushed_from(boulder, way, py::ceil(BEHIND / CELL)?)?;
+                if !sides.iter().any(|cell| goals.contains_key(cell)) {
+                    continue;
+                }
+                let ((x, z), (dx, dz), behind) = self.line(boulder, way, stride)?;
+                for cell in sides {
+                    let stand = (x - dx * behind, z - dz * behind);
+                    out.insert((cell, way), (stand, (x, z)));
+                }
+            }
+        }
+        Ok(out)
     }
 
     /// Each place a crossing of `hops` is pressed at with where it puts the player, in world
@@ -1550,13 +1901,7 @@ impl Search {
                 continue;
             }
             let toward = (dx - here.0).atan2(here.1 - dz).to_degrees();
-            let off = |key: i64| {
-                (py::modulo_f(self.lattice.bearing(key) - toward + 180.0, 360.0) - 180.0).abs()
-            };
-            // Python's `min` with a key, the first of the least.
-            let nearest = (0..KEYS.len() as i64)
-                .reduce(|best, key| if off(key) < off(best) { key } else { best });
-            return Ok(nearest.map(|key| (cell, key)));
+            return Ok(Some((cell, self.key(toward))));
         }
         Ok(None)
     }
@@ -1739,6 +2084,18 @@ impl Search {
                 hows.insert(at, &leg.how);
             }
         }
+        // A push is said over its own steps alone: the cells' legs run it into the steps up to the
+        // boulder the same way, "Machamp Shove 10 east" for 4 steps and a push of 6.
+        let mut shove = "";
+        for (at, r#move) in (0..).zip(&moves) {
+            // Python's `max` of a set with `key=len`, the longest.
+            if r#move.is_some_and(|r#move| r#move.push)
+                && let Some(how) = hows.get(&at)
+                && how.chars().count() > shove.chars().count()
+            {
+                shove = how;
+            }
+        }
         let mut out: Vec<Leg> = Vec::new();
         // The run the last of `out` is of, and what it is walked with.
         let mut run: Option<(i64, &str)> = None;
@@ -1752,7 +2109,10 @@ impl Search {
                 continue;
             }
             let at = at as i64;
-            let how = hows.get(&at).copied().unwrap_or("");
+            let mut how = hows.get(&at).copied().unwrap_or("");
+            if r#move.push || (!shove.is_empty() && how == shove) {
+                how = if r#move.push { shove } else { "" };
+            }
             if r#move.key == CROSS {
                 out.push(Leg {
                     how: how.to_string(),
@@ -1809,6 +2169,8 @@ struct Reached<'a> {
     goals: &'a IndexMap<Cell, Option<&'static str>>,
     stepped: &'a IndexSet<Cell>,
     reach: &'a IndexMap<Cell, f64>,
+    /// `Search.behind`'s of these goals.
+    pushes: &'a HashMap<(Cell, &'static str), (Point, Point)>,
     fringe: IndexMap<Cell, Vec<Cell>>,
     wider: f64,
 }
@@ -1819,6 +2181,7 @@ impl<'a> Reached<'a> {
         goals: &'a IndexMap<Cell, Option<&'static str>>,
         stepped: &'a IndexSet<Cell>,
         reach: &'a IndexMap<Cell, f64>,
+        pushes: &'a HashMap<(Cell, &'static str), (Point, Point)>,
         wider: f64,
     ) -> Result<Reached<'a>> {
         let out = py::ceil((ONTO + wider) / CELL)?;
@@ -1835,6 +2198,7 @@ impl<'a> Reached<'a> {
             goals,
             stepped,
             reach,
+            pushes,
             fringe,
             wider,
         })
@@ -1883,13 +2247,14 @@ impl<'a> Reached<'a> {
             return Ok(false);
         };
         let face = self.goals[&cell];
-        let spot = if face.is_none() {
-            search.spots.get(&cell)
-        } else {
-            None
+        let spot = match face {
+            None => search.spots.get(&cell),
+            Some(face) => self.pushes.get(&(cell, face)),
         };
         if let Some(&(stand, door)) = spot {
-            if py::hypot(point.0 - stand.0, point.1 - stand.1) > SPOT + self.wider {
+            // A ride's body ends as much further off a door, but behind a boulder has room.
+            let wider = if face.is_none() { self.wider } else { 0.0 };
+            if py::hypot(point.0 - stand.0, point.1 - stand.1) > SPOT + wider {
                 return Ok(false);
             }
             if key < 0 || key == CROSS {
@@ -1939,6 +2304,30 @@ impl ground::Search for Search {
     fn faced(&self, way: &[Step]) -> Option<&'static str> {
         Search::faced(self, way)
     }
+
+    fn push(
+        &self,
+        standing: &IndexSet<Cell>,
+        stepped: &IndexSet<Cell>,
+        r#box: Box,
+        start: Cell,
+        goals: &IndexMap<Cell, Option<&'static str>>,
+        hops: &Hops,
+        surf: bool,
+        boulders: &Boulders,
+    ) -> Result<Option<Vec<Step>>> {
+        Search::push(
+            self, standing, stepped, r#box, start, goals, hops, surf, boulders,
+        )
+    }
+
+    fn pushed(&self, way: &[Step]) -> HashSet<i64> {
+        Search::pushed(self, way)
+    }
+
+    fn stood(&self, standing: &IndexSet<Cell>) -> IndexSet<Cell> {
+        Search::stood(self, standing)
+    }
 }
 
 /// How long a way `Search.find` found is, in world units: its legs, a crossing none.
@@ -1947,12 +2336,7 @@ fn length(way: &[Step]) -> f64 {
         .iter()
         .map(|step| match step.moved {
             Some(moved) => Move::of(moved),
-            None => Move {
-                key: -1,
-                leg: -1,
-                along: 0.0,
-                afoot: false,
-            },
+            None => Move::new(-1, -1, 0.0),
         })
         .collect();
     let mut sum = 0.0;
@@ -1976,18 +2360,13 @@ pub fn moves(way: &[(Point, i64)]) -> Vec<(Point, Move)> {
         if at > 0 && key != CROSS {
             along += dist(way[at - 1].0, point);
         }
-        out.push((
-            point,
-            Move {
-                key,
-                leg,
-                along,
-                afoot: false,
-            },
-        ));
+        out.push((point, Move::new(key, leg, along)));
     }
     out
 }
+
+/// A way as `Search.nodes` gives it: the cell each node lies in, and the nodes.
+type Nodes = (Vec<Cell>, Vec<(Point, Move)>);
 
 /// A cell's ledges, each cell with the cells it lands in, and their brinks (`brinks`).
 type Leaps = (IndexMap<Cell, Vec<Cell>>, IndexMap<Cell, Vec<(Cell, Cell)>>);
@@ -2059,7 +2438,14 @@ fn moved(cell: Cell, r#move: Move) -> Step {
     Step {
         cell,
         state: vec![0],
-        moved: Some((r#move.key, r#move.leg, r#move.along, r#move.afoot)),
+        moved: Some((
+            r#move.key,
+            r#move.leg,
+            r#move.along,
+            r#move.afoot,
+            r#move.push,
+        )),
+        standing: None,
     }
 }
 

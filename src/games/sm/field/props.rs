@@ -57,6 +57,7 @@ pub const PUSHED_BACK: [i64; 6] = [0x74, 0x78, 0x7C, 0x9C, 0xB0, 0xB4];
 pub const SCENE_ROOT: i64 = 0x0C;
 pub const PROP_SHAPE: i64 = 0x28;
 pub const PROP_X: i64 = 0x30;
+pub const PROP_Y: i64 = 0x34;
 pub const PROP_Z: i64 = 0x38;
 pub const PROP_HEAD: i64 = 0x3C;
 /// A shape's offset from its actor's place: x at +0x04, z at +0x0c.
@@ -130,13 +131,8 @@ pub type Fetch = Rc<dyn Fn(&[i64], i64) -> Result<()>>;
 pub type ClassOf = Rc<dyn Fn(i64) -> Result<Option<String>>>;
 
 /// What `Props.closed` gives: the cells closed, each solid prop's shape with its cell, and the
-/// cells of those a rock closes, each with its rock's model, and a pushing puzzle's.
-pub type Closed = (
-    IndexSet<Cell>,
-    Vec<(Body, Cell)>,
-    IndexMap<Cell, i64>,
-    IndexSet<Cell>,
-);
+/// cells of those a rock closes, each with its rock's model.
+pub type Closed = (IndexSet<Cell>, Vec<(Body, Cell)>, IndexMap<Cell, i64>);
 
 /// The props a sweep found, and their shapes in the collision groups as last read.
 pub struct Props {
@@ -169,10 +165,17 @@ impl Props {
     }
 
     /// Every prop's shape in a group, and the groups `player`'s model is pushed back by. But
-    /// for the body of one of `rocks` the game has put out (`PROP_ACTIVE`), a rock broken: read
-    /// all the same, so that what is read of the field is the same whether one is. Python's
-    /// `rocks` defaults to none.
-    pub fn read(&mut self, player: i64, rocks: &[&Record]) -> Result<Vec<Shape>> {
+    /// for the body of one of `rocks` the game has put out (`PROP_ACTIVE`), a rock broken, and of
+    /// a boulder in a hole, at its model's place, one of `dropped`: it stays in the bodies' group
+    /// 296 under the floor, and P stopped at a hole the player had filled (sun_machamp_shove).
+    /// Read all the same, so that what is read of the field is the same whether one is. Python's
+    /// `rocks` and `dropped` default to none.
+    pub fn read(
+        &mut self,
+        player: i64,
+        rocks: &[&Record],
+        dropped: &[(f64, f64, f64)],
+    ) -> Result<Vec<Shape>> {
         let head = (self.read)(player, self.head)?;
         let mut scenes: Vec<i64> = Vec::new();
         if let Some(head) = &head {
@@ -227,6 +230,15 @@ impl Props {
             {
                 continue;
             }
+            if !dropped.is_empty() {
+                let y = f32(&head, PROP_Y)?;
+                let near = |place: &(f64, f64, f64)| {
+                    py::dist([x, y, z], [place.0, place.1, place.2]) < SAME_PLACE
+                };
+                if dropped.iter().any(near) {
+                    continue;
+                }
+            }
             if let (Some(kind), Some(data)) = (kind, data) {
                 shapes.push(Shape {
                     group,
@@ -243,10 +255,10 @@ impl Props {
     /// The cells a solid prop's body stands in: those whose centre is less than half a cell
     /// from its box or its cylinder, as the walls' cells are closed (`walls`), but for a prop
     /// round the player's own cell, `standing`, which cannot be solid to them; each solid
-    /// prop's shape, with the cell its centre is in, as the lattice walks round it; those of the
-    /// cells closed that a prop round one of `rocks` closes (`rock_cells`), each with the model
-    /// its rock is drawn as, which says the ride that breaks it; and those a prop round one of
-    /// the places `pushed` closes, a pushing puzzle's.
+    /// prop's shape, with the cell its centre is in, as the lattice walks round it; and those of
+    /// the cells closed that a prop round one of `rocks` closes (`rock_cells`), each with the
+    /// model its rock is drawn as, which says the ride that breaks it. Of `shapes`, as `read`
+    /// read them.
     ///
     /// A prop is solid when it is in a scene the player's model is pushed back by, as the game
     /// walks it (`PUSHED_BACK`): the people's bodies and the flower pots. The other groups hold
@@ -255,18 +267,10 @@ impl Props {
     /// taken as solid, they walled the player in at their own door and sent them round Route 1
     /// to get home (sun_6.ctm, 2026-09-26). Until 2026-12-03 the bodies' group was learnt from
     /// a cylinder where a drawn person stood, and until someone was drawn no prop was solid.
-    /// Python's `rocks` and `pushed` default to none.
-    pub fn closed(
-        &mut self,
-        standing: Cell,
-        player: i64,
-        rocks: &[&Record],
-        pushed: &[Point],
-    ) -> Result<Closed> {
-        let shapes = self.read(player, rocks)?;
+    pub fn closed(&self, standing: Cell, rocks: &[&Record], shapes: &[Shape]) -> Result<Closed> {
         let mut closed: IndexSet<Cell> = IndexSet::new();
         let mut bodies: Vec<(Body, Cell)> = Vec::new();
-        for shape in &shapes {
+        for shape in shapes {
             if !self.solid.contains(&shape.group) {
                 continue;
             }
@@ -285,21 +289,13 @@ impl Props {
         }
         let mut broken: IndexMap<Cell, i64> = IndexMap::new();
         for record in rocks {
-            for cell in self.rock_cells(record.x, record.z, &shapes)? {
+            for cell in self.rock_cells(record.x, record.z, shapes)? {
                 if closed.contains(&cell) {
                     broken.insert(cell, record.code);
                 }
             }
         }
-        let mut shoved: IndexSet<Cell> = IndexSet::new();
-        for &(x, z) in pushed {
-            shoved.extend(self.rock_cells(x, z, &shapes)?);
-        }
-        let shoved = shoved
-            .into_iter()
-            .filter(|cell| closed.contains(cell))
-            .collect();
-        Ok((closed, bodies, broken, shoved))
+        Ok((closed, bodies, broken))
     }
 
     /// The cells closed by the solid prop round a rock's place (x, z), none where none

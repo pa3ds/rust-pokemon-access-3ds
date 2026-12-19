@@ -26,6 +26,7 @@ use indexmap::{IndexMap, IndexSet};
 use crate::core::binary::u16;
 use crate::core::memory::Memory;
 use crate::core::pathfind::{self, Cell};
+use crate::games::common::field::boulder::Boulders;
 use crate::games::common::field::chunk::HOLE as BOULDER_HOLE;
 use crate::games::common::field::chunk::{
     BIKE_RAILS, BUMPY_SLOPES, CHUNK, CURRENTS, Chunk, DIVE, FALLS, ICE, SHORE, SLOPES,
@@ -530,8 +531,21 @@ impl Landform for Holes {
         if cells.is_empty() {
             return Ok(ground);
         }
+        let filled = dropped(&cells, &(here.people)()?, here.clears);
+        let boulders = Boulders {
+            standing: ground
+                .boulders
+                .standing
+                .iter()
+                .filter(|one| !one.iter().all(|cell| filled.contains(cell)))
+                .cloned()
+                .collect(),
+            holes: cells.difference(&filled).copied().collect(),
+            ..(*ground.boulders).clone()
+        };
         Ok(Ground {
-            filled: dropped(&cells, &(here.people)()?, here.clears),
+            filled,
+            boulders: Arc::new(boulders),
             ..ground
         })
     }

@@ -104,7 +104,7 @@ pub const SPECIES: i64 = 55;
 pub const RIDES: i64 = 82;
 /// The line of `RIDES` that names the ride breaking a rock on land (`zones.ROCKS`).
 pub const TAUROS_CHARGE: i64 = 0;
-/// The line of `RIDES` that names the ride pushing a boulder (`zones.BOULDERS`).
+/// The line of `RIDES` that names the ride pushing a boulder (`zones.Puzzle`).
 pub const MACHAMP_SHOVE: i64 = 3;
 /// The line of `RIDES` that names the ride over rough ground (`walls.ROUGH`).
 pub const MUDSDALE_GALLOP: i64 = 5;
