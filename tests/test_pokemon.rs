@@ -51,6 +51,8 @@ fn second_stats() -> Vec<u8> {
 
 pub(crate) const WURMPLE: i64 = 265;
 
+const PECHA_BERRY: i64 = 151;
+
 fn wurmple() -> Pokemon {
     Pokemon {
         species: WURMPLE,
@@ -60,6 +62,15 @@ fn wurmple() -> Pokemon {
         form: 0,
         egg: false,
         shiny: false,
+        item: 0,
+    }
+}
+
+/// `HOLDER`: the second, which holds a Berry.
+fn holder() -> Pokemon {
+    Pokemon {
+        item: PECHA_BERRY,
+        ..wurmple()
     }
 }
 
@@ -77,10 +88,7 @@ fn test_a_record_stored_in_order_4_decodes_to_its_name() {
 fn test_a_record_stored_in_order_22_decodes_to_its_name() {
     let plain = decrypt(&second_wurmple());
     assert!(plain.is_some());
-    assert_eq!(
-        parse(&plain.unwrap(), SPECIES_MAX).unwrap(),
-        Some(wurmple())
-    );
+    assert_eq!(parse(&plain.unwrap(), SPECIES_MAX).unwrap(), Some(holder()));
 }
 
 /// An Egg's summary shows no moves, and the summary's pages are put away by this bit
@@ -151,7 +159,7 @@ fn test_a_pokemon_is_read_through_the_object_holding_it() {
     let names = ClassNames::new(memory.clone(), CODE);
     assert_eq!(
         pokemon::read(&*memory, &names, param, SPECIES_MAX).unwrap(),
-        Some(wurmple())
+        Some(holder())
     );
     memory.u32(param + PARAM_RECORD, &[0x08000000]);
     assert_eq!(

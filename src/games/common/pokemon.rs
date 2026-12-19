@@ -9,7 +9,8 @@
 //! ```text
 //! PokemonParam   +0x04 -> its record, which sits at +0x40    +0x08 -> its battle stats
 //! record         +0x00 u32 encryption constant    +0x06 u16 checksum of 0x08-0xE8, decrypted
-//!   decrypted    +0x08 u16 species    +0x0c u16 trainer ID    +0x0e u16 secret ID
+//!   decrypted    +0x08 u16 species    +0x0a u16 the item held, 0 for none
+//!                +0x0c u16 trainer ID    +0x0e u16 secret ID
 //!                +0x18 u32 PID: shiny where the four halves XOR under 16 (spike 307)
 //!                +0x1d u8 gender in bits 1-2: 0 male, 1 female, 2 neither,
 //!                                             and the form from bit 3 (spike 256)
@@ -40,6 +41,7 @@ pub const PLAIN: i64 = 0x08;
 pub const BLOCK: i64 = 56;
 pub const CHECKSUM: i64 = 0x06;
 pub const SPECIES: i64 = 0x08;
+pub const HELD_ITEM: i64 = 0x0A;
 pub const TRAINER_ID: i64 = 0x0C;
 pub const SECRET_ID: i64 = 0x0E;
 pub const PID: i64 = 0x18;
@@ -88,6 +90,8 @@ pub struct Pokemon {
     pub form: i64,
     pub egg: bool,
     pub shiny: bool,
+    /// The item held, by its number, 0 for none.
+    pub item: i64,
 }
 
 /// XOR each halfword with the next keystream word from `seed`. Its own inverse.
@@ -159,6 +163,7 @@ pub fn parse(plain: &[u8], species_max: i64) -> Result<Option<Pokemon>> {
         form: gender >> 3,
         egg: flags & EGG != 0,
         shiny: shiny < SHINY_BELOW,
+        item: u16(plain, HELD_ITEM)?,
     }))
 }
 

@@ -37,6 +37,7 @@ fn shiny_zigzagoon() -> pokemon::Pokemon {
         form: 0,
         egg: false,
         shiny: true,
+        item: 0,
     }
 }
 
