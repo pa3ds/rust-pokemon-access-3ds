@@ -37,8 +37,9 @@ pub const DEMO: &str = "N3App7AppDemo11AppDemoProcE";
 /// Which demo the process plays, a u32 the same all through it: 55 Kukui's call, 6 the chase
 /// after it. The rest of the process read the same in both.
 pub const DEMO_NUMBER: i64 = 0x24;
-/// The cutscenes played on the field, numbered apart from `DEMO`'s: 7 the Spearow on Mahalo
-/// Trail's bridge, 8 Tapu Koko's rescue (sun_tapu-scene.ctm).
+/// The cutscenes played on the field, 7 the Spearow on Mahalo Trail's bridge, 8 Tapu Koko's
+/// rescue (sun_tapu-scene.ctm): files of the one archive `DEMO`'s are, each by its place in it
+/// (spike 354).
 pub const FIELD_DEMO: &str = "N5Field4Demo13FieldDemoProcE";
 /// Which field demo the process plays: the one word of its first 0x400 bytes that held through
 /// each of the two and told them apart.
@@ -58,6 +59,8 @@ pub fn numbers(running: &str) -> Option<i64> {
 pub const BATTLE: &str = "N3btl10BattleProcE";
 /// Kukui's catching tutorial on Route 1, a battle the game plays itself, not as `BATTLE`.
 pub const CAPTURE_TUTORIAL: &str = "N3app7capture19CaptureTutorialProcE";
+/// The credits, the Ultra games' under the same name.
+pub const CREDITS: &str = "N3App9Staffroll13StaffrollProcE";
 /// The options, which retype a setting's description at each turn of its value.
 pub const OPTIONS: &str = "N3app6config10ConfigProcE";
 
@@ -66,7 +69,7 @@ pub struct RunningApp {
     memory: Arc<dyn Memory>,
     names: Arc<ClassNames>,
     manager: Option<i64>,
-    /// Where the manager pointed when a process was last seen starting.
+    /// Where the manager points to the process last seen starting, None once it has ended.
     pointer: Option<i64>,
     /// Polls left to name the process running now, which started unnamed.
     unnamed: i64,
@@ -101,7 +104,10 @@ impl RunningApp {
 
     /// Where the manager points and the class of the process there, when another process
     /// has started since the last poll; else None. The zero between two processes is waited out,
-    /// and a process out of Sun's memory is unnamed.
+    /// and says the one before it has ended: the next is another wherever it is, and of two demos
+    /// in a row the second's record was made where the first's had been, so its scene was never
+    /// described (sun_nebby_story_finale_2's 26 and 21). A process out of Sun's memory is
+    /// unnamed.
     pub fn poll(&mut self) -> Result<Option<(i64, Option<String>)>> {
         let Some(manager) = self.manager else {
             return Ok(None);
@@ -112,7 +118,11 @@ impl RunningApp {
             return Ok(None);
         }
         let pointer = u32(&head, RUNNING)?;
-        if pointer == 0 || Some(pointer) == self.pointer {
+        if pointer == 0 {
+            (self.pointer, self.unnamed) = (None, 0);
+            return Ok(None);
+        }
+        if Some(pointer) == self.pointer {
             return Ok(None);
         }
         self.pointer = Some(pointer);

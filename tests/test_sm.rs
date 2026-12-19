@@ -1273,6 +1273,35 @@ fn test_another_app_is_said_to_start_when_the_manager_points_somewhere_new() {
     assert_eq!(running.poll().unwrap(), Some((0x3417E790, None)));
 }
 
+/// Two demos in a row after the battle in Ultra Space, 26 and 21, and the second went unseen:
+/// the manager pointed at 0x3417e798, at nothing for 0.14 s, and at 0x3417e798 again
+/// (sun_nebby_story_finale_2).
+#[test]
+fn test_a_demo_made_where_the_one_before_it_was_has_started() {
+    let memory = FakeMemory::new();
+    let classes = FakeClasses::new(memory.clone());
+    let (manager, process, record) = (0x30010000, 0x3417E714, 0x3417E798);
+    memory.u32(manager, &[classes.add(apps::MANAGER_CLASS)]);
+    memory.u32(process, &[classes.add(apps::FIELD_DEMO)]);
+    memory.u32(record + apps::RECORD_PROCESS, &[process]);
+    let mut running = apps::RunningApp::new(memory.clone(), names(&memory));
+    running.track([manager]).unwrap();
+    let mut seen: Vec<Option<i64>> = Vec::new();
+    for number in [26, 21] {
+        memory.u32(manager + apps::RUNNING, &[0]);
+        assert_eq!(running.poll().unwrap(), None);
+        memory.u32(process + apps::FIELD_DEMO_NUMBER, &[number]);
+        memory.u32(manager + apps::RUNNING, &[record]);
+        assert_eq!(
+            running.poll().unwrap(),
+            Some((record, Some(apps::FIELD_DEMO.to_string())))
+        );
+        assert_eq!(running.poll().unwrap(), None);
+        seen.push(running.demo_at(apps::FIELD_DEMO_NUMBER).unwrap());
+    }
+    assert_eq!(seen, [Some(26), Some(21)]);
+}
+
 /// The manager points at a record in heap 6, whose +0x0c is the process, whose vtable names it;
 /// a pointer out of Sun's memory names nothing.
 #[test]
