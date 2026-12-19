@@ -56,10 +56,9 @@ struct Pressed {
 type Ends = ((i64, i64), (i64, i64));
 
 impl crate::core::touch::TouchScreen for Pressed {
-    fn rub(&self, ends: Ends, seconds: Option<f64>, delay: f64) -> Option<String> {
+    fn rub(&self, ends: Ends, seconds: Option<f64>, delay: f64) {
         self.rubs.borrow_mut().push((ends, seconds, delay));
         *self.lasting.borrow_mut() = Some(ends);
-        None
     }
 
     fn rub_on(&self, ends: Ends) -> bool {
@@ -75,22 +74,19 @@ impl crate::core::touch::TouchScreen for Pressed {
         self.lasting.borrow().is_some()
     }
 
-    fn tap(&self, x: i64, y: i64) -> Option<String> {
+    fn tap(&self, x: i64, y: i64) {
         self.tapped.borrow_mut().push((x, y));
         *self.lasting.borrow_mut() = None;
-        None
     }
 
-    fn slide(&self, path: &[(i64, i64)], seconds: f64) -> Option<String> {
+    fn slide(&self, path: &[(i64, i64)], seconds: f64) {
         self.slid.borrow_mut().push(path.to_vec());
         self.seconds.borrow_mut().push(seconds);
         *self.lasting.borrow_mut() = None;
-        None
     }
 
-    fn hold(&self, x: i64, y: i64) -> Option<String> {
+    fn hold(&self, x: i64, y: i64) {
         self.touches.borrow_mut().push(("hold", x, y));
-        None
     }
 
     fn r#move(&self, x: i64, y: i64) {

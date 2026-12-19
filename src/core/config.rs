@@ -46,7 +46,6 @@ use indexmap::IndexMap;
 
 use crate::core::keyfile;
 use crate::core::toml;
-use crate::core::touch;
 use crate::core::words::own;
 use crate::core::{azahar, folders};
 use crate::py::{self, Result};
@@ -750,19 +749,18 @@ pub fn azahar() -> IndexMap<&'static str, (Value, &'static str)> {
                 "do not wait for the monitor between frames",
             ),
         ),
-        (
-            "use_touchpad",
-            (
-                Value::Bool(true),
-                "take touches from a second device beside the mouse: pa3ds's taps in touch mode",
-            ),
-        ),
+    ])
+}
+
+/// What pa3ds shipped in `[azahar]` while Azahar read its touches from a second touch device
+/// (ADR-0009, amended 2026-12-18): taken out of the player's file where both are as shipped.
+/// Azahar's own file keeps them, a device nothing answers for.
+pub fn old_touch() -> IndexMap<&'static str, Value> {
+    IndexMap::from([
+        ("use_touchpad", Value::Bool(true)),
         (
             "controller_touch_device",
-            (
-                Value::Str(touch::DEVICE.to_string()),
-                "that second device: pa3ds itself, in the touch screen's own pixels",
-            ),
+            Value::Str("engine:cemuhookudp,max_x:320,max_y:240,min_x:0,min_y:0".to_string()),
         ),
     ])
 }
@@ -1231,9 +1229,28 @@ pub fn prepare(
         } else {
             (text.clone(), Vec::new())
         };
+        let held = toml::table(loaded.get(EMULATOR_SECTION));
+        let old = old_touch();
+        // Python's `==` says True is 1, so `use_touchpad = 1` is as shipped too.
+        let shipped = old.iter().all(|(name, value)| {
+            held.get(*name).is_some_and(|held| match (value, held) {
+                (Value::Bool(value), ::toml::Value::Boolean(held)) => held == value,
+                (Value::Bool(value), ::toml::Value::Integer(held)) => *held == i64::from(*value),
+                (Value::Bool(value), ::toml::Value::Float(held)) => {
+                    *held == f64::from(u8::from(*value))
+                }
+                (Value::Str(value), ::toml::Value::String(held)) => held == value,
+                _ => false,
+            })
+        });
+        let lacking: Vec<String> = if shipped {
+            old.keys().map(|name| name.to_string()).collect()
+        } else {
+            Vec::new()
+        };
         let removed;
         (filled, removed) = if problem.is_empty() {
-            tidy(&filled, &[])
+            tidy(&filled, &lacking)
         } else {
             (filled, Vec::new())
         };

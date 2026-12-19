@@ -32,12 +32,12 @@ use crate::core::keys::Hotkeys;
 use crate::core::loudness::Loudness;
 use crate::core::memory::{self, Memory};
 use crate::core::names::merge_all;
-use crate::core::rpc::{Process, Rpc};
+use crate::core::rpc::{Process, Rpc, UdpRpc};
 use crate::core::rtti::demangle;
 use crate::core::snapshot::{self, PAGE};
 use crate::core::speech::{Category, Speech};
 use crate::core::tones::Tones;
-use crate::core::touch::{SharedLog, TouchServer};
+use crate::core::touch::{Finger, SharedLog};
 use crate::core::words::own;
 use crate::games::catalog;
 use crate::games::common::field::keys::{
@@ -113,9 +113,6 @@ pub struct Settings {
     /// Azahar's `qt-config.ini`, where it lists the ROMs it has opened (`config.Config.emulator`).
     /// None is the one in AppData.
     pub emulator: Option<PathBuf>,
-    /// The port touch mode serves its taps on, which Azahar's touch device asks
-    /// (`--touch-port`). None is `TouchServer`'s own.
-    pub touch_port: Option<i64>,
     /// Log touch mode's targets as they change, every screen poll: a replay presses no key of
     /// pa3ds's, so without it nothing touch mode offers is on a tape (ADR-0041). On for replays,
     /// never for a player.
@@ -150,7 +147,6 @@ impl Default for Settings {
             captures: None,
             restarted: false,
             emulator: None,
-            touch_port: None,
             census: false,
             ways: None,
             attached: None,
@@ -670,10 +666,20 @@ fn session(
     .read(code.0, code.1 - code.0)?;
     // The title says which game is running, and its engine's package puts it together.
     let game = catalog::for_title(process.title_id);
-    // The server logs from a thread of its own, where the runtime's log, an `Rc`, cannot go: its
-    // lines come over a channel, into the log at each poll and once more after it closes.
+    // Touch mode's, where keys are bound: a replay touches nothing. The finger logs from a thread
+    // of its own, where the runtime's log, an `Rc`, cannot go: its lines come over a channel, into
+    // the log at each poll and once more after it closes.
     let (told, telling) = mpsc::channel::<String>();
-    let touching = touch_server(settings, log, told)?.map(Rc::new);
+    let touching = if settings.keys.is_some() {
+        let shared: SharedLog = Arc::new(move |line: &str| {
+            // A line sent once the session has ended and dropped its end has no one to read it.
+            let _ = told.send(line.to_string());
+        });
+        let own_connection = Arc::new(UdpRpc::connect(rpc.port())?);
+        Some(Rc::new(Finger::new(shared, own_connection)?))
+    } else {
+        None
+    };
     let hear_touch: Rc<dyn Fn()> = {
         let log = log.clone();
         Rc::new(move || {
@@ -943,11 +949,11 @@ fn session(
     // `rpc.unsure` catches the stalls a reader swallowed: the game restarting itself replaces the
     // RPC server just as a new emulator does (movie13, 2026-09-29).
     let mut silent = false;
-    // Python's `finally`: the keyboard hook is let go and the touch server closed however the
-    // session ends.
+    // Python's `finally`: the keyboard hook is let go and the finger lifted however the session
+    // ends.
     struct Finally {
         hotkeys: Rc<RefCell<Option<Hotkeys>>>,
-        touching: Option<Rc<TouchServer>>,
+        touching: Option<Rc<Finger>>,
         hear_touch: Rc<dyn Fn()>,
     }
     impl Drop for Finally {
@@ -1135,32 +1141,6 @@ fn still_there(rpc: &dyn Rpc) -> Result<Option<bool>> {
     match rpc.confirm() {
         Ok(answer) => Ok(Some(answer)),
         Err(error) if error.is(Kind::RpcError) => Ok(None),
-        Err(error) => Err(error),
-    }
-}
-
-/// The server touch mode taps through, when keys are bound; none in a replay, and none, said
-/// in the log, where its port is taken.
-///
-/// The server's log is `told`, a channel's end, since it logs from a thread of its own.
-fn touch_server(
-    settings: &Settings,
-    log: &Log,
-    told: mpsc::Sender<String>,
-) -> Result<Option<TouchServer>> {
-    if settings.keys.is_none() {
-        return Ok(None);
-    }
-    let shared: SharedLog = Arc::new(move |line: &str| {
-        // A line sent once the session has ended and dropped its end has no one to read it.
-        let _ = told.send(line.to_string());
-    });
-    match TouchServer::new(shared, settings.touch_port) {
-        Ok(server) => Ok(Some(server)),
-        Err(error) if error.is(Kind::OsError) => {
-            log(&error.message);
-            Ok(None)
-        }
         Err(error) => Err(error),
     }
 }

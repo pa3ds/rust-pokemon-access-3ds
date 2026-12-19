@@ -69,7 +69,7 @@ use crate::games::common::layout_file::LayoutFile;
 use crate::games::common::screen::ScreenText;
 use crate::games::common::screen_order::{distinct, in_rows, join};
 use crate::games::common::touch::{
-    After, FileOf, HEIGHT, ImageOf, OnScreen, Target, TextOf, WIDTH, rows,
+    After, FileOf, HEIGHT, ImageOf, OnScreen, Target, TextOf, WIDTH, in_order,
 };
 use crate::games::common::{lyt, pictures, slots};
 use crate::py::{self, Log, Result};
@@ -545,15 +545,7 @@ impl TouchTargets {
             let labels = lists();
             found = answered_first(&self.unlisted(&found, &labels), &labels);
         }
-        Ok((
-            rows(&found)
-                .into_iter()
-                .flatten()
-                .map(|i| found[i].clone())
-                .collect(),
-            boxes,
-            unoffered,
-        ))
+        Ok((in_order(&found), boxes, unoffered))
     }
 
     /// What each of a layout's touch areas is called, by the rules in their order (the
@@ -1119,7 +1111,7 @@ impl TouchTargets {
                 continue;
             }
             let head = layouts.pane(pane)?;
-            let (x, y) = drawn(&head, &shape, root_x, root_y)?;
+            let (x, y) = drawn_middle(&head, &shape, root_x, root_y)?;
             let width = size(&head, shape.width, shape.scale_x)?;
             let height = size(&head, shape.height, shape.scale_y)?;
             let (x, y) = (x as f64, y as f64);
@@ -1162,7 +1154,7 @@ impl TouchTargets {
             {
                 continue;
             }
-            let (x, y) = drawn(&head, &shape, root_x, root_y)?;
+            let (x, y) = drawn_middle(&head, &shape, root_x, root_y)?;
             let (x, y) = (x as f64, y as f64);
             if x - width / 2.0 <= 0.0 && x + width / 2.0 >= WIDTH as f64 {
                 found.push((pane, at as i64, y - height / 2.0, y + height / 2.0));
@@ -1564,7 +1556,7 @@ impl TouchTargets {
             }
             let (head, top) = (layouts.pane(pane)?, layouts.pane(root)?);
             let root_y = f32(&top, shape.y)?;
-            let (x, y) = drawn(&head, &shape, f32(&top, shape.x)?, root_y)?;
+            let (x, y) = drawn_middle(&head, &shape, f32(&top, shape.x)?, root_y)?;
             if (0..WIDTH).contains(&x) && (0..HEIGHT).contains(&y) {
                 found.push(Target {
                     layer: layouts.layer(root)?,
@@ -1626,7 +1618,12 @@ fn pixel(head: &[u8], shape: &lyt::PaneShape, root_x: f64, root_y: f64) -> Resul
 /// The touch screen's pixel in the middle of a picture as it is drawn. A pane's place is the
 /// point it hangs from: Super Training's bag hangs from its top, at (50, 56), and over 300 taps
 /// there landed above it and hit nothing, where one at (50, 110) hit it every time (spike 290).
-fn drawn(head: &[u8], shape: &lyt::PaneShape, root_x: f64, root_y: f64) -> Result<(i64, i64)> {
+pub fn drawn_middle(
+    head: &[u8],
+    shape: &lyt::PaneShape,
+    root_x: f64,
+    root_y: f64,
+) -> Result<(i64, i64)> {
     let (across, down) = shape.origin(head)?;
     let (x, y) = pixel(head, shape, root_x, root_y)?;
     Ok((

@@ -313,19 +313,11 @@ impl TouchMode {
                     RUB_DELAY
                 };
                 let screen = self.screen.as_ref().expect("checked above");
-                if let Some(why) = screen.rub(ends, None, delay)
-                    && !why.is_empty()
-                {
-                    return Ok(why);
-                }
+                screen.rub(ends, None, delay);
                 self.pressed = true;
             } else if target.held {
                 let screen = self.screen.as_ref().expect("checked above");
-                if let Some(why) = screen.hold(target.x, target.y)
-                    && !why.is_empty()
-                {
-                    return Ok(why);
-                }
+                screen.hold(target.x, target.y);
                 self.pressed = true;
             }
             self.picked = Some(target.clone());
@@ -362,13 +354,11 @@ impl TouchMode {
                     target.name,
                     path.join(", ")
                 ));
-                let why = screen.slide(&target.path, target.seconds);
-                if why.as_deref().is_none_or(str::is_empty)
-                    && let Some(after) = &target.after.0
-                {
+                screen.slide(&target.path, target.seconds);
+                if let Some(after) = &target.after.0 {
                     after();
                 }
-                return Ok(why.unwrap_or_default());
+                return Ok(String::new());
             }
             return Ok(self.tap(target));
         }
@@ -481,7 +471,8 @@ impl TouchMode {
             "touch: rub {} between [{:?}, {:?}]",
             target.name, ends.0, ends.1
         ));
-        screen.rub(ends, Some(RUB_SECONDS), 0.0).unwrap_or_default()
+        screen.rub(ends, Some(RUB_SECONDS), 0.0);
+        String::new()
     }
 
     /// The name of what is picked up to drag, while something is.
@@ -523,7 +514,8 @@ impl TouchMode {
             target.name, target.x, target.y
         ));
         self.tapped.set(py::time::monotonic());
-        screen.tap(target.x, target.y).unwrap_or_default()
+        screen.tap(target.x, target.y);
+        String::new()
     }
 
     /// When the last tap was, on `time.monotonic`'s clock: Python's `tapped` attribute.
@@ -547,11 +539,7 @@ impl TouchMode {
             over.name,
             listed.join(", ")
         ));
-        if let Some(why) = screen.slide(&path, DROP_SECONDS / (self.pace)())
-            && !why.is_empty()
-        {
-            return why;
-        }
+        screen.slide(&path, DROP_SECONDS / (self.pace)());
         self.dropped(over)
     }
 
@@ -598,12 +586,7 @@ impl TouchMode {
             return;
         }
         if !self.pressed {
-            if let Some(why) = screen.hold(picked.x, picked.y)
-                && !why.is_empty()
-            {
-                (self.log)(&format!("touch: could not hold {}: {why}", picked.name));
-                return;
-            }
+            screen.hold(picked.x, picked.y);
             self.pressed = true;
             (self.log)(&format!(
                 "touch: hold {} at ({}, {})",
@@ -640,6 +623,15 @@ fn stepped(at: i64, count: i64, wrap: bool) -> i64 {
     } else {
         at.max(0).min(count - 1)
     }
+}
+
+/// The targets in reading order, row by row (`rows`).
+pub fn in_order(found: &[Target]) -> Vec<Target> {
+    rows(found)
+        .into_iter()
+        .flatten()
+        .map(|i| found[i].clone())
+        .collect()
 }
 
 /// Indexes of `found` row by row, top first, each left to right: a target is in a row when its

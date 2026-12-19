@@ -7237,17 +7237,12 @@ struct Holding {
 }
 
 impl crate::core::touch::TouchScreen for Holding {
-    fn tap(&self, _x: i64, _y: i64) -> Option<String> {
-        None
-    }
+    fn tap(&self, _x: i64, _y: i64) {}
 
-    fn slide(&self, _path: &[(i64, i64)], _seconds: f64) -> Option<String> {
-        None
-    }
+    fn slide(&self, _path: &[(i64, i64)], _seconds: f64) {}
 
-    fn hold(&self, x: i64, y: i64) -> Option<String> {
+    fn hold(&self, x: i64, y: i64) {
         self.touches.borrow_mut().push(("hold", x, y));
-        None
     }
 
     fn r#move(&self, x: i64, y: i64) {

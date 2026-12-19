@@ -388,23 +388,6 @@ fn test_a_start_writes_into_azahar_s_file_these_lines_alone() {
                 c_stick(["74", "75", "76", "87", "0.250000", "87"])
             ),
         ),
-        (
-            "profiles\\1\\use_touchpad\\default=true",
-            "profiles\\1\\use_touchpad\\default=false",
-        ),
-        (
-            "profiles\\1\\use_touchpad=false",
-            "profiles\\1\\use_touchpad=true",
-        ),
-        (
-            "profiles\\1\\controller_touch_device\\default=true",
-            "profiles\\1\\controller_touch_device\\default=false",
-        ),
-        (
-            "profiles\\1\\controller_touch_device=",
-            "profiles\\1\\controller_touch_device=\
-             \"engine:cemuhookudp,max_x:320,max_y:240,min_x:0,min_y:0\"",
-        ),
     ]
     .iter()
     .map(|(was, now)| (was.to_string(), now.to_string()))
@@ -675,7 +658,7 @@ fn test_azahar_s_settings_go_only_where_azahar_has_none_and_pa3ds_ships_none() {
     fs::create_dir(&home).unwrap();
     fs::write(
         home.join("config.toml"),
-        "[azahar]\nuse_vsync = false\nuse_touchpad = true\nmade_up = 1\nregion_value = 1\n",
+        "[azahar]\nuse_vsync = false\nmade_up = 1\nregion_value = 1\n",
     )
     .unwrap();
     let ini = tmp_path.join("qt-config.ini");
@@ -688,7 +671,7 @@ fn test_azahar_s_settings_go_only_where_azahar_has_none_and_pa3ds_ships_none() {
     let azahar = toml_text::table(toml_text::read(&home.join("config.toml")).get("azahar"));
     assert!(!azahar.contains_key("made_up"));
     assert!(
-        ["use_vsync", "use_touchpad", "region_value"]
+        ["use_vsync", "region_value"]
             .iter()
             .all(|name| azahar.contains_key(*name))
     );
@@ -701,6 +684,40 @@ fn test_azahar_s_settings_go_only_where_azahar_has_none_and_pa3ds_ships_none() {
         settings.notes
     );
     assert!(read(&ini).contains("region_value=1"));
+}
+
+/// pa3ds taps through Azahar's RPC server since 2026-12-18 (ADR-0009).
+#[test]
+fn test_the_touch_device_pa3ds_shipped_goes_and_the_player_s_own_stays() {
+    let old = config::old_touch();
+    let config::Value::Str(shipped) = &old["controller_touch_device"] else {
+        panic!("the device is named by text")
+    };
+    for (device, kept) in [
+        (shipped.as_str(), Vec::new()),
+        (
+            "engine:sdl",
+            vec!["controller_touch_device", "use_touchpad"],
+        ),
+    ] {
+        let tmp_path = TmpPath::new();
+        let home = tmp_path.join("home");
+        fs::create_dir(&home).unwrap();
+        fs::write(
+            home.join("config.toml"),
+            format!("[azahar]\nuse_touchpad = true\ncontroller_touch_device = \"{device}\"\n"),
+        )
+        .unwrap();
+        config::prepare(Some(&home), Some(&tmp_path.join("none.ini")), true, false).unwrap();
+        let azahar = toml_text::table(toml_text::read(&home.join("config.toml")).get("azahar"));
+        let mut left: Vec<&str> = old
+            .keys()
+            .copied()
+            .filter(|name| azahar.contains_key(*name))
+            .collect();
+        left.sort();
+        assert_eq!(left, kept, "{device}");
+    }
 }
 
 /// `fill` would add an `[azahar]` declaring that table twice, so the file is left as it was,

@@ -1,212 +1,205 @@
-//! The touches pa3ds sends, as Azahar's cemuhook client reads them (`pa3ds.core.touch`).
-//!
-//! What the client checks is Azahar's `input_common/udp/protocol.cpp`: the server's magic,
-//! protocol 1001, a payload length of the type and the data, and a CRC-32 over the whole packet
-//! with the CRC field zeroed. A pad's state is 80 bytes, its first touch 36 bytes in.
+//! The touches pa3ds sends, as Azahar's RPC server takes them (`pa3ds.core.touch`).
 
-use std::net::UdpSocket;
+use std::cell::Cell;
+use std::collections::HashSet;
 use std::sync::Arc;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 
-use flate2::Crc;
+use indexmap::IndexMap;
 
+use super::fake_emulator::{FakeEmulator, Input};
+use crate::core::rpc::{Process, Rpc, TOUCHED, UdpRpc};
+use crate::core::touch::{Finger, TouchScreen};
 use crate::core::{tones, touch};
-use crate::py::time;
-
-fn u16_at(data: &[u8], at: usize) -> i64 {
-    i64::from(u16::from_le_bytes(data[at..at + 2].try_into().unwrap()))
-}
-
-fn u32_at(data: &[u8], at: usize) -> i64 {
-    i64::from(u32::from_le_bytes(data[at..at + 4].try_into().unwrap()))
-}
+use crate::py::{Error, Kind, Result, time};
 
 fn s16_at(data: &[u8], at: usize) -> i64 {
     i64::from(i16::from_le_bytes(data[at..at + 2].try_into().unwrap()))
 }
 
-#[test]
-fn test_a_packet_is_one_azahar_takes() {
-    let packet = touch::message(
-        touch::PAD_DATA,
-        &touch::pad_state(7, Some((285, 53))).unwrap(),
-        0x1234,
-    )
-    .unwrap();
-    assert_eq!(&packet[..4], b"DSUS");
-    let (version, length, crc, server, kind) = (
-        u16_at(&packet, 4),
-        u16_at(&packet, 6),
-        u32_at(&packet, 8),
-        u32_at(&packet, 12),
-        u32_at(&packet, 16),
-    );
-    assert_eq!((version, server, kind), (1001, 0x1234, touch::PAD_DATA));
-    assert!(length == 80 + 4 && packet.len() == 20 + 80);
-    let mut zeroed = Crc::new();
-    zeroed.update(&packet[..8]);
-    zeroed.update(&[0; 4]);
-    zeroed.update(&packet[12..]);
-    assert_eq!(crc, i64::from(zeroed.sum()));
-    let data = &packet[20..];
-    assert_eq!(u32_at(data, 12), 7);
-    assert_eq!(
-        (data[36], data[37], u16_at(data, 38), u16_at(data, 40)),
-        (1, 0, 285, 53)
-    );
-    assert_eq!(touch::pad_state(8, None).unwrap()[36], 0);
+/// Where the finger was put, None for lifted.
+type At = Option<(i64, i64)>;
+
+/// The touch screen a finger is on: what the emulator was told, taken as it is asked for.
+struct Screen {
+    emulator: FakeEmulator,
+    taken: Cell<usize>,
 }
 
-/// The replay rig's taps go to the port its fork asks, never the player's 26760.
-#[test]
-fn test_no_port_given_is_the_one_the_environment_names() {
-    let free = UdpSocket::bind((touch::HOST, 0)).unwrap();
-    let port = i64::from(free.local_addr().unwrap().port());
-    drop(free);
-    // Python's `monkeypatch.setenv`: set for this test, and taken off after it.
-    unsafe { std::env::set_var(touch::PORT_VARIABLE, port.to_string()) };
-    let server = touch::TouchServer::new(Arc::new(|_line: &str| {}), None);
-    unsafe { std::env::remove_var(touch::PORT_VARIABLE) };
-    let server = server.unwrap();
-    assert_eq!(server.port().unwrap(), port);
-    server.close();
-}
-
-/// A tap reaches only a client that has asked for the pad, and ends in a release.
-#[test]
-fn test_a_tap_presses_and_lets_go_for_a_client_that_asked() {
-    let server = touch::TouchServer::new(Arc::new(|_line: &str| {}), Some(0)).unwrap();
-    let port = server.port().unwrap();
-    let client = UdpSocket::bind((touch::HOST, 0)).unwrap();
-    client
-        .set_read_timeout(Some(Duration::from_secs(1)))
-        .unwrap();
-    assert!(!server.listened());
-    let mut ask = b"DSUC".to_vec();
-    ask.extend_from_slice(&1001u16.to_le_bytes());
-    ask.extend_from_slice(&12u16.to_le_bytes());
-    ask.extend_from_slice(&0u32.to_le_bytes());
-    ask.extend_from_slice(&1u32.to_le_bytes());
-    ask.extend_from_slice(&(touch::PAD_DATA as u32).to_le_bytes());
-    ask.extend_from_slice(&[0; 8]);
-    client.send_to(&ask, (touch::HOST, port as u16)).unwrap();
-    time::sleep(0.05);
-    assert!(server.listened());
-    server.tap(400, 10);
-    let mut touched: Vec<(u8, u8, i64, i64)> = Vec::new();
-    let deadline = time::monotonic() + 0.5;
-    let mut buffer = [0u8; 100];
-    while time::monotonic() < deadline {
-        let size = client.recv(&mut buffer).unwrap();
-        let data = &buffer[20..size];
-        touched.push((data[36], data[37], u16_at(data, 38), u16_at(data, 40)));
+impl Screen {
+    /// Where the finger has been put since last asked, None for lifted, after a while.
+    fn after(&self, seconds: f64) -> Vec<At> {
+        time::sleep(seconds);
+        let new: Vec<Input> = self.emulator.inputs().split_off(self.taken.get());
+        self.taken.set(self.taken.get() + new.len());
+        assert!(
+            new.iter().all(|&(buttons, flags, _x, _y, across, up)| {
+                buttons == 0 && [0, TOUCHED].contains(&flags) && (across, up) == (0, 0)
+            }),
+            "nothing but a touch is ever sent"
+        );
+        new.iter()
+            .map(|&(_buttons, flags, x, y, _across, _up)| {
+                (flags != 0).then_some((i64::from(x), i64::from(y)))
+            })
+            .collect()
     }
-    let pressed: Vec<&(u8, u8, i64, i64)> = touched.iter().filter(|state| state.0 != 0).collect();
-    assert!(!pressed.is_empty() && *pressed[0] == (1, 0, 319, 10));
-    assert_eq!(touched.last().unwrap().0, 0);
-    server.close();
 }
 
-/// A drag: Poké Puffs are dragged to the Pokémon (ADR-0009). Held, a press is sent until it is
-/// let go; moved, it slides on to its new point still down; and one never let go is let go after
-/// `HELD` seconds.
+/// `with finger() as (made, screen)`: what it checks as the test starts, and `ended` as it ends.
+fn finger() -> (Finger, Screen) {
+    let emulator = FakeEmulator::new(Default::default());
+    let rpc = Arc::new(UdpRpc::connect(emulator.port()).unwrap());
+    finger_over(emulator, rpc)
+}
+
+fn finger_over(emulator: FakeEmulator, rpc: Arc<dyn Rpc>) -> (Finger, Screen) {
+    let made = Finger::new(Arc::new(|_line: &str| {}), rpc).unwrap();
+    let screen = Screen {
+        emulator,
+        taken: Cell::new(0),
+    };
+    // Lifted as it starts, for a pa3ds that ended with its finger down.
+    assert_eq!(screen.after(0.1), [None]);
+    (made, screen)
+}
+
+fn ended(made: &Finger, screen: &Screen) {
+    made.close();
+    let left = screen.after(0.05);
+    assert!(left.is_empty() || left == [None], "{left:?}");
+}
+
+/// `ended`, for a test that asks no more of the touches sent than that the last lifts: no GIL
+/// keeps the finger's thread from pressing within the moment a rub was on.
+fn lifted(made: &Finger, screen: &Screen) {
+    made.close();
+    let left = screen.after(0.05);
+    assert!(matches!(left.last(), None | Some(None)), "{left:?}");
+}
+
+#[test]
+fn test_a_tap_presses_and_lets_go_and_says_no_more() {
+    let (made, screen) = finger();
+    made.tap(400, 10);
+    assert_eq!(screen.after(touch::HOLD + 0.1), [Some((319, 10)), None]);
+    assert_eq!(screen.after(0.1), []);
+    ended(&made, &screen);
+}
+
+#[test]
+fn test_closing_lifts_a_finger_held_down() {
+    let emulator = FakeEmulator::new(Default::default());
+    let rpc = Arc::new(UdpRpc::connect(emulator.port()).unwrap());
+    let made = Finger::new(Arc::new(|_line: &str| {}), rpc).unwrap();
+    made.hold(95, 23);
+    time::sleep(0.1);
+    made.close();
+    let flags: Vec<u32> = emulator.inputs().iter().map(|input| input.1).collect();
+    assert_eq!(flags, [0, TOUCHED, 0]);
+}
+
+/// The emulator, the first two lifts sent it once `losing` lost on the way: Python's `drop`, put
+/// in place of `Rpc.touch`.
+struct Losing {
+    rpc: UdpRpc,
+    losing: AtomicBool,
+    lost: AtomicI64,
+}
+
+impl Rpc for Losing {
+    fn read(&self, address: i64, size: i64) -> Result<Vec<u8>> {
+        self.rpc.read(address, size)
+    }
+
+    fn read_each(&self, reads: &[(i64, i64)]) -> Result<IndexMap<i64, Vec<u8>>> {
+        self.rpc.read_each(reads)
+    }
+
+    fn touch(&self, at: At) -> Result<()> {
+        if self.losing.load(Ordering::SeqCst)
+            && at.is_none()
+            && self.lost.load(Ordering::SeqCst) < 2
+        {
+            self.lost.fetch_add(1, Ordering::SeqCst);
+            return Err(Error::new(Kind::RpcError, "no reply"));
+        }
+        self.rpc.touch(at)
+    }
+
+    fn reply_seconds(&self) -> f64 {
+        self.rpc.reply_seconds()
+    }
+
+    fn unsure(&self) -> bool {
+        self.rpc.unsure()
+    }
+
+    fn confirm(&self) -> Result<bool> {
+        self.rpc.confirm()
+    }
+
+    fn attach(&self) -> Result<Process> {
+        self.rpc.attach()
+    }
+}
+
+/// A datagram lost on the way would leave the finger down.
+#[test]
+fn test_a_touch_azahar_did_not_answer_is_sent_again() {
+    let emulator = FakeEmulator::new(Default::default());
+    let rpc = Arc::new(Losing {
+        rpc: UdpRpc::connect(emulator.port()).unwrap(),
+        losing: AtomicBool::new(false),
+        lost: AtomicI64::new(0),
+    });
+    let (made, screen) = finger_over(emulator, rpc.clone());
+    made.hold(10, 10);
+    assert_eq!(screen.after(0.1), [Some((10, 10))]);
+    rpc.losing.store(true, Ordering::SeqCst);
+    made.release();
+    assert_eq!(screen.after(0.2), [None]);
+    assert_eq!(rpc.lost.load(Ordering::SeqCst), 2);
+    ended(&made, &screen);
+}
+
+/// A drag: Poké Puffs are dragged to the Pokémon (ADR-0009). Held, a press stays down until it
+/// is let go; moved, it slides on to its new point still down; and one never let go is let go
+/// after `HELD` seconds.
 #[test]
 fn test_a_held_press_stays_down_moves_and_lets_go_when_released_or_held_too_long() {
-    let server = touch::TouchServer::new(Arc::new(|_line: &str| {}), Some(0)).unwrap();
-    let port = server.port().unwrap();
-    let client = UdpSocket::bind((touch::HOST, 0)).unwrap();
-    client
-        .set_read_timeout(Some(Duration::from_secs(1)))
-        .unwrap();
-    let touches = |seconds: f64| -> Vec<(u8, u8, i64, i64)> {
-        let mut out: Vec<(u8, u8, i64, i64)> = Vec::new();
-        let deadline = time::monotonic() + seconds;
-        let mut buffer = [0u8; 100];
-        while time::monotonic() < deadline {
-            let size = client.recv(&mut buffer).unwrap();
-            let data = &buffer[20..size];
-            out.push((data[36], data[37], u16_at(data, 38), u16_at(data, 40)));
-        }
-        out
-    };
-    let mut ask = b"DSUC".to_vec();
-    ask.extend_from_slice(&1001u16.to_le_bytes());
-    ask.extend_from_slice(&12u16.to_le_bytes());
-    ask.extend_from_slice(&0u32.to_le_bytes());
-    ask.extend_from_slice(&1u32.to_le_bytes());
-    ask.extend_from_slice(&(touch::PAD_DATA as u32).to_le_bytes());
-    ask.extend_from_slice(&[0; 8]);
-    client.send_to(&ask, (touch::HOST, port as u16)).unwrap();
-    time::sleep(0.05);
-    assert_eq!(server.hold(95, 23), None);
-    touches(0.05);
-    let held: std::collections::HashSet<(u8, u8, i64, i64)> = touches(0.3).into_iter().collect();
-    assert_eq!(held, std::collections::HashSet::from([(1, 0, 95, 23)]));
-    server.r#move(160, 120);
-    let moving = touches(touch::MOVE + 0.2);
-    assert!(moving.iter().all(|state| state.0 != 0) && *moving.last().unwrap() == (1, 0, 160, 120));
-    let across: Vec<i64> = moving.iter().map(|state| state.2).collect();
-    let mut sorted = across.clone();
-    sorted.sort();
-    let distinct: std::collections::HashSet<i64> = across.iter().copied().collect();
-    assert!(across == sorted && across[0] < 120 && distinct.len() > 3);
-    server.release();
-    assert_eq!(touches(0.1).last().unwrap().0, 0);
-    server.r#move(50, 50);
-    assert_eq!(touches(0.1).last().unwrap().0, 0);
-    server.set_held(0.2);
-    server.hold(10, 10);
-    assert_eq!(touches(0.4).last().unwrap().0, 0);
-    server.close();
+    let (made, screen) = finger();
+    made.hold(95, 23);
+    assert_eq!(screen.after(0.3), [Some((95, 23))]);
+    made.r#move(160, 120);
+    let moving = screen.after(touch::MOVE + 0.2);
+    assert!(!moving.contains(&None) && *moving.last().unwrap() == Some((160, 120)));
+    let across: Vec<i64> = moving.iter().flatten().map(|at| at.0).collect();
+    let distinct: HashSet<i64> = across.iter().copied().collect();
+    assert!(across.is_sorted() && across[0] < 120 && distinct.len() > 3);
+    made.release();
+    assert_eq!(screen.after(0.1), [None]);
+    made.r#move(50, 50);
+    assert_eq!(screen.after(0.1), []);
+    made.set_held(0.2);
+    made.hold(10, 10);
+    assert_eq!(screen.after(0.5), [Some((10, 10)), None]);
+    ended(&made, &screen);
 }
 
 /// Let go part way to a goal, a Charged Shot flew to between two goals and missed
 /// (as_super_training_more_l1_regimens).
 #[test]
 fn test_a_held_press_let_go_while_it_slides_lets_go_where_it_was_sliding_to() {
-    let server = touch::TouchServer::new(Arc::new(|_line: &str| {}), Some(0)).unwrap();
-    let port = server.port().unwrap();
-    let client = UdpSocket::bind((touch::HOST, 0)).unwrap();
-    client
-        .set_read_timeout(Some(Duration::from_secs(1)))
-        .unwrap();
-    let mut ask = b"DSUC".to_vec();
-    ask.extend_from_slice(&1001u16.to_le_bytes());
-    ask.extend_from_slice(&12u16.to_le_bytes());
-    ask.extend_from_slice(&0u32.to_le_bytes());
-    ask.extend_from_slice(&1u32.to_le_bytes());
-    ask.extend_from_slice(&(touch::PAD_DATA as u32).to_le_bytes());
-    ask.extend_from_slice(&[0; 8]);
-    client.send_to(&ask, (touch::HOST, port as u16)).unwrap();
-    time::sleep(0.05);
-    server.hold(95, 23);
-    let touches = |seconds: f64| -> Vec<(u8, u8, i64, i64)> {
-        let mut out: Vec<(u8, u8, i64, i64)> = Vec::new();
-        let deadline = time::monotonic() + seconds;
-        let mut buffer = [0u8; 100];
-        while time::monotonic() < deadline {
-            let size = client.recv(&mut buffer).unwrap();
-            let data = &buffer[20..size];
-            out.push((data[36], data[37], u16_at(data, 38), u16_at(data, 40)));
-        }
-        out
-    };
-    assert_eq!(*touches(0.1).last().unwrap(), (1, 0, 95, 23));
-    server.r#move(160, 120);
-    server.release();
-    let touched = touches(touch::MOVE + 0.2);
-    let pressed: Vec<(u8, u8, i64, i64)> = touched
-        .iter()
-        .copied()
-        .filter(|state| state.0 != 0)
-        .collect();
-    assert!(*pressed.last().unwrap() == (1, 0, 160, 120) && touched.last().unwrap().0 == 0);
-    let last = touched
-        .iter()
-        .position(|state| state == pressed.last().unwrap())
-        .unwrap();
-    assert!(touched[..last].iter().all(|state| state.0 != 0));
-    server.close();
+    let (made, screen) = finger();
+    made.hold(95, 23);
+    assert_eq!(screen.after(0.1), [Some((95, 23))]);
+    made.r#move(160, 120);
+    made.release();
+    let touched = screen.after(touch::MOVE + 0.2);
+    assert!(touched.ends_with(&[Some((160, 120)), None]), "{touched:?}");
+    assert!(!touched[..touched.len() - 1].contains(&None));
+    ended(&made, &screen);
 }
 
 /// Pokémon-Amie's Pokémon turns round only to separate presses, and the stroke key pressed
@@ -214,94 +207,15 @@ fn test_a_held_press_let_go_while_it_slides_lets_go_where_it_was_sliding_to() {
 /// `LIFT` before it presses.
 #[test]
 fn test_a_press_asked_for_while_one_is_down_lifts_first() {
-    let server = touch::TouchServer::new(Arc::new(|_line: &str| {}), Some(0)).unwrap();
-    let port = server.port().unwrap();
-    let client = UdpSocket::bind((touch::HOST, 0)).unwrap();
-    client
-        .set_read_timeout(Some(Duration::from_secs(1)))
-        .unwrap();
-    let mut ask = b"DSUC".to_vec();
-    ask.extend_from_slice(&1001u16.to_le_bytes());
-    ask.extend_from_slice(&12u16.to_le_bytes());
-    ask.extend_from_slice(&0u32.to_le_bytes());
-    ask.extend_from_slice(&1u32.to_le_bytes());
-    ask.extend_from_slice(&(touch::PAD_DATA as u32).to_le_bytes());
-    ask.extend_from_slice(&[0; 8]);
-    client.send_to(&ask, (touch::HOST, port as u16)).unwrap();
-    time::sleep(0.05);
-    server.slide(&[(100, 100), (200, 100)], 1.0);
+    let (made, screen) = finger();
+    made.slide(&[(100, 100), (200, 100)], 1.0);
     time::sleep(0.2);
-    server.slide(&[(50, 50)], 0.5);
-    let mut pressed: Vec<u8> = Vec::new();
-    let deadline = time::monotonic() + 0.4;
-    let mut buffer = [0u8; 100];
-    while time::monotonic() < deadline {
-        let size = client.recv(&mut buffer).unwrap();
-        pressed.push(buffer[20..size][36]);
-    }
-    // `itertools.groupby`: each run of one state, with its length.
-    let mut runs: Vec<(u8, usize)> = Vec::new();
-    for down in pressed {
-        match runs.last_mut() {
-            Some((state, count)) if *state == down => *count += 1,
-            _ => runs.push((down, 1)),
-        }
-    }
-    let lifted: Vec<usize> = runs
-        .iter()
-        .filter(|(down, _)| *down == 0)
-        .map(|&(_, count)| count)
-        .collect();
-    assert!(
-        runs.last().unwrap().0 == 1 && !lifted.is_empty(),
-        "{runs:?}"
-    );
-    assert!(
-        *lifted.iter().max().unwrap() as f64 >= touch::LIFT / touch::TICK * 0.6,
-        "{runs:?}"
-    );
-    server.close();
-}
-
-/// Azahar takes a pad's state only when its counter is past every one it has taken since it
-/// opened, from any server: one game read after another, or a pa3ds started in another's place,
-/// had its taps dropped while it counted up from one again (2026-10-20).
-#[test]
-fn test_a_server_counts_on_past_the_one_before_it() {
-    let mut ask = b"DSUC".to_vec();
-    ask.extend_from_slice(&1001u16.to_le_bytes());
-    ask.extend_from_slice(&12u16.to_le_bytes());
-    ask.extend_from_slice(&0u32.to_le_bytes());
-    ask.extend_from_slice(&1u32.to_le_bytes());
-    ask.extend_from_slice(&(touch::PAD_DATA as u32).to_le_bytes());
-    ask.extend_from_slice(&[0; 8]);
-
-    let counters = |seconds: f64| -> Vec<i64> {
-        let server = touch::TouchServer::new(Arc::new(|_line: &str| {}), Some(0)).unwrap();
-        let client = UdpSocket::bind((touch::HOST, 0)).unwrap();
-        client
-            .set_read_timeout(Some(Duration::from_secs(1)))
-            .unwrap();
-        client
-            .send_to(&ask, (touch::HOST, server.port().unwrap() as u16))
-            .unwrap();
-        let mut out: Vec<i64> = Vec::new();
-        let deadline = time::monotonic() + seconds;
-        let mut buffer = [0u8; 100];
-        while time::monotonic() < deadline {
-            let size = client.recv(&mut buffer).unwrap();
-            out.push(u32_at(&buffer[..size], 20 + 12));
-        }
-        server.close();
-        out
-    };
-
-    let (first, second) = (counters(0.5), counters(0.2));
-    let mut ordered = first.clone();
-    ordered.sort();
-    ordered.dedup();
-    assert_eq!(first, ordered);
-    assert!(second[0] > *first.last().unwrap());
+    made.slide(&[(50, 50)], 0.5);
+    let touched = screen.after(touch::LIFT / 2.0);
+    assert!(touched.last().unwrap().is_none());
+    assert_eq!(touched.iter().filter(|at| at.is_none()).count(), 1);
+    assert_eq!(screen.after(touch::LIFT), [Some((50, 50))]);
+    ended(&made, &screen);
 }
 
 fn tone(across: f64, down: f64) -> Vec<u8> {
@@ -395,56 +309,25 @@ fn test_a_rub_goes_back_and_forth_between_its_ends() {
 /// let go is let go by `release`.
 #[test]
 fn test_a_rub_asked_for_while_one_lasts_carries_it_on_never_lifting() {
-    let server = touch::TouchServer::new(Arc::new(|_line: &str| {}), Some(0)).unwrap();
-    let port = server.port().unwrap();
-    let client = UdpSocket::bind((touch::HOST, 0)).unwrap();
-    client
-        .set_read_timeout(Some(Duration::from_secs(1)))
-        .unwrap();
-    let touches = |seconds: f64| -> Vec<(u8, u8, i64, i64)> {
-        let mut out: Vec<(u8, u8, i64, i64)> = Vec::new();
-        let deadline = time::monotonic() + seconds;
-        let mut buffer = [0u8; 100];
-        while time::monotonic() < deadline {
-            let size = client.recv(&mut buffer).unwrap();
-            let data = &buffer[20..size];
-            out.push((data[36], data[37], u16_at(data, 38), u16_at(data, 40)));
-        }
-        out
-    };
-    let mut ask = b"DSUC".to_vec();
-    ask.extend_from_slice(&1001u16.to_le_bytes());
-    ask.extend_from_slice(&12u16.to_le_bytes());
-    ask.extend_from_slice(&0u32.to_le_bytes());
-    ask.extend_from_slice(&1u32.to_le_bytes());
-    ask.extend_from_slice(&(touch::PAD_DATA as u32).to_le_bytes());
-    ask.extend_from_slice(&[0; 8]);
-    client.send_to(&ask, (touch::HOST, port as u16)).unwrap();
-    time::sleep(0.05);
-    assert_eq!(server.rub(((100, 50), (130, 50)), Some(0.3), 0.0), None);
-    let first = touches(0.2);
-    server.rub(((200, 80), (230, 80)), Some(0.3), 0.0);
-    let second = touches(0.4);
-    let both: Vec<(u8, u8, i64, i64)> = first.iter().chain(&second).copied().collect();
-    let pressed: Vec<&(u8, u8, i64, i64)> = both.iter().filter(|state| state.0 != 0).collect();
-    let downs: std::collections::HashSet<i64> = pressed.iter().map(|state| state.3).collect();
-    assert_eq!(downs, std::collections::HashSet::from([50, 80]));
-    let across: std::collections::HashSet<i64> = pressed
-        .iter()
-        .filter(|state| state.3 == 50)
-        .map(|state| state.2)
-        .collect();
+    let (made, screen) = finger();
+    made.rub(((100, 50), (130, 50)), Some(0.3), 0.0);
+    let first = screen.after(0.2);
+    made.rub(((200, 80), (230, 80)), Some(0.3), 0.0);
+    let second = screen.after(0.5);
+    let both: Vec<At> = first.iter().chain(&second).copied().collect();
+    assert!(!both[..both.len() - 1].contains(&None) && second.last().unwrap().is_none());
+    // `itertools.groupby`: each run of one row.
+    let mut rows: Vec<i64> = both.iter().flatten().map(|at| at.1).collect();
+    rows.dedup();
+    assert_eq!(rows, [50, 80]);
+    let across: HashSet<i64> = first.iter().flatten().map(|at| at.0).collect();
     assert!(across.len() > 3);
-    // Down from the first press on to the end of the second, and up after it.
-    let down: Vec<u8> = both.iter().map(|state| state.0).collect();
-    let from = down.iter().position(|&state| state == 1).unwrap();
-    assert!(*down.last().unwrap() == 0 && !down[from..first.len() + second.len() / 2].contains(&0));
-    server.rub(((10, 10), (40, 10)), None, 0.1);
-    assert_eq!(touches(0.05).last().unwrap().0, 0); // not yet down
-    assert_eq!(touches(0.3).last().unwrap().0, 1);
-    server.release();
-    assert_eq!(touches(0.1).last().unwrap().0, 0);
-    server.close();
+    made.rub(((10, 10), (40, 10)), None, 0.15);
+    assert_eq!(screen.after(0.05), []); // not yet down
+    assert!(!screen.after(0.3).contains(&None));
+    made.release();
+    assert!(screen.after(0.1).last().unwrap().is_none());
+    ended(&made, &screen);
 }
 
 /// `pa3ds.core.tones`: a tone at the top left is in the left ear alone and higher than one at
@@ -519,26 +402,6 @@ fn test_slides_a_poll_apart_sound_without_a_break() {
     assert!(!voice.sounding());
 }
 
-/// A client that has asked `server` for the pad, as Azahar does.
-fn listened(server: &touch::TouchServer) -> UdpSocket {
-    let client = UdpSocket::bind((touch::HOST, 0)).unwrap();
-    client
-        .set_read_timeout(Some(Duration::from_secs(1)))
-        .unwrap();
-    let mut ask = b"DSUC".to_vec();
-    ask.extend_from_slice(&1001u16.to_le_bytes());
-    ask.extend_from_slice(&12u16.to_le_bytes());
-    ask.extend_from_slice(&0u32.to_le_bytes());
-    ask.extend_from_slice(&1u32.to_le_bytes());
-    ask.extend_from_slice(&(touch::PAD_DATA as u32).to_le_bytes());
-    ask.extend_from_slice(&[0; 8]);
-    client
-        .send_to(&ask, (touch::HOST, server.port().unwrap() as u16))
-        .unwrap();
-    time::sleep(0.05);
-    client
-}
-
 /// A tap on Pokémon-Amie's stylus rubs a second, and an arrow moving the stylus in that second
 /// carries the rub on; but a rub something else ended stays ended. Tapping "beckon" in the
 /// second, or pressing Shift and letting it go as to quiet a screen reader, ended it, and the
@@ -564,15 +427,15 @@ fn test_an_arrow_never_starts_again_a_rub_something_else_ended() {
         ..Target::new(1, "beckon", 160, 120, 0.0, 240.0)
     };
     for ended_by in ["beckon", "shift"] {
-        let server = Rc::new(touch::TouchServer::new(Arc::new(|_line: &str| {}), Some(0)).unwrap());
-        let client = listened(&server);
+        let (made, screen) = finger();
+        let made = Rc::new(made);
         let found = Rc::new(RefCell::new(vec![beckon.clone(), stylus(160)]));
         let given = found.clone();
         let mut mode = TouchMode::new(
             Rc::new(move || Ok(given.borrow().clone())),
             Rc::new(|_line: &str| {}),
             ModeOptions {
-                screen: Some(server.clone()),
+                screen: Some(made.clone()),
                 ..ModeOptions::default()
             },
         );
@@ -585,12 +448,11 @@ fn test_an_arrow_never_starts_again_a_rub_something_else_ended() {
             mode.press(DRAG).unwrap();
             mode.drop();
         }
-        assert_eq!(server.rub_until().0, None);
+        assert_eq!(made.rub_until().0, None);
         found.borrow_mut()[1] = stylus(166);
         mode.choose(2).unwrap(); // an arrow, as `amie.StylusKeys` moves the stylus
-        assert_eq!(server.rub_until().0, None, "{ended_by}");
-        server.close();
-        drop(client);
+        assert_eq!(made.rub_until().0, None, "{ended_by}");
+        lifted(&made, &screen);
     }
 }
 
@@ -598,19 +460,17 @@ fn test_an_arrow_never_starts_again_a_rub_something_else_ended() {
 /// at every press); with none lasting, carrying one on presses nothing.
 #[test]
 fn test_a_rub_that_lasts_is_carried_on_between_new_ends() {
-    let server = touch::TouchServer::new(Arc::new(|_line: &str| {}), Some(0)).unwrap();
-    let client = listened(&server);
-    assert!(!server.rub_on(((10, 10), (30, 10))));
-    assert!(!server.rubbing());
-    server.rub(((10, 10), (30, 10)), Some(1.0), 0.0);
-    assert!(server.rubbing());
-    let until = server.rub_until().1;
-    assert!(server.rub_on(((20, 10), (40, 10))));
-    assert!(!server.rub_on(((20, 10), (40, 10)))); // the same ends: nothing new
-    assert_eq!(server.rub_until().0, Some(((20, 10), (40, 10))));
-    assert_eq!(server.rub_until().1, until);
-    server.release();
-    assert!(!server.rubbing());
-    server.close();
-    drop(client);
+    let (made, screen) = finger();
+    assert!(!made.rub_on(((10, 10), (30, 10))));
+    assert!(!made.rubbing());
+    made.rub(((10, 10), (30, 10)), Some(1.0), 0.0);
+    assert!(made.rubbing());
+    let until = made.rub_until().1;
+    assert!(made.rub_on(((20, 10), (40, 10))));
+    assert!(!made.rub_on(((20, 10), (40, 10)))); // the same ends: nothing new
+    assert_eq!(made.rub_until().0, Some(((20, 10), (40, 10))));
+    assert_eq!(made.rub_until().1, until);
+    made.release();
+    assert!(!made.rubbing());
+    lifted(&made, &screen);
 }

@@ -273,7 +273,7 @@ Kept here so the next porter, and anyone reading a tape that differs, knows what
   archive is never read whole, which needed `Rom.read` patched; and `test_sm_lattice` lowers
   `sm::field::lattice::WEDGED` through the thread's `WEDGED_NOW`, which `Search.find` reads, where
   Python's monkeypatches the constant.
-- **pa3ds's own threads.** The touch server (`core::touch`) logs from its thread, which cannot
+- **pa3ds's own threads.** Touch mode's finger (`core::touch`) logs from its thread, which cannot
   call the runtime's `Rc` log: its lines go through a channel the session loop drains each poll,
   so a line can land a poll later than Python's. A tone that cannot start its sound thread is
   dropped where Python would raise to the key's handler. Neither exists in a replay.
