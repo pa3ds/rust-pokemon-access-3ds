@@ -68,7 +68,7 @@ pub const SECONDS: &str = "seconds";
 pub const FOLDER: &str = "folder";
 /// Each setting that is not on or off, by its control: one left out is a checkbox. The last ones
 /// are Python's `**dict.fromkeys(config.CHOICES, CHOICE)`, a const array having no spread.
-pub const KINDS: [(&str, &str); 18] = [
+pub const KINDS: [(&str, &str); 19] = [
     ("pa3ds.ui.language", CHOICE),
     ("pa3ds.azahar_folder", FOLDER),
     ("pa3ds.poll_rate", NUMBER),
@@ -87,6 +87,7 @@ pub const KINDS: [(&str, &str); 18] = [
     (config::CHOICES[6].0, CHOICE),
     (config::CHOICES[7].0, CHOICE),
     (config::CHOICES[8].0, CHOICE),
+    (config::CHOICES[9].0, CHOICE),
 ];
 /// What a number's arrows step between: reads a second, and a loudness in percent, ten times as
 /// loud as the game the most anyone will want.

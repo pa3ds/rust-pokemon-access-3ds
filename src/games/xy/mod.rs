@@ -15,9 +15,10 @@ use indexmap::IndexMap;
 
 use crate::core::folders::data_path;
 use crate::core::pathfind;
+use crate::games::common::credits::Source;
 use crate::games::common::field::ground::{CUT, ROCK_SMASH, STRENGTH};
 use crate::games::gen6::anchors::Chain;
-use crate::games::gen6::apps::FIELD;
+use crate::games::gen6::apps::{FIELD, KUJIRA_CREDITS};
 use crate::games::gen6::field::footsteps::{RUN, Steps, WALK};
 use crate::games::gen6::field::landform::{
     ArrowTiles, Climbing, Conveyors, Grinding, Ice, Landform, Pastures, Rides, Strands,
@@ -60,6 +61,20 @@ pub fn text_archives() -> &'static IndexMap<&'static str, &'static str> {
             ("ko", "a/0/7/9"),
         ])
     })
+}
+
+/// `CREDITS`: the credits' names, and their song's 20 lines and title: every line they wrote in
+/// y_credits is one of the two files'. The first 16 come in the game's language with the French
+/// under it, the last four in all seven at once, the Japanese in kana.
+pub fn credits() -> Source {
+    let mut archives = text_archives().clone();
+    archives.insert("ja-kanji", "a/0/7/3");
+    Source {
+        app: KUJIRA_CREDITS,
+        archives,
+        names: 38,
+        song: Some(37),
+    }
 }
 
 /// The story text archive a language, the zones' scripts' messages (`a/0/8/1` the Japanese in
@@ -1109,6 +1124,7 @@ pub fn game() -> &'static Game {
         own: Xy::of,
         zone_record: 0xE4,
         anchors: anchors(),
+        credits: Some(credits()),
         ..Game::new("X and Y", [X, Y], DATA, rom().clone(), DRAWN)
     })
 }

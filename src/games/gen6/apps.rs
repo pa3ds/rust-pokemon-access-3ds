@@ -42,13 +42,18 @@ pub const BATTLE: &str = "N3btl14BattleMainProcE";
 /// A scene of the game's own, played in its module: Groudon woken in Seafloor Cavern, the opening
 /// before the title. Its process is the same in every one, and says nothing of which (spike 203).
 pub const DEMO: &str = "N3app10field_demo4ProcE";
-/// Every app that plays a scene of the game's own: the field's demos, the Hall of Fame, and Omega
-/// Ruby and Alpha Sapphire's credits, which start three times over the ending, before May's battle,
-/// after it and after the save (spike 222).
-pub const DEMOS: [&str; 3] = [
+/// Omega Ruby and Alpha Sapphire's credits, which start three times over the ending, before May's
+/// battle, after it and after the save (spike 222).
+pub const SANGO_CREDITS: &str = "N3app15sango_staffroll13StaffrollProcE";
+/// X and Y's, which start once, after AZ's battle (y_credits).
+pub const KUJIRA_CREDITS: &str = "N3app9staffroll4ProcE";
+/// Every app that plays a scene of the game's own: the field's demos, the Hall of Fame and the
+/// credits.
+pub const DEMOS: [&str; 4] = [
     DEMO,
     "N3app11dendou_demo4ProcE",
-    "N3app15sango_staffroll13StaffrollProcE",
+    SANGO_CREDITS,
+    KUJIRA_CREDITS,
 ];
 /// The PlayNav's tutorial the first time one of its apps opens, its pages turned by the arrows of
 /// the touch screen (or_playnav_amie_tutorial).

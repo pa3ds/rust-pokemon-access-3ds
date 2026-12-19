@@ -17,6 +17,7 @@ use std::sync::Arc;
 use indexmap::{IndexMap, IndexSet};
 
 use crate::core::memory::Memory;
+use crate::games::common::credits::Source;
 use crate::games::gen6::anchors::Chain;
 use crate::games::gen6::field::camera;
 use crate::games::gen6::field::features::Feature;
@@ -199,6 +200,8 @@ pub struct Game {
     /// Pokémon (`mmodel.FORM`), or None in X and Y, whose byte there reads the same surfing and on
     /// a Skiddo, and which tell the water by `mmodel.RIDE` instead (`mmodel.WATER_XY`).
     pub form: Option<i64>,
+    /// Where its credits are (`common.credits`).
+    pub credits: Option<Source>,
     /// Where its move model keeps a step's moment and which ground it plays no footstep on
     /// (`footsteps.Steps`): ORAS's, or X's (spike 231).
     pub steps: Steps,
@@ -285,6 +288,7 @@ impl Game {
             teleporting: IndexMap::new(),
             gates: false,
             form: None,
+            credits: None,
             steps: ORAS,
             training: ICONS,
             amie: NUMBER,

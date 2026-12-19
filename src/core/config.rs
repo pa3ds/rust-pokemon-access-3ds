@@ -127,6 +127,11 @@ pub struct Ui {
     /// How many Pokémon a trainer has, as its battle opens: said, "2 Pokémon", after "You are
     /// challenged by ...", a beep a Pokémon, or nothing.
     pub trainer_party: String,
+    /// The staff's names are said as they go by in a game's credits.
+    pub credits_names: bool,
+    /// The words of X's and Y's credits' song, drawn in two languages and then in seven at once:
+    /// in the player's own, in all, or not at all.
+    pub credits_song: String,
 }
 
 impl Default for Ui {
@@ -138,6 +143,8 @@ impl Default for Ui {
             descriptions: true,
             language: String::new(),
             trainer_party: PARTY_TEXT.to_string(),
+            credits_names: true,
+            credits_song: SONG_OWN.to_string(),
         }
     }
 }
@@ -151,6 +158,8 @@ impl Table for Ui {
             ("descriptions", Value::Bool(self.descriptions)),
             ("language", Value::Str(self.language.clone())),
             ("trainer_party", Value::Str(self.trainer_party.clone())),
+            ("credits_names", Value::Bool(self.credits_names)),
+            ("credits_song", Value::Str(self.credits_song.clone())),
         ]
     }
 
@@ -162,6 +171,8 @@ impl Table for Ui {
             ("descriptions", Value::Bool(value)) => self.descriptions = value,
             ("language", Value::Str(value)) => self.language = value,
             ("trainer_party", Value::Str(value)) => self.trainer_party = value,
+            ("credits_names", Value::Bool(value)) => self.credits_names = value,
+            ("credits_song", Value::Str(value)) => self.credits_song = value,
             _ => {}
         }
     }
@@ -560,6 +571,9 @@ pub const CRYING: [&str; 2] = [STYLE_CRY, STYLE_BOTH];
 pub const PARTY_TEXT: &str = "text";
 pub const PARTY_BEEPS: &str = "beeps";
 pub const PARTY_OFF: &str = "off";
+pub const SONG_OWN: &str = "own";
+pub const SONG_ALL: &str = "all";
+pub const SONG_OFF: &str = "off";
 pub const CUE_AS_SOUND: &str = "sound";
 pub const CUE_AS_SPEECH: &str = "speech";
 pub const CUE_OFF: &str = "off";
@@ -578,11 +592,12 @@ pub const COMPASS: &str = "compass";
 /// cannot be used and a sighted player is taken to see them, or all; a word it
 /// does not have lists none. `[pa3ds.touch] drag` holds a touch mode drag while its key is held,
 /// or picks up with one press and lets go with the next, for a player who cannot hold a key.
-pub const CHOICES: [(&str, &[&str]); 9] = [
+pub const CHOICES: [(&str, &[&str]); 10] = [
     (
         "pa3ds.ui.trainer_party",
         &[PARTY_TEXT, PARTY_BEEPS, PARTY_OFF],
     ),
+    ("pa3ds.ui.credits_song", &[SONG_OWN, SONG_ALL, SONG_OFF]),
     (
         "pa3ds.training.shot_cue",
         &[CUE_AS_SOUND, CUE_AS_SPEECH, CUE_OFF],

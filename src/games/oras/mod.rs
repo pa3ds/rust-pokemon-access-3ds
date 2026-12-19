@@ -16,10 +16,11 @@ use indexmap::IndexMap;
 use crate::core::folders::data_path;
 use crate::core::memory::Memory;
 use crate::core::pathfind::SOUTH;
+use crate::games::common::credits::Source;
 use crate::games::common::field::ground::{CUT, ROCK_SMASH, STRENGTH};
 use crate::games::common::pictures;
 use crate::games::gen6::anchors::Chain;
-use crate::games::gen6::apps::FIELD;
+use crate::games::gen6::apps::{FIELD, SANGO_CREDITS};
 use crate::games::gen6::field::features::Feature;
 use crate::games::gen6::field::landform::{Belts, Landform, gen6};
 use crate::games::gen6::field::reader::PC_TILE;
@@ -1083,6 +1084,12 @@ pub fn game() -> &'static Game {
         version_flags: Some(VERSION_FLAGS),
         models: Some(MODELS),
         worded: WORDED.iter().map(|texture| texture.to_string()).collect(),
+        credits: Some(Source {
+            app: SANGO_CREDITS,
+            archives: text_archives().clone(),
+            names: 41,
+            song: None,
+        }),
         ..Game::new(
             "Omega Ruby and Alpha Sapphire",
             [OMEGA_RUBY, ALPHA_SAPPHIRE],

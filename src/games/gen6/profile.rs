@@ -42,6 +42,7 @@ use crate::core::touch::TouchScreen;
 use crate::core::words::own;
 use crate::games::common::announce::{Announcements, Speaker};
 use crate::games::common::clocks::Clocks;
+use crate::games::common::credits::Credits;
 use crate::games::common::cursors::menu::Blank;
 use crate::games::common::cursors::reader::CursorReader;
 use crate::games::common::cursors::shared::{Rect, Slot};
@@ -205,6 +206,7 @@ pub struct Options {
     /// None is `Tables()`.
     pub tables: Option<Tables>,
     pub drawn: Option<Arc<dyn Memory>>,
+    pub credits: Option<Credits>,
 }
 
 /// The gen 6 readers, and what each sweep and poll does with them, for ORAS or for X and Y.
@@ -216,6 +218,8 @@ pub struct Options {
 pub struct Gen6Profile {
     memory: Arc<dyn Cache>,
     names: Arc<ClassNames>,
+    /// What of the credits the player wants unsaid (`[pa3ds.ui]`).
+    credits: Option<RefCell<Credits>>,
     /// Touch mode's targets as last logged, or None where they are not (`census`).
     census: RefCell<Option<String>>,
     /// What P's ways at each listing are read inside, or None where they are not logged
@@ -413,6 +417,7 @@ impl Gen6Profile {
             contexts,
             tables,
             drawn,
+            credits,
         } = options;
         // The settings file's tables, each handed to the readers it is for (`config.Tables`).
         let tables = tables.unwrap_or_default();
@@ -1294,6 +1299,7 @@ impl Gen6Profile {
         };
         named.use_game(Some(sprite), Some(place));
         Gen6Profile {
+            credits: credits.map(RefCell::new),
             memory: cache,
             names: names.clone(),
             census: RefCell::new(census.then(String::new)),
@@ -1548,6 +1554,9 @@ impl Gen6Profile {
         // A battle's sides are said again on a key only while it lasts.
         self.announcements.borrow_mut().forget_sides();
         self.subscreens.started();
+        if let Some(credits) = &self.credits {
+            credits.borrow_mut().started(Some(&started))?;
+        }
         if started == BATTLE {
             self.battle.borrow_mut().begin();
             if let Some(opponents) = &self.opponents {
@@ -1793,7 +1802,10 @@ impl Gen6Profile {
                     .track(self.layouts.panes(lyt::WINDOW_CLASS))?;
             }
             let exclude: HashSet<i64> = self.dialogue.borrow().line_objects().iter().collect();
-            let screen = self.screen.borrow_mut().poll(&exclude, hold)?;
+            let mut screen = self.screen.borrow_mut().poll(&exclude, hold)?;
+            if let Some(credits) = &self.credits {
+                screen = credits.borrow().heard(screen);
+            }
             // A message box's lines lead to a window typing into them before any sweep finds it.
             let lines: Vec<i64> = screen.message_lines.iter().copied().collect();
             self.dialogue.borrow_mut().watch(&lines);

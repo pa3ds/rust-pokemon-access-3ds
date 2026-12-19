@@ -22,6 +22,7 @@ use crate::core::rtti::ClassNames;
 use crate::core::speech::Speech;
 use crate::core::window;
 use crate::core::words::{self, Words};
+use crate::games::common::credits::Credits;
 use crate::games::common::session::{Profile, Session, Setup};
 use crate::games::gen6::feedback;
 use crate::games::gen6::field::footsteps;
@@ -130,6 +131,10 @@ pub fn start(
             census: setup.census,
             ways: setup.ways.clone(),
             played: setup.played,
+            credits: game
+                .credits
+                .clone()
+                .map(|source| Credits::of(source, &game.name, &setup)),
             drawn: rpc
                 .reads_beside_gpu()
                 .then(|| Arc::new(RpcMemory::new(rpc.clone())) as Arc<dyn Memory>),
