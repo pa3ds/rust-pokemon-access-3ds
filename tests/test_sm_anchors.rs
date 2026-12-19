@@ -13,7 +13,7 @@ use crate::games::common::lyt;
 use crate::games::sm::anchors::{self as sm_anchors, SunAnchors};
 use crate::games::sm::field::reader as field;
 use crate::games::sm::lyt as sm_lyt;
-use crate::games::sm::screens::{battle, r#box, langselect, shop};
+use crate::games::sm::screens::{battle, r#box, chosen, langselect, lists, shop};
 use crate::games::sm::{
     SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, finder, msgwin, savedata, talk,
 };
@@ -64,7 +64,7 @@ fn game(layout: VersionLayout) -> (Arc<FakeMemory>, HashMap<&'static str, i64>) 
         apps::MANAGER_CLASS,
         field::MANAGER,
         field::ITEM,
-        sm_anchors::CURSOR_CLASS,
+        chosen::CURSOR_CLASS,
     ]
     .into_iter()
     .map(|name| (name, classes.add(name)))
@@ -85,9 +85,9 @@ fn game(layout: VersionLayout) -> (Arc<FakeMemory>, HashMap<&'static str, i64>) 
     memory.u32(VIEW, &[vtables["N3App9FieldMenu8MenuDrawE"]]);
     memory.u32(VIEW + talk::UTIL, &[UTIL]);
     memory.u32(VIEW + 0xF0, &[CURSOR]);
-    memory.u32(CURSOR, &[vtables[sm_anchors::CURSOR_CLASS]]);
-    memory.u32(CURSOR + sm_anchors::CURSOR_LYTWK, &[CURSOR_LYTWK]);
-    memory.u32(CURSOR_LYTWK + sm_anchors::LYTWK_WORK, &[CURSOR_WORK]);
+    memory.u32(CURSOR, &[vtables[chosen::CURSOR_CLASS]]);
+    memory.u32(CURSOR + chosen::CURSOR_LYTWK, &[CURSOR_LYTWK]);
+    memory.u32(CURSOR_LYTWK + chosen::LYTWK_WORK, &[CURSOR_WORK]);
     memory.u32(
         CURSOR_WORK + lyt::WORK_DRAWINFO,
         &[vtables[lyt::DRAWINFO_CLASS]],
@@ -97,7 +97,7 @@ fn game(layout: VersionLayout) -> (Arc<FakeMemory>, HashMap<&'static str, i64>) 
     memory.u32(UTIL + talk::UTIL_WINDOW, &[WINDOW]);
     memory.u32(WINDOW, &[vtables[msgwin::CLASSES[0]]]);
     memory.u32(TABLE, &[LYTWK, 0x0101]);
-    memory.u32(LYTWK + sm_anchors::LYTWK_WORK, &[WORK]);
+    memory.u32(LYTWK + chosen::LYTWK_WORK, &[WORK]);
     memory.u32(WORK + lyt::WORK_DRAWINFO, &[vtables[lyt::DRAWINFO_CLASS]]);
     // Filling list 0 now, so list 1 is the last frame drawn whole.
     memory.u32(DRAWN + 8, &[0, 0, 1, 0, DRAWN_ARRAY]);
@@ -205,6 +205,30 @@ fn test_the_screens_a_battle_s_action_menu_stays_under_are_known_by_their_views(
         anchors.poll().unwrap();
         assert!(!anchors.over_action.get());
     }
+}
+
+/// A list's view and a battle's move list, each while on the list (us_bag, us_battle_bag).
+#[test]
+fn test_the_views_that_say_their_button_are_those_on_the_view_list() {
+    let (memory, _vtables) = game(ULTRA_LAYOUT);
+    let classes = FakeClasses::starting(memory.clone(), CODE.0 + 0x8000);
+    let mut anchors = SunAnchors::with(memory.clone(), names(&memory), INSTANCE, ULTRA_LAYOUT);
+    anchors.poll().unwrap();
+    assert!(anchors.choosing.borrow().is_empty());
+    memory.u32(0x34019000, &[classes.add(lists::LIST_VIEW)]);
+    memory.u32(0x3401A000, &[classes.add(&chosen::battle_moves())]);
+    memory.u32(VIEWS + 8, &[0x34019000, 0x3401A000]);
+    anchors.poll().unwrap();
+    assert_eq!(
+        *anchors.choosing.borrow(),
+        [
+            (0x34019000, lists::LIST_VIEW.to_string()),
+            (0x3401A000, chosen::battle_moves())
+        ]
+    );
+    memory.u32(VIEWS + 8, &[0, 0]);
+    anchors.poll().unwrap();
+    assert!(anchors.choosing.borrow().is_empty());
 }
 
 /// The summary's stats page, which its memo is drawn over, is its own view's layouts

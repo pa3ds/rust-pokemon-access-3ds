@@ -217,14 +217,14 @@ fn test_a_move_panels_category_is_its_descriptions_moves() {
 
 /// Python's `_Panes`, a class of its own in for `Layouts`, each pane by its parent and name: here
 /// laid out in fake memory and tracked, each pane at `at` its number there.
-struct Panes {
-    memory: Arc<FakeMemory>,
-    fake: FakeLayouts,
-    at: HashMap<i64, i64>,
+pub struct Panes {
+    pub memory: Arc<FakeMemory>,
+    pub fake: FakeLayouts,
+    pub at: HashMap<i64, i64>,
 }
 
 impl Panes {
-    fn new(panes: &[(i64, (i64, &str))]) -> Panes {
+    pub fn new(panes: &[(i64, (i64, &str))]) -> Panes {
         let memory = FakeMemory::new();
         let classes = FakeClasses::new(memory.clone());
         let fake = FakeLayouts::new(&memory, &classes);
@@ -271,7 +271,7 @@ impl Panes {
     }
 
     /// A picture's or a TextBox's piece, hung from `parent`.
-    fn piece(&self, r#box: i64, text: &str, parent: i64, picture: bool) -> ScreenText {
+    pub fn piece(&self, r#box: i64, text: &str, parent: i64, picture: bool) -> ScreenText {
         ScreenText {
             parent: self.at[&parent],
             picture,

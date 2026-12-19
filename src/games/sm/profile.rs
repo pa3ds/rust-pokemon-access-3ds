@@ -64,6 +64,7 @@ use crate::games::sm::finder::{self, Beeper, FinderReader};
 use crate::games::sm::heaps::InMemory;
 use crate::games::sm::rom::clothes::Clothes;
 use crate::games::sm::images::Images;
+use crate::games::sm::pelago::PROCESS as PELAGO;
 use crate::games::sm::rom::gametext::{
     LAPRAS_PADDLE, MACHAMP_SHOVE, MUDSDALE_GALLOP, SHARPEDO_JET, SunGameText, TAUROS_CHARGE,
 };
@@ -382,8 +383,17 @@ impl SunProfile {
         } = options;
         // The layout readers follow pointers down each layout's tree to its words, a pointer out
         // of Sun's memory read as zeros.
-        let panes: Arc<dyn Memory> = Arc::new(InMemory::new(memory.clone()));
-        let layouts = Rc::new(Layouts::new(panes.clone(), names.clone(), lyt::SHAPE));
+        let in_memory = Arc::new(InMemory::new(memory.clone()));
+        let panes: Arc<dyn Memory> = in_memory.clone();
+        let layouts = Rc::new(Layouts::with_burst(
+            panes.clone(),
+            names.clone(),
+            lyt::SHAPE,
+            None,
+            Some(Rc::new(move |reads: &[(i64, i64)]| {
+                in_memory.read_each(reads)
+            })),
+        ));
         let app: Rc<RefCell<Option<String>>> = Rc::default();
         // The options retype TEXT SPEED's description at each turn of its value, to show its speed,
         // and it was said again at each (us_options), as gen 6 leaves it.
@@ -466,12 +476,40 @@ impl SunProfile {
             },
         );
         screen.set_reworded({
-            let pictures = pictures.clone();
+            let (pictures, layouts, images) = (pictures.clone(), layouts.clone(), images.clone());
+            let (app, later) = (app.clone(), later.clone());
             // Words apart, and the pictures hung from panes of their own their
-            // panel's (`summary.Pictures.reworded`).
-            Rc::new(move |found| pictures.reworded(lyt::words_apart(found)?))
+            // panel's (`summary.Pictures.reworded`), and a Mart's count with its label.
+            // Poké Pelago's numbers are named by what each counts (`beans`).
+            Rc::new(move |found| {
+                if app.borrow().as_deref() == Some(PELAGO) {
+                    of_sources(&later, |sources| {
+                        sources.beans.reworded(found, Some(&*images))
+                    })
+                } else {
+                    shop::in_bag(&layouts, pictures.reworded(lyt::words_apart(found)?)?)
+                }
+            })
         });
-        let cursors = CursorReader::with(layouts.clone(), names.clone(), None, true, None);
+        let cursors = CursorReader::with_buttons(
+            layouts.clone(),
+            names.clone(),
+            None,
+            true,
+            Some(Rc::new(move |picture| images.words(picture))),
+            None,
+            None,
+            None,
+            Rc::new(|| false),
+            {
+                let later = later.clone();
+                Rc::new(move || of_sources(&later, CursorSources::buttons))
+            },
+            {
+                let later = later.clone();
+                Rc::new(move || of_sources(&later, CursorSources::naming))
+            },
+        );
         let ui = ui.unwrap_or_default();
         let screen_announcer =
             ScreenAnnouncer::with_clocks(speech.clone(), log.clone(), ui.pauses, None, true);
@@ -572,6 +610,7 @@ impl SunProfile {
                 Rc::new(move || app.borrow().clone())
             },
             log.clone(),
+            ui.pauses,
             now,
         )));
         let _ = later.set(Rc::downgrade(&sources));
@@ -829,7 +868,6 @@ impl SunProfile {
             return Ok(false);
         };
         *self.app.borrow_mut() = name.clone();
-        self.sources.borrow_mut().started();
         let what = match &name {
             None => format!("the manager pointing at {pointer:#010x}"),
             Some(name) => demangle(name),
@@ -851,8 +889,25 @@ impl SunProfile {
         Ok(true)
     }
 
-    /// Poll the language choice, a Poké Mart's list and the PC Box, which say their own
-    /// items. Returns whether one said anything.
+    /// Tell the scenes the pages just said: a first page waits for its speaker's name, so a
+    /// scene follows the page as it is said.
+    fn _follow_pages(&self) -> Result<()> {
+        if let Some(scenes) = &self.scenes {
+            let pages = self.announcements.borrow().said.clone();
+            for page in pages {
+                scenes.borrow_mut().heard(
+                    page.index,
+                    &page.text,
+                    self.zone.get(),
+                    &mut self.narrate(),
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Poll the language choice and the PC Box, which say their own items. Returns whether one
+    /// said anything.
     fn own_menus(&self) -> Result<bool> {
         let shown = self.langselect.borrow_mut().poll()?;
         let item = self.sources.borrow_mut().items()?;
@@ -887,24 +942,19 @@ impl SunProfile {
             None => None,
             Some(anchors) => anchors.borrow().drawn()?,
         };
-        let steady = drawn
-            .as_ref()
-            .is_some_and(|drawn| !drawn.is_empty() && *drawn == *self.drawn_before.borrow());
+        if let Some(drawn) = drawn
+            && !drawn.is_empty()
         {
-            if let Some(drawn) = drawn
-                && !drawn.is_empty()
-            {
-                let before = self.drawn_before.borrow().clone();
-                let away: Vec<i64> = self
-                    .layouts
-                    .works()
-                    .keys()
-                    .copied()
-                    .filter(|work| !drawn.contains(work) && !before.contains(work))
-                    .collect();
-                self.layouts.put_away(away);
-                *self.drawn_before.borrow_mut() = drawn;
-            }
+            let before = self.drawn_before.borrow().clone();
+            let away: Vec<i64> = self
+                .layouts
+                .works()
+                .keys()
+                .copied()
+                .filter(|work| !drawn.contains(work) && !before.contains(work))
+                .collect();
+            self.layouts.put_away(away);
+            *self.drawn_before.borrow_mut() = drawn;
         }
         let revived = self.layouts.revive()?;
         if self.layouts.poll_pools()? || revived {
@@ -939,10 +989,10 @@ impl SunProfile {
         // The language choice's buttons are pictures, which only its own reader can name; the
         // other readers keep up with its screen but leave it to that reader.
         let words = !self.langselect.borrow().showing();
-        let polled =
-            self.sources
-                .borrow_mut()
-                .poll(&screen, cursors, self.chased.get(), steady, words)?;
+        let polled = self
+            .sources
+            .borrow_mut()
+            .poll(&screen, cursors, self.chased.get(), words)?;
         let cursors = &polled.cursors;
         self.cursor_said.set(polled.said);
         // An entry's page is built as A opens it, mid-app, and read nothing until the next whole
@@ -1082,22 +1132,13 @@ impl SunProfile {
                 ("bag sort", &polled.carried),
                 ("box tab", &polled.box_tab),
                 ("box mode", &polled.box_mode),
+                ("count", &polled.count),
             ] {
                 if let Some(words) = words {
                     (self.log)(&format!("{what}: {words}"));
                     self.speech.say(words, Category::Menu);
                 }
             }
-            let texts = match &polled.pocket {
-                // The pocket is the frame's title, and the game writes its word again at every
-                // move, which read the money hung beside it as changed: "MONEY $36,112" with
-                // every item (us_bag).
-                Some(pocket) => texts
-                    .into_iter()
-                    .filter(|text| text.text != *pocket)
-                    .collect(),
-                None => texts,
-            };
             // Nor is the HP box brought back with its layout: Hau's Flareon read "Flareon 28"
             // again after the battle reader's "Flareon♂ L28 100%", as Neptune's Schooling, a
             // banner of the same layout, came back (sun_aether_foundation_nihilego_encounter).
@@ -1109,6 +1150,11 @@ impl SunProfile {
                     .map(|p| p.r#box)
                     .collect()
             };
+            if cursors.items.iter().any(|item| item.opened)
+                && self.announcements.borrow_mut().release()?
+            {
+                self._follow_pages()?;
+            }
             let texts = self._without_plates(texts)?;
             // A layout built again where it was is the one that was there, and a menu stays a
             // menu, as in ORAS.
@@ -1132,6 +1178,12 @@ impl SunProfile {
                 Some(&polled.chosen),
                 polled.title.as_deref(),
             )?;
+            if !polled.page.is_empty() {
+                // After the list's item, which the page turns a moment behind.
+                let line = screen_order::join(&polled.page, self.pauses);
+                (self.log)(&format!("page: {line}"));
+                self.speech.say(&line, Category::Screen);
+            }
         }
         let balls = match &self.opponents {
             None => None,
@@ -1387,7 +1439,7 @@ impl Profile for SunProfile {
     /// page, said with no speaker and its plate as screen text, "Hau" (sun_meeting_hau).
     fn poll_dialogue(&self) -> Result<bool> {
         self.anchor(false)?;
-        let said = self.phase("dialogue", || {
+        let shown = self.phase("dialogue", || {
             let utils = self.utils.borrow().clone();
             let held = talk::windows(&*self.memory, &self.names, utils, &msgwin::CLASSES)?;
             let new: Vec<i64> = {
@@ -1404,30 +1456,27 @@ impl Profile for SunProfile {
                 };
                 self.dialogue.borrow_mut().track(&windows, false);
             }
-            let shown = self.dialogue.borrow_mut().poll()?;
-            self.announcements.borrow_mut().pages(&shown)
+            self.dialogue.borrow_mut().poll()
         })?;
+        if !shown.is_empty()
+            && self.app.borrow().as_deref() == Some(apps::OPTIONS)
+            && self.now.get() < self.quiet.get()
+        {
+            // The first setting's description is a message window's, and dialogue is polled before
+            // the screen: with both up in one tick, it was said before its setting (us_options).
+            self.poll_screen()?;
+        }
+        let said = self.phase("dialogue", || self.announcements.borrow_mut().pages(&shown))?;
         if said && let Some(opponents) = &self.opponents {
             opponents.borrow_mut().paged();
         }
-        // A first page waits for its speaker's name, so a scene follows the page as it is said.
-        if let Some(scenes) = &self.scenes {
-            let pages = self.announcements.borrow().said.clone();
-            for page in pages {
-                scenes.borrow_mut().heard(
-                    page.index,
-                    &page.text,
-                    self.zone.get(),
-                    &mut self.narrate(),
-                )?;
-            }
-        }
+        self._follow_pages()?;
         Ok(said)
     }
 
-    /// Every tick: poll the language choice, a Poké Mart's list and the PC Box, and chase a
-    /// cursor that has moved, the screen polled now and each tick until its item is said, at
-    /// most `moved.CHASE` ticks. Returns whether it said anything or polled the screen.
+    /// Every tick: poll the language choice and the PC Box, and chase a cursor that has moved,
+    /// the screen polled now and each tick until its item is said, at most `moved.CHASE` ticks.
+    /// Returns whether it said anything or polled the screen.
     fn poll_menus(&self) -> Result<bool> {
         let said = self.phase("menus", || {
             let said = self.own_menus()?;
@@ -1519,12 +1568,12 @@ impl Profile for SunProfile {
             .poll_guidance(&|| self.field.poll(), &|name, body| self.phase(name, body))
     }
 
-    /// Sample where each named cursor stands, every tick while there is one, as in ORAS. Sun's
     /// Nothing: Sun's footsteps are not measured (`gen6.field.footsteps`).
     fn poll_footsteps(&self) -> Result<()> {
         Ok(())
     }
 
+    /// Sample where each named cursor stands, every tick while there is one, as in ORAS. Sun's
     /// cursor reader has no layout files, so it knows no named cursor and nothing is read.
     fn poll_pointers(&self) -> Result<()> {
         if !self.cursors.borrow().sampling() {

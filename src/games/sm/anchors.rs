@@ -45,7 +45,8 @@ use crate::games::common::lyt;
 use crate::games::sm::field::camera;
 use crate::games::sm::field::reader as field;
 use crate::games::sm::heaps::readable;
-use crate::games::sm::screens::{bag, battle, r#box, langselect, lists, shop, summary};
+use crate::games::sm::screens::chosen::{LYTWK_WORK, mangled};
+use crate::games::sm::screens::{bag, battle, r#box, chosen, langselect, lists, shop, summary};
 use crate::games::sm::{SUN_LAYOUT, VersionLayout, apps, finder, msgwin, savedata, talk};
 use crate::py::Result;
 
@@ -64,50 +65,27 @@ pub const UTIL_COUNT: i64 = 0x18;
 pub const WORK_ENTRY: i64 = 2;
 /// More layout works than one util or one frame has: a count past it is not a count.
 pub const MOST_WORKS: i64 = 64;
-pub const LYTWK_WORK: i64 = 0x04;
-pub const CURSOR_CLASS: &str = "N3app4tool10MenuCursorE";
-/// `app::tool::MenuCursor`'s own layout, the pane alone in it Sun's cursor pane (`GetLayoutWork`,
-/// 0x002e9868), in no util's table.
-pub const CURSOR_LYTWK: i64 = 0x10;
 
-/// `btl::app::BattleUIYesNoLowerDraw` as RTTI names it, `N3btl3app22BattleUIYesNoLowerDrawE`.
-fn mangled(name: &str) -> String {
-    let parts: String = name
-        .split("::")
-        .map(|part| format!("{}{part}", part.chars().count()))
-        .collect();
-    format!("N{parts}E")
-}
-
-/// A battle's move list, whose cursor is where its version keeps it (`VersionLayout`).
-/// `SKILL_SELECT`: a function, since its name is made.
-pub fn skill_select() -> String {
-    mangled("btl::app::BattleUISkillSelectLowerDraw")
-}
-
-/// Where a view keeps its `MenuCursor`, as its own code updates it in both decompiles: a list
-/// window (Yes and No), the X menu, the Ride Pokémon menu, the move reminder, the Bag's move choice,
-/// and a battle's action menu, item confirmation, party list and Yes and No. Its layout is handed
-/// over with the view's, so the list's words are not said before its cursor is found: the nickname
-/// question's "Yes No" was, the cursor a sweep later (sun_getting_starter), and Ultra Sun's battle
-/// said no "fight" at all, its action menu's cursor found by no sweep (us_meeting_hau).
+/// Where a view keeps its `MenuCursor`, as its own code updates it in both decompiles, where its
+/// button is not read from it as well (`chosen.cursors`): the X menu, the Ride Pokémon menu, the
+/// move reminder, the Bag's move choice, and a battle's action menu and item confirmation. A
+/// cursor's layout is handed over with its view's, so the list's words are not said before its
+/// cursor is found: the nickname question's "Yes No" was, the cursor a sweep later
+/// (sun_getting_starter), and Ultra Sun's battle said no "fight" at all, its action menu's cursor
+/// found by no sweep (us_meeting_hau).
 ///
 /// `CURSORS`: a function, since its names are made.
-pub fn cursors() -> IndexMap<String, i64> {
+pub fn cursors() -> IndexMap<String, Vec<i64>> {
     [
-        ("app::tool::MenuWindow", 0xCC),
         ("App::FieldMenu::MenuDraw", 0xF0),
         ("App::FieldMenu::RideDraw", 0xC4),
         ("App::WazaOmoidasi::WazaOmoidasiDraw", 0xBC),
         ("app::bag::BagWazaSelect", 0x94),
         ("btl::app::BattleUIActSelectLowerDraw", 0x290),
         ("btl::app::BattleUIItemConfirmLowerDraw", 0xE4),
-        ("btl::app::BattleUIPokeListLowerDetailStatusSubView", 0x8C),
-        ("btl::app::BattleUIPokeListLowerSimpleStatusSubView", 0x8C),
-        ("btl::app::BattleUIYesNoLowerDraw", 0xB4),
     ]
     .into_iter()
-    .map(|(name, at)| (mangled(name), at))
+    .map(|(name, at)| (mangled(name), vec![at]))
     .collect()
 }
 
@@ -128,7 +106,7 @@ pub fn under_action() -> Vec<String> {
     vec![
         mangled("btl::app::BattleUIPokeListLowerDraw"),
         mangled("App::PokeList::PokeListSimpleDraw"),
-        mangled("app::tool::PaneListView"),
+        lists::LIST_VIEW.to_string(),
         bag::VIEW.to_string(),
         item_confirm(),
     ]
@@ -223,7 +201,8 @@ pub struct SunAnchors {
     names: Arc<ClassNames>,
     instance: i64,
     layout: VersionLayout,
-    cursors: IndexMap<String, i64>,
+    cursors: IndexMap<String, Vec<i64>>,
+    choosers: HashSet<String>,
     /// What each group led to when last followed, as handed over.
     last: IndexMap<&'static str, Vec<Led>>,
     /// The battle's action menu, as the views were last followed, or 0.
@@ -233,6 +212,9 @@ pub struct SunAnchors {
     pub bag_view: Cell<i64>,
     /// A battle's item confirmation, as the views were last followed, or 0.
     pub confirm_view: Cell<i64>,
+    /// The views that say which button their cursor is on, with their classes, as the views
+    /// were last followed (`chosen`).
+    pub choosing: RefCell<Vec<(i64, String)>>,
     /// Whether a screen the action menu stays under (`UNDER_ACTION`) was on the view list
     /// as the views were last followed.
     pub over_action: Cell<bool>,
@@ -261,17 +243,25 @@ impl SunAnchors {
         layout: VersionLayout,
     ) -> Self {
         let mut cursors = cursors();
-        cursors.insert(skill_select(), layout.skill_cursor);
+        let chosen_cursors = chosen::cursors(&layout);
+        let choosers = chosen_cursors
+            .keys()
+            .cloned()
+            .chain([chosen::battle_targets(), lists::LIST_VIEW.to_string()])
+            .collect();
+        cursors.extend(chosen_cursors);
         SunAnchors {
             memory,
             names,
             instance,
             layout,
             cursors,
+            choosers,
             last: IndexMap::new(),
             act_view: Cell::new(0),
             bag_view: Cell::new(0),
             confirm_view: Cell::new(0),
+            choosing: RefCell::default(),
             over_action: Cell::new(false),
             stats_works: RefCell::new(HashSet::new()),
             running: None,
@@ -291,8 +281,8 @@ impl SunAnchors {
 
     /// What the chains lead to, each group's objects whenever they are other than at its last
     /// follow, as a partial find; None where none has changed, or the game has no GameManager
-    /// yet. `running` is the class of the app running: a screen's lists are followed only
-    /// while it runs (`lists`), their last steps read nowhere else.
+    /// yet. `running` is the class of the app running: a screen's own objects are followed only
+    /// while it runs (`SCREENS`).
     pub fn poll_running(&mut self, running: Option<&str>) -> Result<Option<Found>> {
         self.running = running.map(str::to_string);
         let manager = self.manager()?;
@@ -303,7 +293,7 @@ impl SunAnchors {
         // Python makes each group's generator up front and runs each whole as it is taken in, so
         // the groups are read one after another, in this order.
         let groups: [(&'static str, Group); 5] = [
-            ("views", SunAnchors::views),
+            ("views", SunAnchors::_views),
             ("drawn", SunAnchors::_drawn),
             ("events", SunAnchors::events),
             ("process", SunAnchors::process),
@@ -330,14 +320,33 @@ impl SunAnchors {
         }))
     }
 
+    /// Every view on the GameManager's list now, with its class (`touch_targets`). Python's is a
+    /// generator its caller takes whole.
+    pub fn views(&self) -> Result<Vec<(i64, String)>> {
+        let manager = self.manager()?;
+        let mut out: Vec<(i64, String)> = Vec::new();
+        if manager == 0 {
+            return Ok(out);
+        }
+        for view in self.words(self.word(manager + VIEWS)?, VIEW_SLOTS)? {
+            if view != 0
+                && let Some(name) = self.class(view)?.filter(|name| !name.is_empty())
+            {
+                out.push((view, name));
+            }
+        }
+        Ok(out)
+    }
+
     /// Each view's talk window or field menu, its cursor's layout, its util, the util's window
     /// and layouts; the battle's action menu kept for its choice (`battle.BattleMenus.chosen`).
-    fn views(&self, manager: i64) -> Result<Vec<Led>> {
+    fn _views(&self, manager: i64) -> Result<Vec<Led>> {
         let mut out: Vec<Led> = Vec::new();
         self.act_view.set(0);
         self.bag_view.set(0);
         self.confirm_view.set(0);
         self.over_action.set(false);
+        self.choosing.borrow_mut().clear();
         let (item_confirm, under_action) = (item_confirm(), under_action());
         let stats_page_class = stats_page();
         let mut stats: Vec<i64> = Vec::new();
@@ -363,10 +372,15 @@ impl SunAnchors {
             {
                 self.over_action.set(true);
             }
-            if let Some(&at) = self.cursors.get(name.as_deref().unwrap_or("")) {
-                let cursor = self.word(view + at)?;
-                if self.class(cursor)?.as_deref() == Some(CURSOR_CLASS) {
-                    out.extend(self.drawinfo(self.word(cursor + CURSOR_LYTWK)?)?);
+            if let Some(name) = &name
+                && self.choosers.contains(name)
+            {
+                self.choosing.borrow_mut().push((view, name.clone()));
+            }
+            if let Some(hops) = self.cursors.get(name.as_deref().unwrap_or("")) {
+                let cursor = self.follow(view, hops)?;
+                if self.class(cursor)?.as_deref() == Some(chosen::CURSOR_CLASS) {
+                    out.extend(self.drawinfo(self.word(cursor + chosen::CURSOR_LYTWK)?)?);
                 }
             }
             let util = self.word(view + talk::UTIL)?;
@@ -523,27 +537,12 @@ impl SunAnchors {
         if process == 0 {
             return Ok(out);
         }
-        let dex_list: Vec<i64> = [
-            &lists::DEX_CELL[..],
-            &[self.layout.dex_list.0, self.layout.dex_list.1],
-        ]
-        .concat();
-        let mut chains: Vec<(&[i64], &str)> = screens()
-            .into_iter()
-            .filter(|(whose, _hops, _name)| self.running.as_deref() == Some(whose.as_str()))
-            .map(|(_whose, hops, name)| (hops, name))
-            .collect();
-        if self.running.as_deref() == Some(lists::DEX) {
-            chains.push((&dex_list, lists::LIST_VIEW));
-        } else if self.running.as_deref() == Some(lists::BOX_SEARCH) {
-            for hops in &lists::BOX_SEARCH_LISTS {
-                chains.push((hops, lists::LIST_VIEW));
-            }
-        }
-        for (hops, name) in chains {
-            let at = self.follow(process, hops)?;
-            if self.class(at)?.as_deref() == Some(name) {
-                out.push((at, name.to_string()));
+        for (whose, hops, name) in screens() {
+            if self.running.as_deref() == Some(whose.as_str()) {
+                let at = self.follow(process, hops)?;
+                if self.class(at)?.as_deref() == Some(name) {
+                    out.push((at, name.to_string()));
+                }
             }
         }
         let ui = if self.running.as_deref() == Some(apps::BATTLE) {

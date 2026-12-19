@@ -23,52 +23,24 @@ use crate::games::sm::screens::lists;
 const CURSOR: i64 = 0x30024024;
 
 fn item(words: &[&str]) -> CursorItem {
-    item_on(words, 0)
-}
-
-/// Python's `item(*words, root=root)`.
-fn item_on(words: &[&str], root: i64) -> CursorItem {
     CursorItem::new(
         CURSOR,
-        words
-            .iter()
-            .enumerate()
-            .map(|(n, word)| {
-                let mut piece = ScreenText::new(n as i64, *word, false);
-                piece.root = root;
-                piece
-            })
+        (0..)
+            .zip(words)
+            .map(|(n, word)| ScreenText::new(n, *word, false))
             .collect(),
         false,
     )
 }
 
-fn settle(polls: Vec<Vec<CursorItem>>) -> Vec<String> {
-    settle_steady(polls, false)
-}
-
-fn settle_steady(polls: Vec<Vec<CursorItem>>, steady: bool) -> Vec<String> {
-    settle_chased(polls, steady, &[])
-}
-
-fn settle_chased(polls: Vec<Vec<CursorItem>>, steady: bool, chased: &[usize]) -> Vec<String> {
-    settle_before(polls, steady, chased, IndexMap::new())
-}
-
-/// What the polls say, those numbered in `chased` a chase's, `before` the layouts cursors
-/// were said over before the Pokédex opened.
-fn settle_before(
-    polls: Vec<Vec<CursorItem>>,
-    steady: bool,
-    chased: &[usize],
-    before: IndexMap<i64, i64>,
-) -> Vec<String> {
+/// What the polls say, the list's place naming `entry`, those numbered in `chased` a
+/// chase's.
+fn settle(polls: Vec<Vec<CursorItem>>, entry: Option<i64>, chased: &[usize]) -> Vec<String> {
     let mut reader = lists::Settle::new();
-    reader.before = before;
     let mut said: Vec<String> = Vec::new();
     for (index, items) in polls.into_iter().enumerate() {
         let chase = chased.contains(&index);
-        let found = reader.settled(items, None, steady, chase).unwrap();
+        let found = reader.settled(items, entry, chase).unwrap();
         said.extend(found.iter().map(|found| {
             found
                 .pieces
@@ -85,44 +57,19 @@ fn settle_before(
 fn test_an_entry_redrawn_a_poll_later_is_said_once_as_it_settles() {
     let mut polls = vec![vec![item(&["012"])], vec![item(&["?????", "012"])]];
     polls.extend((0..lists::SETTLE).map(|_| Vec::new()));
-    assert_eq!(settle(polls), ["????? 012"]);
+    assert_eq!(settle(polls, None, &[]), ["????? 012"]);
 }
 
-/// The X menu comes back while the Pokédex is still the app running: its cursor, said over
-/// its layout before the Pokédex opened, is not held, and a move at once loses nothing
-/// (sun_getting_starter). The Pokédex's own cursor, over another layout, still waits.
+/// The row read as the list moves, and the first menu, the X menu coming back as the Pokédex
+/// closes and an entry's island, none of them a row of the list (sun_pokedex).
 #[test]
-fn test_the_x_menu_back_as_the_pokedex_closes_is_said_at_once() {
-    let (menu, dex) = (0x318C9880, 0x3148A814);
-    let polls = vec![
-        vec![item_on(&["POKÉDEX"], menu)],
-        vec![item_on(&["POKÉMON"], menu)],
-        vec![item_on(&["Alola Pokédex"], dex)],
-        vec![],
-    ];
+fn test_a_row_the_lists_place_names_is_said_at_once_and_what_no_number_names_too() {
+    let rows = vec![vec![item(&["?????", "021"])], vec![item(&["?????", "020"])]];
+    assert_eq!(settle(rows, Some(20), &[]), ["????? 020"]);
+    let polls = ["Alola Pokédex", "POKÉMON", "Akala Island"].map(|word| vec![item(&[word])]);
     assert_eq!(
-        settle_before(polls, false, &[], IndexMap::from([(CURSOR, menu)])),
-        ["POKÉDEX", "POKÉMON"]
-    );
-}
-
-/// The Habitat page's islands came three polls late; a page sliding in waits them still.
-#[test]
-fn test_a_move_on_the_page_last_said_on_waits_a_poll_and_another_page_waits_them_all() {
-    let (page, other) = (0x3188CEF0, 0x31956DCC);
-    let mut polls = vec![vec![item_on(&["Melemele Island"], page)]];
-    polls.extend((0..lists::SETTLE).map(|_| Vec::new()));
-    polls.extend([
-        vec![item_on(&["Akala Island"], page)],
-        vec![],
-        vec![item_on(&["There is no QR Code"], other)],
-        vec![],
-        vec![item_on(&["Poni Island"], page)],
-        vec![],
-    ]);
-    assert_eq!(
-        settle_steady(polls, true),
-        ["Melemele Island", "Akala Island", "Poni Island"]
+        settle(polls.into(), None, &[]),
+        ["Alola Pokédex", "POKÉMON", "Akala Island"]
     );
 }
 
@@ -130,31 +77,10 @@ fn test_a_move_on_the_page_last_said_on_waits_a_poll_and_another_page_waits_them
 /// its empty polls, and the one it stops on has stood its first poll.
 #[test]
 fn test_a_chase_ages_only_the_item_it_stops_on() {
-    let page = 0x3188CEF0;
-    let polls = vec![
-        vec![item_on(&["Melemele Island"], page)],
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-    ];
-    assert!(settle_chased(polls, false, &[1, 2, 3, 4]).is_empty());
-    let settle = lists::SETTLE as usize;
-    let mut polls = vec![vec![item_on(&["Melemele Island"], page)]];
-    polls.extend((0..settle).map(|_| Vec::new()));
-    polls.extend([vec![item_on(&["Akala Island"], page)], vec![]]);
-    assert_eq!(
-        settle_chased(polls, true, &[settle + 1]),
-        ["Melemele Island", "Akala Island"]
-    );
-}
-
-#[test]
-fn test_the_list_read_at_once_is_not_said() {
-    let whole = item(&["Rowlet", "001", "?????", "002", "?????", "003"]);
-    let mut polls = vec![vec![whole]];
-    polls.extend((0..lists::SETTLE + 1).map(|_| Vec::new()));
-    assert!(settle(polls).is_empty());
+    let mut polls = vec![vec![item(&["?????", "012"])]];
+    polls.extend((0..lists::SETTLE).map(|_| Vec::new()));
+    assert_eq!(settle(polls.clone(), None, &[]), ["????? 012"]);
+    assert!(settle(polls, None, &[1]).is_empty());
 }
 
 #[test]
@@ -170,7 +96,7 @@ fn test_a_pokedex_s_counts_are_said_as_caught_and_seen() {
     )));
     let mut polls = vec![vec![item(&["Alola Pokédex", "3", "9"])]];
     polls.extend((0..lists::SETTLE).map(|_| Vec::new()));
-    assert_eq!(settle(polls), ["Alola Pokédex 3 caught 9 seen"]);
+    assert_eq!(settle(polls, None, &[]), ["Alola Pokédex 3 caught 9 seen"]);
 }
 
 /// Rowlet's page is built after A opens it, and only a sweep finds its layout.

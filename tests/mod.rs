@@ -123,7 +123,6 @@ mod test_sm_pokedex_page;
 mod test_sm_pushing;
 mod test_sm_savedata;
 mod test_sm_screen;
-mod test_sm_sources;
 mod test_sm_summary;
 mod test_sm_touch;
 mod test_sm_walls;

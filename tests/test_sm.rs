@@ -11,6 +11,7 @@ use indexmap::{IndexMap, IndexSet};
 use super::fake_emulator::FakeEmulator;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use super::fake_speech::Recorder;
+use super::test_sm_summary::Panes;
 use crate::core::SyncRefCell;
 use crate::core::discovery::Found;
 use crate::core::heaps::{AHEAD, Block};
@@ -34,6 +35,7 @@ use crate::games::sm::rom::text::SunText;
 use crate::games::sm::screens::battle::stat_rows;
 use crate::games::sm::screens::langselect::{self, LangSelectReader, Shown};
 use crate::games::sm::screens::lists::counted_rows;
+use crate::games::sm::screens::moved::Word;
 use crate::games::sm::screens::party::{PLATE_LEVEL, levels_after_names};
 use crate::games::sm::screens::shop::{self, ShopReader};
 use crate::games::sm::screens::summary::{
@@ -820,34 +822,140 @@ fn test_no_cursor_is_said_over_words_another_reader_says() {
     assert_eq!(off.under, [vec![fight]]);
 }
 
-/// Every row's words hang from one pane: taken by the pane, every item read $100, the last
-/// row's (spike 318, Route 1's Mart, Poké Ball $200 and Paralyze Heal $300 on screen).
-#[test]
-fn test_a_mart_s_item_is_priced_by_the_row_its_price_shares_on_screen() {
-    let at = |text: &str, row: f64| -> ScreenText {
-        ScreenText {
-            row,
-            parent: 0x31A1AA14,
-            ..ScreenText::new(0, text, false)
-        }
-    };
-    let names = [
-        at("Poké Ball", 90.0),
-        at("Paralyze Heal", 30.0),
-        at("Awakening", 10.0),
-        at("Quit", -10.0),
-    ];
-    let prices = [at("$200", 90.5), at("$300", 30.5), at("$100", 10.5)];
-    // Quit has no price of its own, and is not given the row above's (us_pokemart).
-    assert_eq!(
-        shop::priced(&names, &prices),
-        IndexMap::from([
-            ("Poké Ball".to_string(), "$200".to_string()),
-            ("Paralyze Heal".to_string(), "$300".to_string()),
-            ("Awakening".to_string(), "$100".to_string()),
-        ])
+/// A Mart's `ShopDraw` and `ShopFrame` over a table of these items, each its number and price,
+/// the cursor on the first, and a reader of the item names that has found them.
+fn mart(items: &[i64], first: i64, names: &[&str]) -> (Arc<FakeMemory>, i64, ShopReader) {
+    let memory = FakeMemory::new();
+    let classes = FakeClasses::new(memory.clone());
+    let (frame, table) = (DRAW + 0x400, DRAW + 0x800);
+    memory.u32(DRAW, &[classes.add(shop::CLASS)]);
+    memory.u32(frame, &[classes.add(shop::FRAME)]);
+    memory.u32(
+        frame + shop::FRAME_ITEMS,
+        &[table, (items.len() as i64 + 1) / 3],
     );
-    assert!(shop::priced(&names, &[]).is_empty());
+    memory.u32(table, items);
+    memory.u16(DRAW + 0xC4, first);
+    let text = SunText::new(IndexMap::from([(
+        shop::ITEM_NAMES,
+        names.iter().map(|name| name.to_string()).collect(),
+    )]));
+    let mut reader = ShopReader::new(
+        memory.clone(),
+        Arc::new(ClassNames::new(memory.clone(), CODE)),
+        Some(Rc::new(text)),
+        ULTRA_LAYOUT.shop_item,
+    );
+    reader.track([DRAW, frame], false);
+    (memory, frame, reader)
+}
+
+/// The list scrolling to Ice Heal, its name was drawn beside Escape Rope's price, and "Ice Heal
+/// $1,000" was said (us_pokemart): the frame says the price, the rows its words. Quit has none.
+#[test]
+fn test_a_mart_s_item_waits_for_its_own_price_and_not_the_one_beside_it() {
+    let (memory, frame, mut reader) = mart(
+        &[4, 100, 0, 5, 1000],
+        4,
+        &["", "", "", "", "Ice Heal", "Escape Rope"],
+    );
+    let drawn = |reader: &mut ShopReader, words: &[&str]| {
+        let pieces: Vec<ScreenText> = (0..)
+            .zip(words)
+            .map(|(at, word)| ScreenText::new(at, *word, false))
+            .collect();
+        reader
+            .read_rows(&pieces, |r#box| {
+                Ok(if words[r#box as usize].starts_with('$') {
+                    shop::PRICE_PANE.to_vec()
+                } else {
+                    shop::LIST_PANE.to_vec()
+                })
+            })
+            .unwrap();
+    };
+    let said = |reader: &mut ShopReader| {
+        reader
+            .said(|r#box| Ok(["Ice Heal", "Quit"][r#box as usize].to_string()))
+            .unwrap()
+    };
+    let focus = |label: &str, opened: bool| {
+        Some(Focus {
+            source: DRAW,
+            label: label.to_string(),
+            index: 0,
+            count: 0,
+            opened,
+        })
+    };
+    drawn(&mut reader, &["Ice Heal", "$1,000"]);
+    assert_eq!(said(&mut reader), None);
+    drawn(&mut reader, &["Ice Heal", "$100", "$1,000"]);
+    assert_eq!(said(&mut reader), focus("Ice Heal $100", true));
+    assert_eq!(said(&mut reader), None);
+    drawn(&mut reader, &["Ice Heal", "$100"]);
+    // A price that never comes holds its item no longer than a few reads.
+    memory.u16(DRAW + 0xC4, 5);
+    memory.u16(frame + shop::FRAME_ROW, 1);
+    for _ in 0..shop::PRICE_READS {
+        assert_eq!(said(&mut reader), None);
+        drawn(&mut reader, &["Ice Heal", "$100"]);
+    }
+    assert_eq!(said(&mut reader), focus("Escape Rope", false));
+}
+
+/// Said as screen text, "In Bag: 9" cut "Potion $200" off under `interrupt`; as the item's
+/// details it lost its label, hung from a pane of its own (us_pokemart).
+#[test]
+fn test_a_mart_s_item_is_a_cursor_s_and_its_count_is_said_with_its_label() {
+    let (_memory, frame, mut reader) = mart(&[1, 200], 1, &["", "Potion"]);
+    let panes = Panes::new(&[
+        (9, (0, "RootPane")),
+        (8, (9, "")),
+        (1, (8, "Text_ItemName")),
+        (2, (8, "Text_ItemPrice")),
+        (30, (9, "")),
+        (31, (30, "TextAlpha_00")),
+        (41, (30, "TextAlpha_01")),
+        (3, (31, "")),
+        (4, (41, "")),
+    ]);
+    let mut found: IndexMap<i64, ScreenText> = [
+        (1, "Potion", false, 8),
+        (2, "$200", false, 8),
+        (3, "In Bag:", false, 31),
+        (4, "9", true, 41),
+    ]
+    .into_iter()
+    .map(|(r#box, text, changed, parent)| {
+        let piece = ScreenText {
+            changed,
+            root: panes.at[&9],
+            ..panes.piece(r#box, text, parent, false)
+        };
+        (piece.r#box, piece)
+    })
+    .collect();
+    let layouts = &panes.fake.layouts;
+    let on_screen: Vec<ScreenText> = found.values().cloned().collect();
+    reader
+        .read_rows(&on_screen, |r#box| layouts.name(r#box))
+        .unwrap();
+    let item = reader.item(|_box| Ok(String::new())).unwrap().unwrap();
+    let said: Vec<&str> = item.pieces.iter().map(|p| p.text.as_str()).collect();
+    assert_eq!(said, ["Potion $200"]);
+    assert_eq!(
+        reader.words().unwrap(),
+        IndexMap::from([(frame, Word::Mart(0, 0))])
+    );
+    let grouped = shop::in_bag(layouts, found.clone()).unwrap();
+    for r#box in [3, 4] {
+        let piece = &grouped[&panes.at[&r#box]];
+        assert_eq!(piece.group(), (panes.at[&9], panes.at[&30]));
+    }
+    // On Quit the number goes, and the label alone is no detail of it.
+    found.shift_remove(&panes.at[&4]);
+    assert_eq!(shop::in_bag(layouts, found.clone()).unwrap(), found);
 }
 
 fn drawn(r#box: i64, text: &str, left: f64, row: f64, parent: i64) -> ScreenText {

@@ -1,6 +1,7 @@
 //! The Bag's cursor source in Sun and Ultra Sun: the item and pocket its frame has chosen
 //! (`sm.screens.bag`).
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -8,8 +9,12 @@ use std::sync::Arc;
 use indexmap::IndexMap;
 
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
+use super::test_battle::record_of;
+use super::test_sm_summary::Panes;
+use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
+use crate::games::common::pokemon;
 use crate::games::common::screen::ScreenText;
 use crate::games::sm::rom::text::SunText;
 use crate::games::sm::screens::{bag, shop};
@@ -120,6 +125,12 @@ fn names_as_it_turns(layout: &VersionLayout) {
         (chosen("Poké Ball"), Some("Items".into()))
     );
     assert_eq!(source.pocket.as_deref(), Some("Items"));
+    // Left unnamed, its word was an item's details (sun_volcano_park_pathfinding).
+    chose(4, medicine + 6);
+    assert_eq!(
+        source.poll(&cursors(&[])).unwrap(),
+        (chosen("Poké Ball"), Some("Z-Crystals".into()))
+    );
     memory.u32(PROCESS, &[classes.add("N5Field9FieldProcE")]);
     assert_eq!(
         source.poll(&cursors(&["Poké Ball"])).unwrap(),
@@ -195,7 +206,7 @@ fn test_a_pocket_s_slide_says_no_two_items_and_a_carried_item_is_said_as_it_move
         let mut out: Vec<String> = Vec::new();
         for (name, words) in polls {
             let items = cursors(words).items;
-            let found = reader.items(items, &chosen(name), &HashSet::new());
+            let found = reader.items(items, &chosen(name), &HashSet::new()).unwrap();
             out.extend(found.iter().map(|each| {
                 each.pieces
                     .iter()
@@ -241,7 +252,9 @@ fn bag_said(polls: &[(&str, &[&str])]) -> Vec<String> {
     let mut reader = sources();
     let mut out: Vec<String> = Vec::new();
     for (name, words) in polls {
-        let found = reader.items(cursors(words).items, &chosen(name), &HashSet::new());
+        let found = reader
+            .items(cursors(words).items, &chosen(name), &HashSet::new())
+            .unwrap();
         out.extend(found.iter().map(|each| {
             each.pieces
                 .iter()
@@ -285,24 +298,130 @@ fn test_a_row_caught_with_the_last_name_cut_waits_for_its_words() {
 /// the move.
 #[test]
 fn test_a_drop_says_the_item_dropped_where_the_row_names_another() {
+    let mut polls: Vec<(&str, &[&str])> =
+        vec![("Awakening", &["Awakening"]), ("Awakening", &["Potion"])];
+    polls.extend((0..bag::BEHIND).map(|_| ("Awakening", &[][..])));
+    polls.extend([
+        ("Antidote", &["Antidote"][..]),
+        ("TM01", &["Work Up"]),
+        ("TM01", &["Work Up"]),
+    ]);
     assert_eq!(
-        bag_said(&[
-            ("Awakening", &["Awakening"]),
-            ("Awakening", &["Potion"]),
-            ("Awakening", &["Potion"]),
-            ("Antidote", &["Antidote"]),
-            ("TM01", &["Work Up"]),
-            ("TM01", &["Work Up"]),
-        ]),
-        [
-            "Awakening",
-            "Awakening",
-            "Awakening",
-            "Antidote",
-            "Work Up",
-            "Work Up"
-        ]
+        bag_said(&polls),
+        ["Awakening", "Awakening", "Antidote", "Work Up", "Work Up"]
     );
+}
+
+/// sun_volcano_park_pathfinding: the list on Max Repel a poll before the frame, which still
+/// had X Sp. Atk, the item left; it was said again and Max Repel not at all.
+#[test]
+fn test_a_row_ahead_of_its_frame_waits_for_it() {
+    let mut reader = sources();
+    let mut said: Vec<String> = Vec::new();
+    for (name, words) in [
+        ("X Sp. Atk", &["X Sp. Atk"][..]),
+        ("X Sp. Atk", &["Max Repel"]),
+        ("Max Repel", &[]),
+        ("Max Repel", &[]),
+    ] {
+        let found = reader
+            .items(cursors(words).items, &chosen(name), &HashSet::new())
+            .unwrap();
+        said.extend(found.iter().map(|each| each.pieces[0].text.clone()));
+        assert_eq!(!reader.held().is_empty(), words == ["Max Repel"]);
+    }
+    assert_eq!(said, ["X Sp. Atk", "Max Repel"]);
+}
+
+/// sun_bag at 130.37 s: the list came back from giving the last Awakening on Lumiose
+/// Galette, the frame still on Awakening, so the row waited a poll; both have one, and as an
+/// item coming on screen it brought up no details, its count unsaid.
+#[test]
+fn test_an_item_waited_for_brings_up_its_details_though_its_list_came_back_on_it() {
+    let mut reader = sources();
+    let none = HashSet::new();
+    reader
+        .items(cursors(&["Awakening"]).items, &chosen("Awakening"), &none)
+        .unwrap();
+    let mut back = cursors(&["Lumiose Galette"]).items;
+    for item in &mut back {
+        item.opened = true;
+    }
+    assert!(
+        reader
+            .items(back, &chosen("Awakening"), &none)
+            .unwrap()
+            .is_empty()
+    );
+    let items = reader
+        .items(Vec::new(), &chosen("Lumiose Galette"), &none)
+        .unwrap();
+    let said: Vec<(&str, bool, bool)> = items
+        .iter()
+        .map(|item| (item.pieces[0].text.as_str(), item.opened, item.details))
+        .collect();
+    assert_eq!(said, [("Lumiose Galette", true, true)]);
+}
+
+/// "Which Pokémon do you want to use this item on?" in a battle: its Bag's PokemonParams
+/// keep their records elsewhere, and no plate was said.
+///
+/// Python stands a class of its own in for the Bag's source: here its frame's plates choose the
+/// second Pokémon of a battle's party.
+#[test]
+fn test_a_battle_s_plate_is_said_whose_record_lies_apart_from_its_param() {
+    let panes = Panes::new(&[
+        (1, (0, "RootPane")),
+        (2, (1, "PartsPoke_01")),
+        (3, (2, "TextBox_00")),
+        (4, (2, "TextBox_01")),
+    ]);
+    let memory = FakeMemory::new();
+    let classes = FakeClasses::new(memory.clone());
+    let (plates, data, param, record) = (0x303D2FFC, 0x32DE33FC, 0x30500000, 0x30510000);
+    memory.u32(PROCESS, &[classes.add(bag::PROCESS)]);
+    memory.u32(PROCESS + ULTRA_LAYOUT.bag_frame.0, &[FRAME]);
+    memory.u32(FRAME, &[classes.add(bag::FRAME)]);
+    memory.u32(FRAME + bag::PLATES, &[plates]);
+    memory.u32(plates, &[classes.add(bag::PLATES_CLASS)]);
+    memory.u32(plates + bag::PLATE_PARTY, &[data]);
+    memory.u16(plates + bag::PLATE, 1);
+    memory.write(plates + bag::CHOOSING, &[bag::KEYS]);
+    memory.u32(data, &[0, 0, 0x30600000, 0, param]);
+    memory.u32(param, &[classes.add(pokemon::PARAM_CLASS)]);
+    memory.u32(param + pokemon::PARAM_RECORD, &[record]);
+    memory.write(record, &record_of("Nyah", pokemon::MALE, 722));
+    let names = Arc::new(ClassNames::new(memory.clone(), CODE));
+    let source = Rc::new(RefCell::new(bag::BagSource::new(
+        memory.clone(),
+        names.clone(),
+        Some(Rc::new(SunText::new(IndexMap::new()))),
+        shop::ITEM_NAMES,
+        Rc::new(|| Some(PROCESS)),
+        ULTRA_LAYOUT.bag_frame,
+        ULTRA_LAYOUT.bag_medicine,
+        Rc::new(|| 0),
+        None,
+    )));
+    source.borrow_mut().poll(&cursors(&[])).unwrap();
+    let mut plate = bag::PartyPlate::new(
+        memory.clone() as Arc<dyn Memory>,
+        names,
+        panes.fake.layouts.clone(),
+        source,
+    );
+    let drawn = [(3, "Nyah", 0.0), (4, "25/25", 90.0)].map(|(r#box, text, left)| ScreenText {
+        left,
+        glyph: 12.0,
+        ..panes.piece(r#box, text, 2, false)
+    });
+    assert!(plate.poll(cursors(&[]), &drawn).unwrap().items.is_empty());
+    let said = plate.poll(cursors(&[]), &drawn).unwrap().items;
+    let words: Vec<Vec<&str>> = said
+        .iter()
+        .map(|item| item.pieces.iter().map(|p| p.text.as_str()).collect())
+        .collect();
+    assert_eq!(words, [["Nyah", "25/25"]]);
 }
 
 /// us_bag's Give: the frame's plates, their cursor from 6 to 0 to 1 as the keys choose, the
@@ -368,7 +487,10 @@ fn test_a_battle_s_bag_s_row_caught_half_written_waits_a_poll() {
         let mut reader = sources();
         let mut out: Vec<String> = Vec::new();
         for words in polls {
-            for each in reader.items(cursors(words).items, &IndexMap::new(), rows) {
+            for each in reader
+                .items(cursors(words).items, &IndexMap::new(), rows)
+                .unwrap()
+            {
                 out.push(
                     each.pieces
                         .iter()

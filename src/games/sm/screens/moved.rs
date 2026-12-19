@@ -17,6 +17,8 @@
 //!                        standing still as a pocket turns
 //!     a `PaneList`       its row and, standing on a whole row, the rows scrolled (`lists`): the
 //!                        Pokédex's and Box Search's lists scroll under their cursors
+//!     a Mart's list      its frame's row and the rows scrolled (`shop`): the list scrolls under its
+//!                        cursor
 //!     the action menu    its own choice, Ultra Sun's cursor hidden (`anchors.SunAnchors.action`)
 //!     a battle's item    the item confirmation's item, its place in the pocket
 //!     confirmation       (`anchors.SunAnchors.confirmed`)
@@ -50,6 +52,10 @@ pub enum Word {
     Place(f64, f64),
     /// A `PaneList`'s row and, standing on a whole row, the rows scrolled (`lists`).
     Row(i64, Option<f64>),
+    /// A Mart's frame's row on screen and the rows scrolled past (`shop`).
+    Mart(i64, i64),
+    /// The key a name entry's cursor is in (`chosen`).
+    Key(i64),
 }
 
 /// What one kind of cursor keeps, read this tick: each cursor's word, by the cursor.
