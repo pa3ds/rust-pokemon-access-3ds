@@ -1664,24 +1664,20 @@ impl Search {
             let mut nodes = None;
             if let Some(navmesh) = &self.navmesh {
                 let way = navmesh.way(
-                    laid, &bodies, &walkable, &goal, &estimate, &centres, &crossings, &landings,
-                    &lands, &jumped, surf,
+                    laid,
+                    &bodies,
+                    &walkable,
+                    &goal,
+                    &estimate,
+                    &centres,
+                    &crossings,
+                    &landings,
+                    &lands,
+                    &jumped,
+                    surf,
+                    !self.rocks.is_empty(),
                 )?;
                 nodes = way.map(|way| moves(&way));
-                // The mesh has the walls alone: it went up to a boulder across the way and
-                // back, "4 west, 4 east", before going round the other side
-                // (sun_machamp_shove).
-                if !self.rocks.is_empty()
-                    && nodes.as_ref().is_some_and(|nodes| {
-                        nodes.windows(2).any(|pair| {
-                            let (was, now) = (pair[0].1, pair[1].1);
-                            (0..CROSS).contains(&was.key)
-                                && now.key == (was.key + 4) % KEYS.len() as i64
-                        })
-                    })
-                {
-                    nodes = None;
-                }
             }
             // Nodes this search of the player's own rows was let walk to.
             let looked: Slot<i64> = Slot::new(0);

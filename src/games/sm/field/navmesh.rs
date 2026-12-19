@@ -115,8 +115,9 @@ pub trait Ways: Send + Sync {
     /// `Lattice.search` finds it and with what it is given, each point with the key walked into
     /// it: `goals` the middles of the goals' cells, `crossings` each place a crossing is pressed
     /// at with where it puts the player, in world units; with `surf`, across the jumps onto the
-    /// water too. None where the mesh leaves the way to the lattice: no rectangle near the
-    /// player or the goals, no corridor, or none walked. Python's `surf` defaults to False.
+    /// water too; with `rocks`, boulders stand in the area. None where the mesh leaves the way
+    /// to the lattice: no rectangle near the player or the goals, no corridor, or none walked.
+    /// Python's `surf` and `rocks` default to False.
     #[allow(clippy::too_many_arguments)]
     fn way(
         &self,
@@ -131,6 +132,7 @@ pub trait Ways: Send + Sync {
         landed: &dyn Fn(Point) -> Result<bool>,
         jumps: &dyn Fn(Point) -> Result<Vec<(Point, i64)>>,
         surf: bool,
+        rocks: bool,
     ) -> Result<Option<Vec<(Point, i64)>>>;
 
     /// Whether the rectangles round `goals` are joined to none a way from where `laid`
@@ -279,6 +281,7 @@ impl Ways for Navmesh {
         landed: &dyn Fn(Point) -> Result<bool>,
         jumps: &dyn Fn(Point) -> Result<Vec<(Point, i64)>>,
         surf: bool,
+        rocks: bool,
     ) -> Result<Option<Vec<(Point, i64)>>> {
         // A goal outside the cells the search may walk, the box round the loaded ground, is
         // reached by no way the mesh walks.
@@ -347,8 +350,13 @@ impl Ways for Navmesh {
             let nodes = walking.over(
                 &mesh, &path, &crossed, leaps, last, goal, estimate, hops, landed, jumps,
             )?;
-            if nodes.is_some() {
-                return Ok(nodes);
+            if let Some(nodes) = nodes {
+                let straight = undoubled(&nodes, goal)?;
+                // The mesh has the walls alone: where it doubles back, it went up to a boulder
+                // across the way before going round, and the lattice finds the shorter way: "7
+                // north, 7 northwest, 7 west" for "3 south, 5 southwest, 1 east, 15 north, 7 west"
+                // (sun_machamp_shove).
+                return Ok((!rocks || straight.len() >= nodes.len()).then_some(straight));
             }
             let cut = if !walking.cut.is_empty() {
                 walking.cut.clone()
@@ -423,6 +431,13 @@ thread_local! {
     /// where every fill began: Python's test wraps `_Way.fill`.
     pub(crate) static STUCK: std::cell::RefCell<(Vec<Point>, Vec<Point>)> =
         const { std::cell::RefCell::new((Vec::new(), Vec::new())) };
+}
+
+#[cfg(test)]
+thread_local! {
+    /// What a test has every way over the mesh be: Python's test replaces `_Way.over`.
+    pub(crate) static OVER: std::cell::RefCell<Option<Vec<(Point, i64)>>> =
+        const { std::cell::RefCell::new(None) };
 }
 
 #[cfg(test)]
@@ -763,6 +778,10 @@ impl<'a> Way<'a> {
         landed: &dyn Fn(Point) -> Result<bool>,
         jumps: &dyn Fn(Point) -> Result<Vec<(Point, i64)>>,
     ) -> Result<Option<Vec<(Point, i64)>>> {
+        #[cfg(test)]
+        if let Some(way) = OVER.with_borrow(Clone::clone) {
+            return Ok(Some(way));
+        }
         (self.stuck, self.cut) = (None, Vec::new());
         let mut stretches: Vec<Vec<Point>> = vec![Vec::new()];
         let mut stops: Vec<((usize, usize), Point, HashSet<Cell>, Point)> = Vec::new();
@@ -1404,6 +1423,80 @@ pub(crate) fn short(piece: &[Point], estimate: &dyn Fn(Point) -> f64) -> Vec<Poi
     } else {
         piece[..1].to_vec()
     }
+}
+
+/// A way's nodes without what it walks twice over: a leg followed at once by one straight
+/// back along it leaves the one leg between its start and the other's end, whose nodes the two
+/// have walked. The corridor goes by its rectangles, which the player need not cross, and to the
+/// TV in Kukui's house it said "3 northeast, 2 north, 2 south, 5 east"
+/// (us_kukui_catching_tutorial). Kept where the way ends so and `goal` would not take it ended
+/// by the leg left: a step out and back to face a thing. A crossing or a jump is in no leg
+/// looked at.
+pub(crate) fn undoubled(
+    nodes: &[(Point, i64)],
+    goal: &dyn Fn(Point, i64) -> Result<bool>,
+) -> Result<Vec<(Point, i64)>> {
+    let last = |run: &[(Point, i64)]| run[run.len() - 1];
+    let mut runs: Vec<Vec<(Point, i64)>> = vec![nodes[..1].to_vec()];
+    for &node in &nodes[1..] {
+        let before = (runs.len() > 1).then(|| last(&runs[runs.len() - 2]).0);
+        let here = last(&runs[runs.len() - 1]);
+        match before {
+            Some(before)
+                if node.1 != -1
+                    && node.1 != CROSS
+                    && here.1 == node.1
+                    && dist(here.0, node.0) <= 1.5 * PITCH
+                    && on(before, here.0, node.0) =>
+            {
+                let n = runs.len();
+                runs[n - 1].push(node);
+            }
+            _ => runs.push(vec![node]),
+        }
+    }
+    let count = runs.len();
+    let mut out: Vec<Vec<(Point, i64)>> = Vec::new();
+    for (at, run) in (1..).zip(runs) {
+        out.push(run);
+        while out.len() > 2 {
+            let n = out.len();
+            let (began, there, back) = (last(&out[n - 3]).0, &out[n - 2], &out[n - 1]);
+            let ((turn, out_by), (end, back_by)) = (last(there), last(back));
+            let (far, home) = (dist(began, turn), dist(turn, end));
+            if out_by == CROSS
+                || back_by == CROSS
+                || py::modulo(out_by + 4, KEYS.len() as i64) != back_by
+                || dist(began, there[0].0) > 1.5 * PITCH
+                || dist(turn, back[0].0) > 1.5 * PITCH
+                || (dist(began, end) - (far - home).abs()).abs() > 1e-3
+            {
+                break;
+            }
+            let mut left: Vec<(Point, i64)> = Vec::new();
+            if far - home >= 1.0 {
+                left.extend(
+                    there
+                        .iter()
+                        .filter(|node| dist(began, node.0) < far - home - 1e-3),
+                );
+                left.push((end, out_by));
+            } else if home - far >= 1.0 {
+                left.extend(back.iter().filter(|node| dist(turn, node.0) > far + 1e-3));
+            }
+            if at == count {
+                let by = last(if left.is_empty() { &out[n - 3] } else { &left }).1;
+                if !goal(end, by)? {
+                    break;
+                }
+            }
+            out.truncate(n - 2);
+            if !left.is_empty() {
+                out.push(left);
+            }
+        }
+    }
+    Ok(out.into_iter().flatten().collect())
 }
 
 /// Corners from `start` as points no more than half a step apart, as the lattice's are.

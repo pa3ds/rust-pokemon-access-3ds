@@ -74,9 +74,11 @@ impl Ways for Spy {
         landed: &dyn Fn(Point) -> Result<bool>,
         jumps: &dyn Fn(Point) -> Result<Vec<(Point, i64)>>,
         surf: bool,
+        rocks: bool,
     ) -> Result<Option<Vec<(Point, i64)>>> {
         let answered = self.mesh.way(
             laid, bodies, walkable, goal, estimate, goals, crossings, hops, landed, jumps, surf,
+            rocks,
         )?;
         *self.answered.borrow_mut() = Some(answered.clone());
         self.answers.borrow_mut().push(answered.clone());
@@ -212,6 +214,113 @@ fn test_a_way_round_a_wall_is_found_over_the_mesh_and_walked_as_the_lattice_walk
     }
     // Round the wall's open end, east of x 750, and never through the closed row.
     assert!(points.iter().any(|&(x, _z)| x > 750.0 + RADIUS));
+}
+
+/// To the TV in Kukui's house the mesh said "3 northeast, 2 north, 2 south, 5 east"
+/// (us_kukui_catching_tutorial): each leg walked back over leaves the difference. A last step
+/// out and back stays where the thing is only faced so, and so does a way over a crossing.
+#[test]
+fn test_a_way_out_and_straight_back_is_the_leg_between() {
+    const EAST: i64 = 2;
+    const WEST: i64 = 6;
+    const NORTH: i64 = 0;
+
+    /// A way from (0, 0) of runs along a key, each so many half steps of 25 long.
+    fn legs(runs: &[(i64, f64)]) -> Vec<(Point, i64)> {
+        let mut out: Vec<(Point, i64)> = vec![((0.0, 0.0), -1)];
+        for &(key, steps) in runs {
+            let (dx, dz) = match key {
+                EAST => (25.0, 0.0),
+                WEST => (-25.0, 0.0),
+                _ => (0.0, -25.0),
+            };
+            let ((x, z), whole) = (out[out.len() - 1].0, steps.ceil());
+            out.extend((1..=whole as i64).map(|n| {
+                let part = steps * n as f64 / whole;
+                ((x + dx * part, z + dz * part), key)
+            }));
+        }
+        out
+    }
+
+    /// The legs left, each its key and how many world units it walks; with `faced`, for a
+    /// thing only the key faces.
+    fn said(way: &[(Point, i64)], faced: Option<i64>) -> Vec<(i64, i64)> {
+        let goal = |_point: Point, key: i64| Ok(faced.is_none_or(|faced| key == faced));
+        let left = navmesh::undoubled(way, &goal).unwrap();
+        let (end, aim) = (left[left.len() - 1].0, way[way.len() - 1].0);
+        assert!(lattice::dist(end, aim) <= 1e-6);
+        let mut moves = lattice::moves(&left);
+        moves.push(((0.0, 0.0), lattice::Move::new(-1, -1, 0.0)));
+        moves
+            .windows(2)
+            .filter(|pair| pair[1].1.leg != pair[0].1.leg && pair[0].1.key >= 0)
+            .map(|pair| (pair[0].1.key, py::round(pair[0].1.along).unwrap()))
+            .collect()
+    }
+
+    assert_eq!(
+        said(&legs(&[(EAST, 20.0), (WEST, 70.0), (NORTH, 4.0)]), None),
+        [(WEST, 1250), (NORTH, 100)]
+    );
+    assert_eq!(
+        said(&legs(&[(EAST, 10.0), (WEST, 4.5), (NORTH, 4.0)]), None),
+        [(EAST, 138), (NORTH, 100)]
+    );
+    let between = [(NORTH, 4.0), (EAST, 6.0), (WEST, 6.0), (NORTH, 4.0)];
+    assert_eq!(said(&legs(&between), None), [(NORTH, 200)]);
+    let last = legs(&[(NORTH, 4.0), (EAST, 2.0), (WEST, 2.0)]);
+    assert_eq!(said(&last, None), [(NORTH, 100)]);
+    assert_eq!(
+        said(&last, Some(WEST)),
+        [(NORTH, 100), (EAST, 50), (WEST, 50)]
+    );
+    let crossed = [
+        ((0.0, 0.0), -1),
+        ((25.0, 0.0), EAST),
+        ((300.0, 0.0), lattice::CROSS),
+        ((275.0, 0.0), WEST),
+    ];
+    assert_eq!(
+        navmesh::undoubled(&crossed, &|_point, _key| Ok(true)).unwrap(),
+        crossed
+    );
+}
+
+/// The mesh goes up to a boulder it knows nothing of and back before going round it, and what
+/// was left of the way once straightened went round the far side (sun_machamp_shove).
+#[test]
+fn test_a_way_that_doubles_back_is_the_lattices_to_find_where_boulders_stand() {
+    let (laid, spy, _search, _sides) = searched((2, 2));
+    let (x, z) = laid.start;
+    let doubled = vec![
+        ((x, z), -1),
+        ((x - 25.0, z), 6),
+        ((x, z), 2),
+        ((x, z + 25.0), 4),
+    ];
+    navmesh::OVER.set(Some(doubled.clone()));
+    let way = |rocks: bool| {
+        let way = spy.mesh.way(
+            &laid,
+            &[],
+            &|_point| Ok(true),
+            &|_point, _key| Ok(true),
+            &|_point| 0.0,
+            &[(x, z + 500.0)],
+            &[],
+            &|_point| Ok(Vec::new()),
+            &|_point| Ok(false),
+            &|_point| Ok(Vec::new()),
+            false,
+            rocks,
+        );
+        way.unwrap()
+    };
+    let (found, rocky) = (way(false), way(true));
+    navmesh::OVER.set(None);
+    assert_eq!(found, Some(vec![doubled[0], doubled[3]]));
+    assert_eq!(rocky, None);
 }
 
 /// Land north of row 9 and south of row 14, each row a shore, closed, and water between:
