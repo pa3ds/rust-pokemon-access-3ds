@@ -177,16 +177,18 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
 /// The archives are at Sun's paths but the trainers', one on, the field's models' at `a/2/0/0`
 /// (whose 316 models with a name keep Sun's numbers) and the Town Map's at `a/2/4/5`, where Sun's
 /// paths hold others. System text files from 36 on (the level's 21 is Sun's) are four or five on,
-/// the item names' 36 at 40, the language choice's 51 at 55 and the place names' 67 at 72; a
-/// Mart's list keeps its item at `ShopDraw` +0xc4, as Sun's does. Its decompile against Sun's
-/// (spike 325, 2026-11-29): the GameManager 4 bytes on from +0x54, a battle's gauges 0x1c on, and
-/// the placement data's lists 8 on from the steps and 0x18 on from the props, its things' list 28
+/// the item names' 36 at 40, the language choice's 51 at 55, the characters' 58 at 63, Sun's
+/// lines with more in their gaps and after them, and the place names' 67 at 72; a Mart's list
+/// keeps its item at `ShopDraw` +0xc4, as Sun's does. Its decompile against Sun's (spike 325,
+/// 2026-11-29): the GameManager 4 bytes on from +0x54, a battle's gauges 0x1c on, and the
+/// placement data's lists 8 on from the steps and 0x18 on from the props, its things' list 28
 /// slots.
 pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     system_files: &[
         (36, 40),
         (51, 55),
         (55, 60),
+        (58, 63),
         (67, 72),
         (82, 87),
         (100, 105),

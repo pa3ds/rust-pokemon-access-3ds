@@ -40,8 +40,7 @@ pub struct SunText {
     /// Each file's lines by Sun's number: those given, or with an archive those decoded so far,
     /// each the first time it is asked for (Python's `_Decoded`).
     files: Arc<SyncRefCell<IndexMap<i64, Arc<Vec<String>>>>>,
-    /// The archive's files as the ROM has them, by the version's own numbers: what a scene
-    /// names (`gametext.SunGameText.line`).
+    /// The archive's files as the ROM has them, by the version's own numbers.
     pub archive: Arc<Vec<Vec<u8>>>,
     /// The version whose numbers `archive` keeps its files by; None where the files are given
     /// and nothing is decoded.

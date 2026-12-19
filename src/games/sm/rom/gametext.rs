@@ -233,8 +233,8 @@ impl SunGameText {
     }
 
     /// A line by its file and number, as the ROM has it, of the story text (`story`) or of
-    /// the system text (`text`): what a scene follows (`games.common.scenes`), on the field or
-    /// in Kukui's call.
+    /// the system text (`text`, its files by Sun's numbers whichever version): what a scene
+    /// follows (`games.common.scenes`), on the field or in Kukui's call, and the names it says.
     pub fn line(&self, archive: &str, file: i64, number: i64) -> Result<Option<Vec<u8>>> {
         let lines = match archive {
             "story" => self.text.as_ref(),
@@ -315,6 +315,7 @@ impl SunGameText {
             ));
         };
         let mut text = Story::new(Arc::new(stories), zones);
+        let system = &zones.text.archive;
         let (mut sprites, own_names) = people(zones, &trainers, &classes, &names, &models);
         sprites.extend(pokemon(rom, &species)?);
         let (signs, things) = signs_and_things(rom, zones, &mut text)?;
@@ -324,13 +325,19 @@ impl SunGameText {
             places.insert(slot, said);
         }
         places.extend(doors);
+        let system = (0..system.len() as i64)
+            .map(|n| {
+                let file = system.get(layout.system(n) as usize).cloned();
+                file.ok_or_else(|| Error::index("list index out of range"))
+            })
+            .collect::<Result<Vec<_>>>()?;
         Ok(SunGameText {
             sprites,
             trainers: own_names,
             places,
             door_signs,
             text: Some(text.text),
-            system: Some(Story::new(zones.text.archive.clone(), zones).text),
+            system: Some(Story::new(Arc::new(system), zones).text),
             species,
             rides,
             trainer_names: names,
@@ -350,7 +357,8 @@ pub(crate) struct Sign {
 /// loading as the Python keeps its `_Story`, whose zones it never asks of again.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct StoryText {
-    /// Python's `Sequence[bytes]`: the system text's are its archive's own (`SunText.archive`).
+    /// Python's `Sequence[bytes]`: the system text's are its archive's own (`SunText.archive`), by
+    /// Sun's numbers.
     files: Arc<Vec<Vec<u8>>>,
     read: SyncRefCell<HashMap<i64, Vec<Vec<u8>>>>,
 }
