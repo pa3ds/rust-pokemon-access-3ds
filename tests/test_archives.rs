@@ -14,6 +14,7 @@ use crate::games::common::field::chunk::CHUNK;
 use crate::games::common::field::ground::{CUT, SURF};
 use crate::games::common::garc::{garc_files, message_lines};
 use crate::games::common::species_tags::{self, tagged_species};
+use crate::games::common::text::pages;
 use crate::games::gen6::field::zonedata::WARP_DOOR;
 use crate::games::gen6::field::zonetable::{INFO_KIND, INFO_NAME, INFO_PARENT, INFO_SIZE};
 use crate::games::gen6::rom::archives::{self, BERRY_SPOT, GameText, PC_LINES};
@@ -202,11 +203,13 @@ struct Text {
     moves: Option<Vec<String>>,
     items: Option<Vec<String>>,
     species: Option<Vec<String>>,
+    save: Option<&'static str>,
 }
 
 /// A language's text archive; with `pc`, the PC's own file holding those lines where the game
 /// has them (`archives.PC_LINES`) and others of its own between; with `moves`, the move names;
-/// with `items`, the item names; with `species`, the Pokémon's.
+/// with `items`, the item names; with `species`, the Pokémon's; with `save`, the question asked
+/// before saving.
 fn text_archive(want: Text) -> Vec<u8> {
     let layout = want.layout.unwrap_or_else(oras::rom);
     let trainers = want.trainers.unwrap_or_else(|| strings(&TRAINER_NAMES));
@@ -228,6 +231,14 @@ fn text_archive(want: Text) -> Vec<u8> {
     }
     if let (Some(moves), Some(file)) = (&want.moves, layout.moves) {
         files[file as usize] = message_file(&text_lines(moves));
+    }
+    if let (Some(save), Some((file, line))) = (want.save, layout.save_question) {
+        while files.len() <= file as usize {
+            files.push(Vec::new());
+        }
+        let mut lines = vec!["-".to_string(); line as usize];
+        lines.push(save.to_string());
+        files[file as usize] = message_file(&text_lines(&lines));
     }
     if let Some(pc) = &want.pc {
         let mut lines: Vec<String> = (0..PC_LINES[PC_LINES.len() - 1] * 2)
@@ -1068,6 +1079,40 @@ fn test_the_bike_is_called_what_the_roms_item_names_call_the_mach_bike() {
         Some("Vélo Course".to_string())
     );
     assert_eq!(GameText::load(&rom, "en", oras::rom()).unwrap().bike, None);
+}
+
+/// Over two lines, as Japanese and Korean ask it, and said as one.
+#[test]
+fn test_the_save_question_is_read_as_its_page_is() {
+    let tmp_path = TmpDir::new();
+    let asked = "Voulez-vous\nsauvegarder\nla partie ?";
+    let french = text_archive(Text {
+        trainers: Some(strings(&[
+            "-", "Brice", "Brice", "Brice", "Flora", "Flora", "Flora",
+        ])),
+        save: Some(asked),
+        ..Text::default()
+    });
+    let rom = open_rom(
+        tmp_path.path(),
+        &with(oras_files(None), "a/0/7/4", french),
+        OMEGA_RUBY,
+    );
+    let raw: Vec<u8> = asked.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let shown = pages(&raw).unwrap()[0].text.clone();
+    assert_eq!(
+        GameText::load(&rom, "fr", oras::rom())
+            .unwrap()
+            .save_question,
+        Some(shown.clone())
+    );
+    assert_eq!(shown, "Voulez-vous sauvegarder la partie ?");
+    assert_eq!(
+        GameText::load(&rom, "en", oras::rom())
+            .unwrap()
+            .save_question,
+        None
+    );
 }
 
 #[test]

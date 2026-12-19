@@ -130,11 +130,11 @@ pub fn start(
             title: Some(setup.process.title_id),
             census: setup.census,
             ways: setup.ways.clone(),
-            played: setup.played,
             credits: game
                 .credits
                 .clone()
                 .map(|source| Credits::of(source, &game.name, &setup)),
+            played: setup.played,
             drawn: rpc
                 .reads_beside_gpu()
                 .then(|| Arc::new(RpcMemory::new(rpc.clone())) as Arc<dyn Memory>),

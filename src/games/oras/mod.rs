@@ -163,6 +163,8 @@ pub const MOVE_NAMES: i64 = 14;
 
 /// The PC's own text (`archives.PC_LINES`).
 pub const PC_TEXT: i64 = 92;
+/// Saving's own text, and its "Would you like to save the game?".
+pub const SAVE_QUESTION: (i64, i64) = (65, 15);
 
 /// The AreaNav's text: a description a place, then the facilities' names from line 348.
 pub const FACILITY_NAMES: i64 = 33;
@@ -536,6 +538,7 @@ pub fn rom() -> &'static RomLayout {
         bike: Some(MACH_BIKE),
         acro: Some(ACRO_BIKE),
         items: Some(ITEM_NAMES),
+        save_question: Some(SAVE_QUESTION),
         pockets: Some((bag_pockets().0, 0)),
         puffs: Some(PUFF_NAMES),
         goods: Some(GOODS_NAMES),

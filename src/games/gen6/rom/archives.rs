@@ -337,6 +337,8 @@ pub struct GameText {
     pub bike: Option<String>,
     /// What the game calls the Acro Bike (`RomLayout.acro`), or None.
     pub acro: Option<String>,
+    /// What the X menu asks before it saves (`RomLayout.save_question`), or None.
+    pub save_question: Option<String>,
     /// Each of `RomLayout.files` as the ROM holds it, for a game's own readers; one the ROM does
     /// not have is left out. Left out of the comparison, as the dataclass leaves it.
     pub files: IndexMap<String, Vec<u8>>,
@@ -428,6 +430,7 @@ impl PartialEq for GameText {
             && self.amie_numbers == other.amie_numbers
             && self.bike == other.bike
             && self.acro == other.acro
+            && self.save_question == other.save_question
             && self.species == other.species
             && self.forms == other.forms
             && self.items == other.items
@@ -476,6 +479,7 @@ impl Default for GameText {
             goods: Vec::new(),
             bike: None,
             acro: None,
+            save_question: None,
             files: IndexMap::new(),
             species: Vec::new(),
             forms: IndexMap::new(),
@@ -904,6 +908,12 @@ impl GameText {
             acro: lines_from(layout.acro)?
                 .into_iter()
                 .next()
+                .filter(|line| !line.is_empty()),
+            // As its page is heard, its lines one: Japanese and Korean ask it over two.
+            save_question: lines_from(layout.save_question)?
+                .into_iter()
+                .next()
+                .map(|line| py::split(&line).join(" "))
                 .filter(|line| !line.is_empty()),
             files: files_of(rom, layout)?,
             species,

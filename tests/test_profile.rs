@@ -191,6 +191,34 @@ impl Landform for Talking {
     }
 }
 
+/// The sweep for who speaks a page took the second the question's Yes and No came up in, and
+/// "YES" went unsaid on 23 of 64 saves (or_no_path, or_pokedex). A person's page still asks.
+#[test]
+fn test_the_save_question_is_nobody_s_and_no_speaker_is_swept_for() {
+    let lines: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
+    let asked = "Would you like to save the game?";
+    let kept = lines.clone();
+    let (made, _backend) = profile(
+        &Town::new(),
+        GameText {
+            save_question: Some(asked.to_string()),
+            ..GameText::new(places(), trainers())
+        },
+        None,
+        Rc::new(move |line: &str| kept.borrow_mut().push(line.to_string())),
+    );
+    made.apps.borrow_mut().running = Some(FIELD.to_string());
+    for (text, swept) in [(asked, false), ("Mom: Is it time?", true)] {
+        made.pages_shown(&[Shown::Page(PageShown::new(0x08607798, 0, text))])
+            .unwrap();
+        made.sweep_wanted().unwrap();
+        assert_eq!(
+            lines.borrow().iter().any(|line| line.contains("speaker")),
+            swept
+        );
+    }
+}
+
 /// The field's voices are polled in the order the profile writes down: gen 6's own, the
 /// Dowsing Machine's lights, then the game's own, as ORAS's decorating cursor, each logged and
 /// said as it says. The lights are read while nothing says where the player is, as they were

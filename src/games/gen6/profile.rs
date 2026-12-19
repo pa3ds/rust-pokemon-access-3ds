@@ -340,6 +340,8 @@ pub struct Gen6Profile {
     /// Message windows the field has shown a page in that no talk object kept was showing,
     /// swept for once each, and again after the player enters another zone.
     unheard: RefCell<HashSet<i64>>,
+    /// `GameText.save_question`, whose page no sweep looks for a speaker of.
+    save_question: Option<String>,
     /// Whether a sweep is wanted for the talk object showing a page.
     speaker_wanted: Cell<bool>,
     after_forget: AfterForget,
@@ -1357,6 +1359,7 @@ impl Gen6Profile {
             claims,
             zone: Cell::new(None),
             unheard: RefCell::new(HashSet::new()),
+            save_question: text.save_question.clone(),
             speaker_wanted: Cell::new(false),
             after_forget: AfterForget::default(),
             moving: Cell::new(false),
@@ -1629,6 +1632,12 @@ impl Gen6Profile {
         let shown = phase(&*self.memory, "dialogue", || {
             self.dialogue.borrow_mut().poll()
         })?;
+        self.pages_shown(&shown)
+    }
+
+    /// `poll_dialogue` once the dialogue reader has said what it shows: apart for a test to hand
+    /// the pages, where Python's puts a `poll` of its own on the reader.
+    pub(crate) fn pages_shown(&self, shown: &[Shown]) -> Result<bool> {
         let texts: Vec<&str> = shown
             .iter()
             .filter_map(|page| match page {
@@ -1637,16 +1646,16 @@ impl Gen6Profile {
             })
             .collect();
         self.own.heard(&texts)?;
-        self.after_forget.paged(&shown);
-        let said = self.announcements.borrow_mut().pages(&shown)?;
+        self.after_forget.paged(shown);
+        let said = self.announcements.borrow_mut().pages(shown)?;
         if said && let Some(opponents) = &self.opponents {
             opponents.borrow_mut().paged();
         }
         if said && self.apps.borrow().running.as_deref() == Some(FIELD) {
-            self.look_for_speakers(&shown)?;
+            self.look_for_speakers(shown)?;
         }
         if said && let Some(scenes) = &self.scenes {
-            for page in &shown {
+            for page in shown {
                 if let Shown::Page(page) = page {
                     scenes.borrow_mut().heard(
                         page.index,
@@ -1670,10 +1679,15 @@ impl Gen6Profile {
     /// on, where no sweep of new blocks looks, and the first pages Mom said in the house had no
     /// name to them (movie1, 2026-09-26). Asked as the talk starts, the sweep finds it for the
     /// pages after; swept for at every door instead, the replays went their own way.
+    ///
+    /// Not for the question before saving, which nobody asks: the sweep took the second the Yes
+    /// and No came up in, and "YES" was said 1.2 s after the question, or not at all where the
+    /// player had answered it, 23 times of 64 on the tapes.
     fn look_for_speakers(&self, shown: &[Shown]) -> Result<()> {
         for page in shown {
             if let Shown::Page(page) = page
                 && !self.unheard.borrow().contains(&page.window)
+                && Some(&page.text) != self.save_question.as_ref()
                 && !self.speaker.shows(page.window)?
             {
                 self.unheard.borrow_mut().insert(page.window);

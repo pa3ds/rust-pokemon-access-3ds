@@ -164,6 +164,9 @@ pub const MODELS: (i64, i64) = (0xAB, 0xF2);
 
 /// The Poké Puffs' names, line for line ORAS's file 81 (`oras.PUFF_NAMES`; spike 228).
 pub const PUFF_NAMES: i64 = 67;
+/// Saving's own text, line for line ORAS's file 65 (`oras.SAVE_QUESTION`), its question asking
+/// after "your adventure so far".
+pub const SAVE_QUESTION: (i64, i64) = (52, 15);
 /// Pokémon-Amie's wallpapers and interior items, line for line ORAS's file 110
 /// (`oras.GOODS_NAMES`), the English with a plural's ending after each (`garc.singular`).
 pub const GOODS_NAMES: i64 = 92;
@@ -353,6 +356,7 @@ pub fn rom() -> &'static RomLayout {
         training_gains: Some((42, 59)),
         goods: Some(GOODS_NAMES),
         items: Some(ITEM_NAMES),
+        save_question: Some(SAVE_QUESTION),
         pockets: Some((POCKET_NAMES, 0)),
         plain: vec![(BAG_PLAIN.0, BAG_PLAIN.1.to_vec())],
         search_labels: vec![(ZUKAN_SEARCH.0, ZUKAN_SEARCH.1.to_vec())],

@@ -160,6 +160,8 @@ pub struct RomLayout {
     /// The same file and the Acro Bike's line, which a hop up a bumpy slope is said with; None in
     /// a game without bumpy slopes.
     pub acro: Option<(i64, i64)>,
+    /// The text file and line of the X menu's question before it saves, which nobody speaks.
+    pub save_question: Option<(i64, i64)>,
     /// The text file of the items' names, a line an item by its number: the Red Orb is 534 in
     /// ORAS. Named in the descriptions of scenes (`games.common.scenes`).
     pub items: Option<i64>,
@@ -242,6 +244,7 @@ impl RomLayout {
             goods: None,
             bike: None,
             acro: None,
+            save_question: None,
             items: None,
             pockets: None,
             files: Vec::new(),
