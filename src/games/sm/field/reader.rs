@@ -287,6 +287,15 @@ pub const HOLDER_NODE: i64 = 0x04;
 /// Hala's three Poké Balls, and Hau in Kukui's lab before he walked in, all listed as people
 /// (spike 321, sun_mahalo_trail, sun_getting_starter, sun_kukui_research_lab).
 pub const NODE_VISIBLE: i64 = 0xB4;
+/// What holds the node of somebody dressed as a player is, as the Festival Plaza's guests are: the
+/// game draws their clothes and never the body under them, whose node it sets not visible as it makes
+/// it, so the guest Sophocles sends the player to was left out (sun_festival_plaza_tutorial).
+pub const DRESSED: &str = "N7poke_3d5model12DressUpModelE";
+pub const PARTS: i64 = 14;
+pub const PART_NODE: i64 = 0x118;
+/// Where a `DRESSED` model keeps the node of each of its parts, 0 for one not worn: drawn while
+/// one is, as its vf6 asks them.
+pub const PART_SIZE: i64 = 0xD8;
 pub const PLACE_SIZE: i64 = 12;
 pub const STATE_FIELD: i64 = 0x14;
 pub const FIELD_AREA: i64 = 0x78;
@@ -2502,16 +2511,33 @@ impl SunFieldReader {
         Ok(out)
     }
 
-    /// Whether a move model's drawable node is set visible, or None where it is not set yet.
+    /// Whether a move model's drawable node is set visible, or None where it is not set yet:
+    /// for somebody `DRESSED`, whether one of their clothes is.
     fn visible(&self, head: &[u8]) -> Result<Option<bool>> {
-        let holder = self.read(u32(head, MODEL_DRAWN)?, HOLDER_SIZE)?;
-        let node = match holder {
+        let at = u32(head, MODEL_DRAWN)?;
+        let drawn = match self.read(at, HOLDER_SIZE)? {
             None => None,
-            Some(holder) => self.read(u32(&holder, HOLDER_NODE)?, NODE_VISIBLE + 4)?,
+            Some(holder) => self.node_visible(u32(&holder, HOLDER_NODE)?)?,
         };
-        Ok(match node {
+        if drawn != Some(false) || self.class(at)?.as_deref() != Some(DRESSED) {
+            return Ok(drawn);
+        }
+        let Some(parts) = self.read(at + PART_NODE, PART_SIZE * (PARTS - 1) + 4)? else {
+            return Ok(None);
+        };
+        for part in 0..PARTS {
+            if self.node_visible(u32(&parts, part * PART_SIZE)?)? == Some(true) {
+                return Ok(Some(true));
+            }
+        }
+        Ok(Some(false))
+    }
+
+    /// Whether a drawable node is set visible, or None where there is none to read.
+    fn node_visible(&self, node: i64) -> Result<Option<bool>> {
+        Ok(match self.read(node, NODE_VISIBLE + 4)? {
             None => None,
-            Some(node) => Some(u32(&node, NODE_VISIBLE)? != 0),
+            Some(raw) => Some(u32(&raw, NODE_VISIBLE)? != 0),
         })
     }
 

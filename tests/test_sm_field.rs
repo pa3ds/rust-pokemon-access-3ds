@@ -325,6 +325,7 @@ impl Bedroom {
             props::CYLINDER,
             camera::CLASS,
             field::TERRAIN,
+            field::DRESSED,
         ]
         .into_iter()
         .map(|name| (name, classes.add(name)))
@@ -2318,6 +2319,28 @@ fn test_a_model_loaded_but_not_drawn_is_not_listed() {
     let at = bedroom.listed(Some(rom()), None).unwrap();
     assert!(at.of("people").len() == 1 && !at.settling);
     bedroom.memory.u32(NODE + field::NODE_VISIBLE, &[0]);
+    let at = bedroom.listed(Some(rom()), None).unwrap();
+    assert!(at.of("people").is_empty());
+}
+
+/// The Festival Plaza's first guest was not listed: a model dressed as a player keeps its
+/// body's node not visible, and draws the clothes over it (sun_festival_plaza_tutorial).
+#[test]
+fn test_a_guest_is_drawn_by_their_clothes() {
+    let bedroom = Bedroom::new();
+    let memory = &bedroom.memory;
+    let (dressed, clothes) = (0x3096E000, 0x3096F000);
+    memory.u32(MEOWTH + field::MODEL_DRAWN, &[dressed]);
+    memory.u32(dressed, &[bedroom.vtables[field::DRESSED], NODE]);
+    memory.u32(
+        dressed + field::PART_NODE + 13 * field::PART_SIZE,
+        &[clothes],
+    );
+    memory.u32(NODE + field::NODE_VISIBLE, &[0]);
+    memory.u32(clothes + field::NODE_VISIBLE, &[1]);
+    let at = bedroom.listed(Some(rom()), None).unwrap();
+    assert_eq!(at.of("people").len(), 1);
+    memory.u32(clothes + field::NODE_VISIBLE, &[0]);
     let at = bedroom.listed(Some(rom()), None).unwrap();
     assert!(at.of("people").is_empty());
 }
