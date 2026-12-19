@@ -155,14 +155,31 @@ impl Announcements {
                 Shown::Page(item) => fresh.push(item.clone()),
             }
         }
-        self.said = self.ready(fresh)?;
-        for item in self.said.clone() {
+        let pages = self.ready(fresh)?;
+        self.say_pages(pages)
+    }
+
+    /// Say now the pages held for a speaker's name, as a list opens: one is the list's
+    /// question, and "Yes" was heard before "Would you like to save your adventure so far?" at
+    /// nearly every save in Sun. Not a battle's, which waits for its gauges. Returns whether one
+    /// was said.
+    pub fn release(&mut self) -> Result<bool> {
+        if (self.nameless)() {
+            return Ok(false);
+        }
+        let held = std::mem::take(&mut self.unnamed);
+        self.say_pages(held.into_iter().map(|(_waited, item)| item).collect())
+    }
+
+    fn say_pages(&mut self, pages: Vec<PageShown>) -> Result<bool> {
+        self.said = pages.clone();
+        for item in &pages {
             let window = item.window;
-            self.say(&item)?;
+            self.say(item)?;
             // A page covers whatever was written over its window before it.
             self.written.retain(|held| held.1.window != window);
         }
-        Ok(!self.said.is_empty())
+        Ok(!pages.is_empty())
     }
 
     /// The pages to say now, in order: those held for a name that has come, or that have

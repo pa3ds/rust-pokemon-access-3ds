@@ -4657,6 +4657,41 @@ fn test_a_first_page_waits_a_moment_for_the_name_on_its_plate() {
     assert_eq!(spoken[spoken.len() - 2..], ["One", "Two"]);
 }
 
+/// The save's question has no plate, and its "Yes" opened in the polls the question waited
+/// for one (sun_bag and nearly every save). A battle's page waits for its gauge all the same.
+#[test]
+fn test_a_page_waiting_for_its_name_is_said_before_the_list_that_answers_it() {
+    let backend = Recorder::new();
+    let battling = Rc::new(Cell::new(false));
+    let mut told = Announcements::with(
+        Rc::new(Speech::plain(backend.clone())),
+        silent(),
+        Some(Rc::new(|_window| Ok(None))),
+        true,
+        Some({
+            let battling = battling.clone();
+            Rc::new(move || battling.get())
+        }),
+        Some(Rc::new(|| true)),
+        false,
+        None,
+    );
+    let page = |window, index, text: &str| Shown::Page(PageShown::new(window, index, text));
+    told.pages(&[page(1, 0, "Would you like to save?")])
+        .unwrap();
+    assert!(told.release().unwrap());
+    assert_eq!(backend.spoken(), ["Would you like to save?"]);
+    let said: Vec<&str> = told.said.iter().map(|page| page.text.as_str()).collect();
+    assert_eq!(said, ["Would you like to save?"]);
+    assert!(!told.release().unwrap());
+    assert!(!told.pages(&[]).unwrap());
+    battling.set(true);
+    told.pages(&[page(2, 0, "The wild Yungoos used Leer!")])
+        .unwrap();
+    assert!(!told.release().unwrap());
+    assert_eq!(backend.spoken().len(), 1);
+}
+
 /// A battle's polls come a third as often as the field's, and twelve of them held its
 /// question 0.6 s, said after the menu under it (us_battling_hau): where no name can come, a
 /// first page is said as it comes.
