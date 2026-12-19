@@ -1390,17 +1390,12 @@ impl Search {
             made += 1;
             at = Some(after);
             let here = nodes[nodes.len() - 1].0;
-            let laid = |walls: &Arc<Walls>| {
-                Arc::new(Lattice::new(
-                    here,
-                    level,
-                    self.lattice.up,
-                    walls.clone(),
-                    self.lattice.under.clone(),
-                ))
-            };
-            search.lattice = laid(walls);
-            search.rider = self.shover.as_ref().map(laid);
+            let [walker, rider] = [Some(walls), self.shover.as_ref()].map(|walls| {
+                let (up, under) = (self.lattice.up, self.lattice.under.clone());
+                walls.map(|walls| Arc::new(Lattice::new(here, level, up, walls.clone(), under)))
+            });
+            search.lattice = walker.expect("the walker's walls");
+            search.rider = rider;
             search.aside = OnceLock::new();
         }
         Ok(Some(
