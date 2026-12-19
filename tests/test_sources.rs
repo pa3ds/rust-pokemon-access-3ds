@@ -98,6 +98,11 @@ fn windows() -> Vec<i64> {
     Vec::new()
 }
 
+/// No cursor drawn as a picture alone on screen (`pictures`).
+fn pictures() -> Vec<i64> {
+    Vec::new()
+}
+
 /// No shiny Pokémon in battle (`targets`).
 fn targets() -> IndexMap<i64, Pokemon> {
     IndexMap::new()
@@ -108,11 +113,11 @@ fn targets() -> IndexMap<i64, Pokemon> {
 fn test_a_box_turned_to_polls_the_screen_once() {
     let r#box = Rc::new(Cell::new(Some(2)));
     let mut sources = sources_of(boxes::APP, r#box);
-    assert_eq!(sources.moved(&windows).unwrap(), Chase::ONCE);
+    assert_eq!(sources.moved(&windows, &pictures).unwrap(), Chase::ONCE);
     sources
         .poll(&screen(&[]), cursors_of(Vec::new(), &[]), false, &targets)
         .unwrap();
-    assert_eq!(sources.moved(&windows).unwrap(), Chase::NONE);
+    assert_eq!(sources.moved(&windows, &pictures).unwrap(), Chase::NONE);
 }
 
 /// The Box's byte moved and its pointer has yet to say where: the poll is the slot's.
@@ -195,7 +200,7 @@ fn test_the_fitting_rooms_cursor_owns_the_layouts_it_walks_as_they_open() {
 #[test]
 fn test_omega_ruby_s_pokedex_opening_asks_the_sweep_to_wait() {
     let mut sources = sources_of(pokedex::ORAS_APP, Rc::new(Cell::new(None)));
-    assert_eq!(sources.moved(&windows).unwrap(), Chase::WAIT);
+    assert_eq!(sources.moved(&windows, &pictures).unwrap(), Chase::WAIT);
     let hoenn = ScreenText {
         root: ROOT,
         ..ScreenText::new(ROOT + 1, "HOENN POKÉDEX", false)
@@ -211,5 +216,5 @@ fn test_omega_ruby_s_pokedex_opening_asks_the_sweep_to_wait() {
             &targets,
         )
         .unwrap();
-    assert_eq!(sources.moved(&windows).unwrap(), Chase::NONE);
+    assert_eq!(sources.moved(&windows, &pictures).unwrap(), Chase::NONE);
 }

@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use super::fake_memory::{Counting, FakeClasses, FakeMemory};
 use crate::core::memory::Memory;
+use crate::games::common::lyt;
 use crate::games::gen6::apps::{BATTLE, FIELD};
 use crate::games::gen6::screens::{boxes, reminder, rows};
 
@@ -382,4 +383,32 @@ fn test_an_app_built_where_another_was_has_its_own_path_followed() {
     assert!(!reader.moved().unwrap());
     memory.write(cursor + rows::SLOT, &[1]);
     assert!(reader.moved().unwrap());
+}
+
+/// Told the tick it is put on another button, and not as it grows where it is, as it first
+/// comes on screen, or in another app.
+#[test]
+fn test_a_battle_s_cursor_is_read_where_it_is_drawn() {
+    let memory = FakeMemory::new();
+    let (running, on_screen) = (running(BATTLE), Cell::new(WORK));
+    let pictures = || vec![on_screen.get()];
+    let mut cursor = rows::BattleCursor::new(
+        memory.clone(),
+        {
+            let running = running.clone();
+            Rc::new(move || Some(running.borrow().clone()))
+        },
+        lyt::ORAS,
+    );
+    assert!(!cursor.moved(&pictures).unwrap());
+    memory.u32(WORK + lyt::Y, &[0x42000000]);
+    assert!(cursor.moved(&pictures).unwrap());
+    assert!(!cursor.moved(&pictures).unwrap());
+    memory.u32(WORK + lyt::SCALE_Y, &[0x3F800000]);
+    assert!(!cursor.moved(&pictures).unwrap());
+    on_screen.set(OTHER);
+    assert!(!cursor.moved(&pictures).unwrap());
+    memory.u32(OTHER + lyt::X, &[0x42000000]);
+    *running.borrow_mut() = FIELD.to_string();
+    assert!(!cursor.moved(&pictures).unwrap());
 }

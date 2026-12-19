@@ -58,6 +58,10 @@
 //!                                      Back; +0x15 the slot before. The list scrolls under it,
 //!                                      a move along the list left to the screen poll (spike 298
 //!                                      on x_cyllage_boutique_fitting_room, X alone)
+//! a battle's cursor            where its picture is drawn, across and down (`BattleCursor`): one
+//!                              picture for the command menu, the moves, the targets, the
+//!                              Pokémon, Yes and No and the rest (`btl::app::BattleCursor`), put
+//!                              exactly on the chosen button
 //! ```
 //!
 //! The byte says when a row is chosen, never what: the words are still the screen's. Measured in
@@ -75,9 +79,12 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
+use indexmap::IndexMap;
+
 use crate::core::memory::Memory;
+use crate::games::common::lyt::PaneShape;
 use crate::games::gen6::anchors::{Kept, follow};
-use crate::games::gen6::apps::FIELD;
+use crate::games::gen6::apps::{BATTLE, FIELD};
 use crate::games::gen6::screens::{boxes, reminder};
 use crate::py::{self, Error, Result};
 
@@ -369,5 +376,59 @@ impl Rows {
     fn found(&self, hops: &[i64], name: Option<&str>) -> Result<Option<i64>> {
         self.kept
             .find(py::slice(hops, 0, 1), name, py::slice_from(hops, 1))
+    }
+}
+
+/// A battle's cursor, read every tick where it is drawn: each menu of a battle's puts the one
+/// picture on its chosen button the frame the player moves, and a move was heard up to a screen
+/// poll after.
+///
+/// The Python's `pictures`, the cursor pictures on screen at the last screen poll, are the
+/// profile's cursor reader's: handed to `moved`, as that reader is the profile's.
+pub struct BattleCursor {
+    memory: Arc<dyn Memory>,
+    running: Rc<dyn Fn() -> Option<String>>,
+    shape: PaneShape,
+    last: IndexMap<i64, (Vec<u8>, Vec<u8>)>,
+}
+
+impl BattleCursor {
+    /// `shape` is where a pane keeps its place.
+    pub fn new(
+        memory: Arc<dyn Memory>,
+        running: Rc<dyn Fn() -> Option<String>>,
+        shape: PaneShape,
+    ) -> Self {
+        BattleCursor {
+            memory,
+            running,
+            shape,
+            last: IndexMap::new(),
+        }
+    }
+
+    /// Whether a cursor there the tick before is drawn elsewhere now. Its scale, kept between
+    /// the two, is no move. `pictures` are the cursor pictures on screen at the last screen poll.
+    pub fn moved(&mut self, pictures: &dyn Fn() -> Vec<i64>) -> Result<bool> {
+        let pictures = if (self.running)().as_deref() == Some(BATTLE) {
+            pictures()
+        } else {
+            Vec::new()
+        };
+        let mut now = IndexMap::new();
+        for picture in pictures {
+            now.insert(
+                picture,
+                (
+                    self.memory.read(picture + self.shape.x, 4)?,
+                    self.memory.read(picture + self.shape.y, 4)?,
+                ),
+            );
+        }
+        let last = std::mem::replace(&mut self.last, now);
+        Ok(self
+            .last
+            .iter()
+            .any(|(picture, at)| last.get(picture).is_some_and(|before| before != at)))
     }
 }

@@ -1740,7 +1740,9 @@ impl Gen6Profile {
         let chase = phase(&*self.memory, "rows", || {
             self.sources
                 .borrow_mut()
-                .moved(&|| self.cursors.borrow().windows())
+                .moved(&|| self.cursors.borrow().windows(), &|| {
+                    self.cursors.borrow().pictures()
+                })
         })?;
         if chase.any(Chase::ROW | Chase::DETAILS) {
             self.chasing.set(rows::CHASE);
