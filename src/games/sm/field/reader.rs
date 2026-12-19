@@ -1459,7 +1459,7 @@ impl SunFieldReader {
             &|_point| Ok(true),
             &|_point, _key| Ok(false),
             &reached,
-            false,
+            None,
             &|_point| Ok(Vec::new()),
             &[],
             &|_point| Ok(false),

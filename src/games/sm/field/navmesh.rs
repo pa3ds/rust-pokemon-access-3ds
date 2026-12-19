@@ -539,7 +539,7 @@ impl<'a> Way<'a> {
             self.walkable,
             ends,
             estimate,
-            false,
+            None,
             hops,
             &[],
             landed,

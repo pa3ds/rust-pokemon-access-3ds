@@ -126,6 +126,41 @@ fn test_a_passage_wider_than_the_body_is_walked_and_a_narrower_one_is_not() {
     }
 }
 
+/// The player stands inside the box round goals along two sides of them, walled off: the way
+/// to the water along the line to Melemele Sea ended where they stood, "no path".
+#[test]
+fn test_a_way_that_falls_short_ends_nearest_one_goal_and_not_the_box_round_them_all() {
+    let over = laid(
+        &[
+            wall(-400.0, -200.0, 400.0, -200.0),
+            wall(-400.0, -200.0, -400.0, 400.0),
+        ],
+        (25.0, 25.0),
+        0.0,
+    );
+    let (north, west) = ((-12..1).map(|x| (x, -10)), (-10..8).map(|z| (-12, z)));
+    let goals: IndexMap<Cell, Option<&'static str>> =
+        north.chain(west).map(|cell| (cell, None)).collect();
+    let way = plain(over)
+        .find(
+            &cells(&[]),
+            &cells(&[]),
+            r#box(-7, -7, 7, 7),
+            (0, 0),
+            &goals,
+            true,
+            &Hops::new(),
+            None,
+            false,
+        )
+        .unwrap();
+    let way = way.expect("a way");
+    assert!(way.len() > 1);
+    let (x, z) = way[way.len() - 1].cell;
+    // Up to a wall, the body's radius off it.
+    assert!(x == -7 || z == -4, "({x}, {z})");
+}
+
 fn passage(start: Point) -> Lattice {
     // A passage 80 across, the body 74, its middle at x 37.5, from z 0 north: the player's rows
     // at x 25 and 50 each come 9.5 too near a wall, the rows half a node over run down its middle.
@@ -258,7 +293,7 @@ fn test_a_way_keeps_a_body_s_radius_and_its_own_off_a_person() {
                 let dist = py::hypot(point.0 - 25.0, point.1 + 225.0) - 25.0;
                 if dist > 0.0 { dist } else { 0.0 }
             },
-            false,
+            None,
             &|_point| Ok(Vec::new()),
             &[],
             &|_point| Ok(false),
@@ -912,7 +947,7 @@ fn test_the_floor_a_way_ends_on_is_the_one_a_ledge_put_the_player_on() {
             &|_point| Ok(true),
             &|point, _key| Ok(lattice::dist(point, foot) < 1.0),
             &|point| lattice::dist(point, foot),
-            false,
+            None,
             &|_point| Ok(Vec::new()),
             &[],
             &|_point| Ok(false),

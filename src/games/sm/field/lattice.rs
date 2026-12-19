@@ -450,8 +450,9 @@ impl Lattice {
     /// (`CROSS`), and `jumps` places a ledge drops them, each with the key walking off it, the
     /// node nearest each a move by that key, on the floor there nearest theirs; and `landed`
     /// says whether a point is in a place either puts them. With
-    /// `closest`, where none is reached, the way to the node nearest a goal by `estimate`; else
-    /// None. The start is a goal by its place alone. It gives up after `limit` nodes.
+    /// `closest`, where none is reached, the way to the node nearest a goal by it, which is
+    /// `estimate` or more everywhere; else None. The start is a goal by its place alone. It
+    /// gives up after `limit` nodes.
     ///
     /// Two A*s: over the nodes, a turn costing from the key each was walked into by its
     /// cheapest way there, which finds the way or that there is none; then over each node and
@@ -466,7 +467,7 @@ impl Lattice {
     /// whose way goes as near as the player gets: ended at the start, P said "no path" for 23
     /// things on Route 1 it had led to "1 east, 5 south, 31 east, then can't continue".
     ///
-    /// Python's `closest`, `hops`, `ends`, `landed`, `jumps` and `limit` default to False, none,
+    /// Python's `closest`, `hops`, `ends`, `landed`, `jumps` and `limit` default to None, none,
     /// none, False, none and `LIMIT`.
     #[allow(clippy::too_many_arguments)]
     pub fn search(
@@ -475,7 +476,7 @@ impl Lattice {
         walkable: &dyn Fn(Point) -> Result<bool>,
         goal: &dyn Fn(Point, i64) -> Result<bool>,
         estimate: &dyn Fn(Point) -> f64,
-        closest: bool,
+        closest: Option<&dyn Fn(Point) -> f64>,
         hops: &dyn Fn(Point) -> Result<Vec<(Point, f64)>>,
         ends: &[Point],
         landed: &dyn Fn(Point) -> Result<bool>,
@@ -783,7 +784,7 @@ impl Lattice {
                     check_stopped()?;
                 }
                 if looked == SEAL as i64
-                    && !closest
+                    && closest.is_none()
                     && near_way.is_none()
                     && !ends.is_empty()
                     && sealed()?
@@ -797,9 +798,13 @@ impl Lattice {
                     found = Some(state);
                     break;
                 }
-                let left = estimate(here);
-                if left < best.0 {
-                    best = (left, state);
+                if let Some(closest) = closest
+                    && estimate(here) < best.0
+                {
+                    let left = closest(here);
+                    if left < best.0 {
+                        best = (left, state);
+                    }
                 }
                 let was = *levels
                     .get(&(i, j))
@@ -881,7 +886,7 @@ impl Lattice {
             let reached = found.is_some();
             let found = match found {
                 Some(found) => found,
-                None if !closest => return Ok(None),
+                None if closest.is_none() => return Ok(None),
                 None => best.1,
             };
             let mut chain = vec![found];
@@ -1602,6 +1607,18 @@ impl Search {
             )
         };
 
+        // How far to the nearest goal, each measured to as `estimate` does to them all: a
+        // way falling short ended where the player stood, inside the box round the water along
+        // the line to Melemele Sea (sun_meeting_hau).
+        let apart = |point: Point| -> f64 {
+            least(centres.iter().map(|&(x, z)| {
+                py::hypot(
+                    more((point.0 - x).abs() - slack, 0.0),
+                    more((point.1 - z).abs() - slack, 0.0),
+                )
+            }))
+        };
+
         let landings = |point: Point| -> Result<Vec<(Point, f64)>> {
             let cell = (self.cell_of)(point)?;
             Ok(hops
@@ -1689,8 +1706,17 @@ impl Search {
             };
 
             if nodes.is_none() {
+                let apart: &dyn Fn(Point) -> f64 = &apart;
                 nodes = laid.search(
-                    &bodies, &own, &goal, &estimate, closest, &landings, &centres, &lands, &jumped,
+                    &bodies,
+                    &own,
+                    &goal,
+                    &estimate,
+                    closest.then_some(apart),
+                    &landings,
+                    &centres,
+                    &lands,
+                    &jumped,
                     LIMIT,
                 )?;
             }
@@ -1709,7 +1735,7 @@ impl Search {
                 // half a node over. Its way is said from where the player stands, half a node
                 // aside of the rows that found it: no leg says a quarter of a step.
                 let again = aside.get_or_init(|| Arc::new(half_over(laid))).search(
-                    &bodies, &walkable, &goal, &estimate, false, &landings, &centres, &lands,
+                    &bodies, &walkable, &goal, &estimate, None, &landings, &centres, &lands,
                     &jumped, LIMIT,
                 )?;
                 if let Some(again) = again {
@@ -2022,7 +2048,7 @@ impl Search {
             &within,
             goal,
             &estimate,
-            true,
+            Some(&estimate),
             hops,
             &[],
             landed,
@@ -2049,7 +2075,7 @@ impl Search {
             &within,
             &|point, _key| Ok(dist(point, end) < 1.0),
             &|point| dist(point, end),
-            false,
+            None,
             hops,
             &[],
             landed,
