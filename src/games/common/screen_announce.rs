@@ -291,6 +291,9 @@ pub struct ScreenAnnouncer {
     placed: Option<(String, i64)>,
     /// The title said last from a screen's own objects, and the poll it was said at (`say`).
     title: Option<(String, i64)>,
+    /// How many of the game's lines had been said by the last poll, and the poll the last of
+    /// them came by: a screen rewritten as it is said waits for it (`start_rewrite`).
+    talked: (i64, i64),
     /// The roots of a screen just turned to, until the first of their words is said (`say`).
     lead: HashSet<i64>,
     /// TextBox -> its layout's root and the words last said of it, as screen text or details,
@@ -346,6 +349,7 @@ impl ScreenAnnouncer {
             brought: IndexMap::new(),
             placed: None,
             title: None,
+            talked: (0, -REPEAT_POLLS - 1),
             lead: HashSet::new(),
             words_said: IndexMap::new(),
         }
@@ -434,6 +438,10 @@ impl ScreenAnnouncer {
         title: Option<&str>,
     ) -> Result<()> {
         self.polls += 1;
+        let lines = self.speech.spoken(Category::Dialogue);
+        if lines != self.talked.0 {
+            self.talked = (lines, self.polls);
+        }
         let (labels, quiet) = (&words.labels, &words.quiet);
         self.lead = words.lead.clone();
         self.chosen = chosen.cloned().unwrap_or_default();
@@ -616,7 +624,7 @@ impl ScreenAnnouncer {
                 && !item.opened
                 && !held;
             self.item_words = (item.cursor, row);
-            if !item.opened || held {
+            if !item.opened || held || item.details {
                 if let Some(gathering) = &self.gathering {
                     self.detail_panels
                         .entry(gathering.kept())
@@ -802,13 +810,36 @@ impl ScreenAnnouncer {
         if gathering.is_none() && self.rewrite.is_none() {
             let changed_rows = rows_of(&changed, on_screen, labels);
             if changed_rows.len() as i64 >= REWRITE_ROWS {
-                said.extend(self.start_rewrite(&changed_rows, subject)?);
+                said.extend(self.start_rewrite(&changed_rows, on_screen, subject)?);
             }
         } else if let Some(rewrite) = &mut self.rewrite {
             // A first row written again before the rest is said is said again with it: the Sell
             // screen's count went on to 3 after 2 was said.
             for p in &changed {
                 rewrite.said.remove(&p.r#box);
+            }
+            if rewrite.lead.1.is_empty() {
+                // Among all it has written, and not this poll's alone: the summary's name can be
+                // written a poll before its record is (us_pc).
+                let groups: HashSet<Panel> = rewrite
+                    .panels
+                    .iter()
+                    .copied()
+                    .chain(changed.iter().map(ScreenText::group))
+                    .collect();
+                let written: Vec<ScreenText> = on_screen
+                    .iter()
+                    .filter(|p| groups.contains(&p.group()))
+                    .cloned()
+                    .collect();
+                let rows = rows_of(&written, on_screen, labels);
+                let name = match subject {
+                    Some(subject) => subject()?,
+                    None => None,
+                };
+                if let Some(first) = naming(&rows, name.as_deref()) {
+                    said.extend(self.lead_rewrite(&first));
+                }
             }
         }
         let ours: IndexSet<Panel> = match &gathering {
@@ -1421,64 +1452,63 @@ impl ScreenAnnouncer {
     /// Say the first row of a screen rewritten at once, as a cursor's item is, and gather the
     /// rest as its details. Returns the TextBoxes said.
     ///
-    /// The first row is the one naming the `subject`, its highest where two do, or else the
-    /// first in reading order that is no sentence: the summary's stats are on the top screen
-    /// and built first, its Pokémon's name on the bottom (the name first,
-    /// where it costs no wait; it is written in the same poll as the rest), and the Pokédex's
-    /// other languages put the entry's description before its number and name (movie7).
+    /// The first row is the one naming the `subject` (`naming`), or else the first in reading
+    /// order that is no sentence: the summary's stats are on the top screen and built first, its
+    /// Pokémon's name on the bottom, and the Pokédex's other languages put the entry's
+    /// description before its number and name (movie7). A name not on screen yet is waited for
+    /// while the rest settles: read half written, Sun's summary was led by its To Next Lv.,
+    /// "91" (us_pc).
     fn start_rewrite(
         &mut self,
         rows: &[Vec<ScreenText>],
+        on_screen: &[ScreenText],
         subject: Option<Subject>,
     ) -> Result<HashSet<i64>> {
+        self.rewrite = Some(Gathering::new(0, false, String::new(), false));
         let name = match subject {
             Some(subject) => subject()?,
             None => None,
         };
-        let mut named: Vec<(f64, &Vec<ScreenText>)> = Vec::new();
-        for row in rows {
-            for p in row {
-                if let Some(name) = &name
-                    && !name.is_empty()
-                    && py::strip(&p.text) == *name
+        let first = match naming(rows, name.as_deref()) {
+            Some(first) => first,
+            None => {
+                if let Some(name) = name.filter(|name| !name.is_empty())
+                    && on_screen.iter().all(|p| py::strip(&p.text) != name)
                 {
-                    named.push((p.row, row));
+                    return Ok(HashSet::new());
                 }
+                rows.iter()
+                    .find(|row| !row.iter().any(sentence))
+                    .unwrap_or(&rows[0])
+                    .clone()
             }
-        }
-        // `max(named, key=row)`: the first of equals, and a NaN never larger.
-        let first: &Vec<ScreenText> = match named.first() {
-            Some(&(mut highest, mut row)) => {
-                for &(at, other) in &named[1..] {
-                    if at > highest {
-                        (highest, row) = (at, other);
-                    }
-                }
-                row
-            }
-            None => rows
-                .iter()
-                .find(|row| !row.iter().any(sentence))
-                .unwrap_or(&rows[0]),
         };
+        Ok(self.lead_rewrite(&first))
+    }
+
+    /// Say the first row of a screen rewritten, the one gathered (`rewrite`). Returns the
+    /// TextBoxes said.
+    fn lead_rewrite(&mut self, first: &[ScreenText]) -> HashSet<i64> {
         let text = join(first, self.pauses);
         let root = first[0].root;
-        let mut rewrite = Gathering::new(0, false, String::new(), false);
-        rewrite.lead = (root, text.clone());
-        rewrite.said.extend(first.iter().map(|p| p.r#box));
-        self.rewrite = Some(rewrite);
+        if let Some(rewrite) = &mut self.rewrite {
+            rewrite.lead = (root, text.clone());
+            rewrite.said.extend(first.iter().map(|p| p.r#box));
+        }
         if self.fresh(&text, root) {
             (self.log)(&format!("screen rewritten: {text}  [layout {root:#x}]"));
             // Behind a title just said, as a cursor's item is: Trainer's Eye's card, rewritten
             // as the area turned, cut off the area's name, "Route 114", then "Kindler Bernie"
-            // (or_areanav_trainers_bug, heard in play).
-            let titled = self
+            // (or_areanav_trainers_bug, heard in play). And behind a line the game has just said: a
+            // Mart writes the count after a purchase under "Here you go. Thank you." (sun_pokemart).
+            let queued = self
                 .title
                 .as_ref()
-                .is_some_and(|(_, at)| self.polls - at <= 1);
+                .is_some_and(|(_, at)| self.polls - at <= 1)
+                || self.polls - self.talked.1 <= REPEAT_POLLS;
             self.speech.say(
                 &text,
-                if titled {
+                if queued {
                     Category::Prompt
                 } else {
                     Category::Menu
@@ -1489,7 +1519,7 @@ impl ScreenAnnouncer {
                 "screen rewritten, just said elsewhere: {text}  [layout {root:#x}]"
             ));
         }
-        Ok(first.iter().map(|p| p.r#box).collect())
+        first.iter().map(|p| p.r#box).collect()
     }
 
     /// Say the rest of a screen rewritten once it has settled, as a cursor's details are: every
@@ -1559,7 +1589,14 @@ impl ScreenAnnouncer {
                 .collect::<Vec<_>>()
                 .join(", ");
             (self.log)(&format!("screen rewritten, then: {line}  [layout {where}]"));
-            self.speech.say(&line, Category::Screen);
+            self.speech.say(
+                &line,
+                if first.is_empty() {
+                    Category::Menu
+                } else {
+                    Category::Screen
+                },
+            );
         }
         pieces.iter().map(|p| p.r#box).collect()
     }
@@ -1700,6 +1737,23 @@ fn row_mates(
         .filter(|p| said.contains(&p.r#box))
         .cloned()
         .collect()
+}
+
+/// The row that says `name`, the highest where two do, and only the name's own group: Sun's
+/// summary draws a move level with it, "Grim Dark PP 15/15" (us_pc).
+fn naming(rows: &[Vec<ScreenText>], name: Option<&str>) -> Option<Vec<ScreenText>> {
+    let name = name.filter(|name| !name.is_empty())?;
+    // `max(named, key=row)`: the first of equals, and a NaN never larger.
+    let mut highest: Option<(f64, Vec<ScreenText>)> = None;
+    for row in rows {
+        for p in row {
+            if py::strip(&p.text) == name && highest.as_ref().is_none_or(|(at, _)| p.row > *at) {
+                let own = row.iter().filter(|q| q.group() == p.group());
+                highest = Some((p.row, own.cloned().collect()));
+            }
+        }
+    }
+    highest.map(|(_at, row)| row)
 }
 
 fn numbered(piece: &ScreenText) -> bool {

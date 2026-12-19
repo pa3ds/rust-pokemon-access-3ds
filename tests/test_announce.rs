@@ -871,6 +871,47 @@ fn test_a_value_arriving_beside_its_label_already_said_is_said_with_it() {
     );
 }
 
+/// Sun's Mart, the cursor leaving Quit: "In Bag:" had stayed, its count coming back in a group
+/// of its own, and "11" was said (us_pokemart). An item's name beside the fitting room's "Back"
+/// in X is no value of it (x_dendemille_fitting_room).
+#[test]
+fn test_a_value_and_its_label_each_alone_in_a_group_are_said_together() {
+    for (beside, arrives, said) in [
+        ("In Bag:", "11", "In Bag: 11"),
+        ("Back", "Logo T-Shirt", "Logo T-Shirt"),
+    ] {
+        let mut screen = Screen::new();
+        let label = piece_kw(
+            1,
+            beside,
+            59.0,
+            997.0,
+            PANEL,
+            Kw {
+                parent: 0x10,
+                ..PLAIN
+            },
+        );
+        screen.say(args(&one(&label), vec![], &one(&label)));
+        let value = piece_kw(
+            2,
+            arrives,
+            168.0,
+            997.0,
+            PANEL,
+            Kw {
+                parent: 0x20,
+                with_layout: false,
+                ..PLAIN
+            },
+        );
+        assert_eq!(
+            screen.say(args(&one(&value), vec![], &[label.clone(), value.clone()])),
+            [said]
+        );
+    }
+}
+
 #[test]
 fn test_a_letter_typed_into_a_name_is_said_alone() {
     // opening.ctm: typing "raiden" said "R a", "R a i", "R a i d", the name so far each time.
@@ -2153,6 +2194,33 @@ fn test_a_count_is_said_once_its_panel_names_it_and_with_it_as_it_comes_back() {
         said.extend(screen.on(&cat(&[&figy, &[figy_name.clone(), words.clone()]])));
     }
     assert_eq!(said, ["Figy Berry 15, A Berry to be consumed by Pokémon."]);
+}
+
+/// Sun's Bag came back from giving the last Awakening on Lumiose Galette, one of each, and
+/// the count went unsaid: an item coming on screen brings up no details (sun_bag at 130.42 s).
+#[test]
+fn test_an_item_opened_with_details_brings_them_up_as_a_move_does() {
+    let mut screen = Screen::new();
+    let grouped = Kw {
+        parent: 0x200,
+        ..PLAIN
+    };
+    let galette = vec![piece(1, "Lumiose Galette", -118.0, 45.0, MENU)];
+    let count = piece_kw(2, "\u{d7}1", -190.0, -35.0, PANEL, grouped);
+    let words = piece_kw(4, "A popular treat.", -180.0, -83.0, PANEL, grouped);
+    let everything = cat(&[&galette, &[count, words.clone()]]);
+    let mut said = screen.say(args(
+        &[changed(&words)],
+        vec![CursorItem {
+            details: true,
+            ..CursorItem::new(0x0C, galette.clone(), true)
+        }],
+        &everything,
+    ));
+    for _ in 0..DETAIL_POLLS {
+        said.extend(screen.on(&everything));
+    }
+    assert_eq!(said, ["Lumiose Galette", "\u{d7}1 A popular treat."]);
 }
 
 #[test]
@@ -4210,6 +4278,102 @@ fn test_a_screen_rewritten_is_led_by_what_names_it() {
     assert_eq!(said, ["Umbra", "Lv.5, HP 19/19"]);
 }
 
+/// `replace(p, text=text)`.
+fn with_text(p: &ScreenText, text: &str) -> ScreenText {
+    ScreenText {
+        text: text.to_string(),
+        ..p.clone()
+    }
+}
+
+/// Sun's summary draws its first move beside the name, in a group of its own (us_pc).
+#[test]
+fn test_the_name_leading_a_rewrite_leaves_out_a_move_drawn_level_with_it() {
+    let mut screen = Screen::new();
+    let stat = piece(1, "Attack 13", -100.0, 85.0, SUMMARY);
+    let name = piece(2, "Grim", -150.0, 110.0, MENU);
+    let r#move = piece_kw(3, "PP 15/15", 0.0, 110.0, MENU, Kw { parent: 9, ..PLAIN });
+    let old = [
+        with_text(&stat, "Attack 7"),
+        with_text(&name, "Spark"),
+        with_text(&r#move, "PP 30/30"),
+    ];
+    screen.say(args(&old, vec![], &old));
+    let now = [stat, name, r#move];
+    let rewritten: Vec<ScreenText> = now.iter().map(changed).collect();
+    let mut said = screen.say(Args {
+        subject: subject_of("Grim"),
+        ..args(&rewritten, vec![], &now)
+    });
+    for _ in 0..DETAIL_POLLS {
+        said.extend(screen.say(Args {
+            subject: subject_of("Grim"),
+            ..args(&[], vec![], &now)
+        }));
+    }
+    assert_eq!(said, ["Grim", "PP 15/15, Attack 13"]);
+}
+
+/// Sun's summary, read half written, was led by a number of its stats, "91" (us_pc).
+#[test]
+fn test_a_name_not_yet_written_is_waited_for_to_lead_a_rewrite() {
+    let mut screen = Screen::new();
+    let stats = [
+        piece(1, "91", -100.0, 85.0, SUMMARY),
+        piece(2, "Attack 7", -100.0, 65.0, SUMMARY),
+    ];
+    let name = piece(3, "Spark", -150.0, 110.0, MENU);
+    let old = [
+        with_text(&stats[0], "217"),
+        with_text(&stats[1], "Attack 12"),
+        with_text(&name, "Nyah"),
+    ];
+    screen.say(args(&old, vec![], &old));
+    let rewritten: Vec<ScreenText> = stats.iter().map(changed).collect();
+    let said = screen.say(Args {
+        subject: subject_of("Spark"),
+        ..args(&rewritten, vec![], &cat(&[&stats, &old[2..]]))
+    });
+    assert_eq!(said, NOTHING);
+    let now = cat(&[&stats, &[name.clone()]]);
+    let mut said = screen.say(Args {
+        subject: subject_of("Spark"),
+        ..args(&[changed(&name)], vec![], &now)
+    });
+    assert_eq!(said, ["Spark"]);
+    for _ in 0..DETAIL_POLLS {
+        said.extend(screen.say(Args {
+            subject: subject_of("Spark"),
+            ..args(&[], vec![], &now)
+        }));
+    }
+    assert_eq!(said, ["Spark", "91 Attack 7"]);
+}
+
+/// Sun's summary wrote "Spark" a poll before the record told it was Spark's (us_pc).
+#[test]
+fn test_a_name_written_before_its_record_still_leads_a_rewrite() {
+    let mut screen = Screen::new();
+    let old = [
+        piece(1, "Attack 12", -100.0, 65.0, SUMMARY),
+        piece(2, "Nyah", -150.0, 110.0, MENU),
+    ];
+    screen.say(args(&old, vec![], &old));
+    let now = [with_text(&old[0], "Attack 7"), with_text(&old[1], "Spark")];
+    let rewritten: Vec<ScreenText> = now.iter().map(changed).collect();
+    let mut said = screen.say(Args {
+        subject: subject_of("Nyah"),
+        ..args(&rewritten, vec![], &now)
+    });
+    for _ in 0..DETAIL_POLLS {
+        said.extend(screen.say(Args {
+            subject: subject_of("Spark"),
+            ..args(&[], vec![], &now)
+        }));
+    }
+    assert_eq!(said, ["Spark", "Attack 7"]);
+}
+
 #[test]
 fn test_a_screen_rewritten_says_words_two_layouts_draw_alike_once() {
     // The summary keeps its other pages on screen, and both said "Name Poochyena".
@@ -4805,6 +4969,39 @@ fn test_each_side_is_kept_as_last_said_until_another_app_starts() {
     announcements.forget_sides();
     assert_eq!(announcements.sides(true), None);
     assert_eq!(announcements.sides(false), None);
+}
+
+/// A Mart writes the count in the bag and the money under "Here you go. Thank you.", and under
+/// `interrupt` the count cut the clerk off (sun_pokemart).
+#[test]
+fn test_a_rewrite_just_after_the_game_s_line_waits_behind_it() {
+    let mut screen = Screen::new();
+    let speech = Rc::new(Speech::new(
+        screen.backend.clone(),
+        HashSet::from([Category::Key, Category::Menu]),
+        None,
+    ));
+    screen.announcer = ScreenAnnouncer::new(speech.clone(), Rc::new(|_line: &str| {}));
+    let counts = [
+        piece(1, "In Bag: 3", -100.0, 100.0, PANEL),
+        piece(2, "$32,366", -100.0, 70.0, PANEL),
+        piece(3, "x3", -100.0, 40.0, PANEL),
+    ];
+    screen.on(&counts);
+    let rewritten: Vec<ScreenText> = counts
+        .iter()
+        .map(|p| ScreenText {
+            changed: true,
+            with_layout: false,
+            ..p.clone()
+        })
+        .collect();
+    speech.say("Here you go. Thank you.", Category::Dialogue);
+    assert_eq!(
+        screen.say(args(&rewritten, vec![], &counts))[..1],
+        ["In Bag: 3"]
+    );
+    assert_eq!(screen.backend.interrupting(), NOTHING);
 }
 
 /// Trainer's Eye's card, rewritten as the area turned, cut off the area's name under
