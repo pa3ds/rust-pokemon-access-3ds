@@ -29,9 +29,29 @@ sys.path.insert(0, str(PYTHON_REPO / "spikes"))
 sys.path.insert(0, str(PYTHON_REPO / "src"))
 
 import regress  # noqa: E402
-from rig import MOVIES, ROM, Rig, saves  # noqa: E402
+from rig import MOVIES, PORT, ROM, Rig, _main_window_of, saves  # noqa: E402
 
 EXECUTABLE = ROOT / "target" / "release" / "pa3ds.exe"
+SOUNDLESS = """[pa3ds.audio]
+tones = 0.0
+footsteps = 0.0
+ticks = 0.0
+feedback_sounds = 0.0
+"""
+"""The settings a run starts from, the rest filled in by pa3ds: `--silent` stops its speech alone,
+and its tones would play over whatever the person at this machine is doing."""
+
+
+def window_up(rig: Rig) -> None:
+    """Wait for the rig's window: pa3ds writes its settings into the player's own Azahar's where it
+    finds no Azahar open."""
+    for _ in range(100):
+        try:
+            _main_window_of(rig.process.pid)
+            return
+        except RuntimeError:
+            time.sleep(0.1)
+    raise RuntimeError("the rig's window never came up")
 
 
 def run_rust(replay: regress.Replay, folder: Path) -> str:
@@ -45,10 +65,14 @@ def run_rust(replay: regress.Replay, folder: Path) -> str:
         # The replays' own user folder, never the player's: as `regress.settings_at` gives the
         # Python runtime. No keys are bound, as a replay binds none.
         env = dict(os.environ, PA3DS_HOME=str(regress.REPLAY_HOME))
+        regress.REPLAY_HOME.mkdir(parents=True, exist_ok=True)
+        (regress.REPLAY_HOME / "config.toml").write_text(SOUNDLESS, encoding="utf-8")
+        window_up(rig)
         began = time.monotonic()
         done = subprocess.run(
-            [str(EXECUTABLE), "--silent", "--no-keys", "--log-path", str(path),
-             "--seconds", str(replay.seconds)],
+            # The rig's port by name: the executable reads the player's own Azahar without it.
+            [str(EXECUTABLE), "--silent", "--no-keys", "--rpc-port", str(PORT),
+             "--log-path", str(path), "--seconds", str(replay.seconds)],
             env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
             check=False)
         took = time.monotonic() - began
