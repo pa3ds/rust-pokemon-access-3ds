@@ -109,7 +109,7 @@ id = "chase-1"
 # which came 91 s after the demo started in movie1_opening.ctm (2026-10-13).
 [[scene]]
 demo = 6
-title = [0x0004000000164800, 0x0004000000175E00]
+title = [0x0004000000164800]
 
 [[scene.beat]]
 at = 2
@@ -146,6 +146,57 @@ id = "chase-9"
 [[scene.beat]]
 at = 76
 id = "chase-10"
+
+[[scene.beat]]
+zone = 0x0
+at = 1
+id = "chase-11"
+
+[[scene.beat]]
+at = 6
+id = "chase-12"
+
+# Moon's chase, demo 5: Sun's a moment for a moment at the same seconds, by night (spike 354). Its
+# `Main::StartEvent` starts it by that number, where Sun's starts 6.
+[[scene]]
+demo = 5
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "chase-2"
+
+[[scene.beat]]
+at = 10
+id = "chase-3"
+
+[[scene.beat]]
+at = 19
+id = "chase-4"
+
+[[scene.beat]]
+at = 30
+id = "chase-5"
+
+[[scene.beat]]
+at = 40
+id = "chase-6"
+
+[[scene.beat]]
+at = 50
+id = "chase-7"
+
+[[scene.beat]]
+at = 55
+id = "chase-8"
+
+[[scene.beat]]
+at = 61
+id = "chase-9"
+
+[[scene.beat]]
+at = 76
+id = "moon-chase-10"
 
 [[scene.beat]]
 zone = 0x0
@@ -257,7 +308,6 @@ id = "us-chase-12"
 # the field shows between the talk's lines after follows the line before it.
 [[scene]]
 demo = 7
-app = "Field::Demo::FieldDemoProc"
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -308,7 +358,6 @@ id = "bridge-10"
 
 [[scene]]
 demo = 8
-app = "Field::Demo::FieldDemoProc"
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -537,7 +586,6 @@ id = "ferry-5"
 # starts, so the field's beats are the demo's scene's.
 [[scene]]
 demo = 77
-app = "Field::Demo::FieldDemoProc"
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -639,7 +687,6 @@ id = "lusamine-5"
 # story names the creature nowhere before its battle ("???"), and the beats name it nowhere.
 [[scene]]
 demo = 10
-app = "Field::Demo::FieldDemoProc"
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -726,7 +773,6 @@ id = "ferry-7"
 # screenshots of the same movie (2026-12-13).
 [[scene]]
 demo = 78
-app = "Field::Demo::FieldDemoProc"
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -855,7 +901,6 @@ id = "arrivals-2"
 # open sky.
 [[scene]]
 demo = 23
-app = "Field::Demo::FieldDemoProc"
 title = [0x0004000000164800]
 
 [[scene.beat]]
@@ -884,7 +929,6 @@ id = "ultra-wormhole-6"
 
 [[scene]]
 demo = 24
-app = "Field::Demo::FieldDemoProc"
 title = [0x0004000000175E00]
 
 [[scene.beat]]
@@ -927,7 +971,6 @@ id = "watching-1"
 # own creature, which kicks where Sun's punches.
 [[scene]]
 demo = 12
-app = "Field::Demo::FieldDemoProc"
 title = [0x0004000000164800]
 
 [[scene.beat]]
@@ -944,7 +987,6 @@ id = "hala-3"
 
 [[scene]]
 demo = 13
-app = "Field::Demo::FieldDemoProc"
 title = [0x0004000000175E00]
 
 [[scene.beat]]
@@ -1047,7 +1089,6 @@ id = "morning-1"
 # after "This is my Z-Powered form!", Gladion's "So this is where you were." 12 s on.
 [[scene]]
 demo = 14
-app = "Field::Demo::FieldDemoProc"
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -1102,3 +1143,2422 @@ title = [0x0004000000164800, 0x0004000000175E00]
 [[scene.beat]]
 at = 2
 id = "parting-1"
+
+# The boat to Akala, the field's demo 9, 60 s, which no movie has played: described, as every
+# scene below is, from pictures of the demo itself played on the rig by its number (spike 354), a
+# beat about 2 s after what it tells, the time the field takes to load one. Its lines are
+# subtitles the dialogue reader says, "We-e-e are off!" 8 s in, "Come on, grandma! Kick it up a
+# notch!" 15 s in and "Isn't this just the best" 45 s in.
+[[scene]]
+demo = 9
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "yacht-1"
+
+[[scene.beat]]
+at = 12
+id = "yacht-2"
+
+[[scene.beat]]
+at = 51
+id = "yacht-3"
+
+# The trips on the map of the islands, 11 s each: to Akala, demo 76, as 77 and 78 are to Aether
+# Paradise and Ula'ula; and to Poni, 79. Demo 80, into Ultra Space, shows the map go dark, with
+# no more to tell. The field names each island as it takes over.
+[[scene]]
+demo = 76
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "akala-trip-1"
+
+[[scene.beat]]
+at = 7
+id = "akala-trip-2"
+
+# Kukui showing the player Mount Lanakila, demo 22, 22 s: "You see that steep, jutting,
+# majestic peak right over there?" 8 s in, "That's Mount Lanakila..." 16 s in.
+[[scene]]
+demo = 22
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 14
+id = "peak-1"
+
+# Hapu made kahuna, demo 15, 37 s: "I give my thanks..." 22 s in, "and the Pokémon of
+# Alola." 31 s in.
+[[scene]]
+demo = 15
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "hapu-1"
+
+[[scene.beat]]
+at = 12
+id = "hapu-2"
+
+[[scene.beat]]
+at = 19
+id = "hapu-3"
+
+[[scene.beat]]
+at = 35
+id = "hapu-4"
+
+[[scene]]
+demo = 79
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "poni-trip-1"
+
+[[scene.beat]]
+at = 7
+id = "poni-trip-2"
+
+# The altar, between its demos, described from pictures of sun_nebby_story_finale as it played,
+# 1 s apart (spike 354, 2026-12-16): the foot of the steps, the top of them, Lillie going to her
+# platform once "I think I can play it..." is closed, and the empty one the view turns to 3 s after
+# "you should stand over there". Moon says a line of its own wherever it names a flute, the sun or
+# the Pokémon, each beside Sun's in the file.
+[[scene]]
+after = "story:318:1"
+zone = 0xf6
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "approach-1"
+
+[[scene]]
+after = ["story:319:2", "story:319:3"]
+zone = 0xf7
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "approach-2"
+
+[[scene]]
+after = ["story:319:6", "story:319:7"]
+zone = 0xf7
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 5
+id = "approach-3"
+
+[[scene]]
+after = "story:319:13"
+zone = 0xf7
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "approach-4"
+
+# Nebby's evolution at the altar over Vast Poni Canyon, the field's demo 17, 93 s, with no
+# line in it, after "Will you blow the Sun Flute?" (sun_nebby_story_finale). Moon plays its own,
+# demo 16, the same moment for moment but by night, the flutes the other way round, and the
+# other Pokémon, with the player and Lillie on the sides they have in Sun. Sun's rig played
+# Moon's demos: the two versions' archives are the same to the byte.
+[[scene]]
+demo = 17
+title = [0x0004000000164800]
+
+[[scene.beat]]
+at = 3
+id = "altar-1"
+
+[[scene.beat]]
+at = 8
+id = "altar-2"
+
+[[scene.beat]]
+at = 21
+id = "altar-3"
+
+[[scene.beat]]
+at = 26
+id = "altar-4"
+
+[[scene.beat]]
+at = 31
+id = "altar-5"
+
+[[scene.beat]]
+at = 34
+id = "altar-6"
+
+[[scene.beat]]
+at = 39
+id = "altar-7"
+
+[[scene.beat]]
+at = 48
+id = "altar-8"
+
+[[scene.beat]]
+at = 53
+id = "altar-9"
+
+[[scene.beat]]
+at = 58
+id = "altar-10"
+
+[[scene.beat]]
+at = 65
+id = "altar-11"
+
+[[scene.beat]]
+at = 70
+id = "altar-12"
+
+[[scene.beat]]
+at = 75
+id = "altar-13"
+
+[[scene.beat]]
+at = 83
+id = "altar-14"
+
+[[scene.beat]]
+at = 88
+id = "altar-15"
+
+[[scene]]
+demo = 16
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "altar-1"
+
+[[scene.beat]]
+at = 8
+id = "moon-altar-2"
+
+[[scene.beat]]
+at = 21
+id = "altar-3"
+
+[[scene.beat]]
+at = 26
+id = "altar-4"
+
+[[scene.beat]]
+at = 31
+id = "moon-altar-5"
+
+[[scene.beat]]
+at = 34
+id = "altar-6"
+
+[[scene.beat]]
+at = 39
+id = "altar-7"
+
+[[scene.beat]]
+at = 48
+id = "altar-8"
+
+[[scene.beat]]
+at = 53
+id = "altar-9"
+
+[[scene.beat]]
+at = 58
+id = "altar-10"
+
+[[scene.beat]]
+at = 65
+id = "altar-11"
+
+[[scene.beat]]
+at = 70
+id = "altar-12"
+
+[[scene.beat]]
+at = 75
+id = "moon-altar-13"
+
+[[scene.beat]]
+at = 83
+id = "moon-altar-14"
+
+[[scene.beat]]
+at = 88
+id = "moon-altar-15"
+
+# Leaving for Ultra Space: 14 s between the Pokémon's last cry and the next demo.
+[[scene]]
+after = ["story:323:9", "story:323:10"]
+zone = 0xf7
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "leaving-altar-1"
+
+[[scene.beat]]
+at = 8
+id = "leaving-altar-2"
+
+# Into Ultra Space, the field's demo 19, 20 s, after "La-liooonaaaaaa!!!"; Moon's is demo 18,
+# 16 s, whose Pokémon opens the hole first and then picks the two up. The field comes back in Ultra
+# Space, zone 0x11b, and 21 s go by there before Lillie's first line.
+[[scene]]
+demo = 19
+title = [0x0004000000164800]
+
+[[scene.beat]]
+at = 5
+id = "hole-1"
+
+[[scene.beat]]
+at = 9
+id = "hole-2"
+
+[[scene.beat]]
+at = 14
+id = "hole-3"
+
+[[scene.beat]]
+at = 18
+id = "hole-4"
+
+[[scene.beat]]
+zone = 0x11b
+at = 3
+id = "ultra-space-1"
+
+[[scene.beat]]
+at = 9
+id = "ultra-space-2"
+
+[[scene]]
+demo = 18
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 5
+id = "moon-hole-1"
+
+[[scene.beat]]
+at = 8
+id = "moon-hole-2"
+
+[[scene.beat]]
+at = 12
+id = "moon-hole-3"
+
+[[scene.beat]]
+zone = 0x11b
+at = 3
+id = "ultra-space-1"
+
+[[scene.beat]]
+at = 9
+id = "ultra-space-2"
+
+# Setting off alone, the field back 9 s after the Pokémon's "La-lionaaa!".
+[[scene]]
+after = "story:326:13"
+zone = 0x11b
+title = [0x0004000000164800]
+
+[[scene.beat]]
+at = 9
+id = "ultra-space-3"
+
+[[scene]]
+after = "story:326:14"
+zone = 0x11b
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 9
+id = "moon-ultra-space-3"
+
+# Guzma in Ultra Space, from pictures of sun_nebby_story_finale_2 as it played, 1 s apart: coming
+# down 3 s after "Y'all are stupid!"; what he tells of, shown for 16 s after "I tried to catch one
+# of those things..."; and Lillie gone on ahead once the field is back. Nobody has named the
+# creatures yet, so they are told by their look.
+[[scene]]
+after = "story:327:0"
+zone = 0x11b
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "guzma-1"
+
+[[scene]]
+after = "story:327:1"
+zone = 0x11b
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "guzma-2"
+
+[[scene]]
+after = "story:327:3"
+zone = 0x11b
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "guzma-3"
+
+[[scene.beat]]
+at = 10
+id = "guzma-4"
+
+[[scene.beat]]
+at = 18
+id = "guzma-4b"
+
+[[scene]]
+after = "story:327:5"
+zone = 0x11b
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "guzma-5"
+
+[[scene]]
+after = "story:327:9"
+zone = 0x11b
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 8
+id = "guzma-6"
+
+# Lusamine and Lillie, from the same pictures. The 25 s before Lusamine's first line, the crowd of
+# Nihilego and her on her rock, follow no line, so they are told after it.
+[[scene]]
+after = "story:328:0"
+zone = 0x11b
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "argue-1"
+
+[[scene]]
+after = "story:328:2"
+zone = 0x11b
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "argue-2"
+
+[[scene]]
+after = "story:328:7"
+zone = 0x11b
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 4
+id = "argue-3"
+
+[[scene]]
+after = "story:328:12"
+zone = 0x11b
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "argue-4"
+
+[[scene]]
+after = "story:328:13"
+zone = 0x11b
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "argue-5"
+
+[[scene]]
+after = "story:328:23"
+zone = 0x11b
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "argue-6"
+
+# Lusamine before her battle in Ultra Space, the field's demo 20, 32 s, with no line in it.
+[[scene]]
+demo = 20
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 5
+id = "fused-1"
+
+[[scene.beat]]
+at = 10
+id = "fused-2"
+
+[[scene.beat]]
+at = 14
+id = "fused-3"
+
+[[scene.beat]]
+at = 19
+id = "fused-4"
+
+[[scene.beat]]
+at = 24
+id = "fused-5"
+
+[[scene.beat]]
+at = 30
+id = "fused-6"
+
+[[scene.beat]]
+at = 33
+id = "fused-7"
+
+# After the battle in Ultra Space, the field's demo 26, 52 s, Moon's 25: "H-help us! Please,
+# Solgaleo!" 20 s in. The next, demo 21, follows with no field between.
+[[scene]]
+demo = 26
+title = [0x0004000000164800]
+
+[[scene.beat]]
+at = 5
+id = "beaten-1"
+
+[[scene.beat]]
+at = 12
+id = "beaten-2"
+
+[[scene.beat]]
+at = 24
+id = "beaten-3"
+
+[[scene.beat]]
+at = 30
+id = "beaten-4"
+
+[[scene.beat]]
+at = 36
+id = "beaten-5"
+
+[[scene.beat]]
+at = 41
+id = "beaten-6"
+
+[[scene.beat]]
+at = 45
+id = "beaten-7"
+
+[[scene]]
+demo = 25
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 5
+id = "beaten-1"
+
+[[scene.beat]]
+at = 12
+id = "beaten-2"
+
+[[scene.beat]]
+at = 24
+id = "moon-beaten-3"
+
+[[scene.beat]]
+at = 30
+id = "beaten-4"
+
+[[scene.beat]]
+at = 36
+id = "beaten-5"
+
+[[scene.beat]]
+at = 41
+id = "beaten-6"
+
+[[scene.beat]]
+at = 45
+id = "beaten-7"
+
+# Lillie and Lusamine, the field's demo 21, 64 s: "Mother!" 15 s in and again at 20, "Lillie..."
+# at 29, "Heh..." at 42 and "When did you...start becoming beautiful?" at 52.
+[[scene]]
+demo = 21
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 4
+id = "mother-1"
+
+[[scene.beat]]
+at = 8
+id = "mother-2"
+
+[[scene.beat]]
+at = 18
+id = "mother-3"
+
+[[scene.beat]]
+at = 25
+id = "mother-4"
+
+[[scene.beat]]
+at = 33
+id = "mother-5"
+
+[[scene.beat]]
+at = 47
+id = "mother-6"
+
+[[scene.beat]]
+at = 59
+id = "mother-7"
+
+# Leaving Ultra Space, from pictures of sun_nebby_story_finale_2 as it played, 1 s apart: five
+# Nihilego coming down 2 s after Guzma's line; Lusamine on the ground 5 s after "There are so many
+# Nihilego!!!" and the Pokémon 8 s after; and, 13 s after its cry, everyone back at the altar, zone
+# 0xf7, where Hapu speaks 5 s later.
+[[scene]]
+after = "story:332:2"
+zone = 0x11b
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "swarm-1"
+
+[[scene]]
+after = "story:332:3"
+zone = 0x11b
+title = [0x0004000000164800]
+
+[[scene.beat]]
+at = 5
+id = "swarm-2"
+
+[[scene.beat]]
+at = 8
+id = "swarm-3"
+
+[[scene]]
+after = "story:332:3"
+zone = 0x11b
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 5
+id = "swarm-2"
+
+[[scene.beat]]
+at = 8
+id = "moon-swarm-3"
+
+[[scene]]
+after = ["story:332:0", "story:332:1"]
+zone = 0x11b
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 4
+id = "swarm-4"
+
+[[scene.beat]]
+zone = 0xf7
+at = 2
+id = "swarm-5"
+
+# Back at the altar, from the same pictures and, from the battle on, sun_nebby_story_finale_3's.
+[[scene]]
+after = "story:333:5"
+zone = 0xf7
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "wish-1"
+
+[[scene]]
+after = "story:333:8"
+zone = 0xf7
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "wish-2"
+
+[[scene]]
+after = "story:333:26"
+zone = 0xf7
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "wish-3"
+
+[[scene]]
+after = "story:333:32"
+zone = 0xf7
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "wish-4"
+
+[[scene]]
+after = "story:333:33"
+zone = 0xf7
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "wish-5"
+
+[[scene]]
+after = "story:333:35"
+zone = 0xf7
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "wish-6"
+
+[[scene]]
+after = "story:333:37"
+zone = 0xf7
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "wish-7"
+
+[[scene.beat]]
+at = 6
+id = "wish-8"
+
+# Nanu at the altar, and the way he takes you: Tapu Village is shown first, zone 0x90, and the foot
+# of Mount Lanakila, zone 0xb0, 6 s later.
+[[scene]]
+after = "story:335:0"
+zone = 0xf7
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "nanu-1"
+
+[[scene]]
+after = "story:335:7"
+zone = 0xf7
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+zone = 0x90
+at = 7
+id = "nanu-2"
+
+# The Pokémon League, Sun's and Moon's story text 340 to 354, described from pictures of
+# sun_elite4_hala, _olivia, _acerola, _kahili and sun_champion's_chamber half a second
+# apart (2026-12-17). The hall, as Kukui's last words in it leave the player to walk.
+[[scene]]
+after = "story:340:8"
+zone = 0xdb
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "league-hall"
+
+# The four chambers go alike: the room as the player arrives, what closes it after its
+# Trainer's first line, the Trainer stepping down to battle, and then, as the field starts
+# again, the platform behind them lighting up, the way back to the hall, and the
+# light the player comes back to there. To a Champion they say line 3 for line 1.
+[[scene]]
+zone = 0xdc
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "league-hala-1"
+
+[[scene]]
+after = "story:341:0"
+zone = 0xdc
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "league-hala-seal-1"
+
+[[scene.beat]]
+at = 8
+id = "league-hala-seal-2"
+
+[[scene]]
+after = ["story:341:1", "story:341:3"]
+zone = 0xdc
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 4
+id = "league-hala-2"
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 3
+id = "league-hala-lit"
+
+[[scene.beat]]
+zone = 0xdb
+at = 2
+id = "league-hala-bridge"
+
+[[scene]]
+zone = 0xdd
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "league-olivia-1"
+
+[[scene]]
+after = "story:342:0"
+zone = 0xdd
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 5
+id = "league-olivia-seal-1"
+
+[[scene.beat]]
+at = 8
+id = "league-olivia-seal-2"
+
+[[scene]]
+after = ["story:342:1", "story:342:3"]
+zone = 0xdd
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 7
+id = "league-olivia-2"
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 3
+id = "league-olivia-lit"
+
+[[scene.beat]]
+zone = 0xdb
+at = 2
+id = "league-olivia-bridge"
+
+[[scene]]
+zone = 0xde
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "league-acerola-1"
+
+[[scene]]
+after = "story:343:0"
+zone = 0xde
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 5
+id = "league-acerola-seal-1"
+
+[[scene.beat]]
+at = 9
+id = "league-acerola-seal-2"
+
+[[scene]]
+after = ["story:343:1", "story:343:3"]
+zone = 0xde
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 8
+id = "league-acerola-2"
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 3
+id = "league-acerola-lit"
+
+[[scene.beat]]
+zone = 0xdb
+at = 2
+id = "league-acerola-bridge"
+
+[[scene]]
+zone = 0xdf
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "league-kahili-1"
+
+[[scene]]
+after = "story:344:0"
+zone = 0xdf
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 4
+id = "league-kahili-seal-1"
+
+[[scene.beat]]
+at = 8
+id = "league-kahili-seal-2"
+
+[[scene]]
+after = ["story:344:1", "story:344:3"]
+zone = 0xdf
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 7
+id = "league-kahili-2"
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 3
+id = "league-kahili-lit"
+
+[[scene.beat]]
+zone = 0xdb
+at = 2
+id = "league-kahili-bridge"
+
+# The Champion's chamber. Nothing is said as Kukui comes up behind the player who sits on
+# the throne, so his first line has his coming.
+[[scene]]
+zone = 0xe0
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "throne-1"
+
+[[scene]]
+after = "story:345:0"
+zone = 0xe0
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "throne-2"
+
+[[scene]]
+after = "story:345:3"
+zone = 0xe0
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "throne-3"
+
+# The Hall of Fame, for one Pokémon or a team of them: its words are a line of the game's
+# text drawn as a picture.
+[[scene]]
+after = ["story:346:1", "story:346:2"]
+zone = 0xe0
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+app = "App::AppDemo::AppDemoProc_Congrats"
+at = 3
+id = "fame-1"
+
+[[scene.beat]]
+at = 8
+id = "fame-2"
+
+[[scene.beat]]
+app = "app::dendou_demo::Proc"
+at = 3
+id = "fame-3"
+
+[[scene.beat]]
+at = 21
+id = "fame-4"
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 2
+id = "fame-5"
+
+# The festival in Iki Town, zone 0xc, its two long stretches with no words among them.
+[[scene]]
+after = "story:346:8"
+zone = 0xe0
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+zone = 0xc
+at = 3
+id = "festival-1"
+
+[[scene.beat]]
+at = 9
+id = "festival-2"
+
+[[scene.beat]]
+at = 14
+id = "festival-3"
+
+[[scene.beat]]
+at = 19
+id = "festival-4"
+
+[[scene.beat]]
+at = 28
+id = "festival-5"
+
+[[scene.beat]]
+at = 34
+id = "festival-6"
+
+[[scene.beat]]
+at = 44
+id = "festival-7"
+
+[[scene.beat]]
+at = 55
+id = "festival-8"
+
+[[scene.beat]]
+at = 61
+id = "festival-9"
+
+[[scene.beat]]
+at = 67
+id = "festival-10"
+
+[[scene]]
+after = "story:347:0"
+zone = 0xc
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 7
+id = "festival-11"
+
+[[scene.beat]]
+at = 16
+id = "festival-12"
+
+[[scene.beat]]
+at = 24
+id = "festival-13"
+
+[[scene.beat]]
+at = 27
+id = "festival-14"
+
+[[scene.beat]]
+at = 33
+id = "festival-15"
+
+[[scene.beat]]
+at = 37
+id = "festival-16"
+
+[[scene.beat]]
+at = 49
+id = "festival-17"
+
+[[scene.beat]]
+at = 58
+id = "festival-18"
+
+[[scene.beat]]
+at = 62
+id = "festival-19"
+
+[[scene.beat]]
+at = 70
+id = "festival-20"
+
+[[scene.beat]]
+at = 78
+id = "festival-21"
+
+[[scene.beat]]
+at = 92
+id = "festival-22"
+
+[[scene.beat]]
+at = 98
+id = "festival-23"
+
+[[scene]]
+after = "story:347:5"
+zone = 0xc
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "ruins-1"
+
+[[scene]]
+after = "story:347:10"
+zone = 0xc
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 6
+id = "ruins-2"
+
+[[scene.beat]]
+zone = 0xe
+at = 3
+id = "ruins-3"
+
+[[scene]]
+after = "story:348:3"
+zone = 0xe
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "ruins-4"
+
+[[scene.beat]]
+zone = 0xf
+at = 3
+id = "ruins-5"
+
+[[scene]]
+after = ["story:349:2", "story:349:3"]
+zone = 0xf
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+zone = 0x10
+at = 2
+id = "ruins-6"
+
+[[scene]]
+after = "story:350:1"
+zone = 0x10
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+zone = 0x11
+at = 2
+id = "ruins-7"
+
+[[scene]]
+after = ["story:351:0", "story:351:1"]
+zone = 0x11
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "ruins-8"
+
+[[scene]]
+after = "story:351:6"
+zone = 0x11
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 4
+id = "ruins-9"
+
+[[scene]]
+after = "story:351:10"
+zone = 0x11
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "ruins-10"
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 8
+id = "ruins-11"
+
+[[scene]]
+after = "story:351:19"
+zone = 0x11
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+zone = 0xc
+at = 3
+id = "ruins-12"
+
+[[scene]]
+after = "story:352:0"
+zone = 0xc
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 6
+id = "royal-1"
+
+[[scene.beat]]
+at = 11
+id = "royal-2"
+
+[[scene.beat]]
+at = 18
+id = "royal-3"
+
+[[scene.beat]]
+at = 23
+id = "royal-4"
+
+[[scene.beat]]
+at = 37
+id = "royal-5"
+
+[[scene.beat]]
+at = 43
+id = "royal-6"
+
+[[scene.beat]]
+at = 49
+id = "royal-7"
+
+[[scene.beat]]
+at = 56
+id = "royal-8"
+
+[[scene.beat]]
+at = 69
+id = "royal-9"
+
+[[scene.beat]]
+at = 75
+id = "royal-10"
+
+[[scene.beat]]
+at = 83
+id = "royal-11"
+
+[[scene]]
+after = "story:352:6"
+zone = 0xc
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 5
+id = "fireworks-1"
+
+[[scene]]
+after = "story:352:7"
+zone = 0xc
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "fireworks-2"
+
+[[scene]]
+after = "story:352:8"
+zone = 0xc
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 10
+id = "fireworks-3"
+
+[[scene.beat]]
+at = 24
+id = "fireworks-4"
+
+[[scene]]
+after = "story:352:15"
+zone = 0xc
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "fireworks-5"
+
+[[scene.beat]]
+at = 8
+id = "fireworks-6"
+
+[[scene]]
+after = "story:352:16"
+zone = 0xc
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 5
+id = "fireworks-7"
+
+[[scene.beat]]
+zone = 0x1d
+at = 3
+id = "goodbye-1"
+
+# The next day, and the goodbye at the marina, zone 0x9.
+[[scene]]
+after = "story:353:6"
+zone = 0x1b
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 5
+id = "goodbye-2"
+
+[[scene.beat]]
+zone = 0x9
+at = 2
+id = "goodbye-3"
+
+[[scene]]
+after = "story:358:2"
+zone = 0x9
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "goodbye-4"
+
+[[scene]]
+after = "story:358:12"
+zone = 0x9
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "goodbye-5"
+
+[[scene]]
+after = "story:358:14"
+zone = 0x9
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 4
+id = "goodbye-6"
+
+[[scene.beat]]
+at = 14
+id = "goodbye-7"
+
+[[scene.beat]]
+at = 20
+id = "goodbye-8"
+
+[[scene.beat]]
+at = 25
+id = "goodbye-9"
+
+[[scene.beat]]
+at = 40
+id = "goodbye-10"
+
+[[scene]]
+after = "story:360:4"
+zone = 0x9
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 4
+id = "goodbye-11"
+
+# Coming home, the field's demo 27, 72 s, Moon's 28, the same by night. The first credits are
+# drawn over it as pictures, which no reader reads.
+[[scene]]
+demo = 27
+title = [0x0004000000164800]
+
+[[scene.beat]]
+at = 6
+id = "home-1"
+
+[[scene.beat]]
+at = 15
+id = "home-2"
+
+[[scene.beat]]
+at = 27
+id = "home-3"
+
+[[scene.beat]]
+at = 36
+id = "home-4"
+
+[[scene.beat]]
+at = 46
+id = "home-5"
+
+[[scene.beat]]
+at = 51
+id = "home-6"
+
+[[scene.beat]]
+at = 63
+id = "home-7"
+
+[[scene.beat]]
+at = 70
+id = "home-8"
+
+[[scene.beat]]
+app = "App::Staffroll::StaffrollProc"
+at = 6
+id = "credits-1"
+
+[[scene.beat]]
+at = 14
+id = "credits-2"
+
+[[scene.beat]]
+at = 56
+id = "credits-3"
+
+[[scene.beat]]
+at = 99
+id = "credits-4"
+
+[[scene.beat]]
+at = 141
+id = "credits-5"
+
+[[scene.beat]]
+at = 184
+id = "credits-6"
+
+[[scene.beat]]
+at = 226
+id = "credits-7"
+
+[[scene.beat]]
+at = 269
+id = "credits-8"
+
+[[scene.beat]]
+at = 311
+id = "credits-9"
+
+[[scene.beat]]
+at = 354
+id = "credits-10"
+
+[[scene.beat]]
+at = 396
+id = "credits-11"
+
+[[scene.beat]]
+at = 439
+id = "credits-12"
+
+[[scene.beat]]
+at = 481
+id = "credits-13"
+
+[[scene.beat]]
+at = 524
+id = "credits-14"
+
+[[scene.beat]]
+at = 566
+id = "credits-15"
+
+[[scene.beat]]
+at = 609
+id = "credits-16"
+
+[[scene.beat]]
+app = "App::EndRoll::EndRollProc"
+at = 5
+id = "credits-end"
+
+[[scene]]
+demo = 28
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 6
+id = "moon-home-1"
+
+[[scene.beat]]
+at = 15
+id = "home-2"
+
+[[scene.beat]]
+at = 27
+id = "home-3"
+
+[[scene.beat]]
+at = 36
+id = "home-4"
+
+[[scene.beat]]
+at = 46
+id = "home-5"
+
+[[scene.beat]]
+at = 51
+id = "home-6"
+
+[[scene.beat]]
+at = 63
+id = "home-7"
+
+[[scene.beat]]
+at = 70
+id = "moon-home-8"
+
+[[scene.beat]]
+app = "App::Staffroll::StaffrollProc"
+at = 6
+id = "credits-1"
+
+[[scene.beat]]
+at = 14
+id = "credits-2"
+
+[[scene.beat]]
+at = 56
+id = "credits-3"
+
+[[scene.beat]]
+at = 99
+id = "credits-4"
+
+[[scene.beat]]
+at = 141
+id = "credits-5"
+
+[[scene.beat]]
+at = 184
+id = "credits-6"
+
+[[scene.beat]]
+at = 226
+id = "credits-7"
+
+[[scene.beat]]
+at = 269
+id = "credits-8"
+
+[[scene.beat]]
+at = 311
+id = "credits-9"
+
+[[scene.beat]]
+at = 354
+id = "credits-10"
+
+[[scene.beat]]
+at = 396
+id = "credits-11"
+
+[[scene.beat]]
+at = 439
+id = "credits-12"
+
+[[scene.beat]]
+at = 481
+id = "credits-13"
+
+[[scene.beat]]
+at = 524
+id = "credits-14"
+
+[[scene.beat]]
+at = 566
+id = "credits-15"
+
+[[scene.beat]]
+at = 609
+id = "moon-credits-16"
+
+[[scene.beat]]
+app = "App::EndRoll::EndRollProc"
+at = 5
+id = "credits-end"
+
+# The Ultra games' cutscenes (spike 354, 2026-12-17), each played by its number on Ultra Sun and
+# described from its pictures, Ultra Moon's too, as both versions hold both. First those Sun has
+# under another number, picture for picture: the old bridge, 3 and 4; what comes to Aether Paradise,
+# 5; the ferry's snack, 6; Lillie's new clothes, 9; Hapu made kahuna, 10; the altar, 12 and Ultra
+# Moon's 11, which end 11 s before Sun's; Mount Lanakila, 13; and the trips on the map of the
+# islands, 78 to 81. What the field shows after one is described only at the bridge, which
+# us_iki_town_and_mahalo_trail has.
+[[scene]]
+demo = 3
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "bridge-1"
+
+[[scene.beat]]
+at = 3
+id = "bridge-2"
+
+[[scene.beat]]
+at = 6
+id = "bridge-3"
+
+[[scene.beat]]
+at = 9
+id = "bridge-4"
+
+[[scene.beat]]
+at = 12
+id = "bridge-5"
+
+[[scene.beat]]
+at = 15
+id = "bridge-6"
+
+[[scene.beat]]
+at = 18
+id = "bridge-7"
+
+[[scene.beat]]
+at = 30
+id = "bridge-8"
+
+[[scene.beat]]
+at = 42
+id = "bridge-9"
+
+[[scene]]
+demo = 4
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "rescue-1"
+
+[[scene.beat]]
+at = 4
+id = "rescue-2"
+
+[[scene.beat]]
+at = 7
+id = "rescue-3"
+
+[[scene.beat]]
+at = 11
+id = "rescue-4"
+
+[[scene.beat]]
+at = 13
+id = "rescue-5"
+
+[[scene.beat]]
+at = 16
+id = "rescue-6"
+
+[[scene.beat]]
+at = 19
+id = "rescue-7"
+
+[[scene.beat]]
+at = 21
+id = "rescue-8"
+
+[[scene.beat]]
+at = 24
+id = "rescue-9"
+
+[[scene.beat]]
+at = 27
+id = "rescue-10"
+
+[[scene.beat]]
+at = 30
+id = "rescue-11"
+
+[[scene.beat]]
+at = 36
+id = "rescue-12"
+
+[[scene.beat]]
+at = 44
+id = "rescue-13"
+
+[[scene]]
+demo = 5
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "wormhole-1"
+
+[[scene.beat]]
+at = 4
+id = "wormhole-2"
+
+[[scene.beat]]
+at = 8
+id = "wormhole-3"
+
+[[scene.beat]]
+at = 11
+id = "wormhole-4"
+
+[[scene.beat]]
+at = 15
+id = "wormhole-5"
+
+[[scene.beat]]
+at = 19
+id = "wormhole-6"
+
+[[scene]]
+demo = 6
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 29
+id = "ferry-6"
+
+[[scene.beat]]
+at = 39
+id = "ferry-7"
+
+[[scene]]
+demo = 9
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "new-look-1"
+
+[[scene.beat]]
+at = 11
+id = "new-look-2"
+
+[[scene]]
+demo = 10
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "hapu-1"
+
+[[scene.beat]]
+at = 12
+id = "hapu-2"
+
+[[scene.beat]]
+at = 19
+id = "hapu-3"
+
+[[scene.beat]]
+at = 35
+id = "hapu-4"
+
+[[scene]]
+demo = 12
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 3
+id = "altar-1"
+
+[[scene.beat]]
+at = 8
+id = "altar-2"
+
+[[scene.beat]]
+at = 21
+id = "altar-3"
+
+[[scene.beat]]
+at = 26
+id = "altar-4"
+
+[[scene.beat]]
+at = 31
+id = "altar-5"
+
+[[scene.beat]]
+at = 34
+id = "altar-6"
+
+[[scene.beat]]
+at = 39
+id = "altar-7"
+
+[[scene.beat]]
+at = 48
+id = "altar-8"
+
+[[scene.beat]]
+at = 53
+id = "altar-9"
+
+[[scene.beat]]
+at = 58
+id = "ultra-altar-10"
+
+[[scene.beat]]
+at = 65
+id = "altar-11"
+
+[[scene.beat]]
+at = 70
+id = "altar-12"
+
+[[scene.beat]]
+at = 74
+id = "altar-13"
+
+[[scene.beat]]
+at = 81
+id = "altar-14"
+
+[[scene]]
+demo = 11
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "altar-1"
+
+[[scene.beat]]
+at = 8
+id = "moon-altar-2"
+
+[[scene.beat]]
+at = 21
+id = "altar-3"
+
+[[scene.beat]]
+at = 26
+id = "altar-4"
+
+[[scene.beat]]
+at = 31
+id = "moon-altar-5"
+
+[[scene.beat]]
+at = 34
+id = "altar-6"
+
+[[scene.beat]]
+at = 39
+id = "altar-7"
+
+[[scene.beat]]
+at = 48
+id = "altar-8"
+
+[[scene.beat]]
+at = 53
+id = "altar-9"
+
+[[scene.beat]]
+at = 58
+id = "ultra-altar-10"
+
+[[scene.beat]]
+at = 65
+id = "altar-11"
+
+[[scene.beat]]
+at = 70
+id = "altar-12"
+
+[[scene.beat]]
+at = 74
+id = "moon-altar-13"
+
+[[scene.beat]]
+at = 81
+id = "moon-altar-14"
+
+[[scene]]
+demo = 13
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 14
+id = "peak-1"
+
+[[scene]]
+demo = 78
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "akala-trip-1"
+
+[[scene.beat]]
+at = 7
+id = "akala-trip-2"
+
+[[scene]]
+demo = 79
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "aether-trip-1"
+
+[[scene.beat]]
+at = 7
+id = "aether-trip-2"
+
+[[scene]]
+demo = 80
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "ulaula-trip-1"
+
+[[scene.beat]]
+at = 6
+id = "ulaula-trip-2"
+
+[[scene]]
+demo = 81
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "poni-trip-1"
+
+[[scene.beat]]
+at = 7
+id = "poni-trip-2"
+
+# Ultra Moon's chase after Kukui's call, demo 1: Ultra Sun's at night, with its own logo.
+[[scene]]
+demo = 1
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+id = "us-chase-1"
+
+[[scene.beat]]
+at = 2
+id = "us-chase-2"
+
+[[scene.beat]]
+at = 9
+id = "us-chase-3"
+
+[[scene.beat]]
+at = 15
+id = "us-chase-4"
+
+[[scene.beat]]
+at = 19
+id = "us-chase-5"
+
+[[scene.beat]]
+at = 25
+id = "us-chase-6"
+
+[[scene.beat]]
+at = 29
+id = "us-chase-7"
+
+[[scene.beat]]
+at = 35
+id = "us-chase-8"
+
+[[scene.beat]]
+at = 39
+id = "um-chase-9"
+
+[[scene.beat]]
+at = 55
+id = "us-chase-10"
+
+[[scene.beat]]
+zone = 0x1
+at = 1
+id = "us-chase-11"
+
+[[scene.beat]]
+at = 6
+id = "us-chase-12"
+
+# Hala and Hau on a walk, demo 7, Ultra Moon's 8. The creature stays unnamed, as the lines
+# leave it.
+[[scene]]
+demo = 7
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 3
+id = "ultra-hala-1"
+
+[[scene.beat]]
+at = 10
+id = "ultra-hala-2"
+
+[[scene.beat]]
+at = 26
+id = "ultra-hala-3"
+
+[[scene.beat]]
+at = 35
+id = "ultra-hala-4"
+
+[[scene.beat]]
+at = 49
+id = "ultra-hala-5"
+
+[[scene]]
+demo = 8
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "ultra-hala-1"
+
+[[scene.beat]]
+at = 10
+id = "moon-ultra-hala-2"
+
+[[scene.beat]]
+at = 26
+id = "ultra-hala-3"
+
+[[scene.beat]]
+at = 35
+id = "ultra-hala-4"
+
+[[scene.beat]]
+at = 49
+id = "ultra-hala-5"
+
+# The first ride on Mantine, demo 14.
+[[scene]]
+demo = 14
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "mantine-1"
+
+[[scene.beat]]
+at = 9
+id = "mantine-2"
+
+[[scene.beat]]
+at = 13
+id = "mantine-3"
+
+[[scene.beat]]
+at = 15
+id = "mantine-4"
+
+[[scene.beat]]
+at = 20
+id = "mantine-5"
+
+# Lusamine and the device, demo 15.
+[[scene]]
+demo = 15
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "lusamine-1"
+
+[[scene.beat]]
+at = 8
+id = "lusamine-2"
+
+[[scene.beat]]
+at = 12
+id = "lusamine-3"
+
+[[scene.beat]]
+at = 16
+id = "lusamine-4"
+
+[[scene.beat]]
+at = 22
+id = "lusamine-5"
+
+# At the altar, demo 17, Ultra Moon's 16. Lusamine names Necrozma in the line after it.
+[[scene]]
+demo = 16
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 6
+id = "necrozma-1"
+
+[[scene.beat]]
+at = 14
+id = "necrozma-2"
+
+[[scene.beat]]
+at = 18
+id = "necrozma-3"
+
+[[scene.beat]]
+at = 25
+id = "necrozma-4"
+
+[[scene.beat]]
+at = 28
+id = "necrozma-5"
+
+[[scene]]
+demo = 17
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 6
+id = "necrozma-1"
+
+[[scene.beat]]
+at = 14
+id = "necrozma-2"
+
+[[scene.beat]]
+at = 18
+id = "necrozma-3"
+
+[[scene.beat]]
+at = 25
+id = "necrozma-4"
+
+[[scene.beat]]
+at = 28
+id = "necrozma-5"
+
+# The fight over the altar, demo 19, Ultra Moon's 18.
+[[scene]]
+demo = 19
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 3
+id = "clash-1"
+
+[[scene.beat]]
+at = 8
+id = "clash-2"
+
+[[scene.beat]]
+at = 11
+id = "clash-3"
+
+[[scene.beat]]
+at = 17
+id = "clash-4"
+
+[[scene.beat]]
+at = 22
+id = "clash-5"
+
+[[scene.beat]]
+at = 27
+id = "clash-6"
+
+[[scene.beat]]
+at = 35
+id = "clash-7"
+
+[[scene.beat]]
+at = 40
+id = "clash-8"
+
+[[scene]]
+demo = 18
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "moon-clash-1"
+
+[[scene.beat]]
+at = 8
+id = "moon-clash-2"
+
+[[scene.beat]]
+at = 11
+id = "clash-3"
+
+[[scene.beat]]
+at = 17
+id = "moon-clash-4"
+
+[[scene.beat]]
+at = 22
+id = "moon-clash-5"
+
+[[scene.beat]]
+at = 27
+id = "moon-clash-6"
+
+[[scene.beat]]
+at = 35
+id = "clash-7"
+
+[[scene.beat]]
+at = 40
+id = "clash-8"
+
+# The other islands, and back at the altar, demo 21, Ultra Moon's 20.
+[[scene]]
+demo = 21
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 3
+id = "islands-1"
+
+[[scene.beat]]
+at = 10
+id = "islands-2"
+
+[[scene.beat]]
+at = 16
+id = "islands-3"
+
+[[scene.beat]]
+at = 23
+id = "islands-4"
+
+[[scene]]
+demo = 20
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "moon-islands-1"
+
+[[scene.beat]]
+at = 10
+id = "islands-2"
+
+[[scene.beat]]
+at = 16
+id = "islands-3"
+
+[[scene.beat]]
+at = 23
+id = "moon-islands-4"
+
+# The dark, demo 23, Ultra Moon's 22.
+[[scene]]
+demo = 22
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 4
+id = "dark-1"
+
+[[scene.beat]]
+at = 8
+id = "dark-2"
+
+[[scene.beat]]
+at = 10
+id = "dark-3"
+
+[[scene.beat]]
+at = 14
+id = "dark-4"
+
+[[scene.beat]]
+at = 18
+id = "dark-5"
+
+[[scene]]
+demo = 23
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 4
+id = "dark-1"
+
+[[scene.beat]]
+at = 8
+id = "dark-2"
+
+[[scene.beat]]
+at = 10
+id = "dark-3"
+
+[[scene.beat]]
+at = 14
+id = "dark-4"
+
+[[scene.beat]]
+at = 18
+id = "dark-5"
+
+# Setting out into the hole, demo 25, Ultra Moon's 24: each version's other legend carries the
+# player.
+[[scene]]
+demo = 25
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 3
+id = "warp-1"
+
+[[scene.beat]]
+at = 6
+id = "warp-2"
+
+[[scene.beat]]
+at = 9
+id = "warp-3"
+
+[[scene.beat]]
+at = 15
+id = "warp-4"
+
+[[scene.beat]]
+at = 19
+id = "warp-5"
+
+[[scene]]
+demo = 24
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "moon-warp-1"
+
+[[scene.beat]]
+at = 6
+id = "moon-warp-2"
+
+[[scene.beat]]
+at = 9
+id = "moon-warp-3"
+
+[[scene.beat]]
+at = 15
+id = "warp-4"
+
+[[scene.beat]]
+at = 19
+id = "moon-warp-5"
+
+# The top of the Megalo Tower, demo 27, Ultra Moon's 26.
+[[scene]]
+demo = 26
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "tower-1"
+
+[[scene.beat]]
+at = 10
+id = "tower-2"
+
+[[scene.beat]]
+at = 16
+id = "tower-3"
+
+[[scene.beat]]
+at = 22
+id = "tower-4"
+
+[[scene]]
+demo = 27
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 3
+id = "tower-1"
+
+[[scene.beat]]
+at = 10
+id = "tower-2"
+
+[[scene.beat]]
+at = 16
+id = "tower-3"
+
+[[scene.beat]]
+at = 22
+id = "tower-4"
+
+# The light comes back, demo 29, Ultra Moon's 28.
+[[scene]]
+demo = 29
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 3
+id = "light-1"
+
+[[scene.beat]]
+at = 7
+id = "light-2"
+
+[[scene.beat]]
+at = 11
+id = "light-3"
+
+[[scene.beat]]
+at = 17
+id = "light-4"
+
+[[scene.beat]]
+at = 24
+id = "light-5"
+
+[[scene.beat]]
+at = 29
+id = "light-6"
+
+[[scene.beat]]
+at = 36
+id = "light-7"
+
+[[scene]]
+demo = 28
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "light-1"
+
+[[scene.beat]]
+at = 7
+id = "light-2"
+
+[[scene.beat]]
+at = 11
+id = "light-3"
+
+[[scene.beat]]
+at = 17
+id = "moon-light-4"
+
+[[scene.beat]]
+at = 24
+id = "light-5"
+
+[[scene.beat]]
+at = 29
+id = "light-6"
+
+[[scene.beat]]
+at = 36
+id = "light-7"

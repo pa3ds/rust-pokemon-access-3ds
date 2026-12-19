@@ -42,14 +42,23 @@ descriptions = true
 
 # The language pa3ds says its own words in, as the name of a folder of its data: en, fr, de, es,
 # it, ja, ko, zh-CN or zh-TW. Empty follows the game's own language, which pa3ds reads from the
-# save; set it where that is wrong, as for a fan translation over another language, and in Sun
-# and Moon, whose save pa3ds cannot read, where it is the game's language too.
+# save; set it where that is wrong, as for a fan translation over another language.
 language = ""
 
 # As a trainer's battle opens, after "You are challenged by", say how many Pokémon the trainer
 # has ("text"), play a beep for each ("beeps"), or neither ("off"). The beeps are as loud as the
 # tones under [pa3ds.audio].
 trainer_party = "text"
+
+# Say the staff's names as they go by in a game's credits. Whatever is left out of the credits
+# is written out of your own game to a file in the credits folder of pa3ds's user folder, to
+# read whenever you like.
+credits_names = true
+
+# X and Y write the words of their credits' song on the screen in your language with the French
+# under it, and the last lines in seven languages at once. Say them in your language ("own"), in
+# all of them ("all"), or not at all ("off").
+credits_song = "own"
 
 [pa3ds.audio]
 
@@ -251,9 +260,3 @@ shaders_accurate_mul = false
 
 # Do not wait for the monitor between frames.
 use_vsync = false
-
-# Take touches from a second device beside the mouse: pa3ds's taps in touch mode.
-use_touchpad = true
-
-# That second device: pa3ds itself, in the touch screen's own pixels.
-controller_touch_device = "engine:cemuhookudp,max_x:320,max_y:240,min_x:0,min_y:0"

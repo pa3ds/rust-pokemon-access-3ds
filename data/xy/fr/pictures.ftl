@@ -17,3 +17,5 @@ texture-kwg_button03 = CHANGER
 texture-push_start = Appuyez sur Start
 texture-presented_by = Présenté par
 texture-gf_logo = Game Freak
+texture-congra_font02 = Félicitations au nouveau Maître de la Ligue !
+texture-the_end_txt = Fin

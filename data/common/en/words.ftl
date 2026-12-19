@@ -272,9 +272,8 @@ touch-nothing = nothing to touch
 touch-no-drag = nothing to drag
 # A message on the bottom screen waiting for a tap to go on, as Super Training's welcome: its ▼.
 touch-continue = continue
-# A tap asked for where pa3ds cannot tap, and one Azahar is not listening for.
+# A tap asked for where pa3ds cannot tap.
 touch-off = touch is off
-touch-not-listening = Azahar is not taking touches from pa3ds
 # Shift, or a key bound to drag, holding a touch on a button, and let go of, with the touch
 # where it was carried to.
 touch-holding = holding { $target }
@@ -462,6 +461,12 @@ berry-picker-lineup = { $first }, { $second } and { $third }
 berry-picker-not-up = { $pokemon } is not up
 berry-picker-no-berry = no berry { $number }
 berry-picker-no-pokemon = no Pokémon { $number }
+# Berry Picker's score key in an Unlimited round, which ends at the third miss: the misses still
+# allowed, which the game draws as a digit alone. Head It's own say "Chances:2".
+berry-picker-chances = { $count ->
+    [one] { $count } chance left
+   *[other] { $count } chances left
+}
 # A ball of yarn of Pokémon-Amie's Head It, said as it comes by the Pokémon it falls at, the one a
 # tap heads it back: "Ralts". The game shows the ball and says nothing. Without the Pokémon, where
 # its record cannot be read: "ball of yarn".
@@ -547,8 +552,15 @@ setting-pa3ds-ui-trainer_party-about = As a trainer's battle opens, after "You a
 setting-pa3ds-ui-trainer_party-text = Say it
 setting-pa3ds-ui-trainer_party-beeps = A beep for each
 setting-pa3ds-ui-trainer_party-off = Neither
+setting-pa3ds-ui-credits_names = Names in the credits
+setting-pa3ds-ui-credits_names-about = Say the staff's names as they go by in a game's credits. Whatever is left out of the credits is written out of your own game to a file in the credits folder of pa3ds's user folder, to read whenever you like.
+setting-pa3ds-ui-credits_song = Words of the song in X and Y's credits
+setting-pa3ds-ui-credits_song-about = X and Y write the words of their credits' song on the screen in your language with the French under it, and the last lines in seven languages at once. Say them in your language ("own"), in all of them ("all"), or not at all ("off").
+setting-pa3ds-ui-credits_song-own = In your language
+setting-pa3ds-ui-credits_song-all = In every language
+setting-pa3ds-ui-credits_song-off = Not at all
 setting-pa3ds-ui-language = Language
-setting-pa3ds-ui-language-about = The language pa3ds says its own words in, as the name of a folder of its data: en, fr, de, es, it, ja, ko, zh-CN or zh-TW. Empty follows the game's own language, which pa3ds reads from the save; set it where that is wrong, as for a fan translation over another language, and in Sun and Moon, whose save pa3ds cannot read, where it is the game's language too.
+setting-pa3ds-ui-language-about = The language pa3ds says its own words in, as the name of a folder of its data: en, fr, de, es, it, ja, ko, zh-CN or zh-TW. Empty follows the game's own language, which pa3ds reads from the save; set it where that is wrong, as for a fan translation over another language.
 setting-pa3ds-audio-tones = Relative volume for tones
 setting-pa3ds-audio-tones-about = How loud the short tone is as a map's cursor or touch mode moves, higher the further up and panned the further right, to say where the cursor is: 1 as loud as the game, 0.5 half as loud, 1.5 louder, 0 none; in the settings dialog, in percent, 100 as loud as the game.
 setting-pa3ds-audio-footsteps = Relative volume for footsteps

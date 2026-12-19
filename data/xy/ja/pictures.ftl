@@ -17,3 +17,5 @@ texture-kwg_button03 = いれかえ
 texture-push_start = スタートを押してください
 texture-presented_by = 制作
 texture-gf_logo = ゲームフリーク
+texture-congra_font02 = ポケモンリーグ チャンピオン おめでとう！
+texture-the_end_txt = FIN

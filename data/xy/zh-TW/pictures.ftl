@@ -17,3 +17,5 @@ texture-kwg_button03 = 交換
 texture-push_start = 請按START鍵
 texture-presented_by = 出品
 texture-gf_logo = Game Freak
+texture-congra_font02 = 恭喜你成為寶可夢聯盟冠軍！
+texture-the_end_txt = FIN

@@ -163,7 +163,6 @@ touch-nothing = niente da toccare
 touch-no-drag = niente da trascinare
 touch-continue = continua
 touch-off = il touch è disattivato
-touch-not-listening = Azahar non riceve tocchi da pa3ds
 touch-holding = tenendo { $target }
 touch-dropped = lasciato su { $target }
 
@@ -277,6 +276,10 @@ berry-picker-lineup = { $first }, { $second } e { $third }
 berry-picker-not-up = { $pokemon } non è fuori
 berry-picker-no-berry = nessuna bacca { $number }
 berry-picker-no-pokemon = nessun Pokémon { $number }
+berry-picker-chances = { $count ->
+    [one] { $count } possibilità rimasta
+   *[other] { $count } possibilità rimaste
+}
 head-it-ball = { $pokemon }
 head-it-ball-nobody = gomitolo
 head-it-no-pokemon = nessun Pokémon { $number }
@@ -332,8 +335,15 @@ setting-pa3ds-ui-trainer_party-about = All'inizio di una lotta contro un allenat
 setting-pa3ds-ui-trainer_party-text = Dirlo
 setting-pa3ds-ui-trainer_party-beeps = Un bip per ciascuno
 setting-pa3ds-ui-trainer_party-off = Nessuna delle due
+setting-pa3ds-ui-credits_names = Nomi nei titoli di coda
+setting-pa3ds-ui-credits_names-about = Dice i nomi dello staff mentre scorrono nei titoli di coda di un gioco. Ciò che viene tralasciato è scritto, dal tuo stesso gioco, in un file nella cartella credits della cartella user di pa3ds, da leggere quando vuoi.
+setting-pa3ds-ui-credits_song = Parole della canzone nei titoli di coda di X e Y
+setting-pa3ds-ui-credits_song-about = X e Y scrivono sullo schermo le parole della canzone dei titoli di coda nella tua lingua con il francese sotto, e gli ultimi versi in sette lingue insieme. Dirle nella tua lingua ("own"), in tutte ("all") o per niente ("off").
+setting-pa3ds-ui-credits_song-own = Nella tua lingua
+setting-pa3ds-ui-credits_song-all = In tutte le lingue
+setting-pa3ds-ui-credits_song-off = Per niente
 setting-pa3ds-ui-language = Lingua
-setting-pa3ds-ui-language-about = La lingua in cui pa3ds dice le sue parole, come nome di una cartella dei suoi dati: en, fr, de, es, it, ja, ko, zh-CN o zh-TW. Se vuota, segue la lingua del gioco, che pa3ds legge dal salvataggio; impostala quando questa è sbagliata, come per una traduzione amatoriale sopra un'altra lingua, e in Sole e Luna, il cui salvataggio pa3ds non sa leggere, dove è anche la lingua del gioco.
+setting-pa3ds-ui-language-about = La lingua in cui pa3ds dice le sue parole, come nome di una cartella dei suoi dati: en, fr, de, es, it, ja, ko, zh-CN o zh-TW. Se vuota, segue la lingua del gioco, che pa3ds legge dal salvataggio; impostala quando questa è sbagliata, come per una traduzione amatoriale sopra un'altra lingua.
 setting-pa3ds-audio-tones = Volume relativo dei toni
 setting-pa3ds-audio-tones-about = Quanto è forte il breve tono che suona quando si sposta il cursore di una mappa o della modalità touch, più acuto quanto più è in alto e spostato a destra quanto più è a destra, per dire dove si trova il cursore: 1 forte quanto il gioco, 0.5 a metà volume, 1.5 più forte, 0 nessun tono; nella finestra delle impostazioni, in percentuale, 100 forte quanto il gioco.
 setting-pa3ds-audio-footsteps = Volume relativo dei passi

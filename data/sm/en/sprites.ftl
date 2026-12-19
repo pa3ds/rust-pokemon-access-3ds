@@ -127,12 +127,23 @@ sprite-0xc8 = Poké Ball
 furniture-0x13b2 = TV
 # Berry tree: case 5165, a pile of Berries under a tree, 14 of them, from Route 2 and its Berry Fields to Poni Wilds' three; facing it, "It's a Berry tree!": the word of story text 3 line 0, the game's own in each language (said "fishing spot" until 2026-12-07, by a guessed line)
 furniture-0x142d = Berry tree
+# fitting room: cases 5450 to 5454, the story's steps and not things, the alcove behind a curtain in each of the five boutiques of Sun and the same five of Ultra Sun; walked into, "What would you like to try out now that you're in a fitting room?"; the words of X and Y's table
+furniture-0x154a = fitting room
+furniture-0x154b = fitting room
+furniture-0x154c = fitting room
+furniture-0x154d = fitting room
+furniture-0x154e = fitting room
 # den: cases 31360 to 31364, the five of Verdant Cavern's trial and nothing else in Sun or Ultra Sun; facing one, "There is a small den here... Will you look inside it?": the word of Sun's story text 95 line 0, the game's own in each language
 furniture-0x7a80 = den
 furniture-0x7a81 = den
 furniture-0x7a82 = den
 furniture-0x7a83 = den
 furniture-0x7a84 = den
+# statue: cases 50861, 50881, 50901 and 51081, the guardian deity's on the altar of each island's ruins, and nothing else in Sun or Ultra Sun; facing it, "You reached out and touched the statue..." (Sun's story texts 461 to 463 and 469, line 0, the game's word in each language but French and Spanish, whose lines say the stone; sun_champion's_chamber)
+furniture-0xc6ad = statue
+furniture-0xc6c1 = statue
+furniture-0xc6d5 = statue
+furniture-0xc789 = statue
 
 ## models
 # What a thing that stands still in the player's way is, by the model the game draws it as, the same thing wherever it stands.
@@ -142,8 +153,9 @@ model-0xc = sturdy-looking rock
 # sturdy-looking rock in the water: models 0xd and 0xe, a big rock and a smaller one, 40 in Sun, 13 of them on Route 15 and the rest in the Melemele Sea, on Route 8 and in Vast Poni Canyon, which the Sharpedo Jet breaks (sun_sharpedo_jet): named as the rocks on land are: facing one says the land rock's words, story text 11 line 4, then offers to call Sharpedo
 model-0xd = sturdy-looking rock
 model-0xe = sturdy-looking rock
-# big heavy-looking boulder: model 0xcb, the boulder of a pushing puzzle, in six of Sun's areas and seven of Ultra Sun's, Ten Carat Hill's the first, each named by a record of its area's 'PR' section (findings, spike 339); facing one without Machamp Shove, "It's a big heavy-looking boulder. Maybe a powerful Pokémon could move it...": the words of Sun's story text 11 line 6, the game's own in each language
+# big heavy-looking boulder: models 0xcb and 0xcc, the boulders of the pushing puzzles: the first in six of Sun's areas and seven of Ultra Sun's, Ten Carat Hill's the first, and the second in three, the Ruins of Hope's among them (sun_machamp_shove); each named by a record of its area's 'PR' section (findings, spike 339); facing one without Machamp Shove, "It's a big heavy-looking boulder. Maybe a powerful Pokémon could move it...": the words of Sun's story text 11 line 6, the game's own in each language
 model-0xcb = big heavy-looking boulder
+model-0xcc = big heavy-looking boulder
 # Zygarde Cell, Zygarde Core: models 0x23 and 0x22, Sun's 95 Cells and five Cores, and 0x27 and 0x10027 Ultra Sun's Cells, each listed only while the game shows it, from when the player has the Zygarde Cube until it is picked up (sun_zygarde_cube); the words the game calls them by in Sina's lines as each is first picked up, Sun's story text 774 lines 2 and 6, the game's own in each language
 model-0x22 = Zygarde Core
 model-0x23 = Zygarde Cell
@@ -169,3 +181,11 @@ place-0xc0-furniture-917560 = shopping cart
 place-0xc0-furniture-3473440 = dolls
 # lock: the Megamart's door to its back room, faced: "The door is locked!" until the three are photographed, and then "You didn't do a thing, but the lock clicked open!" (story text 235 lines 10 and 11; case 34002, its record's +0x24 940); Sun's zone 0xc0; the word of line 11 in English and Japanese, whose other languages say the door, pa3ds's own in those
 place-0xc0-furniture-2228249 = lock
+# door to Fighting, Rock, Ghost and Flying chamber: the Pokémon League's four, round blue doors alike but for the round emblem over each, the symbol of the type met behind it: a fist on orange, a cut stone, a swirl on purple and a wing on green, west, northwest, northeast and east of the hall (kind 0x3e, cases 1 to 4; sun_elite4_hala); facing a beaten one, "The door has been barred..." (Sun's story text 700 line 0, the game's word for a door in each language); the types' words are the game's own, system text 107; Sun's zone 0xdb. Ultra Sun's, in its zone 0xfb, are left a door each: one of its Elite Four is another, and nobody has seen its emblems
+place-0xdb-furniture-131106 = door to Fighting chamber
+place-0xdb-furniture-1703936 = door to Rock chamber
+place-0xdb-furniture-4456448 = door to Ghost chamber
+place-0xdb-furniture-6094882 = door to Flying chamber
+# throne: the Champion's, a seat of pale crystal under a Poké Ball's sign before a peak of the same, facing the stairs up to the Champion's chamber, sat on with A once the Elite Four are beaten (kind 0x1b, case 1; sun_champion's_chamber); Sun's zone 0xe0, Ultra Sun's 0x100; pa3ds's own words
+place-0xe0-furniture-2752539 = throne
+place-0x100-furniture-2752539 = throne

@@ -17,3 +17,5 @@ texture-kwg_button03 = Cambia
 texture-push_start = Premi Start
 texture-presented_by = Presentato da
 texture-gf_logo = Game Freak
+texture-congra_font02 = Campione della Lega Pokémon! Congratulazioni!
+texture-the_end_txt = FINE

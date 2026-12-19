@@ -37,3 +37,11 @@ texture-kwg_button03 = SWITCH
 texture-push_start = Press Start
 texture-presented_by = Presented by
 texture-gf_logo = Game Freak
+
+# The line over the player and their Pokémon in the Hall of Fame, drawn in gold in each of the
+# seven languages, and the very words Omega Ruby has as text (file 123, line 111).
+texture-congra_font02 = Congratulations on becoming Pokémon League Champion!
+
+# The End's one word, in brown on crumpled paper: FIN in Japanese, English and Spanish, Fin in
+# French, German and Korean, FINE in Italian, as each language's copy of it is drawn.
+texture-the_end_txt = FIN

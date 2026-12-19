@@ -225,3 +225,46 @@ champion-hall = A long, grand hall of pale stone runs north through a white mist
 champion-lift = You step onto the glass platform. It rises beneath you on a drum of glowing glass, and white light pours down from above until all is white.
 champion-room = You stand in a bright room of cream and gold. Its floor is a great round window of glass in every colour, patterned with flowers. Ahead, beyond a short flight of steps, a tall door is crowned by a round red and white window like a Poké Ball, and { TRAINER(276) } stands before it.
 diantha-waits = The light dims, and the view sinks from the round window over the door to you and { TRAINER(276) }, face to face.
+
+# The Hall of Fame, zone 0x101, the parade in Lumiose and Floette's return (y_credits). The player's
+# own looks and the rival, a boy's or a girl's, are left unsaid, as either may be anyone's.
+hall-of-fame-room = You and { TRAINER(276) } stand on a round floor of stained glass, in a dark hall of stone lined with thick pillars. Ahead, steps lead up to a machine with a blue basin on top, between two windows that glow blue. Over it hangs a great round emblem like a Poké Ball.
+hall-of-fame-steps = The two of you climb the steps to the machine. Around its basin are six round hollows.
+hall-of-fame-balls = One by one, your Poké Balls are set into the hollows. Then they all light up gold, and the basin shines bright blue.
+hall-of-fame-pokemon = One by one, your Pokémon appear, each before a background of its own colour, as gold confetti falls.
+hall-of-fame-you = You stand with your Pokémon circling around you. { PICTURE("congra_font02") }
+parade-street = Golden sunlight. A huge crowd lines both sides of a red carpet, and confetti falls. You walk up it, your friends behind you, to a domed stage where { TRAINER(327) } waits with two assistants in white.
+parade-stage = The five of you stand in a row on the stage: { TRAINER(324) }, { TRAINER(325) }, you, { TRAINER(321) } and your rival.
+parade-medal = In { TRAINER(327) }'s open hand lies a small medal: a white tower like { PLACE(24) } between a blue point and a red one, on a green and white striped ribbon.
+parade-thanks = { TRAINER(327) } throws his arms wide, and confetti rains down on the five of you.
+parade-az = { TRAINER(602) } stands on the carpet before the stage, huge and ragged, a patched pack on his back. Long white hair hangs from under his orange hat.
+parade-face = You step down from the stage and stand before him. He towers over you.
+floette-sky = { TRAINER(602) } looks up. In the golden sky, a small dark shape drifts down out of the sun.
+floette-eye = He stares up at it. In his wide eye is its reflection: a tiny white Pokémon under a great flower.
+floette-hands = The small Pokémon floats down beneath its flower, black edged with red. He reaches up with both hands, and it settles in them.
+floette-kneels = He sinks to his knees and gazes at it, and it looks up at him from his hands.
+floette-bows = He bows his head over it.
+floette-watch = You stand and watch them. { TRAINER(327) } comes up beside you.
+floette-together = { TRAINER(602) } smiles down at { POKEMON(670) } in his hands.
+floette-city = The crowd, the stage and the rooftops drop away below, until { PLACE(22) } lies spread out in golden light, with { PLACE(24) } standing tall above it.
+floette-bird = A { POKEMON(661) } flits across the sky, wheels round and flies up close. Darkness.
+
+# The credits and The End (y_credits): a notebook's sketches, X's two of its own named in with the
+# twelve it shares with Y.
+credits-paper = Old, stained paper, like a page from a notebook. The names pass up over it, and drawings come and go behind them in brown ink, with scribbled notes around each.
+credits-ball = A { ITEM(4) }.
+credits-letter = A letter, sealed with wax and a ribbon.
+credits-skates = { ITEM(643) }: the shoe, its sole, and the wheels, folded away under it and then let down.
+credits-tower = { PLACE(24) } by the water, and a plan of it.
+credits-flute = The { ITEM(651) }, with a round bulge near its mouthpiece, and its parts drawn around it.
+credits-ring = A { ITEM(696) }, and beside it a closer drawing of the stone set in it.
+credits-caster = A { ITEM(641) }, open and casting a cone of light below it, and beside it one that is closed.
+credits-flower = The crystal flower that rose over { PLACE(52) }, its long petals spread flat and a round orb at its heart.
+credits-ornament = A half-circle ornament, its curling scrolls spread around a pointed oval.
+credits-machine = A bee, and under it a machine built like one, with wings, jointed legs and a long tail. Where the bee has its head, it has a lamp.
+credits-tree = { POKEMON(716) } as it slept: a tall, bare tree with twisting branches and roots.
+credits-house = Your house in { PLACE(6) }: its path between two brick gateposts, and the big tree in its garden.
+# Y's two drawings of its own: the spike at the flower's heart, and Yveltal's cocoon.
+y-credits-flower = The crystal flower that rose over { PLACE(52) }, its long petals spread flat and a tall, ridged spike at its heart.
+y-credits-cocoon = { POKEMON(717) } as it slept: a cocoon with three points like fingers, coloured red with yellow spots.
+the-end = Pale, crumpled paper, and on it, over a curling line: { PICTURE("the_end_txt") }

@@ -900,3 +900,240 @@ trigger = 0
 [[scene.beat]]
 at = 2
 id = "diantha-waits"
+
+# The Hall of Fame, zone 0x101, and what follows with no arrival between: the zone is kept through
+# the parade, AZ's battle and the credits (y_credits, 2026-12-17, photographed with spike 237 and
+# each moment timed in the game's frames). X's and Y's ROMs hold the very same modules for all of
+# it (DllFieldDemo, DllDendouDemo, DllStaffRoll, DllTheEnd), and the same script text. The player
+# comes up onto the glass floor beside Diantha, where the game saves; "Here we are!" is 8 s later.
+[[scene]]
+zone = 0x101
+
+[[scene.beat]]
+at = 1
+id = "hall-of-fame-room"
+
+# "...and for the glory and light that they shared with all.", then the walk up of 7 s.
+[[scene]]
+after = "story:99:0"
+zone = 0x101
+
+[[scene.beat]]
+at = 1
+id = "hall-of-fame-steps"
+
+# "We'll record them all right here for eternity.", the Poké Balls, then `app::dendou_demo::Proc`
+# 10 s after the line, `app::field_demo::Proc` for the parade, the battle, and
+# `app::field_demo::Proc` again for AZ and Floette. Both field demos are the same app in the same
+# zone with nothing to tell them apart, so they are beats of one scene, each waiting for the next.
+# What losing the battle does is not known: taken to another zone, the rest is let go. The lines over
+# them are drawn by the demo, not said as dialogue, so each beat is timed from its demo's start and
+# put between them: at 1.4, 35, 43, 49, 53, 58, 80 and 92 s of the parade, and 3, 11, 54, 60, 76
+# and 82 s of the second.
+[[scene]]
+after = "story:99:4"
+zone = 0x101
+
+[[scene.beat]]
+at = 2
+id = "hall-of-fame-balls"
+
+[[scene.beat]]
+demo = true
+at = 2
+id = "hall-of-fame-pokemon"
+
+[[scene.beat]]
+at = 25
+id = "hall-of-fame-you"
+
+[[scene.beat]]
+demo = true
+at = 9
+id = "parade-street"
+
+[[scene.beat]]
+at = 24.5
+id = "parade-stage"
+
+[[scene.beat]]
+at = 44.5
+id = "parade-medal"
+
+[[scene.beat]]
+at = 59
+id = "parade-thanks"
+
+[[scene.beat]]
+at = 70
+id = "parade-az"
+
+[[scene.beat]]
+at = 85
+id = "parade-face"
+
+[[scene.beat]]
+demo = true
+at = 20
+id = "floette-sky"
+
+[[scene.beat]]
+at = 31
+id = "floette-eye"
+
+[[scene.beat]]
+at = 38
+id = "floette-hands"
+
+[[scene.beat]]
+at = 48
+id = "floette-kneels"
+
+[[scene.beat]]
+at = 61
+id = "floette-bows"
+
+[[scene.beat]]
+at = 71
+id = "floette-watch"
+
+[[scene.beat]]
+at = 93
+id = "floette-together"
+
+[[scene.beat]]
+at = 97.5
+id = "floette-city"
+
+[[scene.beat]]
+at = 107
+id = "floette-bird"
+
+# The credits, `app::staffroll::Proc`, 364 s in the zone of the Hall of Fame: thirteen of the
+# fourteen pictures of `a/1/6/5` file 486 (`staffroll_x`) or 487 (`staffroll_y`), in the order and
+# at the seconds Y shows them; the last, the two companies' names by a red seal, is never shown.
+# Twelve are the same bytes in both; the weapon and the sleeping legend are each version's own, so
+# X's scene and Y's differ in those two beats alone. X's are told from the ROM's pictures.
+[[scene]]
+app = "app::staffroll::Proc"
+zone = 0x101
+title = 0x0004000000055D00
+
+[[scene.beat]]
+at = 3
+id = "credits-paper"
+
+[[scene.beat]]
+at = 39
+id = "credits-ball"
+
+[[scene.beat]]
+at = 60
+id = "credits-letter"
+
+[[scene.beat]]
+at = 85
+id = "credits-skates"
+
+[[scene.beat]]
+at = 105
+id = "credits-tower"
+
+[[scene.beat]]
+at = 131
+id = "credits-flute"
+
+[[scene.beat]]
+at = 157
+id = "credits-ring"
+
+[[scene.beat]]
+at = 189
+id = "credits-caster"
+
+[[scene.beat]]
+at = 210
+id = "credits-flower"
+
+[[scene.beat]]
+at = 230
+id = "credits-ornament"
+
+[[scene.beat]]
+at = 254
+id = "credits-machine"
+
+[[scene.beat]]
+at = 282
+id = "credits-tree"
+
+[[scene.beat]]
+at = 333
+id = "credits-house"
+
+# Y's.
+[[scene]]
+app = "app::staffroll::Proc"
+zone = 0x101
+title = 0x0004000000055E00
+
+[[scene.beat]]
+at = 3
+id = "credits-paper"
+
+[[scene.beat]]
+at = 39
+id = "credits-ball"
+
+[[scene.beat]]
+at = 60
+id = "credits-letter"
+
+[[scene.beat]]
+at = 85
+id = "credits-skates"
+
+[[scene.beat]]
+at = 105
+id = "credits-tower"
+
+[[scene.beat]]
+at = 131
+id = "credits-flute"
+
+[[scene.beat]]
+at = 157
+id = "credits-ring"
+
+[[scene.beat]]
+at = 189
+id = "credits-caster"
+
+[[scene.beat]]
+at = 210
+id = "y-credits-flower"
+
+[[scene.beat]]
+at = 230
+id = "credits-ornament"
+
+[[scene.beat]]
+at = 254
+id = "credits-machine"
+
+[[scene.beat]]
+at = 282
+id = "y-credits-cocoon"
+
+[[scene.beat]]
+at = 333
+id = "credits-house"
+
+# After the game saves, The End: its word has faded in by 2 s, and stays until a button is pressed.
+[[scene]]
+app = "app::the_end::Proc"
+zone = 0x101
+
+[[scene.beat]]
+at = 2
+id = "the-end"

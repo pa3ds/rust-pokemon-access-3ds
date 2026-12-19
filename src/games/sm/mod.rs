@@ -277,3 +277,6 @@ pub mod talk;
 pub mod savedata;
 
 pub mod anchors;
+pub mod images;
+pub mod pelago;
+pub mod touch_targets;

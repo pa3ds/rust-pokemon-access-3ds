@@ -2,6 +2,7 @@
 //! game's own words for what stands on the field (`gametext`), and the zones' scripts that say
 //! which line a thing or a sign shows (`script`).
 
+pub mod clothes;
 pub mod gametext;
 pub mod script;
 pub mod text;

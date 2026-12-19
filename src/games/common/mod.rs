@@ -52,4 +52,5 @@ pub mod touch_targets;
 
 pub mod screen_order;
 
+pub mod credits;
 pub mod pawn;

@@ -6,6 +6,7 @@
 kind-photo-spot = 촬영스폿
 kind-fishing-spot = 낚시 포인트
 kind-spray = 물보라
+kind-platform = 받침대
 
 kind-bed = 침대
 kind-vending-machine = 자동판매기
@@ -15,6 +16,37 @@ kind-vending-machine = 자동판매기
 move-category-status = 변화
 move-category-physical = 물리
 move-category-special = 특수
+
+## A boutique's clothes, and a fitting room's
+
+# The categories its tabs turn between, drawn as pictures alone: the first eight lines of Ultra
+# Sun's file of the clothes' names, which no screen shows and Sun's ROM has in Japanese in every
+# language. Tops, bottoms, socks, shoes, bags, hats, eyewear, hair accessories.
+clothes-0 = 상의
+clothes-1 = 하의
+clothes-2 = 양말
+clothes-3 = 신발
+clothes-4 = 가방
+clothes-5 = 모자
+clothes-6 = 아이웨어
+clothes-7 = 머리장식
+
+# Beside the item being worn, which a tick alone marks on its row. X's and Y's fitting rooms write
+# "Wearing" there.
+clothes-worn = 착용 중
+
+## The PC Box
+
+# The Box's three tabs, as X turns them: pictures alone, which the game's help describes and never
+# names, "The second mode is to organize Pokémon's held items." (system text 10, lines 217 to 219).
+# The words are the help's own in this language.
+box-tab-boxes = 박스
+box-tab-items = 지닌물건
+box-tab-teams = 배틀팀
+# A slot of the Battle Team on the Box's right, where the party is on the other tabs.
+box-team-slot = 배틀팀 { $number }번째
+# A box with no room left, in the view of every box.
+box-full = { $box }, 가득 참
 
 ## The Poké Finder
 
@@ -37,3 +69,37 @@ finder-down = 아래 { $degrees }도
 finder-ahead = 정면
 finder-none = 포켓몬 없음
 finder-aim-off = 신호음 끔
+
+## Poké Pelago
+
+pelago-bean-plain = 일반포켓콩
+pelago-bean-patterned = 무늬포켓콩
+pelago-bean-rainbow = 무지개포켓콩
+pelago-beans-plain = 일반포켓콩
+pelago-beans-patterned = 무늬포켓콩
+pelago-beans-rainbow = 무지개포켓콩
+# A number beside one of those kinds' picture, and one beside a Poké Ball's: "Plain Beans 133",
+# "Pokémon 40".
+pelago-beans = { $beans } { $count }
+pelago-pokemon = 포켓몬 { $count }
+# The beans put in an isle's crate, said last of what C says of the isle: "Poké Bean Crate: 20".
+pelago-crate = { $crate }: { $count }
+pelago-more-beans = { $beans } { $count }개 더하기
+pelago-fewer-beans = { $beans } { $count }개 빼기
+pelago-more = { $count } 더하기
+pelago-fewer = { $count } 빼기
+pelago-beanstalk = 포켓콩트리
+pelago-bottle = 콩병
+pelago-ripe = 수확할 수 있는 { $berry }
+pelago-take-out = { $berry } 빼기
+
+## The Festival Plaza
+
+plaza-facility = { $kind } { $name }
+plaza-staff = { $about } 담당 { $person }
+plaza-guest = { $about } 차림의 { $person }
+
+## Touch mode
+
+touch-list-up = 위로 스크롤
+touch-list-down = 아래로 스크롤

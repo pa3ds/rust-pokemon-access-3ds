@@ -17,3 +17,5 @@ texture-kwg_button03 = 교체
 texture-push_start = 스타트 버튼을 누르세요
 texture-presented_by = 제공
 texture-gf_logo = 게임프리크
+texture-congra_font02 = 포켓몬리그 챔피언을 축하합니다!
+texture-the_end_txt = Fin

@@ -29,6 +29,7 @@
 //!   player along it.
 
 pub mod arrow;
+pub mod boulder;
 pub mod chunk;
 pub mod climb;
 pub mod cross;

@@ -17,3 +17,5 @@ texture-kwg_button03 = 交换
 texture-push_start = 请按START键
 texture-presented_by = 出品方
 texture-gf_logo = Game Freak
+texture-congra_font02 = 恭喜你成为宝可梦联盟冠军！
+texture-the_end_txt = FIN
