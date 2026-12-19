@@ -43,7 +43,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 
 use crate::core::binary::{u16, u32};
 use crate::core::memory::Memory;
@@ -73,6 +73,8 @@ pub const TYPE_NAMES: i64 = 107;
 pub const TYPE_COUNT: i64 = 18;
 /// The type icons' name, the Pokémon's two and each move row's; the move panel's is IconType_00.
 pub const ICON: &[u8] = b"Icon_SkillType";
+/// The panes the two type icons of the PC Box's panel hang from, `_00` the first type's.
+pub const BOX_ICON: &str = "IconType_";
 /// The Pokémon's type icons' parents, `_00` the first type and `_01` the second.
 pub const OWN_ICON: &str = "PartsType_";
 /// The moves page's rows, the first move's `_00`, and a battle's move buttons, whose type icons
@@ -101,9 +103,27 @@ pub const CATEGORY_ICON: &[u8] = b"IconType_00";
 pub const CATEGORY_PARTS: &str = "Parts_SkillType";
 /// The move panel's description, the panel's only word that tells its move.
 pub const DESCRIPTION: &str = "Desc_01";
-/// The stats page's ID No., Exp. Points and To Next Lv. with their values, on the rows the move
-/// panel is drawn over, left drawn under it while it shows (us_party).
-pub const UNDER_MOVE_PANEL: &str = "TexVisible";
+/// The pane all the move panel's words hang from, the rest of its layout being the stats page it
+/// is drawn over (us_party).
+pub const MOVE_PANEL: &str = "Parts_WazaPlt";
+/// A battle's tag on a move's button saying how well the move works on the Pokémon facing it, one
+/// pane given another image for each answer (`images.Images`).
+pub const TAG: &[u8] = b"Icon_Kouka_00";
+/// The word "Category" in a Z-Move's details, which the category's picture hangs from there.
+pub const Z_CATEGORY: &str = "Palam_00";
+/// The Z-Move's own name, beside the panel its details are in; its type's icon is drawn at the end
+/// of its row.
+pub const Z_NAME: &str = "TextBox_05";
+/// The description in a Z-Move's details, whose `Desc_01` is the "Z-Power Effect:" line.
+pub const Z_DESCRIPTION: &str = "Desc_00";
+/// The tick on a boutique's or a fitting room's row of what is worn, in the row's `Null_Passive`
+/// (`App::Kisekae::View::LowerItemSelectView::SelectItem`'s +0x20, in Sun's decompile).
+pub const WORN: &[u8] = b"CheckMark";
+/// The row's words the tick goes after: the item's colour, and its name where it has none.
+pub const ITEM_WORDS: [&str; 2] = ["TextBox_02", "TextBox_00"];
+/// Beside that `Null_Passive`, the mark the game writes "Already purchased" in, which tells such a
+/// row from another's tick.
+pub const BOUGHT: &str = "BoughtMark";
 /// Words of pa3ds's own for the categories, which Sun's text names nowhere (`words.ftl`).
 pub const CATEGORY_WORDS: [&str; 3] = [
     "move-category-status",
@@ -124,6 +144,21 @@ pub const VALUE_BELOW: f64 = 2.5;
 /// Glyphs a number may stand right of what it follows: HP's 15 is 3.3 past HP in the Box, and
 /// the summary's Attack, round its chart, 4.6 past the trainer's name.
 pub const NEAR: f64 = 3.5;
+
+/// Where on the sheet of icons each type's is cut from, its top left pixel, as the game's own table
+/// has them, Sun's and Ultra Sun's the same (spike 362).
+pub fn on_sheet(kind: i64) -> (i64, i64) {
+    if kind < 2 {
+        (146 + 54 * kind, 110)
+    } else {
+        (54 * ((kind - 2) % 4), 132 + 22 * ((kind - 2) / 4))
+    }
+}
+
+/// `ON_SHEET.get(at)`: the type whose icon is cut from there.
+pub fn cut_type(at: (i64, i64)) -> Option<i64> {
+    (0..TYPE_COUNT).find(|&kind| on_sheet(kind) == at)
+}
 
 /// Each species' and form's two types, by the ROM's personal data, and each move's.
 ///
@@ -277,10 +312,15 @@ impl SummaryTypes {
 
     /// What the type icon `index` from the left says: that type of the Pokémon shown.
     pub fn word(&self, index: usize) -> Result<Option<String>> {
-        let shown = match &self.types {
-            None => None,
-            Some(_) => self.shown()?,
-        };
+        self.word_of(self.shown()?.as_ref(), index)
+    }
+
+    /// The name of a Pokémon's type `index`, its first 0, or None where it has none.
+    pub fn word_of(
+        &self,
+        shown: Option<&pokemon::Pokemon>,
+        index: usize,
+    ) -> Result<Option<String>> {
         let (Some(shown), Some(types)) = (shown, &self.types) else {
             return Ok(None);
         };
@@ -289,6 +329,12 @@ impl SummaryTypes {
             None => None,
             Some(number) => self.words.get(number).cloned(),
         })
+    }
+
+    /// The name of the Pokémon shown, its nickname or its species', or None: a rewrite's
+    /// first row (`ScreenAnnouncer.say`'s `subject`), as in gen 6.
+    pub fn subject(&self) -> Result<Option<String>> {
+        Ok(self.shown()?.map(|mon| mon.nickname))
     }
 
     /// The summary's frame, while one is known.
@@ -362,24 +408,37 @@ fn _move_card(layouts: &Layouts, pieces: &[ScreenText]) -> Result<Option<i64>> {
     Ok(None)
 }
 
-/// The TextBoxes the move panel is drawn over, while it shows, as the moves page's cursor is
-/// on a move: the stats page's ID No., Exp. Points and To Next Lv. (`UNDER_MOVE_PANEL`), left
-/// drawn under it. Read with them, its rows came in among theirs, "ID No. Category Physical
-/// 905706" (us_party).
+/// The stats page's words, left drawn under and round the move panel while it shows, as the
+/// moves page's cursor is on a move: they were said as the page came, and up and down turn to
+/// another Pokémon only with the panel gone (Ultra Sun's decompile, the `LowerMainDraw`'s keys).
+/// Read with them, its rows came in among theirs, "ID No. Category Physical 905706", and as two
+/// moves changed places the game wrote the whole page again, and it was said with each of the
+/// panel's two changes (us_party).
 pub fn under_move_panel(layouts: &Layouts, on_screen: &[ScreenText]) -> Result<HashSet<i64>> {
-    let mut described = false;
+    let mut under = HashSet::new();
+    let mut told = None;
     for piece in on_screen {
         if layouts.pane_name(piece.r#box)? == DESCRIPTION {
-            described = true;
+            told = Some(piece);
             break;
         }
     }
-    if !described {
-        return Ok(HashSet::new());
+    let Some(told) = told else {
+        return Ok(under);
+    };
+    let mut panel = None;
+    for pane in layouts.parents(told.r#box, MAX_DEPTH) {
+        let pane = pane?;
+        if layouts.pane_name(pane)? == MOVE_PANEL {
+            panel = Some(pane);
+            break;
+        }
     }
-    let mut under = HashSet::new();
+    let Some(panel) = panel else {
+        return Ok(under);
+    };
     for piece in on_screen {
-        if layouts.pane_name(piece.parent)? == UNDER_MOVE_PANEL {
+        if piece.root == told.root && !layouts.hangs_from(piece.r#box, panel)? {
             under.insert(piece.r#box);
         }
     }
@@ -461,31 +520,60 @@ fn rstrip_nul(name: &[u8]) -> &[u8] {
     &name[..end]
 }
 
+/// Whether a pane of this name is a picture `Pictures.name` may have words for. Asked before
+/// it is placed: the PC Box has 1,553 panes, and placing each was three quarters of every
+/// screen poll there, its cursor waiting 100 ms five times a second (us_pc).
+pub fn pictured(name: &str) -> bool {
+    let at = name.as_bytes();
+    [ICON, CATEGORY_ICON, TAG, WORN].contains(&at) || at.starts_with(STAT_PANE)
+}
+
+/// What `Pictures` asks of `sm.images.Images`, which Python's tests stand in for.
+pub trait Drawn {
+    /// `Images.keep`.
+    fn keep(&self, roots: &IndexSet<i64>);
+    /// `Images.words`.
+    fn words(&self, picture: i64) -> Result<Option<String>>;
+    /// `Images.cut_from`.
+    fn cut_from(&self, picture: i64) -> Result<Option<(i64, i64)>>;
+}
+
+/// `boxed: Callable[[], Pokemon | None]`: the Pokémon under the PC Box's cursor.
+pub type Boxed = Rc<dyn Fn() -> Option<pokemon::Pokemon>>;
+
 /// The words for what the summary, a move panel and a TM draw as pictures, which Sun names in
 /// no words: a type icon by the Pokémon's types or by its move's, a move's category by the
-/// description beside it, in words of pa3ds's own, and the stats' names by the game's own.
+/// description beside it, in words of pa3ds's own, the stats' names by the game's own, how well a
+/// move works by the image its tag draws, and the tick on what is worn, by a word of pa3ds's.
 pub struct Pictures {
     layouts: Rc<Layouts>,
     text_of: Rc<dyn Fn(i64) -> Result<String>>,
     text: Option<Rc<SunText>>,
     shown: Rc<SummaryTypes>,
+    images: Rc<dyn Drawn>,
+    boxed: Boxed,
     /// The game's names for the stats, HP to Speed, where its text is read.
     pub stat_names: Vec<String>,
     /// Each move's name -> its type's, for the moves page's icons.
     move_types: HashMap<String, String>,
     /// Each move's description, as the screen reads it -> its category.
     described: IndexMap<String, i64>,
+    /// Each move's name -> its category, for a Z-Move's details, which name its move.
+    categories: HashMap<String, i64>,
 }
 
 impl Pictures {
     /// `text_of` reads a TextBox's words as the screen reads them; `shown` names the types of
-    /// the Pokémon the summary shows.
+    /// the Pokémon the summary shows; `images` the images the pictures draw; `boxed` is the
+    /// Pokémon under the PC Box's cursor (`box.BoxReader.holds`).
     pub fn new(
         layouts: Rc<Layouts>,
         text_of: Rc<dyn Fn(i64) -> Result<String>>,
         text: Option<Rc<SunText>>,
         types: Option<&Types>,
         shown: Rc<SummaryTypes>,
+        images: Rc<dyn Drawn>,
+        boxed: Boxed,
     ) -> Self {
         let stat_names: Vec<String> = match &text {
             None => Vec::new(),
@@ -520,14 +608,32 @@ impl Pictures {
             ),
             _ => IndexMap::new(),
         };
+        let categories: HashMap<String, i64> = match (&text, types) {
+            (Some(text), Some(types)) => types
+                .categories
+                .iter()
+                .enumerate()
+                .filter(|&(_number, &kind)| kind < CATEGORY_WORDS.len() as i64)
+                .filter_map(|(number, &kind)| {
+                    let r#move = text
+                        .line(MOVE_NAMES, number as i64)
+                        .filter(|r#move| !r#move.is_empty())?;
+                    Some((r#move, kind))
+                })
+                .collect(),
+            _ => HashMap::new(),
+        };
         Pictures {
             layouts,
             text_of,
             text,
             shown,
+            images,
+            boxed,
             stat_names,
             move_types,
             described,
+            categories,
         }
     }
 
@@ -548,6 +654,13 @@ impl Pictures {
                 return Ok(self.move_types.get(&(self.text_of)(r#move)?).cloned());
             }
             if held == bag::TM_TYPE {
+                // A Z-Move's details draw theirs beside the name of the move it is made from,
+                // whose type it is (sun_battle_and_z_moves).
+                if let Some(&made_from) = self.beside(parent)?.get(ROW_NAME)
+                    && let Some(word) = self.move_types.get(&(self.text_of)(made_from)?)
+                {
+                    return Ok(Some(word.clone()));
+                }
                 // The Bag's TM, its move named after its number, "TM01 Work Up" (us_party).
                 for words in self.layout_words(pane)? {
                     let after = words.split_once(' ').map_or("", |(_, after)| after);
@@ -565,15 +678,22 @@ impl Pictures {
                     .chars()
                     .skip(held.chars().count().saturating_sub(2))
                     .collect();
-                if held.starts_with(OWN_ICON)
-                    && !tail.is_empty()
-                    && tail.chars().all(|c| c.is_ascii_digit())
-                {
-                    let index: usize = tail.parse().unwrap_or_default();
+                let numbered = !tail.is_empty() && tail.chars().all(|c| c.is_ascii_digit());
+                let index: usize = tail.parse().unwrap_or_default();
+                if held.starts_with(OWN_ICON) && numbered && self.shown.frame()?.is_some() {
                     return self.shown.word(index);
                 }
+                if held.starts_with(BOX_ICON) && numbered {
+                    return self.shown.word_of((self.boxed)().as_ref(), index);
+                }
             }
-            return Ok(None);
+            // One beside no Pokémon or move pa3ds knows of, a Pokédex entry's and its search's
+            // choices, by what it draws (sun_pokedex_2).
+            let kind = cut_type(self.images.cut_from(pane)?.unwrap_or((0, 0)));
+            return Ok(match (kind, &self.text) {
+                (Some(kind), Some(text)) => text.line(TYPE_NAMES, kind),
+                _ => None,
+            });
         }
         if name == CATEGORY_ICON {
             // The move panel's category: its move is told by the description beside it.
@@ -588,22 +708,29 @@ impl Pictures {
             if parent == 0 || held != CATEGORY_PARTS {
                 return Ok(None);
             }
-            let panel = self.layouts.parent(parent)?;
-            let beside = match self.layouts.placement(pane)? {
-                Some(r#where) if panel != 0 => self.layouts.children(r#where.root, panel),
-                _ => Vec::new(),
+            let label = self.layouts.parent(parent)?;
+            let z_move = label != 0 && self.layouts.pane_name(label)? == Z_CATEGORY;
+            let beside = self.beside(if z_move { label } else { parent })?;
+            let mut kind = match beside.get(if z_move { Z_DESCRIPTION } else { DESCRIPTION }) {
+                None => None,
+                Some(&told) => self.described.get(&(self.text_of)(told)?).copied(),
             };
-            let mut words = String::new();
-            for r#box in beside {
-                if self.layouts.pane_name(r#box)? == DESCRIPTION {
-                    words = (self.text_of)(r#box)?;
-                    break;
-                }
+            if kind.is_none()
+                && z_move
+                && let Some(&made_from) = beside.get(ROW_NAME)
+            {
+                // Breakneck Blitz is a physical move and a special one of one description: it is
+                // whichever the move it is made from is.
+                kind = self.categories.get(&(self.text_of)(made_from)?).copied();
             }
-            return Ok(self
-                .described
-                .get(&words)
-                .map(|&kind| own(CATEGORY_WORDS[kind as usize], &[])));
+            return Ok(kind.map(|kind| own(CATEGORY_WORDS[kind as usize], &[])));
+        }
+        if name == TAG {
+            return self.images.words(pane);
+        }
+        if name == WORN {
+            let bought = parent != 0 && self.beside(parent)?.contains_key(BOUGHT);
+            return Ok(bought.then(|| own("clothes-worn", &[])));
         }
         // The summary draws its stats' names as pictures, ParamName_00 to _05, in the order of
         // the game's own names for them (spike 318).
@@ -627,29 +754,94 @@ impl Pictures {
     /// The move panel's category one of the panel's words: hung from a pane of its own, it
     /// was left out of a move's details where it had not changed, the first move from Tackle to
     /// Leafage said with no category. So is a Bag's TM's type, read apart before its panel,
-    /// "Normal, TYPE POWER —" (us_party).
+    /// "Normal, TYPE POWER —" (us_party). A Z-Move's type goes after the Z-Move's name, which it
+    /// is drawn beside, in the order pieces are read too, at an address past the name's that no
+    /// pane has: built second of its panel and up at its top right, it was taken for a table
+    /// beside the rest, "Growl PP 40/40" read before "Z-Growl" (sun_battle_and_z_moves). The tick
+    /// on what is worn stands left of the item's name and is said after it and its colour,
+    /// "Tank Top White Wearing", as X's fitting room says it. A Pokémon's two types are one piece
+    /// (`paired`).
     pub fn reworded(&self, found: IndexMap<i64, ScreenText>) -> Result<IndexMap<i64, ScreenText>> {
+        self.images.keep(&self.layouts.roots());
         let own_pane = |r#box: i64, piece: &ScreenText| -> Result<bool> {
             let name = self.layouts.name(r#box)?;
             let name = rstrip_nul(&name);
             Ok(piece.picture
-                && (name == CATEGORY_ICON
+                && ([CATEGORY_ICON, WORN].contains(&name)
                     || (name == ICON && self.layouts.pane_name(piece.parent)? == bag::TM_TYPE)))
         };
+        let found = self.paired(found)?;
+        let moved = |piece: &ScreenText| -> Result<ScreenText> {
+            if rstrip_nul(&self.layouts.name(piece.r#box)?) == WORN {
+                let beside = self.beside(piece.r#box)?;
+                return Ok(ScreenText {
+                    follows: ITEM_WORDS
+                        .iter()
+                        .filter_map(|name| beside.get(*name).copied())
+                        .find(|r#box| found.contains_key(r#box))
+                        .unwrap_or(0),
+                    ..piece.clone()
+                });
+            }
+            let panel = self.layouts.parent(piece.parent)?;
+            if self.layouts.pane_name(piece.parent)? == bag::TM_TYPE
+                && self.beside(piece.parent)?.contains_key(Z_CATEGORY)
+                && let Some(&name) = self.beside(panel)?.get(Z_NAME)
+            {
+                return Ok(ScreenText {
+                    r#box: name + 1,
+                    parent: self.layouts.parent(panel)?,
+                    ..piece.clone()
+                });
+            }
+            Ok(ScreenText {
+                parent: if panel != 0 { panel } else { piece.parent },
+                ..piece.clone()
+            })
+        };
         let mut out: IndexMap<i64, ScreenText> = IndexMap::new();
-        for (r#box, piece) in found {
-            let piece = if own_pane(r#box, &piece)? {
-                let parent = self.layouts.parent(piece.parent)?;
-                ScreenText {
-                    parent: if parent != 0 { parent } else { piece.parent },
-                    ..piece
-                }
+        for (&r#box, piece) in &found {
+            let piece = if own_pane(r#box, piece)? {
+                moved(piece)?
             } else {
-                piece
+                piece.clone()
             };
-            out.insert(r#box, piece);
+            out.insert(piece.r#box, piece);
         }
         Ok(out)
+    }
+
+    /// A Pokémon's two types as one piece, "Psychic/Fairy", as two pictures of one group are
+    /// already (`screen._side_by_side`): each icon hangs from a pane of its own, "PartsType_00" and
+    /// "_01" here and in a Pokédex entry, "IconType_00" and "_01" in the Box's panel, an icon's
+    /// height apart. No move's icon hangs from a pane so named.
+    fn paired(&self, found: IndexMap<i64, ScreenText>) -> Result<IndexMap<i64, ScreenText>> {
+        let mut found = found;
+        let mut icons: IndexMap<(i64, String), ScreenText> = IndexMap::new();
+        for (&r#box, piece) in &found {
+            if piece.picture && rstrip_nul(&self.layouts.name(r#box)?) == ICON {
+                let part = self.layouts.parent(r#box)?;
+                let of = (self.layouts.parent(part)?, self.layouts.pane_name(part)?);
+                icons.insert(of, piece.clone());
+            }
+        }
+        for ((group, name), second) in &icons {
+            let first_name = format!("{}0", name.strip_suffix('1').unwrap_or(name));
+            if name.ends_with("Type_01")
+                && let Some(first) = icons.get(&(*group, first_name))
+            {
+                found.insert(
+                    first.r#box,
+                    ScreenText {
+                        text: format!("{}/{}", first.text, second.text),
+                        right: second.right,
+                        ..first.clone()
+                    },
+                );
+                found.shift_remove(&second.r#box);
+            }
+        }
+        Ok(found)
     }
 
     /// The TextBox naming the move of the move row (`MOVE_ROW`) a pane hangs under, a Z-Move
@@ -716,6 +908,24 @@ impl Pictures {
             }
         }
         Ok(None)
+    }
+
+    /// The panes hung from the one `pane` hangs from, itself among them, each by its name. A dict
+    /// only looked in.
+    fn beside(&self, pane: i64) -> Result<HashMap<String, i64>> {
+        let panel = self.layouts.parent(pane)?;
+        let r#where = if panel != 0 {
+            self.layouts.placement(pane)?
+        } else {
+            None
+        };
+        let mut out = HashMap::new();
+        if let Some(r#where) = r#where {
+            for at in self.layouts.children(r#where.root, panel) {
+                out.insert(self.layouts.pane_name(at)?, at);
+            }
+        }
+        Ok(out)
     }
 
     /// The words of every TextBox in the pane's layout, each as the screen reads it.
@@ -888,14 +1098,27 @@ pub fn types_after_moves(
     Ok(out)
 }
 
+/// `labelled_rows(texts)`: `on_screen` None.
+pub fn labelled_rows(texts: &[ScreenText]) -> Vec<ScreenText> {
+    labelled_rows_among(texts, None)
+}
+
 /// Each piece read straight after the one left of it on its row (`ScreenText.follows`): the
 /// PC Box's summary builds its labels first and its values after, and read them so, "Name Type OT
-/// Rowlet rewq HP Attack ... 15/33 13 14" (spike 318).
-pub fn labelled_rows(texts: &[ScreenText]) -> Vec<ScreenText> {
+/// Rowlet rewq HP Attack ... 15/33 13 14" (spike 318). A piece's label is looked for in
+/// `on_screen` where given: the summary opening wrote its labels a poll ahead of its values
+/// (sun_summary_screen_glitch).
+///
+/// `labelled_rows(texts, on_screen)`.
+pub fn labelled_rows_among(
+    texts: &[ScreenText],
+    on_screen: Option<&[ScreenText]>,
+) -> Vec<ScreenText> {
+    let around = on_screen.unwrap_or(texts);
     let left_of = |piece: &ScreenText| -> Option<&ScreenText> {
         // `max(row, key=left, default=None)`: the first of equals.
         let mut best: Option<&ScreenText> = None;
-        for other in texts {
+        for other in around {
             if other.root == piece.root
                 && other.glyph > 0.0
                 && piece.glyph > 0.0
@@ -920,14 +1143,14 @@ pub fn labelled_rows(texts: &[ScreenText]) -> Vec<ScreenText> {
     let above = |piece: &ScreenText| -> Option<&ScreenText> {
         // `min(over, key=..., default=None)`: the first of equals.
         let mut best: Option<&ScreenText> = None;
-        for other in texts {
+        for other in around {
             if other.root == piece.root
                 && worded(other)
                 && other.left < piece.left
                 && left_of(other).is_none()
                 && 0.0 < other.row - piece.row
                 && other.row - piece.row < VALUE_BELOW * piece.glyph
-                && !texts
+                && !around
                     .iter()
                     .any(|value| left_of(value).is_some_and(|left| std::ptr::eq(left, other)))
                 && best.is_none_or(|best| other.row - piece.row < best.row - piece.row)
@@ -964,9 +1187,11 @@ pub fn labelled_rows(texts: &[ScreenText]) -> Vec<ScreenText> {
             }
             _ => {}
         }
+        // "322,990" is a number too (sun_summary_screen_glitch).
         if before.is_none()
             && piece.follows == 0
-            && py::isdigit(&piece.text)
+            && !worded(piece)
+            && piece.text.chars().any(py::is_digit)
             && let Some(over) = above(piece)
         {
             out.push(ScreenText {

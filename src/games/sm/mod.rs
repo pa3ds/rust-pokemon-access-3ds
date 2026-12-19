@@ -83,9 +83,16 @@ pub struct VersionLayout {
     /// Where the Pokédex list's cell keeps its view, and the view its `PaneListView` (`lists`):
     /// Ultra Sun's +0x74 and +0x114, as each decompile builds them.
     pub dex_list: (i64, i64),
+    /// Where the Pokédex's first menu, `ZukanViewLaunch`, keeps its button's number, its buttons
+    /// 0x4c before it (`chosen`): Ultra Sun's +0x134, as each decompile moves its cursor.
+    pub dex_menu: i64,
     /// Where a battle's move list, `BattleUISkillSelectLowerDraw`, keeps its `MenuCursor`
-    /// (`anchors`): 4 bytes on in Ultra Sun, as its own code updates it in each decompile.
+    /// (`chosen`): 4 bytes on in Ultra Sun, as its own code updates it in each decompile.
     pub skill_cursor: i64,
+    /// Bytes a Pokémon takes among the buttons of a battle's Pokémon list,
+    /// `BattleUIPokeListLowerDraw` (`chosen`): Ultra Sun's 12, as each decompile steps through
+    /// them.
+    pub battle_plate: i64,
     /// Where a battle's action menu, `BattleUIActSelectLowerDraw`, keeps its buttons' Parts panes,
     /// a word each by the button's number, FIGHT first (`screens.battle.BattleMenus.chosen`): Ultra
     /// Sun's +0x458, as each decompile fills them from the menu's button table.
@@ -150,6 +157,8 @@ pub struct SunMoon {
     /// The title ids it runs as, one a version.
     pub titles: HashSet<i64>,
     pub layout: VersionLayout,
+    /// The text file of the credits' names, its own number (`sm.session`).
+    pub credits: i64,
 }
 
 pub const SUN_LAYOUT: VersionLayout = VersionLayout {
@@ -175,7 +184,9 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     status_pokemon: 0x70,
     status_page: 0xB5,
     dex_list: (0x70, 0x110),
+    dex_menu: 0x130,
     skill_cursor: 0x1C0,
+    battle_plate: 8,
     act_buttons: 0x448,
     bag_frame: (0x54, 0x64, 0x6C),
     bag_medicine: 0,
@@ -238,7 +249,9 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     status_pokemon: 0x74,
     status_page: 0xBA,
     dex_list: (0x74, 0x114),
+    dex_menu: 0x134,
     skill_cursor: 0x1C4,
+    battle_plate: 12,
     act_buttons: 0x458,
     bag_frame: (0x54, 0x64, 0x6C),
     bag_medicine: 1,
@@ -257,6 +270,7 @@ pub fn game() -> &'static SunMoon {
         name: "Sun and Moon".into(),
         titles: HashSet::from([SUN, MOON]),
         layout: SUN_LAYOUT,
+        credits: 91,
     })
 }
 
@@ -270,6 +284,7 @@ pub fn ultra() -> &'static SunMoon {
         name: "Ultra Sun and Ultra Moon".into(),
         titles: HashSet::from([ULTRA_SUN, ULTRA_MOON]),
         layout: ULTRA_LAYOUT,
+        credits: 96,
     })
 }
 

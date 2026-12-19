@@ -41,6 +41,7 @@ use crate::games::common::cursors::reader::CursorReader;
 use crate::games::common::cursors::shared::{CursorPoll, cursors_off};
 use crate::games::common::layout::Layouts;
 use crate::games::common::screen::{ScreenPoll, ScreenText, ScreenTextReader};
+use crate::games::common::slots::Mode;
 use crate::games::sm::VersionLayout;
 use crate::games::sm::anchors::{NAME_ENTRY, SunAnchors};
 use crate::games::sm::apps::{self, RunningApp};
@@ -72,6 +73,9 @@ pub struct Polled {
     pub details: Option<Vec<ScreenText>>,
     /// What the Bag's sort says of an item carried with Y.
     pub carried: Option<String>,
+    pub box_tab: Option<String>,
+    /// The PC Box's mode, as Start and Select change it (`slots.Mode`).
+    pub box_mode: Option<String>,
     /// A cursor -> the name of the item the Bag's frame says it is on.
     pub chosen: IndexMap<i64, String>,
     /// The Bag's pocket as it turns, said before its item.
@@ -92,6 +96,8 @@ impl Polled {
             back: HashSet::new(),
             details: None,
             carried: None,
+            box_tab: None,
+            box_mode: None,
             chosen: IndexMap::new(),
             title: None,
             pocket: None,
@@ -109,6 +115,7 @@ pub struct CursorSources {
     anchors: Option<Rc<RefCell<SunAnchors>>>,
     pub shop: ShopReader,
     pub r#box: BoxReader,
+    box_mode: Mode,
     pub bag: Rc<RefCell<BagSource>>,
     /// An item picked up with Y is said as it is carried, as gen 6's is: the list's cursor
     /// stays on it as the list shifts round it, and said nothing (sun_bag).
@@ -155,10 +162,16 @@ impl CursorSources {
         let shop = ShopReader::new(panes.clone(), names.clone(), text.clone(), layout.shop_item);
         // The PC Box's slots are icons with no words; the Box's objects say where the cursor is
         // and who is there (`box`).
-        let r#box = BoxReader::new(panes.clone(), names.clone(), {
-            let running = apps_running.clone();
-            Rc::new(move || running.borrow().process())
-        });
+        let r#box = BoxReader::new(
+            panes.clone(),
+            names.clone(),
+            {
+                let running = apps_running.clone();
+                Rc::new(move || running.borrow().process())
+            },
+            text.clone(),
+        );
+        let box_mode = Mode::new(r#box.shown());
         // The Bag's frame names the item under its cursor and its pocket (`bag`), as gen 6's Bag
         // does, its details said once the screen names the item.
         let bag = Rc::new(RefCell::new(BagSource::new(
@@ -262,6 +275,7 @@ impl CursorSources {
             anchors,
             shop,
             r#box,
+            box_mode,
             bag,
             bag_sort,
             bag_rows,
@@ -462,7 +476,11 @@ impl CursorSources {
             // The top screen is the panel alone, the slot's details, said once written whole
             // (`box.BoxReader.details`).
             let panel: Vec<ScreenText> = on_screen.iter().filter(|p| p.top).cloned().collect();
-            let words: Vec<String> = panel.iter().map(|p| p.text.clone()).collect();
+            let words: Vec<String> = panel
+                .iter()
+                .filter(|p| !p.picture)
+                .map(|p| p.text.clone())
+                .collect();
             if self.r#box.details(&words) {
                 details = Some(panel);
             }
@@ -520,11 +538,15 @@ impl CursorSources {
         cursors.items = self.bag_rows.items(items, &chosen, &rows);
         let cursors = self.plate.poll(cursors, &screen.on_screen)?;
         let pocket = self.bag.borrow().pocket.clone();
+        let box_tab = self.r#box.turned()?;
+        let box_mode = self.box_mode.poll()?;
         Ok(Polled {
             shown,
             back,
             details,
             carried,
+            box_tab,
+            box_mode,
             chosen,
             title,
             pocket,

@@ -21,7 +21,7 @@
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
 use indexmap::IndexMap;
@@ -63,6 +63,7 @@ use crate::games::sm::field::zones::SunZones;
 use crate::games::sm::finder::{self, Beeper, FinderReader};
 use crate::games::sm::heaps::InMemory;
 use crate::games::sm::rom::clothes::Clothes;
+use crate::games::sm::images::Images;
 use crate::games::sm::rom::gametext::{
     LAPRAS_PADDLE, MACHAMP_SHOVE, MUDSDALE_GALLOP, SHARPEDO_JET, SunGameText, TAUROS_CHARGE,
 };
@@ -220,7 +221,7 @@ pub struct SunProfile {
     pub now: Rc<Cell<f64>>,
     /// Every screen's cursor source, the Mart's, the PC Box's, the Bag's, the lists', a
     /// battle's menus' and the summary's pages, asked in their order (`sources`, ADR-0044).
-    pub sources: RefCell<CursorSources>,
+    pub sources: Rc<RefCell<CursorSources>>,
     /// Ticks the move last read is still chased for.
     chasing: Cell<i64>,
     /// Whether the screen poll running is a chase's, which the polls a wait counts are not:
@@ -259,6 +260,21 @@ pub struct SunProfile {
     /// and their own name's place.
     #[allow(dead_code)]
     spoke: Rc<Cell<Option<(i64, Option<Naming>)>>>,
+}
+
+/// The cursor sources, for the readers they are built after: Python's lambdas look `self.sources`
+/// up as they are called.
+type Later = Rc<OnceCell<Weak<RefCell<CursorSources>>>>;
+
+/// What `ask` makes of the cursor sources, nothing else holding them while the screen's words or
+/// the cursors are read.
+fn of_sources<R>(later: &Later, ask: impl FnOnce(&CursorSources) -> R) -> R {
+    let sources = later
+        .get()
+        .and_then(Weak::upgrade)
+        .expect("the profile holds its sources");
+    let sources = sources.borrow();
+    ask(&sources)
 }
 
 /// `SunProfile._spoken_to`: what the field's listing calls the person on this move model, or
@@ -399,6 +415,8 @@ impl SunProfile {
             },
             layout.unwrap_or(SUN_LAYOUT).status_pokemon,
         ));
+        let images = Rc::new(Images::new(panes.clone(), names.clone(), layouts.clone()));
+        let later: Later = Rc::default();
         let pictures = Rc::new(summary::Pictures::new(
             layouts.clone(),
             {
@@ -410,10 +428,15 @@ impl SunProfile {
             text.clone(),
             types.as_ref(),
             summary_types.clone(),
+            images.clone(),
+            {
+                let later = later.clone();
+                Rc::new(move || of_sources(&later, |sources| sources.r#box.holds.borrow().clone()))
+            },
         ));
 
         // The Bag's pockets are titles its frame says (`bag`), each left unsaid on the screen.
-        let mut screen = ScreenTextReader::with(
+        let mut screen = ScreenTextReader::with_pictured(
             panes.clone(),
             names.clone(),
             layouts.clone(),
@@ -424,6 +447,7 @@ impl SunProfile {
                 let pictures = pictures.clone();
                 Rc::new(move |pane| pictures.name(pane)) as Pictures
             }),
+            Rc::new(summary::pictured),
             IndexMap::new(),
             match &text {
                 None => HashSet::new(),
@@ -529,7 +553,7 @@ impl SunProfile {
         // battle's menus' and the summary's pages, asked in their order (`sources`, ADR-0044).
         let screen = Rc::new(RefCell::new(screen));
         let cursors = Rc::new(RefCell::new(cursors));
-        let sources = CursorSources::new(
+        let sources = Rc::new(RefCell::new(CursorSources::new(
             memory.clone(),
             names.clone(),
             layouts.clone(),
@@ -549,7 +573,8 @@ impl SunProfile {
             },
             log.clone(),
             now,
-        );
+        )));
+        let _ = later.set(Rc::downgrade(&sources));
         // The field: the player's zone and cell and what is around them (spike 113), walked by
         // ORAS's navigator, and P's way found through the walls out of the ROM (spike 114).
         // Without them, P says where the thing is and that no way is known.
@@ -703,7 +728,7 @@ impl SunProfile {
             anchors,
             anchored: Cell::new(-ANCHOR_EVERY),
             now: polled_at,
-            sources: RefCell::new(sources),
+            sources,
             chasing: Cell::new(0),
             chased: Cell::new(false),
             cursor_said: Cell::new(false),
@@ -1005,38 +1030,63 @@ impl SunProfile {
             } else if app.as_deref() == Some(r#box::PROCESS)
                 || app.as_deref() == Some(summary::PROCESS)
             {
-                let texts = if app.as_deref() == Some(summary::PROCESS)
-                    && !self.pictures.stat_names.is_empty()
-                {
+                let mut texts = texts;
+                if app.as_deref() == Some(summary::PROCESS) {
                     // On screen too, for a page rewritten as the summary turns to another
-                    // Pokémon, which is read from what stands on screen.
+                    // Pokémon, which is read from what stands on screen: "Item Ability Overgrow
+                    // Potion" (us_pc).
                     let names = &self.pictures.stat_names;
-                    let texts = summary::chart_stats(&texts, names, Some(&on_screen));
-                    on_screen = summary::chart_stats(&on_screen, names, None);
-                    texts
-                } else {
-                    texts
-                };
-                let mut texts =
-                    summary::labelled_rows(&summary::types_after_moves(&texts, |r#box| {
-                        self.pictures.move_name(r#box)
-                    })?);
+                    if !names.is_empty() {
+                        texts = summary::chart_stats(&texts, names, Some(&on_screen));
+                        on_screen = summary::chart_stats(&on_screen, names, None);
+                    }
+                    on_screen =
+                        summary::labelled_rows(&summary::types_after_moves(&on_screen, |r#box| {
+                            self.pictures.move_name(r#box)
+                        })?);
+                }
+                texts = summary::labelled_rows_among(
+                    &summary::types_after_moves(&texts, |r#box| self.pictures.move_name(r#box))?,
+                    Some(&on_screen),
+                );
                 if app.as_deref() == Some(r#box::PROCESS) {
+                    let sources = self.sources.borrow();
+                    if sources.r#box.turning {
+                        // A tab's title can come with its layout built again in the same poll,
+                        // when the Box's cursor makes it a menu: "Team 1" went unsaid one time in
+                        // three (us_pc).
+                        for text in &mut texts {
+                            text.with_layout = false;
+                        }
+                    }
                     // The top screen is the panel alone, the slot's details, said once written
                     // whole (`box.BoxReader.details`).
                     if let Some(details) = &polled.details {
                         self._box_panel(details);
                     }
                     on_screen.retain(|p| !p.top);
-                    texts.retain(|text| !text.top);
+                    // A box or a team turned to is said already, by its number (`BoxReader`).
+                    let turned = if texts.iter().any(|t| t.changed) {
+                        sources.r#box.names()?
+                    } else {
+                        HashSet::new()
+                    };
+                    texts
+                        .retain(|text| !text.top && !(text.changed && turned.contains(&text.text)));
                 }
                 texts
             } else {
                 texts
             };
-            if let Some(carried) = &polled.carried {
-                (self.log)(&format!("bag sort: {carried}"));
-                self.speech.say(carried, Category::Menu);
+            for (what, words) in [
+                ("bag sort", &polled.carried),
+                ("box tab", &polled.box_tab),
+                ("box mode", &polled.box_mode),
+            ] {
+                if let Some(words) = words {
+                    (self.log)(&format!("{what}: {words}"));
+                    self.speech.say(words, Category::Menu);
+                }
             }
             let texts = match &polled.pocket {
                 // The pocket is the frame's title, and the game writes its word again at every
@@ -1064,6 +1114,7 @@ impl SunProfile {
             // menu, as in ORAS.
             let mut roots = self.layouts.roots();
             roots.extend(self.layouts.buried());
+            let subject = || self.summary_types.subject();
             self.screen_announcer.borrow_mut().say(
                 &screen,
                 cursors,
@@ -1073,7 +1124,11 @@ impl SunProfile {
                     ..Heard::new(texts, on_screen)
                 },
                 Some(&roots),
-                None,
+                if app.as_deref() == Some(summary::PROCESS) {
+                    Some(&subject)
+                } else {
+                    None
+                },
                 Some(&polled.chosen),
                 polled.title.as_deref(),
             )?;

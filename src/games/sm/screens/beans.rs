@@ -94,9 +94,6 @@ pub const BELOW: f64 = 100.0;
 pub const APART: f64 = 10.0;
 
 /// What `Beans.reworded` asks of `sm.images.Images`, which Python's tests stand in for.
-///
-/// SYNC: `sm::images` is empty yet, and in no lane's list: `impl ImageNames for Images` is owed
-/// with it.
 pub trait ImageNames {
     /// Forget the archives of every layout but these: another may be loaded where one was.
     fn keep(&self, roots: &IndexSet<i64>);

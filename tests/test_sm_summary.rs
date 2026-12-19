@@ -1,17 +1,27 @@
 //! A summary's types, by the ROM's personal data (`sm.screens.summary`).
 
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 
 use super::fake_layouts::FakeLayouts;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
+use super::test_sm_touch::sun_s_words;
 use crate::core::rtti::ClassNames;
+use crate::core::words;
 use crate::games::common::lyt;
-use crate::games::common::pokemon;
-use crate::games::sm::screens::summary::{self, SummaryTypes, Types};
+use crate::games::common::pictures::named;
+use crate::games::common::pokemon::{self, Pokemon};
+use crate::games::common::screen::ScreenText;
+use crate::games::sm::rom::text::SunText;
+use crate::games::sm::screens::summary::{
+    self, Drawn, Pictures, SummaryTypes, Types, under_move_panel,
+};
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT};
+use crate::py::Result;
 
 fn entry(first: u8, second: u8, forms: u8, index: u16) -> Vec<u8> {
     let mut data = vec![0u8; 0x54];
@@ -205,6 +215,351 @@ fn test_a_move_panels_category_is_its_descriptions_moves() {
     );
 }
 
+/// Python's `_Panes`, a class of its own in for `Layouts`, each pane by its parent and name: here
+/// laid out in fake memory and tracked, each pane at `at` its number there.
+struct Panes {
+    memory: Arc<FakeMemory>,
+    fake: FakeLayouts,
+    at: HashMap<i64, i64>,
+}
+
+impl Panes {
+    fn new(panes: &[(i64, (i64, &str))]) -> Panes {
+        let memory = FakeMemory::new();
+        let classes = FakeClasses::new(memory.clone());
+        let fake = FakeLayouts::new(&memory, &classes);
+        let mut at: HashMap<i64, i64> = HashMap::new();
+        for &(pane, (parent, name)) in panes {
+            let address = if parent == 0 {
+                fake.screen_with(0x30000000 + pane * 0x1000, false, false).1
+            } else {
+                0x30100000 + pane * 0x200
+            };
+            at.insert(pane, address);
+            if parent != 0 {
+                fake.pane(address, at[&parent]);
+            }
+            let mut bytes = name.as_bytes().to_vec();
+            bytes.resize(lyt::NAME_SIZE as usize, 0);
+            memory.write(address + fake.layouts.shape.name, &bytes);
+        }
+        fake.track().unwrap();
+        Panes { memory, fake, at }
+    }
+
+    /// `SummaryTypes`, which Python casts None in for where nothing is asked of it.
+    fn types(&self) -> Rc<SummaryTypes> {
+        Rc::new(SummaryTypes::new(
+            self.memory.clone(),
+            Arc::new(ClassNames::new(self.memory.clone(), CODE)),
+            None,
+            IndexMap::new(),
+        ))
+    }
+
+    /// `summary.Pictures(layouts, str, None, None, None, _images(image), lambda: None)`.
+    fn pictures(&self, image: Option<&'static str>) -> Pictures {
+        Pictures::new(
+            self.fake.layouts.clone(),
+            Rc::new(|r#box: i64| Ok(r#box.to_string())),
+            None,
+            None,
+            self.types(),
+            Rc::new(Image(image)),
+            Rc::new(|| None),
+        )
+    }
+
+    /// A picture's or a TextBox's piece, hung from `parent`.
+    fn piece(&self, r#box: i64, text: &str, parent: i64, picture: bool) -> ScreenText {
+        ScreenText {
+            parent: self.at[&parent],
+            picture,
+            ..ScreenText::new(self.at[&r#box], text, false)
+        }
+    }
+}
+
+/// A reader of images that finds this one drawn.
+struct Image(Option<&'static str>);
+
+impl Drawn for Image {
+    fn keep(&self, _roots: &IndexSet<i64>) {}
+
+    fn words(&self, _picture: i64) -> Result<Option<String>> {
+        Ok(self.0.and_then(named))
+    }
+
+    /// Python's has none: nothing here asks it.
+    fn cut_from(&self, _picture: i64) -> Result<Option<(i64, i64)>> {
+        unreachable!("no picture here is cut from a sheet")
+    }
+}
+
+/// One pane on every move button, its image the answer: `Battle_Kouka_03` draws "Effective"
+/// in English (sun_battle_and_z_moves). An image no file names is said as nothing.
+#[test]
+fn test_a_move_button_s_tag_says_how_well_the_move_works() {
+    let mut panes = vec![(1, (0, "RootPane"))];
+    panes.extend(button(10, "PartsSkill_00"));
+    panes.extend([
+        (16, (12, "Parts_Kouka")),
+        (17, (16, "All")),
+        (18, (17, "Icon_Kouka_00")),
+    ]);
+    let panes = Panes::new(&panes);
+    words::r#use(Some(sun_s_words()));
+    for (image, said) in [
+        (Some("Battle_Kouka_03.bflim"), Some("Effective")),
+        (Some("Battle_Kouka_00.bflim"), Some("Super effective")),
+        (Some("Battle_Something.bflim"), None),
+        (None, None),
+    ] {
+        assert_eq!(
+            panes
+                .pictures(image)
+                .name(panes.at[&18])
+                .unwrap()
+                .as_deref(),
+            said
+        );
+    }
+}
+
+/// Two icons of one picture with every type on it, "Name Magnemite Type OT Brendan" (us_pc):
+/// each is a type of the Pokémon the Box's cursor is on, of its form, Alola's Meowth Dark.
+#[test]
+fn test_the_box_s_panel_says_the_types_of_the_pokemon_in_the_slot() {
+    let panes = Panes::new(&[
+        (1, (0, "Status_All")),
+        (2, (1, "IconType_00")),
+        (3, (2, "Icon_SkillType")),
+        (4, (1, "IconType_01")),
+        (5, (4, "Icon_SkillType")),
+    ]);
+    let shown = Rc::new(SummaryTypes::new(
+        panes.memory.clone(),
+        Arc::new(ClassNames::new(panes.memory.clone(), CODE)),
+        Some(Types {
+            entries: vec![
+                entry(0, 0, 1, 0),
+                entry(0, 0, 2, 3),
+                entry(12, 8, 1, 0),
+                entry(16, 16, 1, 0),
+            ],
+            ..Default::default()
+        }),
+        IndexMap::from([(0, "Normal"), (8, "Steel"), (12, "Electric"), (16, "Dark")])
+            .into_iter()
+            .map(|(number, word)| (number, word.to_string()))
+            .collect(),
+    ));
+    let pictures = |held: Option<(i64, i64)>| {
+        let held = held.map(|(species, form)| Pokemon {
+            species,
+            form,
+            ..pokemon_of(&record(species))
+        });
+        Pictures::new(
+            panes.fake.layouts.clone(),
+            Rc::new(|r#box: i64| Ok(r#box.to_string())),
+            None,
+            None,
+            shown.clone(),
+            Rc::new(Image(None)),
+            Rc::new(move || held.clone()),
+        )
+    };
+    for (held, said) in [
+        ((2, 0), [Some("Electric"), Some("Steel")]),
+        ((1, 1), [Some("Dark"), None]),
+        ((1, 0), [Some("Normal"), None]),
+    ] {
+        let pictures = pictures(Some(held));
+        for (pane, said) in [3, 5].into_iter().zip(said) {
+            assert_eq!(pictures.name(panes.at[&pane]).unwrap().as_deref(), said);
+        }
+    }
+    assert_eq!(pictures(None).name(panes.at[&3]).unwrap(), None);
+}
+
+/// The Pokémon a record holds.
+fn pokemon_of(record: &[u8]) -> Pokemon {
+    pokemon::parse(
+        &pokemon::decrypt(record).expect("a record that decrypts"),
+        pokemon::SPECIES_MAX,
+    )
+    .unwrap()
+    .unwrap()
+}
+
+/// Two moves changed places, and the page the panel is drawn over was written again and said
+/// with it, "Pokédex No. 054 Name Magnemite … Power 40" (us_party). Another layout's words, the
+/// moves on the bottom screen, stay.
+#[test]
+fn test_the_page_under_the_move_panel_is_left_out_while_it_shows() {
+    let panes = Panes::new(&[
+        (1, (0, "RootPane")),
+        (2, (1, "All")),
+        (3, (2, "Null_TrainerPos")),
+        (4, (3, "TextHead_01")),
+        (5, (2, "TexVisible")),
+        (6, (5, "TextHead_04")),
+        (7, (2, "Parts_WazaPlt")),
+        (8, (7, "All")),
+        (9, (8, "Palam_01")),
+        (10, (8, "Desc_01")),
+        (20, (0, "RootPane")),
+        (21, (20, "TextBox_00")),
+    ]);
+    let pieces = |boxes: &[i64]| -> Vec<ScreenText> {
+        boxes
+            .iter()
+            .map(|r#box| ScreenText {
+                root: panes.at[&if *r#box > 20 { 20 } else { 1 }],
+                ..ScreenText::new(panes.at[r#box], "word", false)
+            })
+            .collect()
+    };
+    let layouts = &panes.fake.layouts;
+    assert_eq!(
+        under_move_panel(layouts, &pieces(&[4, 6, 9, 10, 21])).unwrap(),
+        HashSet::from([panes.at[&4], panes.at[&6]])
+    );
+    assert!(
+        under_move_panel(layouts, &pieces(&[4, 6, 21]))
+            .unwrap()
+            .is_empty()
+    );
+}
+
+/// Both are pictures, "Z-Growl Category Power —" (sun_battle_and_z_moves): the type is the
+/// move's it is made from, whose name is written beside it, and the category its description's, or
+/// that move's where a physical Z-Move and a special one share a description.
+#[test]
+fn test_a_z_moves_details_say_its_type_and_category() {
+    let panes = Panes::new(&[
+        (20, (0, "Null_Pivot")),
+        (21, (20, "TextBox_05")),
+        (1, (20, "BG_01")),
+        (2, (1, "TextBox_00")),
+        (3, (1, "Parts_WazaType")),
+        (4, (3, "Icon_SkillType")),
+        (5, (1, "Palam_00")),
+        (6, (5, "Parts_SkillType")),
+        (7, (6, "IconType_00")),
+        (8, (1, "Desc_00")),
+        (9, (1, "Desc_01")),
+    ]);
+    let said: Rc<RefCell<HashMap<i64, &str>>> = Rc::new(RefCell::new(HashMap::from([
+        (panes.at[&2], "Scratch"),
+        (panes.at[&8], "Full speed."),
+        (panes.at[&9], "Z-Power Effect: Defense up"),
+    ])));
+    let lines = |words: &[&str]| -> Vec<String> { words.iter().map(|w| w.to_string()).collect() };
+    let text = SunText::new(IndexMap::from([
+        (
+            summary::MOVE_NAMES,
+            lines(&["", "Scratch", "Growl", "Blitz", "Blitz"]),
+        ),
+        (
+            summary::MOVE_DESCRIPTIONS,
+            lines(&["", "Claws.", "Growls.", "Full speed.", "Full speed."]),
+        ),
+        (summary::TYPE_NAMES, lines(&["Normal", "Fighting"])),
+    ]));
+    let pictures = Pictures::new(
+        panes.fake.layouts.clone(),
+        {
+            let said = said.clone();
+            Rc::new(move |r#box| Ok(said.borrow().get(&r#box).unwrap_or(&"").to_string()))
+        },
+        Some(Rc::new(text)),
+        Some(&Types {
+            entries: Vec::new(),
+            moves: vec![0, 0, 1, 0, 0],
+            categories: vec![0, 1, 0, 1, 2],
+        }),
+        panes.types(),
+        Rc::new(Image(None)),
+        Rc::new(|| None),
+    );
+    let named =
+        || -> [Option<String>; 2] { [4, 7].map(|pane| pictures.name(panes.at[&pane]).unwrap()) };
+    let words = |one: &str, other: &str| [Some(one.to_string()), Some(other.to_string())];
+    assert_eq!(named(), words("Normal", "move-category-physical"));
+    said.borrow_mut()
+        .extend([(panes.at[&2], "Growl"), (panes.at[&8], "Growls.")]);
+    assert_eq!(named(), words("Fighting", "move-category-status"));
+    said.borrow_mut()
+        .extend([(panes.at[&2], "Nothing known"), (panes.at[&8], "Nor this.")]);
+    assert_eq!(named(), [None, None]);
+    // The type goes with the Z-Move's name, which it is drawn beside, the category with its label.
+    let icons = [4, 7]
+        .map(|at| (panes.at[&at], panes.piece(at, "", at - 1, true)))
+        .into();
+    let moved: Vec<(i64, i64)> = pictures
+        .reworded(icons)
+        .unwrap()
+        .into_iter()
+        .map(|(at, piece)| (at, piece.parent))
+        .collect();
+    assert_eq!(
+        moved,
+        [
+            (panes.at[&21] + 1, panes.at[&20]),
+            (panes.at[&7], panes.at[&5])
+        ]
+    );
+}
+
+/// Each icon hangs from a pane of its own, so the two were said "Type Psychic Fairy", a comma
+/// between them with pauses (sun_pc): an icon's height apart, as the game has them. A move's icon
+/// hangs from no pane so numbered.
+#[test]
+fn test_two_types_are_one_piece_and_a_moves_is_not_one_of_them() {
+    let mut panes = vec![
+        (1, (0, "RootPane")),
+        (2, (1, "PartsType_00")),
+        (3, (2, "Icon_SkillType")),
+        (4, (1, "PartsType_01")),
+        (5, (4, "Icon_SkillType")),
+    ];
+    panes.extend(button(10, "PartsSkillPlt_00"));
+    let panes = Panes::new(&panes);
+    let found = [
+        (5, 4, "Fairy", 37.0),
+        (3, 2, "Psychic", -33.0),
+        (15, 14, "Normal", 107.0),
+    ]
+    .map(|(r#box, parent, text, left)| {
+        let piece = ScreenText {
+            left,
+            right: left + 50.0,
+            row: 17.0,
+            glyph: 20.0,
+            root: panes.at[&1],
+            ..panes.piece(r#box, text, parent, true)
+        };
+        (piece.r#box, piece)
+    })
+    .into();
+    let read: IndexMap<i64, String> = panes
+        .pictures(None)
+        .reworded(found)
+        .unwrap()
+        .into_iter()
+        .map(|(r#box, piece)| (r#box, piece.text))
+        .collect();
+    assert_eq!(
+        read,
+        IndexMap::from([
+            (panes.at[&3], "Psychic/Fairy".to_string()),
+            (panes.at[&15], "Normal".to_string()),
+        ])
+    );
+}
+
 /// A battle's move button as the fight menu builds one: its name beside its type icon.
 fn button(first: i64, row: &'static str) -> Vec<(i64, (i64, &'static str))> {
     vec![
@@ -220,48 +575,49 @@ fn button(first: i64, row: &'static str) -> Vec<(i64, (i64, &'static str))> {
 /// A Z-Move's button is named no move's name, "Z-Growl", and its type icon was unsaid: it is
 /// the type of the move button of its number, drawn under it. A Z-Move button with no move
 /// button of its number has none.
-///
-/// Python's stands a class of its own in for `Layouts`; here the panes, numbered as there, are
-/// laid out in fake memory and tracked.
 #[test]
 fn test_a_z_moves_type_is_the_type_of_the_move_of_its_number() {
-    let memory = FakeMemory::new();
-    let classes = FakeClasses::new(memory.clone());
-    let fake = FakeLayouts::new(&memory, &classes);
-    let (_work, root) = fake.screen_with(0x30000000, false, false);
-    let at = |pane: i64| {
-        if pane == 1 {
-            root
-        } else {
-            0x30010000 + pane * 0x100
-        }
-    };
-    let mut panes: Vec<(i64, (i64, &str))> = vec![(1, (0, "RootPane"))];
+    let mut panes = vec![(1, (0, "RootPane"))];
     panes.extend(button(10, "PartsSkill_01"));
     panes.extend(button(20, "PartsZenryoku_01"));
     panes.extend(button(30, "PartsZenryoku_02"));
-    for &(pane, (parent, name)) in &panes {
-        if pane != 1 {
-            fake.pane(at(pane), at(parent));
-        }
-        let mut bytes = name.as_bytes().to_vec();
-        bytes.resize(lyt::NAME_SIZE as usize, 0);
-        memory.write(at(pane) + fake.layouts.shape.name, &bytes);
-    }
-    fake.track().unwrap();
-    let pictures = summary::Pictures::new(
-        fake.layouts.clone(),
-        Rc::new(|r#box: i64| Ok(r#box.to_string())),
-        None,
-        None,
-        Rc::new(SummaryTypes::new(
-            memory.clone(),
-            Arc::new(ClassNames::new(memory.clone(), CODE)),
-            None,
-            IndexMap::new(),
-        )),
+    let panes = Panes::new(&panes);
+    let pictures = panes.pictures(None);
+    let move_name = |pane: i64| pictures.move_name(panes.at[&pane]).unwrap();
+    assert_eq!(move_name(15), Some(panes.at[&13]));
+    assert_eq!(move_name(25), Some(panes.at[&13]));
+    assert_eq!(move_name(35), None);
+}
+
+#[test]
+fn test_a_tick_is_the_clothes_worn_only_on_a_boutiques_row() {
+    let panes = Panes::new(&[
+        (1, (0, "Main")),
+        (2, (1, "Null_Passive")),
+        (3, (2, "CheckMark")),
+        (4, (1, "BoughtMark")),
+        (5, (2, "TextBox_00")),
+        (6, (2, "TextBox_02")),
+        (11, (0, "Main")),
+        (12, (11, "Null_Passive")),
+        (13, (12, "CheckMark")),
+    ]);
+    let pictures = panes.pictures(None);
+    assert!(summary::pictured("CheckMark"));
+    assert_eq!(
+        [3, 13].map(|pane| pictures.name(panes.at[&pane]).unwrap()),
+        [Some("clothes-worn".to_string()), None]
     );
-    assert_eq!(pictures.move_name(at(15)).unwrap(), Some(at(13)));
-    assert_eq!(pictures.move_name(at(25)).unwrap(), Some(at(13)));
-    assert_eq!(pictures.move_name(at(35)).unwrap(), None);
+    // It stands left of the name, and is said after it and the colour, where one is shown.
+    let follows = |words: &[i64]| -> i64 {
+        let mut found = IndexMap::from([(panes.at[&3], panes.piece(3, "Wearing", 2, true))]);
+        found.extend(
+            words
+                .iter()
+                .map(|&r#box| (panes.at[&r#box], panes.piece(r#box, "", 2, false))),
+        );
+        pictures.reworded(found).unwrap()[&panes.at[&3]].follows
+    };
+    assert_eq!(follows(&[5, 6]), panes.at[&6]);
+    assert_eq!(follows(&[5]), panes.at[&5]);
 }

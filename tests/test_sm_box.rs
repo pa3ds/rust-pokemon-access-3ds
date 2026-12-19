@@ -1,14 +1,21 @@
 //! Sun's PC Box: the slot under the cursor and the Pokémon in it, the slot from the Box's frame and
 //! the Pokémon from the save's boxes and the party the Box keeps, laid out as us_pc has them.
 
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use indexmap::IndexMap;
+
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
-use super::test_battle::record_of;
+use super::test_battle::{record_holding, record_of};
+use super::test_sm_touch::sun_s_words;
 use crate::core::rtti::ClassNames;
+use crate::core::words;
 use crate::games::common::pokemon;
+use crate::games::sm::rom::text::SunText;
 use crate::games::sm::screens::r#box::{self, BoxReader};
+use crate::games::sm::screens::shop;
 
 const FRAME: i64 = 0x30000BCC;
 const PROCESS: i64 = 0x30001000;
@@ -17,8 +24,20 @@ const SETTINGS: i64 = 0x32DE3298;
 const STORAGE: i64 = 0x33000000;
 const PARAMS: i64 = 0x30500000;
 
+/// `SYSTEM`: a function, since a constant cannot hold it.
+fn system() -> Rc<SunText> {
+    let mut lines = vec![String::new(); 71];
+    lines[43] = "Switch Box".into();
+    lines[70] = "Back".into();
+    Rc::new(SunText::new(IndexMap::from([
+        (10, lines),
+        (shop::ITEM_NAMES, vec!["None".into(), "Decidium Z".into()]),
+    ])))
+}
+
 struct Box {
     memory: Arc<FakeMemory>,
+    classes: FakeClasses,
     reader: BoxReader,
 }
 
@@ -43,9 +62,34 @@ impl Box {
             memory.clone(),
             Arc::new(ClassNames::new(memory.clone(), CODE)),
             Rc::new(|| Some(PROCESS)),
+            Some(system()),
         );
         reader.track([FRAME], false);
-        Box { memory, reader }
+        Box {
+            memory,
+            classes,
+            reader,
+        }
+    }
+
+    fn holds(&self) -> Option<i64> {
+        self.reader.holds.borrow().as_ref().map(|held| held.species)
+    }
+
+    /// The tab in words, asked twice.
+    fn tabs(&mut self) -> Vec<Option<String>> {
+        (0..2).map(|_| self.reader.tabs.poll().unwrap()).collect()
+    }
+
+    /// The save's boxes by name.
+    fn named(&self, titles: &[&str]) {
+        let saved = 0x30700000;
+        self.memory.u32(SETTINGS, &[saved]);
+        self.memory.u32(saved, &[self.classes.add(r#box::SAVED)]);
+        for (number, name) in titles.iter().enumerate() {
+            let at = saved + r#box::BOX_NAMES + r#box::BOX_NAME * number as i64;
+            self.memory.write(at, &utf16(name));
+        }
     }
 
     /// The party as the Box keeps it, closed up, the rest empty.
@@ -89,16 +133,91 @@ impl Box {
     }
 }
 
+/// `(name + "\0").encode("utf-16-le")`.
+fn utf16(name: &str) -> Vec<u8> {
+    name.encode_utf16()
+        .chain([0])
+        .flat_map(u16::to_le_bytes)
+        .collect()
+}
+
 #[test]
 fn test_a_slot_is_said_by_its_row_and_column_with_the_pokemon_in_it_or_empty() {
     let mut shown = Box::new();
     shown.party(&["Dart", "Nyah"]);
     shown.stored(0, 5, Some("Slowpoke"));
     assert_eq!(shown.at(5), ["row 1, column 6, Slowpoke"]);
+    assert_eq!(shown.holds(), Some(79));
     assert_eq!(shown.at(4), ["row 1, column 5, empty"]);
+    assert_eq!(shown.holds(), None);
     assert_eq!(shown.at(30), ["Party 1, Dart"]);
     assert!(shown.at(30).is_empty());
     assert_eq!(shown.at(35), ["Party 6, empty"]);
+}
+
+#[test]
+fn test_the_mode_is_the_one_flag_set_of_three() {
+    let shown = Box::new();
+    let setup = 0x30600000;
+    shown.memory.u32(PROCESS + r#box::SETUP, &[setup]);
+    // Normal, swap and multi-select; none set, and two, as one is written before the other.
+    let said: Vec<Option<i64>> = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0], [1, 1, 0]]
+        .iter()
+        .map(|flags| {
+            shown.memory.write(setup + r#box::MODES, flags);
+            shown.reader.mode().unwrap()
+        })
+        .collect();
+    assert_eq!(said, [Some(0), Some(1), Some(2), None, None]);
+}
+
+/// X turns the Box to held items, the party still beside it, and to Battle Teams, a team
+/// beside it in the party's slots' place, which were said as the party's. The team's holds the
+/// box and the slot of each of its Pokémon, and is said after the tab (us_pc).
+#[test]
+fn test_a_battle_team_s_slots_are_named_by_the_team_once_its_tab_is_said() {
+    words::r#use(Some(sun_s_words()));
+    let mut shown = Box::new();
+    let (setup, saved) = (0x30600000, 0x30700000);
+    shown.memory.u32(PROCESS + r#box::SETUP, &[setup]);
+    shown.memory.u32(SETTINGS, &[saved]);
+    shown.memory.u32(saved, &[shown.classes.add(r#box::SAVED)]);
+    shown.memory.write(SETTINGS + r#box::TEAM_SHOWN, &[1]);
+    for (slot, place) in [(2 << 8) | 4, r#box::NO_PLACE].into_iter().enumerate() {
+        let at = saved + r#box::TEAMS + 12 + 2 * slot as i64;
+        shown.memory.u16(at, place);
+    }
+    shown.party(&["Dart"]);
+    shown.stored(2, 4, Some("Slowpoke"));
+
+    let turn = |shown: &mut Box, flags: [u8; 3]| {
+        shown.memory.write(setup + r#box::TABS, &flags);
+        assert!(shown.at(30).is_empty(), "the tab is not said yet");
+        shown.tabs()
+    };
+
+    shown.memory.write(setup + r#box::TABS, &[1, 0, 0]);
+    assert_eq!(shown.tabs(), [None, None], "the Box opens on boxes");
+    assert_eq!(shown.at(30), ["Party 1, Dart"]);
+    assert_eq!(
+        turn(&mut shown, [0, 1, 0]),
+        [None, Some("held items".into())]
+    );
+    assert!(shown.at(30).is_empty(), "the party is still beside the box");
+    assert_eq!(
+        turn(&mut shown, [0, 0, 1]),
+        [None, Some("Battle Teams".into())]
+    );
+    assert_eq!(shown.at(30), ["Team slot 1, Slowpoke"]);
+    assert_eq!(shown.at(31), ["Team slot 2, empty"]);
+    for (at, name) in [
+        (r#box::BOX_NAMES, "Box 1"),
+        (r#box::TEAM_NAMES + r#box::TEAM_NAME, "Team 2"),
+    ] {
+        shown.memory.write(saved + at, &utf16(name));
+    }
+    assert_eq!(shown.at(r#box::TEAM_TITLE), ["Team 2"]);
+    assert_eq!(shown.at(r#box::BOX_TITLE), ["Box 1"]);
 }
 
 #[test]
@@ -108,6 +227,29 @@ fn test_a_slot_is_said_by_the_box_shown() {
     shown.stored(1, 0, Some("Wingull"));
     assert_eq!(shown.at(0), ["row 1, column 1, Slowpoke"]);
     assert_eq!(shown.at_in(0, 1), ["row 1, column 1, Wingull"]);
+}
+
+#[test]
+fn test_a_box_turned_to_is_said_by_name_with_the_slot_only_where_its_pokemon_changed() {
+    let mut shown = Box::new();
+    shown.named(&["Box 1", "Eggs", "Box 3"]);
+    shown.stored(1, 0, Some("Wingull"));
+    assert!(
+        shown.reader.names().unwrap().is_empty(),
+        "the Box has not been said"
+    );
+    assert_eq!(
+        shown.at(0),
+        ["row 1, column 1, empty"],
+        "its title is said as the Box opens"
+    );
+    assert_eq!(shown.at_in(0, 1), ["Eggs, row 1, column 1, Wingull"]);
+    assert_eq!(shown.at_in(0, 2), ["Box 3, row 1, column 1, empty"]);
+    assert_eq!(shown.at_in(0, 0), ["Box 1"]);
+    assert_eq!(
+        shown.reader.names().unwrap(),
+        HashSet::from(["Box 1", "Eggs", "Box 3"].map(String::from))
+    );
 }
 
 /// Carrying Dart, Party 1, into the box's first slot: the party closed up, Nyah its first,
@@ -172,6 +314,98 @@ fn test_the_panel_is_the_slot_s_details_once_it_names_its_pokemon_and_holds() {
     assert_eq!(said, [false, false]);
     assert_eq!(shown.at(30), ["Party 1, Dart"]);
     assert!(shown.reader.details(&words(&DART)));
+}
+
+/// The panel keeps showing Dart as it is carried over Spark's slot, and its type icons are
+/// named by the slot's Pokémon: it was said again, "Rowlet Type Electric Steel" (us_pc).
+#[test]
+fn test_a_pokemon_carried_off_its_slot_is_not_said_again_with_another_s_types() {
+    let mut shown = Box::new();
+    shown.party(&["Dart", "Spark"]);
+    assert_eq!(shown.at(30), ["Party 1, Dart"]);
+    assert!(shown.holds().is_some());
+    let said: Vec<bool> = (0..2)
+        .map(|_| shown.reader.details(&words(&DART)))
+        .collect();
+    assert_eq!(said, [false, true]);
+    let moving = words(&[&DART[..], &["MOVING"]].concat());
+    shown.memory.u32(FRAME + r#box::SLOT, &[31]);
+    for _ in 0..r#box::STEADY - 1 {
+        assert_eq!(shown.reader.poll().unwrap(), None);
+        let said: Vec<bool> = (0..2).map(|_| shown.reader.details(&moving)).collect();
+        assert_eq!(said, [false, false]);
+    }
+    // Back on its slot for one poll, the panel still read with Spark's types.
+    shown.memory.u32(FRAME + r#box::SLOT, &[30]);
+    assert_eq!(shown.reader.poll().unwrap(), None);
+    assert!(!shown.reader.details(&moving));
+    assert_eq!(shown.reader.poll().unwrap(), None);
+    assert!(shown.reader.details(&moving));
+}
+
+/// The button draws no words (sun_pc_2), and is said by the box's menu's for the same view:
+/// there each box is said by name, with whether its icon is drawn empty or full.
+#[test]
+fn test_the_button_below_the_box_and_the_view_of_every_box_it_opens_are_said() {
+    words::r#use(Some(sun_s_words()));
+    let mut shown = Box::new();
+    shown.named(&["Box 1", "Eggs", "Box 3"]);
+    for slot in 0..r#box::BOX_SLOTS {
+        shown.stored(0, slot, Some("Slowpoke"));
+    }
+    shown.stored(1, 7, Some("Wingull"));
+    assert_eq!(shown.at(r#box::SWITCH), ["Switch Box"]);
+    assert_eq!(shown.holds(), None);
+    let (view, hears) = (0x30800000, 0x30810000);
+    shown.memory.u32(FRAME + r#box::EVERY_BOX, &[view]);
+    shown
+        .memory
+        .u32(view, &[shown.classes.add(r#box::EVERY_BOX_CLASS)]);
+    shown.memory.u32(view + r#box::KEYS_HEARD, &[hears]);
+    shown
+        .memory
+        .u32(hears, &[shown.classes.add("N3App3Box11NotHearingE")]);
+    assert!(
+        shown.at(r#box::SWITCH).is_empty(),
+        "the view is built and not up"
+    );
+    let mut said: Vec<String> = Vec::new();
+    shown
+        .memory
+        .u32(hears, &[shown.classes.add(r#box::HEARING[0])]);
+    for at in [1, 2, 3, 0] {
+        shown.memory.u32(view + r#box::BOX_AT, &[at]);
+        said.extend(shown.at(r#box::SWITCH));
+    }
+    assert_eq!(said, ["Box 1, full", "Eggs", "Box 3, empty", "Back"]);
+}
+
+#[test]
+fn test_the_held_items_tab_says_what_each_pokemon_holds_after_its_name() {
+    words::r#use(Some(sun_s_words()));
+    let mut shown = Box::new();
+    let setup = 0x30600000;
+    shown.memory.u32(PROCESS + r#box::SETUP, &[setup]);
+    shown.party(&["Dart", "Nyah"]);
+    shown.memory.write(
+        PARAMS + pokemon::RECORD_IN_PARAM,
+        &record_holding("Dart", pokemon::FEMALE, 79, 1),
+    );
+    shown.memory.write(setup + r#box::TABS, &[1, 0, 0]);
+    assert_eq!(shown.tabs(), [None, None]);
+    assert_eq!(
+        shown.at(30),
+        ["Party 1, Dart"],
+        "the boxes' tab leaves it to the details"
+    );
+    shown.memory.write(setup + r#box::TABS, &[0, 1, 0]);
+    assert_eq!(shown.tabs(), [None, Some("held items".into())]);
+    assert_eq!(
+        shown.at(31),
+        ["Party 2, Nyah"],
+        "nothing held, nothing added"
+    );
+    assert_eq!(shown.at(30), ["Party 1, Dart, Decidium Z"]);
 }
 
 #[test]

@@ -24,7 +24,7 @@ use crate::games::common::cursors::shared::cursors_off;
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
 use crate::games::common::msgwin as common_msgwin;
 use crate::games::common::screen::{ScreenPoll, ScreenText};
-use crate::games::common::screen_order::{by_rows, in_rows, join};
+use crate::games::common::screen_order::{by_rows, columns, in_rows, join, panels_of};
 use crate::games::common::session::Profile;
 use crate::games::sm::field::reader as field;
 use crate::games::sm::heaps::{self, Heaps};
@@ -36,7 +36,9 @@ use crate::games::sm::screens::langselect::{self, LangSelectReader, Shown};
 use crate::games::sm::screens::lists::counted_rows;
 use crate::games::sm::screens::party::{PLATE_LEVEL, levels_after_names};
 use crate::games::sm::screens::shop::{self, ShopReader};
-use crate::games::sm::screens::summary::{chart_stats, labelled_rows, types_after_moves};
+use crate::games::sm::screens::summary::{
+    chart_stats, labelled_rows, labelled_rows_among, types_after_moves,
+};
 use crate::games::sm::talk::Speakers;
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, msgwin, talk};
 use crate::py::Result;
@@ -1075,6 +1077,75 @@ fn test_the_pc_box_summary_reads_each_value_after_its_label() {
         join(&in_rows(labelled_rows(&texts)), false),
         "Name Rowlet HP 15/33 Attack 13 Sp. Atk 16 Nature Timid Moves Learned Leafage"
     );
+}
+
+/// Sun's summary as sun_summary_screen_glitch drew Tapu Lele's: the labels built first and, as
+/// the screen opened, written a poll ahead of the values; Exp. Points' and To Next Lv.'s each a
+/// row under its label, a row of no label's. It read every label and then every value.
+#[test]
+fn test_sun_s_summary_reads_each_value_after_its_label() {
+    let (root, page) = (0x3037ED1C, 0x3037EDF0);
+    let at = |r#box: i64, text: &str, left: f64, right: f64, row: f64, parent: i64, picture| {
+        ScreenText {
+            left,
+            right,
+            row,
+            glyph: if picture { 20.0 } else { 15.0 },
+            root,
+            parent,
+            panel: page,
+            picture,
+            ..ScreenText::new(r#box, text, false)
+        }
+    };
+    let labels: Vec<ScreenText> = [
+        ("Pokédex No.", -113.5, 98.0),
+        ("Name", -166.0, 77.0),
+        ("Type", -166.0, 56.0),
+        ("OT", -181.0, 29.0),
+        ("ID No.", -151.0, 8.0),
+        ("Exp. Points", -113.5, -19.0),
+        ("To Next Lv.", -113.5, -59.0),
+    ]
+    .into_iter()
+    .zip(1..)
+    .map(|((text, right, row), r#box)| at(r#box, text, -196.0, right, row, page, false))
+    .collect();
+    let mut values: Vec<ScreenText> = [
+        ("286", -28.5, 98.0),
+        ("Tapu Lele", -73.5, 77.0),
+        ("Brendan", -51.0, 29.0),
+        ("016285", -51.0, 8.0),
+        ("322,990", -58.5, -40.0),
+        ("4,690", -43.5, -80.0),
+    ]
+    .into_iter()
+    .zip(11..)
+    .map(|((text, left, row), r#box)| at(r#box, text, left, -6.0, row, page, false))
+    .collect();
+    values.extend([
+        at(
+            21,
+            "HP 196/196, Attack 100",
+            70.5,
+            93.0,
+            63.0,
+            0x3038FF64,
+            false,
+        ),
+        at(22, "Psychic", -105.0, -53.0, 55.0, 0x30398B94, true),
+        at(23, "Fairy", -33.0, 17.0, 55.0, 0x30398F7C, true),
+    ]);
+    let shown = [labels.clone(), values.clone()].concat();
+    let want = "Pokédex No. 286 Name Tapu Lele Type Psychic Fairy OT Brendan ID No. 016285 \
+                Exp. Points 322,990 To Next Lv. 4,690 HP 196/196, Attack 100";
+    assert_eq!(join(&columns(&labelled_rows(&shown)), false), want);
+    let late = [labels, labelled_rows_among(&values, Some(&shown))].concat();
+    let read: Vec<String> = panels_of(&late, &shown, true)
+        .iter()
+        .map(|panel| join(panel, false))
+        .collect();
+    assert_eq!(read, [want]);
 }
 
 /// The summary's moves page as us_party drew it: Tackle's type icon is drawn under Tackle, on
