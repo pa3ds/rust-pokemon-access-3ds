@@ -16,6 +16,7 @@ use crate::core::speech::Category;
 use crate::core::words::{self, ENGLISH, Words};
 use crate::games::common::field::keys::{STYLUS, STYLUS_NUMBERS};
 use crate::games::common::layout::Layouts;
+use crate::games::common::petting::{self, Petted};
 use crate::games::common::pictures::named;
 use crate::games::common::screen::ScreenText;
 use crate::games::common::stylus;
@@ -253,12 +254,12 @@ fn test_amie_itself_offers_its_pokemon_to_beckon_by_the_species_the_page_showed(
         ),
         (
             "beckon Sceptile",
-            vec![amie::BECKON],
-            amie::BECKON_SECONDS,
+            vec![petting::BECKON],
+            petting::BECKON_SECONDS,
             None
         )
     );
-    assert!(beckon.drop == Some(amie::MOUTH) && beckon.drop != Some((beckon.x, beckon.y)));
+    assert!(beckon.drop == Some(petting::MOUTH) && beckon.drop != Some((beckon.x, beckon.y)));
 }
 
 const PLAYER: i64 = 0x08A08000;
@@ -345,7 +346,7 @@ fn running_paged(
 /// stylus's keys too, which `Keyed.poll` polls so.
 fn polled(
     page: &RefCell<amie::AmiePage>,
-    reader: &mut amie::Moods,
+    reader: &mut petting::Moods,
     running: &str,
     touch: &mut dyn Touching,
 ) -> Vec<(String, String, Option<Category>)> {
@@ -471,7 +472,7 @@ fn test_the_stylus_is_offered_by_the_kind_of_part_it_is_on() {
         let target = found.targets(Some(amie::AMIE)).unwrap()[1].clone();
         assert_eq!(
             (target.pane, target.x, target.y),
-            (amie::STYLUS_TARGET, x, y)
+            (petting::STYLUS_TARGET, x, y)
         );
         target.name
     };
@@ -495,12 +496,18 @@ fn test_a_form_and_a_female_are_told_by_what_player_says_it_draws() {
     found.poll(Some(amie::AMIE));
     assert_eq!(found.form().unwrap().as_deref(), Some("2"));
     // Pikachu Rock Star, every one female.
-    memory.u32(PLAYER + amie::ORAS_PLAYER.shown, &[25, 1, amie::FEMALE, 0]);
+    memory.u32(
+        PLAYER + amie::ORAS_PLAYER.shown,
+        &[25, 1, petting::FEMALE, 0],
+    );
     found.poll(Some(amie::AMIE));
     assert_eq!(found.form().unwrap().as_deref(), Some("1"));
-    memory.u32(PLAYER + amie::ORAS_PLAYER.shown, &[592, 0, amie::FEMALE, 0]);
+    memory.u32(
+        PLAYER + amie::ORAS_PLAYER.shown,
+        &[592, 0, petting::FEMALE, 0],
+    );
     found.poll(Some(amie::AMIE));
-    assert_eq!(found.form().unwrap().as_deref(), Some(amie::FEMALE_FORM));
+    assert_eq!(found.form().unwrap().as_deref(), Some(petting::FEMALE_FORM));
 }
 
 #[test]
@@ -574,13 +581,13 @@ impl Touching for Chosen {
     }
 
     fn choose(&mut self, pane: i64) -> Result<String> {
-        assert_eq!(pane, amie::STYLUS_TARGET);
+        assert_eq!(pane, petting::STYLUS_TARGET);
         self.chosen.push(self.page.borrow().stylus.at);
         Ok(String::new())
     }
 
     fn carry(&mut self, pane: i64) -> Result<()> {
-        assert_eq!(pane, amie::STYLUS_TARGET);
+        assert_eq!(pane, petting::STYLUS_TARGET);
         self.carried.push(self.page.borrow().stylus.at);
         Ok(())
     }
@@ -591,7 +598,7 @@ impl Touching for Chosen {
 struct Keyed {
     found: Rc<RefCell<amie::AmiePage>>,
     memory: Arc<FakeMemory>,
-    keys: amie::StylusKeys,
+    keys: petting::StylusKeys,
     chosen: Chosen,
     now: Rc<Cell<f64>>,
     _thawed: Thawed,
@@ -629,7 +636,7 @@ fn keyed(parts: &[(u8, (i64, i64, i64, i64))]) -> Keyed {
         chosen: Vec::new(),
         carried: Vec::new(),
     };
-    let keys = amie::StylusKeys::new(
+    let keys = petting::StylusKeys::new(
         found.clone(),
         Rc::new(|line: &str| format!("! {line}")),
         Vec::new(),
@@ -779,7 +786,7 @@ fn test_what_the_pokemon_is_seen_doing_is_said_as_it_starts_and_stops() {
     found.motion_line_of = Some(no_sentence);
     let mut held = Held(None);
     let found = Rc::new(RefCell::new(found));
-    let mut moods = amie::Moods::new(found.clone(), false);
+    let mut moods = petting::Moods::new(found.clone(), false);
     let mut said = |numbers: &[Option<i64>], held: &mut Held| -> Vec<String> {
         let mut lines = Vec::new();
         for &number in numbers {
@@ -914,7 +921,7 @@ fn test_the_moods_no_movie_reached_are_said_too() {
     let (mut found, memory) = running(&[(8, HEAD)], false);
     found.motion_line_of = Some(no_sentence);
     let found = Rc::new(RefCell::new(found));
-    let mut moods = amie::Moods::new(found.clone(), false);
+    let mut moods = petting::Moods::new(found.clone(), false);
     let mut held = Held(Some("Sweet Poké Puff".to_string()));
     let mut said = |number: i64| -> Vec<String> {
         mood(&memory, Some(number));
@@ -1120,7 +1127,7 @@ fn test_a_beckon_takes_the_still_picture_again_once_the_pokemon_has_come_close()
         Some((150, 100, 169, 119))
     ); // not stopped yet
     k.now
-        .set(k.now.get() + amie::BECKON_SECONDS + stylus::SETTLE);
+        .set(k.now.get() + petting::BECKON_SECONDS + stylus::SETTLE);
     k.poll(amie::AMIE);
     assert_eq!(k.found.borrow().stylus.outline(), Some((100, 60, 219, 179)));
     let x = k.found.borrow().stylus.at.0;
@@ -1154,15 +1161,16 @@ fn test_a_pokemon_too_big_for_the_bottom_screen_is_offered_to_bring_down_and_sen
         (view.name.as_str(), view.path.clone(), view.seconds),
         (
             "bring Sceptile down",
-            vec![amie::VIEW_TOP],
-            amie::VIEW_SECONDS
+            vec![petting::VIEW_TOP],
+            petting::VIEW_SECONDS
         )
     );
     let after = view.after.0.expect("told after");
     after();
     drawn(&k.memory, &[(9, (0, 0, 320, 240)), (8, (60, 20, 260, 120))]);
     assert!(k.poll(amie::AMIE).is_empty());
-    k.now.set(k.now.get() + amie::VIEW_SECONDS + stylus::SETTLE);
+    k.now
+        .set(k.now.get() + petting::VIEW_SECONDS + stylus::SETTLE);
     let said: Vec<String> = k
         .poll(amie::AMIE)
         .into_iter()
@@ -1173,7 +1181,7 @@ fn test_a_pokemon_too_big_for_the_bottom_screen_is_offered_to_bring_down_and_sen
     let view = k.found.borrow_mut().targets(Some(amie::AMIE)).unwrap()[2].clone();
     assert_eq!(
         (view.name.as_str(), view.path.clone()),
-        ("send Sceptile back up", vec![amie::VIEW_BOTTOM])
+        ("send Sceptile back up", vec![petting::VIEW_BOTTOM])
     );
     let view_name = |k: &Keyed| {
         k.found.borrow_mut().targets(Some(amie::AMIE)).unwrap()[2]
@@ -1235,7 +1243,7 @@ fn numbers(memory: &FakeMemory, affection: i64, fullness: i64, enjoyment: i64) {
 #[test]
 fn test_each_number_fills_its_row_as_the_switch_screen_does() {
     assert_eq!(
-        [0, 1, 49, 50, 99, 100, 149, 150, 200, 254, 255].map(amie::meter),
+        [0, 1, 49, 50, 99, 100, 149, 150, 200, 254, 255].map(petting::meter),
         [0, 1, 1, 2, 2, 3, 3, 4, 4, 4, 5]
     );
 }
@@ -1245,7 +1253,7 @@ fn test_each_number_fills_its_row_as_the_switch_screen_does() {
 #[test]
 fn test_a_key_says_the_numbers_as_the_switch_screen_would_show_them() {
     let mut k = keyed(&[(8, HEAD)]);
-    let mut keys = amie::StylusKeys::new(
+    let mut keys = petting::StylusKeys::new(
         k.found.clone(),
         Rc::new(|line: &str| format!("! {line}")),
         ["Affection", "Fullness", "Enjoyment"]
@@ -1269,7 +1277,7 @@ fn test_a_key_says_the_numbers_as_the_switch_screen_would_show_them() {
 #[test]
 fn test_what_a_pet_or_a_high_five_shows_is_said_as_the_numbers_move() {
     let k = keyed(&[(8, HEAD)]);
-    let mut moods = amie::Moods::new(k.found.clone(), false);
+    let mut moods = petting::Moods::new(k.found.clone(), false);
     let mut held = Held(None);
     let mut said = |affection: i64, enjoyment: i64, love: Option<i64>| -> Vec<String> {
         numbers(&k.memory, affection, 0, enjoyment);
@@ -1289,7 +1297,7 @@ fn test_what_a_pet_or_a_high_five_shows_is_said_as_the_numbers_move() {
     assert!(said(66, 175, Some(0)).is_empty()); // Enjoyment rising by itself, no hand up
     said(66, 175, Some(stylus::HAND_RAISED));
     assert_eq!(said(66, 185, Some(0)), ["High five!"]);
-    k.now.set(k.now.get() + amie::HIGH_FIVE_SECONDS);
+    k.now.set(k.now.get() + petting::HIGH_FIVE_SECONDS);
     assert!(said(66, 195, Some(0)).is_empty());
     assert!(said(99, 195, Some(0)).is_empty());
     assert_eq!(
@@ -1413,8 +1421,8 @@ amie-motion-254-1-happyB = { $pokemon } leaps in its costume
     let _unused = Unused;
     let (found, memory) = running(&[(8, HEAD)], false);
     let found = Rc::new(RefCell::new(found));
-    let mut moods = amie::Moods::new(found.clone(), false);
-    let said = |animations: &[u16], love: i64, reader: &mut amie::Moods| -> Vec<String> {
+    let mut moods = petting::Moods::new(found.clone(), false);
+    let said = |animations: &[u16], love: i64, reader: &mut petting::Moods| -> Vec<String> {
         let mut lines = Vec::new();
         for &animation in animations {
             memory.write(PLAYER + amie::ORAS_PLAYER.playing, &animation.to_le_bytes());
@@ -1444,7 +1452,7 @@ amie-motion-254-1-happyB = { $pokemon } leaps in its costume
     assert_eq!(said(&[9], 9, &mut moods), ["Sceptile is asleep"]);
     assert_eq!(said(&[2], 0, &mut moods), ["Sceptile woke up"]);
     assert!(said(&[18, 2], 0, &mut moods).is_empty()); // by itself, unasked for
-    let mut fidgeting = amie::Moods::new(found.clone(), true);
+    let mut fidgeting = petting::Moods::new(found.clone(), true);
     assert_eq!(said(&[18], 0, &mut fidgeting), ["Sceptile flicks its tail"]);
     memory.u32(PLAYER + amie::ORAS_PLAYER.shown, &[254, 1, 0, 0]);
     assert_eq!(
@@ -1485,7 +1493,7 @@ fn test_every_species_has_sentences_each_naming_it_and_an_animation_pa3ds_reads(
             if !text.is_empty() && !text.starts_with('#') {
                 let found = line.captures(text).unwrap_or_else(|| panic!("{text}"));
                 assert!(
-                    amie::MOTIONS.iter().any(|(_, word)| *word == &found[2]),
+                    petting::MOTIONS.iter().any(|(_, word)| *word == &found[2]),
                     "{text}"
                 );
                 species.insert(py::int_base10(&found[1]).unwrap());

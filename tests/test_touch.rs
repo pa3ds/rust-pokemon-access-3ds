@@ -450,7 +450,7 @@ fn test_an_arrow_never_starts_again_a_rub_something_else_ended() {
         }
         assert_eq!(made.rub_until().0, None);
         found.borrow_mut()[1] = stylus(166);
-        mode.choose(2).unwrap(); // an arrow, as `amie.StylusKeys` moves the stylus
+        mode.choose(2).unwrap(); // an arrow, as `petting.StylusKeys` moves the stylus
         assert_eq!(made.rub_until().0, None, "{ended_by}");
         lifted(&made, &screen);
     }

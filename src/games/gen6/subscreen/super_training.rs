@@ -118,13 +118,14 @@ use crate::games::common::field::keys::{
     ROUND_NUMBERS, ROUND_PLACE, TIME, TRAINING_PAGE, TRAINING_ROUND,
 };
 use crate::games::common::layout::Layouts;
+use crate::games::common::petting::METER;
 use crate::games::common::pictures::words as picture_words;
 use crate::games::common::screen::ScreenText;
 use crate::games::common::touch::{ImageOf, Target};
 use crate::games::common::{lyt, pokemon};
 use crate::games::gen6::apps::FIELD;
 use crate::games::gen6::pokeicon;
-use crate::games::gen6::subscreen::amie::{METER, PAGE_APPS};
+use crate::games::gen6::subscreen::amie::PAGE_APPS;
 use crate::games::gen6::subscreen::berry_picker::Touching;
 use crate::py::{self, Error, Kind, Result};
 

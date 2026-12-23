@@ -95,7 +95,7 @@ pub struct Target {
     /// How long the slide along `path` takes.
     pub seconds: f64,
     /// Where a drag carries a press to on it, where not its middle: Amie's Pokémon takes a puff
-    /// at its mouth (`amie.MOUTH`).
+    /// at its mouth (`petting.MOUTH`).
     pub drop: Option<(i64, i64)>,
     /// The two ends a touch on it rubs between, for a target touched by rubbing, Amie's stylus:
     /// a tap rubs `RUB_SECONDS`, a drag until it is let go; none for a tap.
@@ -404,7 +404,7 @@ impl TouchMode {
 
     /// Choose a target a screen's own key has moved, with its name to say, carrying on to
     /// where it is now what goes on with it (`carry`): Pokémon-Amie's stylus
-    /// (`amie.StylusKeys`).
+    /// (`petting.StylusKeys`).
     pub fn choose(&mut self, pane: i64) -> Result<String> {
         let Some(target) = (self.targets)()?.into_iter().find(|t| t.pane == pane) else {
             return Ok(String::new());
@@ -607,6 +607,72 @@ impl TouchMode {
             );
         }
         target.name.clone()
+    }
+}
+
+/// Touch mode as a screen's own keys ask it: the targets it offers, and a drag given, Berry
+/// Picker's, or a tap, Head It's, or a target moved, Amie's stylus (`TouchMode`, or a test's
+/// stand-in, as Python duck-types it: one that never moves a target has no `choose` or `carry`,
+/// which here do nothing, nor `picked`, which here holds nothing).
+pub trait Touching {
+    fn targets(&mut self) -> Result<Vec<Target>>;
+    fn give(&mut self, picked: &Target, over: &Target) -> String;
+    fn tap(&mut self, target: &Target) -> String;
+    fn choose(&mut self, _pane: i64) -> Result<String> {
+        Ok(String::new())
+    }
+    fn carry(&mut self, _pane: i64) -> Result<()> {
+        Ok(())
+    }
+    fn picked(&self) -> Option<String> {
+        None
+    }
+    fn holding(&self) -> bool {
+        false
+    }
+    fn follow(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn tapped(&self) -> f64 {
+        f64::NEG_INFINITY
+    }
+}
+
+impl Touching for TouchMode {
+    fn targets(&mut self) -> Result<Vec<Target>> {
+        TouchMode::targets(self)
+    }
+
+    fn choose(&mut self, pane: i64) -> Result<String> {
+        TouchMode::choose(self, pane)
+    }
+
+    fn carry(&mut self, pane: i64) -> Result<()> {
+        TouchMode::carry(self, pane)
+    }
+
+    fn picked(&self) -> Option<String> {
+        TouchMode::picked(self)
+    }
+
+    fn holding(&self) -> bool {
+        TouchMode::holding(self)
+    }
+
+    fn follow(&mut self) -> Result<()> {
+        TouchMode::follow(self)
+    }
+
+    fn tapped(&self) -> f64 {
+        TouchMode::tapped(self)
+    }
+
+    fn give(&mut self, picked: &Target, over: &Target) -> String {
+        TouchMode::give(self, picked, over)
+    }
+
+    fn tap(&mut self, target: &Target) -> String {
+        TouchMode::tap(self, target)
     }
 }
 

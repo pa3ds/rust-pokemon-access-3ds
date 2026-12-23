@@ -1,4 +1,5 @@
-//! The stylus over Pokémon-Amie's Pokémon, and the picture of its parts it moves over (`amie`).
+//! The stylus over the Pokémon petted, Pokémon-Amie's and Pokémon Refresh's, and the picture of
+//! its parts it moves over (`petting`).
 //!
 //! Amie keeps a picture of the Pokémon as the bottom screen shows it, a grey a part and only what
 //! faces the camera, and its script asks the grey under the stylus (spike 280). `Picture` reads it
@@ -8,7 +9,7 @@
 //! The stylus moves over a **still picture** of the Pokémon, taken as it appears
 //! (`Stylus.settle`), as one left alone moves about a good deal, and a tap or drag goes to the part
 //! chosen wherever the Pokémon has moved it to (`placed`). Nothing here reads memory:
-//! `amie.AmiePage` hands the stylus the time, the love command and the picture as drawn now, as
+//! `petting.Petted` hands the stylus the time, the love command and the picture as drawn now, as
 //! calls it makes only where it needs them, and a test hands it pictures.
 //!
 //! Bound by:
@@ -26,7 +27,7 @@ use crate::py::{self, Result};
 
 /// How far apart the picture's columns are in its buffer.
 pub const COLUMN: i64 = 0x400;
-/// The grey `AmiePage` gives a pixel off the Pokémon, where the picture has none.
+/// The grey `Petted` gives a pixel off the Pokémon, where the picture has none.
 pub const OFF_PICTURE: i64 = -1;
 /// What every pixel of the picture is before the Pokémon is first drawn, and no part: taken for
 /// one, Amie opened with the stylus on a "part" filling the screen, and a Pokémon of any size offered

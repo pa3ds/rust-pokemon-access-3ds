@@ -175,7 +175,7 @@ pub const PELAGO_BEANS: &str = "pelago beans";
 /// the beans in its crate (`sm.screens.beans.yours`, `isle`).
 pub const PELAGO_ISLE: &str = "pelago isle";
 /// Amie's stylus moved a step over the Pokémon, which way across and down the screen each goes
-/// (`amie.StylusKeys`).
+/// (`petting.StylusKeys`).
 pub const STYLUS_MOVES: [(&str, (i64, i64)); 4] = [
     ("stylus up", (0, -1)),
     ("stylus down", (0, 1)),

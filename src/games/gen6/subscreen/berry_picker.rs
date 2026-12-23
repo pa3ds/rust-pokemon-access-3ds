@@ -53,7 +53,8 @@ use crate::games::common::field::keys::BERRIES as BERRY_KEYS;
 use crate::games::common::field::keys::POKEMON as POKEMON_KEYS;
 use crate::games::common::field::keys::{BERRY_PICKER, SCORE_KEY, TIME};
 use crate::games::common::layout::Layouts;
-use crate::games::common::touch::{HEIGHT, ImageOf, OnScreen, Target, TouchMode, WIDTH};
+pub use crate::games::common::touch::Touching;
+use crate::games::common::touch::{HEIGHT, ImageOf, OnScreen, Target, WIDTH};
 use crate::games::common::{pokemon, strbuf};
 use crate::games::gen6::rom::cries::Crier;
 use crate::games::gen6::subscreen::super_training::pictures;
@@ -618,72 +619,6 @@ impl BerryPicker {
             }
         }
         Ok(found)
-    }
-}
-
-/// Touch mode as a screen's own keys ask it: the targets it offers, and a drag given, Berry
-/// Picker's, or a tap, Head It's, or a target moved, Amie's stylus (`TouchMode`, or a test's
-/// stand-in, as Python duck-types it: one that never moves a target has no `choose` or `carry`,
-/// which here do nothing, nor `picked`, which here holds nothing).
-pub trait Touching {
-    fn targets(&mut self) -> Result<Vec<Target>>;
-    fn give(&mut self, picked: &Target, over: &Target) -> String;
-    fn tap(&mut self, target: &Target) -> String;
-    fn choose(&mut self, _pane: i64) -> Result<String> {
-        Ok(String::new())
-    }
-    fn carry(&mut self, _pane: i64) -> Result<()> {
-        Ok(())
-    }
-    fn picked(&self) -> Option<String> {
-        None
-    }
-    fn holding(&self) -> bool {
-        false
-    }
-    fn follow(&mut self) -> Result<()> {
-        Ok(())
-    }
-    fn tapped(&self) -> f64 {
-        f64::NEG_INFINITY
-    }
-}
-
-impl Touching for TouchMode {
-    fn targets(&mut self) -> Result<Vec<Target>> {
-        TouchMode::targets(self)
-    }
-
-    fn choose(&mut self, pane: i64) -> Result<String> {
-        TouchMode::choose(self, pane)
-    }
-
-    fn carry(&mut self, pane: i64) -> Result<()> {
-        TouchMode::carry(self, pane)
-    }
-
-    fn picked(&self) -> Option<String> {
-        TouchMode::picked(self)
-    }
-
-    fn holding(&self) -> bool {
-        TouchMode::holding(self)
-    }
-
-    fn follow(&mut self) -> Result<()> {
-        TouchMode::follow(self)
-    }
-
-    fn tapped(&self) -> f64 {
-        TouchMode::tapped(self)
-    }
-
-    fn give(&mut self, picked: &Target, over: &Target) -> String {
-        TouchMode::give(self, picked, over)
-    }
-
-    fn tap(&mut self, target: &Target) -> String {
-        TouchMode::tap(self, target)
     }
 }
 
