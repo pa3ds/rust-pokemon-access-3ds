@@ -92,7 +92,7 @@ fn test_closing_lifts_a_finger_held_down() {
     let emulator = FakeEmulator::new(Default::default());
     let rpc = Arc::new(UdpRpc::connect(emulator.port()).unwrap());
     let made = Finger::new(Arc::new(|_line: &str| {}), rpc).unwrap();
-    made.hold(95, 23);
+    made.hold(95, 23, 0.0);
     time::sleep(0.1);
     made.close();
     let flags: Vec<u32> = emulator.inputs().iter().map(|input| input.1).collect();
@@ -154,7 +154,7 @@ fn test_a_touch_azahar_did_not_answer_is_sent_again() {
         lost: AtomicI64::new(0),
     });
     let (made, screen) = finger_over(emulator, rpc.clone());
-    made.hold(10, 10);
+    made.hold(10, 10, 0.0);
     assert_eq!(screen.after(0.1), [Some((10, 10))]);
     rpc.losing.store(true, Ordering::SeqCst);
     made.release();
@@ -169,7 +169,7 @@ fn test_a_touch_azahar_did_not_answer_is_sent_again() {
 #[test]
 fn test_a_held_press_stays_down_moves_and_lets_go_when_released_or_held_too_long() {
     let (made, screen) = finger();
-    made.hold(95, 23);
+    made.hold(95, 23, 0.0);
     assert_eq!(screen.after(0.3), [Some((95, 23))]);
     made.r#move(160, 120);
     let moving = screen.after(touch::MOVE + 0.2);
@@ -182,8 +182,27 @@ fn test_a_held_press_stays_down_moves_and_lets_go_when_released_or_held_too_long
     made.r#move(50, 50);
     assert_eq!(screen.after(0.1), []);
     made.set_held(0.2);
-    made.hold(10, 10);
+    made.hold(10, 10, 0.0);
     assert_eq!(screen.after(0.5), [Some((10, 10)), None]);
+    ended(&made, &screen);
+}
+
+/// A Poké Bean in Pokémon Refresh comes out of its bar only once pressed for four ticks, and a
+/// drag pressed only as it set off carried nothing (spike 363). Rested already, it goes at once.
+#[test]
+fn test_a_held_press_asked_to_rest_is_still_that_long_before_it_slides() {
+    let (made, screen) = finger();
+    made.hold(95, 23, 0.2);
+    made.r#move(160, 120);
+    assert_eq!(screen.after(0.15), [Some((95, 23))]);
+    let moving = screen.after(touch::MOVE + 0.3);
+    assert!(!moving.contains(&None) && *moving.last().unwrap() == Some((160, 120)));
+    made.release();
+    screen.after(0.1);
+    made.hold(95, 23, 0.1);
+    assert_eq!(screen.after(0.3), [Some((95, 23))]);
+    made.r#move(160, 120);
+    assert!(!screen.after(0.1).is_empty());
     ended(&made, &screen);
 }
 
@@ -192,7 +211,7 @@ fn test_a_held_press_stays_down_moves_and_lets_go_when_released_or_held_too_long
 #[test]
 fn test_a_held_press_let_go_while_it_slides_lets_go_where_it_was_sliding_to() {
     let (made, screen) = finger();
-    made.hold(95, 23);
+    made.hold(95, 23, 0.0);
     assert_eq!(screen.after(0.1), [Some((95, 23))]);
     made.r#move(160, 120);
     made.release();
@@ -310,9 +329,9 @@ fn test_a_rub_goes_back_and_forth_between_its_ends() {
 #[test]
 fn test_a_rub_asked_for_while_one_lasts_carries_it_on_never_lifting() {
     let (made, screen) = finger();
-    made.rub(((100, 50), (130, 50)), Some(0.3), 0.0);
+    made.rub(((100, 50), (130, 50)), Some(0.3), 0.0, 0.0);
     let first = screen.after(0.2);
-    made.rub(((200, 80), (230, 80)), Some(0.3), 0.0);
+    made.rub(((200, 80), (230, 80)), Some(0.3), 0.0, 0.0);
     let second = screen.after(0.5);
     let both: Vec<At> = first.iter().chain(&second).copied().collect();
     assert!(!both[..both.len() - 1].contains(&None) && second.last().unwrap().is_none());
@@ -322,7 +341,7 @@ fn test_a_rub_asked_for_while_one_lasts_carries_it_on_never_lifting() {
     assert_eq!(rows, [50, 80]);
     let across: HashSet<i64> = first.iter().flatten().map(|at| at.0).collect();
     assert!(across.len() > 3);
-    made.rub(((10, 10), (40, 10)), None, 0.15);
+    made.rub(((10, 10), (40, 10)), None, 0.15, 0.0);
     assert_eq!(screen.after(0.05), []); // not yet down
     assert!(!screen.after(0.3).contains(&None));
     made.release();
@@ -461,16 +480,45 @@ fn test_an_arrow_never_starts_again_a_rub_something_else_ended() {
 #[test]
 fn test_a_rub_that_lasts_is_carried_on_between_new_ends() {
     let (made, screen) = finger();
-    assert!(!made.rub_on(((10, 10), (30, 10))));
+    assert!(!made.rub_on(((10, 10), (30, 10)), false));
     assert!(!made.rubbing());
-    made.rub(((10, 10), (30, 10)), Some(1.0), 0.0);
+    made.rub(((10, 10), (30, 10)), Some(1.0), 0.0, 0.0);
     assert!(made.rubbing());
     let until = made.rub_until().1;
-    assert!(made.rub_on(((20, 10), (40, 10))));
-    assert!(!made.rub_on(((20, 10), (40, 10)))); // the same ends: nothing new
+    assert!(made.rub_on(((20, 10), (40, 10)), false));
+    assert!(!made.rub_on(((20, 10), (40, 10)), false)); // the same ends: nothing new
     assert_eq!(made.rub_until().0, Some(((20, 10), (40, 10))));
     assert_eq!(made.rub_until().1, until);
     made.release();
     assert!(!made.rubbing());
     lifted(&made, &screen);
+}
+
+/// A tool of Pokémon Refresh's held from clump to clump was let go unsaid after `HELD`. The
+/// player's key gives the drag that long again; the Pokémon moving its clump does not.
+#[test]
+fn test_a_rub_carried_on_by_the_players_key_has_its_whole_time_again() {
+    let (made, screen) = finger();
+    made.set_held(0.4);
+    made.rub(((10, 10), (30, 10)), None, 0.0, 0.0);
+    screen.after(0.25);
+    assert!(made.rub_on(((10, 50), (30, 50)), true));
+    assert!(!screen.after(0.25).contains(&None));
+    assert!(made.rub_on(((10, 90), (30, 90)), false));
+    assert!(screen.after(0.3).last().unwrap().is_none());
+    ended(&made, &screen);
+}
+
+/// A clump chosen within a quarter of a second of Shift took the press from the tool before it
+/// had gone down, and the Pokémon was rubbed with nothing in hand.
+#[test]
+fn test_a_rub_asked_to_rest_stays_where_it_went_down_though_carried_on_at_once() {
+    let (made, screen) = finger();
+    made.rub(((80, 23), (80, 23)), None, 0.1, 0.2);
+    assert!(made.rub_on(((150, 120), (170, 120)), true));
+    let touched = screen.after(0.5);
+    assert_eq!(touched[0], Some((80, 23)));
+    let rows: HashSet<Option<i64>> = touched[1..].iter().map(|at| at.map(|at| at.1)).collect();
+    assert_eq!(rows, HashSet::from([Some(120)]));
+    ended(&made, &screen);
 }

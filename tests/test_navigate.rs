@@ -7392,7 +7392,7 @@ impl crate::core::touch::TouchScreen for Holding {
 
     fn slide(&self, _path: &[(i64, i64)], _seconds: f64) {}
 
-    fn hold(&self, x: i64, y: i64) {
+    fn hold(&self, x: i64, y: i64, _rest: f64) {
         self.touches.borrow_mut().push(("hold", x, y));
     }
 

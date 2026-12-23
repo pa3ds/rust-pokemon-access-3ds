@@ -103,6 +103,10 @@ pub struct Target {
     /// Whether a drag presses it at once and keeps the press on it as it moves: a goal of Super
     /// Training's, charged by a press held on it (ADR-0009 as amended 2026-11-09).
     pub held: bool,
+    /// How many seconds a drag presses it, still, before it carries it off: a Poké Bean in Pokémon
+    /// Refresh comes out of its bar only once it has been pressed for four ticks (spike 363), and a
+    /// tool carried off before the press had come down on it was never picked up.
+    pub rest: f64,
     /// Told once a slide along `path` has begun, for a target that moves what the screen shows:
     /// Amie's beckon and its Pokémon brought between the screens, whose still picture is taken anew
     /// (`stylus.Stylus.look_again`).
@@ -147,6 +151,7 @@ impl Target {
             drop: None,
             rub: None,
             held: false,
+            rest: 0.0,
             after: After::default(),
         }
     }
@@ -292,7 +297,7 @@ impl TouchMode {
             .position(|target| Some(target.pane) == self.chosen)
         else {
             self.chosen = Some(found[0].pane);
-            self.carry_to(&found[0]);
+            self.carry_to(&found[0], true);
             return Ok(self.said(&found[0]));
         };
         if action == DRAG {
@@ -313,11 +318,11 @@ impl TouchMode {
                     RUB_DELAY
                 };
                 let screen = self.screen.as_ref().expect("checked above");
-                screen.rub(ends, None, delay);
+                screen.rub(ends, None, delay, target.rest);
                 self.pressed = true;
             } else if target.held {
                 let screen = self.screen.as_ref().expect("checked above");
-                screen.hold(target.x, target.y);
+                screen.hold(target.x, target.y, 0.0);
                 self.pressed = true;
             }
             self.picked = Some(target.clone());
@@ -397,7 +402,7 @@ impl TouchMode {
         }
         self.chosen = Some(found[at].pane);
         if found[at].pane != before.pane {
-            self.carry_to(&found[at]);
+            self.carry_to(&found[at], true);
         }
         Ok(self.said(&found[at]))
     }
@@ -410,7 +415,7 @@ impl TouchMode {
             return Ok(String::new());
         };
         self.chosen = Some(pane);
-        self.carry_on(&target);
+        self.carry_on(&target, true);
         Ok(self.said(&target))
     }
 
@@ -428,7 +433,7 @@ impl TouchMode {
             return Ok(());
         }
         if let Some(target) = (self.targets)()?.into_iter().find(|t| t.pane == pane) {
-            self.carry_on(&target);
+            self.carry_on(&target, false);
         }
         Ok(())
     }
@@ -446,13 +451,14 @@ impl TouchMode {
     }
 
     /// Carry a drag picked up (`_carry`), or a tap's rub, on to a target as it is now: the
-    /// rub between its ends, where the screen's lasts and they have moved.
-    fn carry_on(&mut self, target: &Target) {
-        self.carry_to(target);
+    /// rub between its ends, where the screen's lasts and they have moved. Python's `keyed`
+    /// defaults to False.
+    fn carry_on(&mut self, target: &Target, keyed: bool) {
+        self.carry_to(target, keyed);
         if self.picked.is_none()
             && let Some(ends) = target.rub
             && let Some(screen) = &self.screen
-            && screen.rub_on(ends)
+            && screen.rub_on(ends, false)
         {
             (self.log)(&format!(
                 "touch: rub on {} between [{:?}, {:?}]",
@@ -471,7 +477,7 @@ impl TouchMode {
             "touch: rub {} between [{:?}, {:?}]",
             target.name, ends.0, ends.1
         ));
-        screen.rub(ends, Some(RUB_SECONDS), 0.0);
+        screen.rub(ends, Some(RUB_SECONDS), 0.0, 0.0);
         String::new()
     }
 
@@ -555,10 +561,11 @@ impl TouchMode {
     /// Take what was picked up on to the target the keys have just chosen: pressed on the first
     /// such move, and slid from target to target after; or, where the screen drags only on
     /// letting go (`delayed`), nothing touched until then. A target the keys move, as the
-    /// stylus, is carried on to wherever it has gone (`choose`).
+    /// stylus, is carried on to wherever it has gone (`choose`). `keyed` is False where it moved
+    /// by itself.
     ///
-    /// Python's `_carry`: `carry` is its public one's name.
-    fn carry_to(&mut self, target: &Target) {
+    /// Python's `_carry`, whose `keyed` defaults to True: `carry` is its public one's name.
+    fn carry_to(&mut self, target: &Target, keyed: bool) {
         let (Some(picked), Some(over), Some(screen)) = (&self.picked, &self.over, &self.screen)
         else {
             return;
@@ -569,7 +576,7 @@ impl TouchMode {
             let point = point(target);
             let ends = target.rub.unwrap_or((point, point));
             self.over = Some(target.clone());
-            if screen.rub_on(ends) {
+            if screen.rub_on(ends, keyed) {
                 (self.log)(&format!(
                     "touch: rub on {} between [{:?}, {:?}]",
                     target.name, ends.0, ends.1
@@ -586,7 +593,7 @@ impl TouchMode {
             return;
         }
         if !self.pressed {
-            screen.hold(picked.x, picked.y);
+            screen.hold(picked.x, picked.y, picked.rest);
             self.pressed = true;
             (self.log)(&format!(
                 "touch: hold {} at ({}, {})",

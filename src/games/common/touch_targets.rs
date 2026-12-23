@@ -480,6 +480,7 @@ impl TouchTargets {
                         drop: None,
                         rub: None,
                         held: false,
+                        rest: 0.0,
                         after: After::default(),
                     });
                 }
@@ -1297,6 +1298,7 @@ impl TouchTargets {
                     drop: None,
                     rub: None,
                     held: false,
+                    rest: 0.0,
                     after: After::default(),
                 });
             }
