@@ -1,5 +1,66 @@
 # Changelog
 
+## [0.20.0] - 2026-12-24
+
+### Added
+
+- Pokémon Refresh works in touch mode in Sun, Moon, Ultra Sun and Ultra Moon: pet your Pokémon with
+  the stylus, feed it Poké Beans, and clean and heal it with the care tools. pa3ds says what is
+  wrong with your Pokémon and each thing as you put it right, the part under the stylus, and each
+  Pokémon's Affection, Fullness and Enjoyment. After a battle that leaves a Pokémon dirty or ill,
+  touch mode offers "Care". The manual's Pokémon-Amie page has a section on it.
+- Mantine Surf in Ultra Sun and Ultra Moon is said as you ride: "lip", "trough", "spin" and "land"
+  when it is time to push, each jump's moves and points, your speed, what is in your way, and the
+  results. A tone follows Mantine up and down the wave. `K`, `J`, `L`, `I`, `O`, `R` and `C` say
+  more during a ride, and `[pa3ds.mantine_surf] feedback` chooses the words, the tone, both or
+  neither. How to surf is on the manual's Keys page.
+- Sophocles's trial in Ultra Sun and Ultra Moon: pa3ds says which panels the Charjabug are on and
+  which glow orange, as each round starts and after each turn, and `R` says it again.
+- The X menu's icons in Sun, Moon and the Ultra games can be put in your own order: in touch mode,
+  hold `Shift` on an icon and let go on another. Its marks are said too, "BATTLE VIDEO new" and
+  "FESTIVAL PLAZA requests pending".
+- In the Ride Pager, touch mode puts a ride on one of the arrows of the D-pad. Each ride is said with
+  its arrow, "Tauros Charge left", and "unavailable" where you can't call it.
+- In Ultra Sun and Ultra Moon, pa3ds says when Rotom's eyes are flashing or Rotom looks sad, and
+  touch mode taps the eyes to start the Roto Loto or cheer it up.
+- `R` and `Shift+R` in a battle say the form each Pokémon is drawn in, "Alola Form Raichu",
+  "Mega Metagross".
+- "Trial Start" and "Trial Complete!" are said in Sun, Moon, Ultra Sun and Ultra Moon.
+- Kiawe's trial, the Z-Crystal you are given at the end of each trial, and the Ultra Recon Squad and
+  the other scenes at the Aether Foundation are described in Ultra Sun and Ultra Moon, with
+  `descriptions` on.
+- Two new Extras, both off until you turn them on. `trainer_names` says a trainer on the map by
+  name, "Youngster Jimmy", in every game. `puzzle_aid` says how to solve Sophocles's trial and how
+  to corner the Furfrou in Parfum Palace's garden.
+- Stars the game writes are said in words, "Ball Shop 3 stars".
+- The sparkles in the Trainers' School's hallway in Ultra Sun and Ultra Moon are on the map's list,
+  and the dots on its bulletin board are said with the corner they are in.
+- When a screen makes pa3ds say "Reader error", it saves what it was reading, even with no log, in
+  `%LOCALAPPDATA%\pa3ds\captures`. Send those files with your report.
+
+### Changed
+
+- A trainer on the map in Sun, Moon and the Ultra games is the kind of trainer they look like,
+  "Youngster", as in the other games: the game shows a trainer's own name only once their battle
+  starts. The `trainer_names` Extra brings the names back.
+- In X and Y, what to do next to corner the Furfrou in Parfum Palace's garden is on the map's list
+  only with the `puzzle_aid` Extra on. The four waiting spots are listed as before.
+
+### Fixed
+
+- pa3ds no longer makes Azahar close in the middle of a game, as it could in Sun, Moon, Ultra Sun and
+  Ultra Moon.
+- In the Chinese Sun, Moon, Ultra Sun and Ultra Moon, Pokémon's names are said.
+- In Ultra Sun and Ultra Moon, all 100 Totem Stickers are called so, not Zygarde Cells, and `P`
+  leads to each. "Back" and "Raft Hut" are said right in touch mode.
+- In Sun, Moon and the Ultra games, the Bag is no longer read out whole as it opens.
+- Coming to Poké Pelago, "Poké Bean Effects Last For:" is said with its time, and choosing Pokémon
+  for an isle says the isle's group, not your party.
+- More people in Sun, Moon and the Ultra games have their own names, such as the swimmers at Hano
+  Beach, and can be renamed one at a time.
+- In the credits, "LEAD" is said before its own name, not the next one.
+- A page of dialogue that repeats a line of the page before is no longer left out.
+
 ## [0.19.0] - 2026-12-19
 
 ### Added
