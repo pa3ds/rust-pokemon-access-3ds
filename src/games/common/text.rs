@@ -16,6 +16,7 @@
 //! the box stops and waits for A. `0xbe01` then clears the box; `0xbe00` scrolls it up one line
 //! (spike 14).
 
+use crate::core::words::own;
 use crate::py::{self, Error, Result};
 
 pub const MARKER: i64 = 0x0010;
@@ -138,10 +139,49 @@ fn page(lines: &[Vec<i64>], spoken: &[String]) -> Page {
     while !kept.is_empty() && kept[kept.len() - 1].is_empty() {
         kept.pop();
     }
+    let text = py::split(&spoken.concat()).join(" ");
     Page {
+        text: placed(&kept, &text).unwrap_or(text),
         lines: kept,
-        text: py::split(&spoken.concat()).join(" "),
     }
+}
+
+/// The ideographic space, a full-width blank the game places a sign with.
+pub const PLACING: i64 = 0x3000;
+/// Blanks before a sign that put it on the right of the box, which holds about 19 a line.
+pub const RIGHT_OF: usize = 12;
+
+/// A page whose only words are one sign the game places with blank lines and spaces, said with
+/// where it stands: the Trainers' School's bulletin board in the Ultra games draws a dot in one
+/// corner of its paper a page, four pages, the order the sidequest asks for, and its words
+/// alone are "・" each time (us_trainer_school_mystery; no other page of the Ultra games' text
+/// places one). None for any other page.
+fn placed(lines: &[Line], text: &str) -> Option<String> {
+    let mut signs = text.chars();
+    let (Some(sign), None) = (signs.next(), signs.next()) else {
+        return None;
+    };
+    if py::is_alnum(sign) || !lines.iter().any(|line| line.contains(&PLACING)) {
+        return None;
+    }
+    let drawn = i64::from(u32::from(sign));
+    let row = lines.iter().position(|line| line.contains(&drawn))?;
+    if lines.len() > 2 {
+        return None;
+    }
+    let before = lines[row].iter().position(|&unit| unit == drawn)?;
+    let side = if before == 0 {
+        "left"
+    } else if before >= RIGHT_OF {
+        "right"
+    } else {
+        "middle"
+    };
+    let row = if row == 0 { "top" } else { "bottom" };
+    Some(own(
+        "page-placed",
+        &[("sign", &text), ("row", &row), ("side", &side)],
+    ))
 }
 
 fn units(raw: &[u8]) -> Result<Vec<i64>> {

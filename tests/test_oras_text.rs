@@ -1,5 +1,7 @@
 //! ORAS control-code tests. The byte layouts follow spike 11; the words are made up.
 
+use super::test_sm_touch::sun_s_words;
+use crate::core::words;
 use crate::games::common::garc::{plain, singular};
 use crate::games::common::text::{Control, Token, pages, tokens};
 use crate::py::Kind;
@@ -202,6 +204,41 @@ fn test_lines_keep_their_control_sequences_as_the_game_types_them() {
 fn test_the_newline_after_a_page_break_is_not_a_line() {
     let raw = [text("A"), code(0xBE01, &[]), text("\nB")].concat();
     assert_eq!(pages(&raw).unwrap()[1].lines, [units(&text("B"))]);
+}
+
+/// The Trainers' School's bulletin board in the Ultra games, its four dots each a page, and
+/// each said "・" alone (us_trainer_school_mystery; Ultra Sun's story text 689, line 2).
+#[test]
+fn test_a_sign_placed_alone_on_a_page_is_said_with_where_it_stands() {
+    words::r#use(Some(sun_s_words()));
+    let (blank, far) = ("\u{3000}", "\u{3000}".repeat(18));
+    let raw = [
+        text("One piece of paper has black stains on it."),
+        code(0xBE01, &[]),
+        text(&format!("\n{blank}\n・")),
+        code(0xBE01, &[]),
+        text(&format!("\n・\n{blank}")),
+        code(0xBE01, &[]),
+        text(&format!("\n{blank}\n{far}・")),
+        code(0xBE01, &[]),
+        text(&format!("\n{far}・")),
+    ]
+    .concat();
+    assert_eq!(
+        texts(&raw)[1..],
+        [
+            "・, bottom left",
+            "・, top left",
+            "・, bottom right",
+            "・, top right"
+        ]
+    );
+    assert_eq!(
+        texts(&text(&format!("{blank}A"))),
+        ["A"],
+        "a letter is words, not a sign"
+    );
+    assert_eq!(texts(&text("・")), ["・"], "nothing places it");
 }
 
 #[test]

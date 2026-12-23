@@ -733,6 +733,20 @@ fn current_page(message: &[Page], typed: &[Line], said: i64) -> Option<i64> {
             }
         }
     }
+    // A page cleared to show only a line the page before also had: the box shows the later page
+    // whole, and not the earlier. The Trainers' School's bulletin board places its last dot where
+    // the one before it stood, and the last page went unsaid (Ultra Sun's story text 689).
+    if let Some(found) = best
+        && found + 1 < message.len() as i64
+    {
+        let whole = |index: i64| {
+            let lines = &message[index as usize].lines;
+            lines.iter().filter(|line| !line.is_empty()).eq(typed)
+        };
+        if !whole(found) && whole(found + 1) {
+            return Some(found + 1);
+        }
+    }
     best
 }
 

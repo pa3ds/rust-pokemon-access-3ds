@@ -33,6 +33,18 @@
 //!                          (`common.pokemon`)
 //! ```
 //!
+//! Poké Pelago's Isle Evelup and Isle Avue open the Box to choose who plays there, its settings'
+//! u8 +0x30 saying so, 5 and 7 (0 for a PC), and the party's slots are then the isle's group, the
+//! one u8 +0x62 numbers from 0, as it numbers a Battle Team (the team's title draws "Group 1"). The
+//! Box moves a Pokémon straight into the save's Pelago, which its settings' +0x08 points at (both
+//! decompiles, `BoxPokemonMoveFunction`; us_isle_evelup, where the party's names were said for the
+//! group's slots, empty and filled):
+//!
+//! ```text
+//! Savedata::ResortSave     +0x34a6 Isle Evelup's 18 Pokémon and +0x453e Isle Avue's, six a
+//!                          group, a record of 0xEC bytes each beginning with a box's 0xE8
+//! ```
+//!
 //! The Box writes a box's records into the save as a Pokémon is put down, and keeps the party in
 //! its work until it closes, closed up as one leaves it: Dart put in the box left "Nyah Spark Grim
 //! Joey Puka" and the box "Dart", in the poll the cursor put it down. A Pokémon carried stays in
@@ -103,6 +115,15 @@ pub const TEAMS: i64 = 0x4C8;
 pub const BATTLE_TEAMS: i64 = 6;
 pub const NO_PLACE: i64 = 0xFFFF;
 pub const TEAM_SLOT: &str = "box-team-slot";
+pub const CALLED: i64 = 0x30;
+pub const RESORT: i64 = 0x08;
+pub const RESORT_CLASS: &str = "N8Savedata10ResortSaveE";
+/// Where the save's Pelago keeps the Pokémon of the isle that opened the Box, by its settings'
+/// `CALLED`. A dict, only looked up.
+pub const GROUPS: [(i64, i64); 2] = [(5, 0x34A6), (7, 0x453E)];
+pub const GROUP_RECORD: i64 = 0xEC;
+pub const GROUP_COUNT: i64 = 3;
+pub const GROUP_SLOT: &str = "box-group-slot";
 pub const BOX_TITLE: i64 = 36;
 pub const TEAM_TITLE: i64 = 37;
 pub const SWITCH: i64 = 38;
@@ -405,6 +426,13 @@ impl BoxReader {
             return focus(turned.clone());
         }
         self.times_said += 1;
+        let slot_words = if team {
+            TEAM_SLOT
+        } else if self.group(process)?.is_some() {
+            GROUP_SLOT
+        } else {
+            slots::PARTY
+        };
         let r#where = if slot < BOX_SLOTS {
             own(
                 slots::GRID,
@@ -414,10 +442,7 @@ impl BoxReader {
                 ],
             )
         } else {
-            own(
-                if team { TEAM_SLOT } else { slots::PARTY },
-                &[("number", &(slot - BOX_SLOTS + 1))],
-            )
+            own(slot_words, &[("number", &(slot - BOX_SLOTS + 1))])
         };
         let mut label = match (&title, &held) {
             (Some(title), _) if slot <= EVERY_BOX_SLOT => title.clone(),
@@ -579,6 +604,27 @@ impl BoxReader {
         ))
     }
 
+    /// Where an isle of Poké Pelago opened the Box, the first record of the group its party's
+    /// slots show, or 0 where the save did not give it; None where no isle opened it.
+    fn group(&self, process: i64) -> Result<Option<i64>> {
+        let settings = u32(&self.memory.read(process + SETTINGS, 4)?, 0)?;
+        if settings == 0 {
+            return Ok(None);
+        }
+        let head = self.memory.read(settings, TEAM_SHOWN + 1)?;
+        let called = byte(&head, CALLED)?;
+        let Some(&(_, isle)) = GROUPS.iter().find(|&&(number, _)| number == called) else {
+            return Ok(None);
+        };
+        let (resort, group) = (u32(&head, RESORT)?, byte(&head, TEAM_SHOWN)?);
+        if self.names.of_object(resort)?.as_deref() != Some(RESORT_CLASS) || group >= GROUP_COUNT {
+            return Ok(Some(0));
+        }
+        Ok(Some(
+            resort + isle + group * slots::PARTY_SLOTS * GROUP_RECORD,
+        ))
+    }
+
     /// A box of the view of every box by its name, and whether its icon is drawn empty or
     /// full.
     fn filled(&self, process: i64, r#box: i64, title: &str) -> Result<String> {
@@ -624,6 +670,16 @@ impl BoxReader {
             }
             (shown, slot) = (place >> 8, place & 0xFF);
         } else if slot >= BOX_SLOTS {
+            if let Some(group) = self.group(process)? {
+                if group == 0 {
+                    return Ok(Held::Unread);
+                }
+                return Ok(Held::Pokemon(pokemon::stored(
+                    &*self.memory,
+                    group + (slot - BOX_SLOTS) * GROUP_RECORD,
+                    SPECIES_MAX,
+                )?));
+            }
             let work = u32(&self.memory.read(process + WORK, 4)?, 0)?;
             if work == 0 || u32(&self.memory.read(work, 4)?, 0)? != settings {
                 return Ok(Held::Unread);

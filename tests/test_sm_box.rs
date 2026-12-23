@@ -220,6 +220,31 @@ fn test_a_battle_team_s_slots_are_named_by_the_team_once_its_tab_is_said() {
     assert_eq!(shown.at(r#box::BOX_TITLE), ["Box 1"]);
 }
 
+/// Isle Evelup opens the Box to choose who plays, the party's slots its group's, kept in the
+/// save's Pelago: the party's names were said there, empty or filled (us_isle_evelup).
+#[test]
+fn test_an_isle_s_group_is_said_in_the_party_s_place() {
+    words::r#use(Some(sun_s_words()));
+    let mut shown = Box::new();
+    let resort = 0x30800000;
+    shown.party(&["Spark", "Rain"]);
+    shown.memory.u32(SETTINGS + r#box::RESORT, &[resort]);
+    shown
+        .memory
+        .u32(resort, &[shown.classes.add(r#box::RESORT_CLASS)]);
+    shown.memory.write(SETTINGS + r#box::CALLED, &[5]);
+    shown.memory.write(SETTINGS + r#box::TEAM_SHOWN, &[1]);
+    let second = resort + r#box::GROUPS[0].1 + 6 * r#box::GROUP_RECORD;
+    shown.memory.write(
+        second + r#box::GROUP_RECORD,
+        &record_of("Steenee", pokemon::FEMALE, 79),
+    );
+    assert_eq!(shown.at(30), ["Group slot 1, empty"]);
+    assert_eq!(shown.at(31), ["Group slot 2, Steenee"]);
+    shown.memory.write(SETTINGS + r#box::CALLED, &[0]);
+    assert_eq!(shown.at(30), ["Party 1, Spark"], "a PC's Box");
+}
+
 #[test]
 fn test_a_slot_is_said_by_the_box_shown() {
     let mut shown = Box::new();

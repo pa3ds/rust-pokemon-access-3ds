@@ -303,6 +303,25 @@ fn test_a_line_a_scroll_left_is_not_taken_for_a_later_page_saying_it_again() {
     assert_eq!(scene.said(), texts(&["Ah, Sea Mauville."]));
 }
 
+/// The Trainers' School's bulletin board: its last dot stands where the one before it stood,
+/// the page before's second line the last page's only one (Ultra Sun's story text 689). The line
+/// was found in the page before, and the last page never said.
+#[test]
+fn test_a_page_cleared_to_a_line_the_page_before_had_is_said() {
+    let mut scene = Scene::new(false);
+    let (blank, far) = ("\u{3000}", format!("{}・", "\u{3000}".repeat(18)));
+    scene.message(&format!(
+        "Stains.{CLEAR}\n{blank}\n{far}{CLEAR}\n{far}"
+    ));
+    scene.r#type(0, "Stains.");
+    scene.said();
+    scene.r#type(0, blank);
+    scene.r#type(1, &far);
+    assert_eq!(scene.said(), texts(&["・, bottom right"]));
+    scene.r#type(0, "");
+    assert_eq!(scene.said(), texts(&["・, top right"]));
+}
+
 #[test]
 fn test_pages_skipped_between_polls_are_all_said_in_order() {
     let mut scene = Scene::new(false);
