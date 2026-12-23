@@ -24,6 +24,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use crate::core::chinese;
 use crate::py::{self, Error, Kind, Result};
 
 /// What a piece of speech is. Decides whether it interrupts.
@@ -104,6 +105,7 @@ pub const HEARD_ANYWHERE: [Category; 3] = [Category::System, Category::Warning, 
 /// (sun_pokefinder_tutorial). Sun's and Ultra Sun's English text use no other of the font's
 /// buttons. And the fullwidth digits as plain ones: Sun writes a Pokémon's maximum HP in them
 /// (us_battle_bag), which a screen reader or a braille display may render otherwise than "22/22".
+/// And the characters gen 7 writes Chinese Pokémon names in (`chinese`).
 pub fn symbol(c: char) -> char {
     match c {
         '\u{e000}' => 'A',
@@ -114,7 +116,7 @@ pub fn symbol(c: char) -> char {
         '\u{e08e}' => '♂',
         '\u{e08f}' => '♀',
         '\u{ff10}'..='\u{ff19}' => char::from(b'0' + (c as u32 - 0xff10) as u8),
-        c => c,
+        c => chinese::character(c).unwrap_or(c),
     }
 }
 

@@ -122,6 +122,24 @@ fn test_the_game_fonts_gender_glyphs_become_the_signs_a_screen_reader_says() {
     );
 }
 
+/// Pikachu and Blacephalon, Simplified and Traditional, as the Ultra games' species
+/// lists write them.
+#[test]
+fn test_a_chinese_pokemons_name_is_said_in_the_characters_it_draws() {
+    let backend = Rc::new(Recorder::default());
+    let speech = Speech::plain(backend.clone());
+    speech.say(
+        "\u{e82d}\u{e80f}\u{e82e} \u{eb3c}\u{eb1e}\u{eb3d}",
+        Category::Battle,
+    );
+    speech.say(
+        "\u{ee20}\u{e8a1}\u{e807}\u{e9b2} \u{ee24}\u{ebb0}\u{eb16}\u{ee25}",
+        Category::Battle,
+    );
+    let said: Vec<String> = spoken(&backend).into_iter().map(|(said, _)| said).collect();
+    assert_eq!(said, ["皮卡丘 皮卡丘", "砰头小丑 砰頭小丑"]);
+}
+
 #[test]
 fn test_fullwidth_digits_are_said_as_plain_ones() {
     let backend = Rc::new(Recorder::default());
