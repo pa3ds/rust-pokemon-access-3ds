@@ -1,48 +1,30 @@
-//! The game's own sounds for what a key or a moment has done, out of the player's ROM: touch
-//! mode's drag picked up and let go of, a key of pa3ds's with nothing to do, Head It's cue, a hit
-//! landing on Super Training's bag and the bag finished, a Balloon Bot's shot and the moment to
-//! block it, and the Pokémon's own cries in Amie's games. They play where `[pa3ds.audio]
-//! feedback_sounds` is above 0, as loud as the game would play them (`core.clips`); where one
-//! cannot be played, a key's line and a round's cue are said in words instead, and the rest go
-//! unheard.
+//! The feedback sounds only gen 6 plays, beside the ones every game does (`common.feedback`): Head
+//! It's cue, a hit landing on Super Training's bag and the bag finished, a Balloon Bot's shot and
+//! the moment to block it, and the Pokémon's own cries in Amie's games. Where one cannot be played a
+//! round's cue is said in words instead, and the rest go unheard.
 //!
-//! Their names, their loading as a game starts (`load`), and one object the subscreens and touch
-//! mode ask (`FeedbackSounds`): `play` a sound alone, `heard` a key's line as its sound, `cue` Head
-//! It's cue toward its Pokémon, `round_cue` a round's cue as `[pa3ds.training]` asks, `dragged`
-//! touch mode's drag, and `cry` a Pokémon's own cry toward its side.
+//! Their names, their loading as a game starts (`load`), and the one object the subscreens and touch
+//! mode ask (`FeedbackSounds`): `cue` Head It's cue toward its Pokémon, `round_cue` a round's cue as
+//! `[pa3ds.training]` asks, and `cry` a Pokémon's own cry toward its side.
 //!
 //! Bound by:
 //! - ADR-0025: the game's own sounds as loud as the game would play them, in both ears but for Head
 //!   It's cue and the cries, toward their Pokémon.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::ops::Deref;
 use std::rc::Rc;
 
-use indexmap::IndexMap;
-
-use crate::core::bcsar::{self, Sound};
-use crate::core::clips::Clips;
 use crate::core::config::{CUE_AS_SOUND, CUE_OFF};
-use crate::core::rom::Rom;
 use crate::core::speech::{Category, Speech};
+use crate::games::common::feedback;
+pub use crate::games::common::feedback::{DROP_SOUND, PICK_SOUND, Plays, WRONG_SOUND};
 use crate::games::common::pokemon::Pokemon;
 use crate::games::common::session::Setup;
 use crate::games::gen6::rom::cries::{Crier, Cries};
 use crate::games::gen6::rom::layout::RomLayout;
 use crate::py::{self, Kind, Log, Result};
 
-pub const PICK_SOUND: &str = "SEQ_SE_CATCH";
-/// The PC Box's sounds for picking up a Pokémon and putting it down, the game's own for moving
-/// something somewhere, played as touch mode picks up a drag and lets go of it in place of
-/// "holding" and "let go on": a tenth and an eighth of a second, the same in
-/// Omega Ruby and X. Amie's touch sounds, `SEQ_SE_KW_TOUCH` and `SEQ_SE_KW_TOUCH2`, until then.
-pub const DROP_SOUND: &str = "SEQ_SE_RELEASE";
-/// The game's own sound for a press that does nothing, played for a key of pa3ds's with nothing to
-/// do in place of saying why: the beep of Omega Ruby's menus, its
-/// `SEQ_SE_SYS_015` too, the same wave 271 samples longer; X's `SEQ_SE_BEEP` is that same wave at
-/// the same volume, where X's `SEQ_SE_SYS_015` is another sound, 0.93 s long.
-pub const WRONG_SOUND: &str = "SEQ_SE_BEEP";
 /// The "!" the field plays over someone's head, played as Head It's cue (in place of a
 /// tone): 0.3 s, the same wave and volume in Omega Ruby and X, where `SEQ_SE_FLD_277` is
 /// that wave too (spike 274).
@@ -63,35 +45,23 @@ pub const SOUNDS: [&str; 6] = [
     ALERT_SOUND,
 ];
 
-/// What the feedback sounds play on: `Clips`, or a test's stand-in, where Python's test hands a
-/// namespace with its `names` and `play`.
-pub trait Plays {
-    fn names(&self) -> HashSet<String>;
-    /// `play(name, across)`.
-    fn play(&self, name: &str, across: f64) -> Result<()>;
-}
-
-impl Plays for Clips {
-    fn names(&self) -> HashSet<String> {
-        Clips::names(self)
-    }
-
-    fn play(&self, name: &str, across: f64) -> Result<()> {
-        self.play_across(name, across)
-    }
-}
-
 /// The game's feedback sounds as a game plays them, or the words in their place.
 pub struct FeedbackSounds {
-    log: Log,
+    /// What every game's do, Python's base class.
+    every: feedback::FeedbackSounds,
     speech: Rc<Speech>,
-    /// Where they play; None where `[pa3ds.audio] feedback_sounds` is 0, or pa3ds takes no
-    /// keys, as in a replay.
-    clips: Option<Rc<dyn Plays>>,
     /// Plays a Pokémon's own cry toward a side, 0 the left and 1 the right, and says whether
     /// it played (`load`); None where the game's cries are not read. Which game plays one is
     /// the subscreens', by its style.
     pub cry: Option<Crier>,
+}
+
+impl Deref for FeedbackSounds {
+    type Target = feedback::FeedbackSounds;
+
+    fn deref(&self) -> &feedback::FeedbackSounds {
+        &self.every
+    }
 }
 
 impl FeedbackSounds {
@@ -103,43 +73,10 @@ impl FeedbackSounds {
         cry: Option<Crier>,
     ) -> Self {
         FeedbackSounds {
-            log,
+            every: feedback::FeedbackSounds::new(log, clips),
             speech,
-            clips,
             cry,
         }
-    }
-
-    /// Whether each of `sounds` can be played.
-    pub fn has(&self, sounds: &[&str]) -> bool {
-        match &self.clips {
-            None => false,
-            Some(clips) => {
-                let names = clips.names();
-                sounds.iter().all(|sound| names.contains(*sound))
-            }
-        }
-    }
-
-    /// `sound` toward `across` (`clips.stereo`), and nothing where it cannot be played. Python's
-    /// `across` defaults to 0.5.
-    pub fn play(&self, sound: &str, across: f64) {
-        if let Some(clips) = &self.clips {
-            // The sound thread not starting, raised to the caller in Python.
-            let _ = clips.play(sound, across);
-        }
-    }
-
-    /// A screen's own key's line heard as the game's `sound`, as the drag's own sounds are and
-    /// the game's error sound, and logged as a key's line is: "" then, and the line to say where
-    /// the sound cannot be played.
-    pub fn heard(&self, sound: &str, said: &str) -> String {
-        if self.has(&[sound]) {
-            (self.log)(&format!("key: {said}, heard as {sound}"));
-            self.play(sound, 0.5);
-            return String::new();
-        }
-        said.to_string()
     }
 
     /// Head It's cue, in the ear of the Pokémon's side, the middle's in both (ADR-0025 as
@@ -166,80 +103,27 @@ impl FeedbackSounds {
         (self.log)(&format!("round: {said}"));
         self.speech.say(said, Category::Warning);
     }
-
-    /// Touch mode's sound for picking up a drag, with True, and letting go of it, the PC Box's
-    /// (`PICK_SOUND`); None where either is missing, and the drag is said in words.
-    pub fn dragged(self: &Rc<Self>) -> Option<Rc<dyn Fn(bool)>> {
-        if !self.has(&[PICK_SOUND, DROP_SOUND]) {
-            return None;
-        }
-        let me = self.clone();
-        Some(Rc::new(move |up: bool| {
-            me.play(if up { PICK_SOUND } else { DROP_SOUND }, 0.5)
-        }))
-    }
 }
 
-/// The feedback sounds of the game starting: its sounds read into `setup.feedback_sounds`
-/// (`sounds`), and its cries read as each is first wanted into `setup.cries` (`cry_player`).
+/// The feedback sounds of the game starting: its sounds read into `setup.feedback_sounds`, and
+/// its cries read as each is first wanted into `setup.cries` (`cry_player`).
 pub fn load(
     setup: &Setup,
     layout: &RomLayout,
     image: &[u8],
     speech: Rc<Speech>,
 ) -> Result<FeedbackSounds> {
-    let feedback = setup.feedback_sounds.clone();
-    if let Some(feedback) = &feedback {
-        for (name, sound) in sounds(setup, layout)? {
-            feedback.add(&name, sound);
-        }
-    }
+    let clips = feedback::load(
+        setup,
+        layout.sounds.as_deref(),
+        &SOUNDS.map(|name| (name, name)),
+    )?;
     Ok(FeedbackSounds::new(
         setup.log.clone(),
         speech,
-        feedback.map(|feedback| feedback as Rc<dyn Plays>),
+        clips.map(|clips| clips as Rc<dyn Plays>),
         cry_player(setup, layout, image)?,
     ))
-}
-
-/// The game's own sounds for what a key has done, out of the player's ROM: the PC Box's
-/// touch mode picks up and lets go of a drag with (`PICK_SOUND`), the game's error
-/// sound (`WRONG_SOUND`), and the "!" of Head It's cue (`CUE_SOUND`); none, and
-/// the log says why, where it cannot be read, and each but the cue is said in words.
-pub fn sounds(setup: &Setup, layout: &RomLayout) -> Result<IndexMap<String, Sound>> {
-    let rom = setup.rom_path(None)?;
-    let (Some(archive), Some(rom)) = (layout.sounds.as_deref(), rom) else {
-        return Ok(IndexMap::new());
-    };
-    if archive.is_empty() {
-        return Ok(IndexMap::new());
-    }
-    let read = Rom::new(&rom).and_then(|image| bcsar::sounds(&image, archive, SOUNDS));
-    match read {
-        Ok(sounds) => Ok(sounds),
-        Err(error)
-            if [
-                Kind::RomError,
-                Kind::OsError,
-                Kind::StructError,
-                Kind::KeyError,
-                Kind::IndexError,
-            ]
-            .iter()
-            .any(|&kind| error.is(kind)) =>
-        {
-            let name = rom
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            (setup.log)(&format!(
-                "feedback sounds: the game's own are off, {name}: {}",
-                error.message
-            ));
-            Ok(IndexMap::new())
-        }
-        Err(error) => Err(error),
-    }
 }
 
 /// Plays a Pokémon's own cry toward a side, 0 the left and 1 the right, over the other sides'

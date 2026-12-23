@@ -47,6 +47,7 @@ use crate::games::common::credits::Credits;
 use crate::games::common::cursors::reader::CursorReader;
 use crate::games::common::cursors::shared::cursors_off;
 use crate::games::common::dialogue::DialogueReader;
+use crate::games::common::feedback::{FeedbackSounds, WRONG_SOUND};
 use crate::games::common::field::ground::{GALLOP, Ground, JET, ROCK_SMASH, STRENGTH, SURF};
 use crate::games::common::field::guide::FieldSource;
 use crate::games::common::field::keys::{
@@ -65,9 +66,7 @@ use crate::games::common::screen::{self, Pictures, ScreenText, ScreenTextReader}
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer, one_line};
 use crate::games::common::screen_order;
 use crate::games::common::session::{Profile, Ways};
-use crate::games::common::touch::{
-    ModeOptions, Target, Tone, TouchMode, Touching, default_touch,
-};
+use crate::games::common::touch::{ModeOptions, Target, Tone, TouchMode, Touching, default_touch};
 use crate::games::sm::anchors::{NAME_ENTRY, SunAnchors};
 use crate::games::sm::apps::{self, RunningApp};
 use crate::games::sm::field::camera_regions::CameraSource;
@@ -77,17 +76,17 @@ use crate::games::sm::finder::{self, Beeper, FinderReader};
 use crate::games::sm::heaps::InMemory;
 use crate::games::sm::images::Images;
 use crate::games::sm::pelago::{PROCESS as PELAGO, Pelago};
-use crate::games::sm::roller::{CHARJABUG, Roller};
 use crate::games::sm::refresh::{
     CHOICE, PROCESS as REFRESH, Reads, Refresh, VIEW as REFRESH_VIEW, choosing,
 };
+use crate::games::sm::roller::{CHARJABUG, Roller};
 use crate::games::sm::rom::clothes::Clothes;
 use crate::games::sm::rom::gametext::{
     FORM_NAMES, LAPRAS_PADDLE, MACHAMP_SHOVE, MUDSDALE_GALLOP, SHARPEDO_JET, SPECIES, SunGameText,
     TAUROS_CHARGE,
 };
 use crate::games::sm::rom::text::SunText;
-use crate::games::sm::rotom::RotomEyes;
+use crate::games::sm::rotom::{RotomEyes, SOUND as ROTOM_SOUND};
 use crate::games::sm::screens::bag;
 use crate::games::sm::screens::battle::{self, SunBattleReader, SunOpponentsParty};
 use crate::games::sm::screens::beans;
@@ -199,6 +198,8 @@ pub struct Options {
     /// `[pa3ds.amie]`; None is its default.
     pub amie: Option<Amie>,
     pub drawn: Option<Reads>,
+    /// None plays none.
+    pub sounds: Option<Rc<FeedbackSounds>>,
 }
 
 /// Sun's readers, and what each sweep and poll does with them.
@@ -285,6 +286,8 @@ pub struct SunProfile {
     marks: Rc<MenuMarks>,
     pub surf: RefCell<SurfReader>,
     pub roller: RefCell<Roller>,
+    /// The game's own sounds beside Rotom's eyes, touch mode's drags and the stylus's edges.
+    sounds: Rc<FeedbackSounds>,
     /// The bottom screen's buttons, where a screen needs a touch, and Poké Pelago's beans and
     /// Pokémon, walked and tapped on the player's keys as in gen 6 (ADR-0009): Python's
     /// `self.touch` is the navigator's `touch`, which it owns here.
@@ -453,6 +456,7 @@ impl SunProfile {
             census,
             amie,
             drawn,
+            sounds,
         } = options;
         // The layout readers follow pointers down each layout's tree to its words, a pointer out
         // of Sun's memory read as zeros.
@@ -844,6 +848,7 @@ impl SunProfile {
             }
             _ => None,
         };
+        let sounds = sounds.unwrap_or_else(|| Rc::new(FeedbackSounds::new(log.clone(), None)));
         let touch = touch.unwrap_or_else(default_touch);
         let mut pelago: Option<Rc<Pelago>> = None;
         let mut stylus: Option<Rc<RefCell<StylusKeys>>> = None;
@@ -938,6 +943,7 @@ impl SunProfile {
                         }) as Tone
                     }),
                     settings: touch.clone(),
+                    sound: sounds.dragged(),
                     held,
                     ..ModeOptions::default()
                 },
@@ -947,7 +953,10 @@ impl SunProfile {
             let amie = amie.unwrap_or_default();
             let keys = Rc::new(RefCell::new(StylusKeys::new(
                 page.clone(),
-                Rc::new(str::to_string),
+                {
+                    let sounds = sounds.clone();
+                    Rc::new(move |why: &str| sounds.heard(WRONG_SOUND, why))
+                },
                 page.borrow().labels(),
             )));
             petting.push({
@@ -1082,6 +1091,7 @@ impl SunProfile {
             marks,
             surf: RefCell::new(surf),
             roller: RefCell::new(roller),
+            sounds,
             pelago,
             stylus,
             refresh,
@@ -1953,6 +1963,7 @@ impl Profile for SunProfile {
             && let Some(shown) = eyes.poll()?.filter(|shown| !shown.is_empty())
         {
             (self.log)(&format!("rotom: {shown}"));
+            self.sounds.play(ROTOM_SOUND, 0.5);
             self.speech.say(&shown, Category::Screen);
         }
         self.phase("refresh", || {

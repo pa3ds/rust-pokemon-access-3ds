@@ -8,13 +8,17 @@
 //! wave, a CWAV, mono DSP-ADPCM in every one of Omega Ruby's footsteps. The sequence plays its note
 //! at a random volume, `a0 c1` and the lowest and highest, which `Sound.quietest` keeps.
 //!
+//! Sun's archive and Ultra Sun's have no STRG block. Each sequence still has the labels it was
+//! written with, in its file's LABL block, and those name its sound: Sun's `SE_CATCH` is gen 6's
+//! `SEQ_SE_CATCH`.
+//!
 //! Every offset is read from the file's own headers and records: the archive is the player's own,
 //! read out of their ROM (ADR-0008), and nothing of it is shipped.
 
 use indexmap::IndexMap;
 
 use crate::core::binary::{s32, take, u16, u32};
-use crate::core::rom::Rom;
+use crate::core::rom::{NONE, Rom};
 use crate::py::{self, Error, Kind, Result};
 
 pub const STRG: i64 = 0x2000;
@@ -28,6 +32,8 @@ pub const FILES: i64 = 0x2106;
 pub const SOUND_ITEM: i64 = 0x01;
 /// A sequence's command: a volume chosen at random between two big-endian numbers.
 pub const RANDOM_VOLUME: &[u8] = b"\xa0\xc1";
+/// The kind of sound a sequence is, music's streams and the voices being others.
+pub const SEQUENCE: i64 = 0x2203;
 pub const LOUDEST: i64 = 127;
 pub const DSP_ADPCM: i64 = 2;
 pub const PCM16: i64 = 1;
@@ -61,7 +67,7 @@ pub fn sounds<'a>(
     Ok(out)
 }
 
-struct Archive<'a> {
+pub(crate) struct Archive<'a> {
     rom: &'a Rom,
     path: String,
     blocks: IndexMap<i64, (i64, i64)>,
@@ -70,7 +76,7 @@ struct Archive<'a> {
 }
 
 impl<'a> Archive<'a> {
-    fn new(rom: &'a Rom, path: &str) -> Result<Self> {
+    pub(crate) fn new(rom: &'a Rom, path: &str) -> Result<Self> {
         let head = rom.read_part(path, 0, 0x40)?;
         if py::slice(&head, 0, 4) != b"CSAR" {
             return Err(Error::new(
@@ -107,9 +113,12 @@ impl<'a> Archive<'a> {
     }
 
     /// Every name in the STRG block, with its item id: a string table, and a tree whose leaves
-    /// pair a string with an item.
-    fn names(&self) -> Result<IndexMap<String, i64>> {
+    /// pair a string with an item. Without the block, the sequences' own labels.
+    pub(crate) fn names(&self) -> Result<IndexMap<String, i64>> {
         let (at, size) = block(&self.blocks, STRG)?;
+        if at == NONE {
+            return self.labels();
+        }
         let data = self.rom.read_part(&self.path, at, size)?;
         let (strings, tree) = (8 + u32(&data, 12)?, 8 + u32(&data, 20)?);
         let mut names: Vec<String> = Vec::new();
@@ -117,8 +126,7 @@ impl<'a> Archive<'a> {
             let at = strings + 4 + i * 12;
             let (offset, length) = (u32(&data, at + 4)?, u32(&data, at + 8)?);
             let raw = py::slice(&data, strings + offset, strings + offset + length);
-            let end = raw.iter().rposition(|&b| b != 0).map_or(0, |last| last + 1);
-            names.push(py::decode_ascii(&raw[..end]));
+            names.push(text(raw));
         }
         let mut out: IndexMap<String, i64> = IndexMap::new();
         for i in 0..u32(&data, tree + 4)? {
@@ -127,6 +135,29 @@ impl<'a> Archive<'a> {
                 (u16(&data, at)?, u32(&data, at + 12)?, u32(&data, at + 16)?);
             if flags & 1 != 0 && string < names.len() as i64 {
                 out.insert(names[string as usize].clone(), item);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Each label of the sequences, with the first sound whose file has it.
+    fn labels(&self) -> Result<IndexMap<String, i64>> {
+        let mut out: IndexMap<String, i64> = IndexMap::new();
+        let sounds = self
+            .tables
+            .get(&SOUNDS)
+            .ok_or_else(|| Error::key(SOUNDS.to_string()))?;
+        for (index, &record) in sounds.iter().enumerate() {
+            if u32(&self.info, record + 0xC)? & 0xFFFF != SEQUENCE {
+                continue;
+            }
+            let cseq = self.file(u32(&self.info, record)?)?;
+            let table = u32(&cseq, 0x24)? + 8;
+            for i in 0..u32(&cseq, table)? {
+                let label = table + u32(&cseq, table + 8 + i * 8)?;
+                let name = py::slice(&cseq, label + 12, label + 12 + u32(&cseq, label + 8)?);
+                out.entry(text(name))
+                    .or_insert(SOUND_ITEM << 24 | index as i64);
             }
         }
         Ok(out)
@@ -170,6 +201,12 @@ impl<'a> Archive<'a> {
         self.rom
             .read_part(&self.path, block(&self.blocks, FILE)?.0 + 8 + offset, size)
     }
+}
+
+/// `raw.rstrip(b"\0").decode("ascii", "replace")`.
+fn text(raw: &[u8]) -> String {
+    let end = raw.iter().rposition(|&b| b != 0).map_or(0, |last| last + 1);
+    py::decode_ascii(&raw[..end])
 }
 
 /// `self._blocks[kind]`: a KeyError where the archive has no such block.

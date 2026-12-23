@@ -22,6 +22,7 @@
 //! Sun and Moon have none of this: their Rotom only winces (`VersionLayout.roto_loto`).
 //!
 //! Bound by:
+//! - ADR-0025: the game's own sound for Rotom plays beside the words.
 //! - ADR-0035: every read is to the byte, and only where Sun keeps its objects.
 //! - ADR-0036: what is drawn and never named is said in a word of pa3ds's own, out of a data file.
 
@@ -46,6 +47,9 @@ pub const READY: u8 = 0b11;
 pub const SAD: i64 = 0x5C;
 /// The left eye, the one offered: either does the same.
 pub const EYE: (&str, &str) = ("MenuBase", "Bound_01");
+/// The sound played beside what the eyes are said to show, by its name in the game's archive: the
+/// one Rotom makes as it opens the Poké Finder, the map or the Pokédex, 392 in Ultra Sun, 1.24 s.
+pub const SOUND: &str = "ROTOM_WAKE_L";
 
 /// What Rotom's eyes show, and each change of it said once.
 pub struct RotomEyes {
