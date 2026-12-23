@@ -1,7 +1,7 @@
 //! pa3ds's own words: a message in the player's language, then English's, a game's before every
 //! game's (ADR-0040).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -182,6 +182,36 @@ fn test_every_file_parses() {
             })
             .collect();
         assert!(junk.is_empty(), "{}: {junk:?}", path.display());
+    }
+}
+
+/// Fluent keeps the first of two messages of one id and drops the other silently: the Ultra
+/// games' device scene took Sun's beats of Lusamine in the conservation area, `lusamine-1` to
+/// `-5`, and said them over the device.
+#[test]
+fn test_no_message_is_written_twice_in_a_folder() {
+    let mut folders: BTreeMap<PathBuf, Vec<String>> = BTreeMap::new();
+    for path in ftl_files(&data_path().unwrap()) {
+        let text = fs::read_to_string(&path).unwrap();
+        let resource = match fluent_syntax::parser::parse(text.as_str()) {
+            Ok(resource) => resource,
+            Err((resource, _errors)) => resource,
+        };
+        let ids = folders
+            .entry(path.parent().unwrap().to_path_buf())
+            .or_default();
+        for entry in &resource.body {
+            match entry {
+                ast::Entry::Message(message) => ids.push(message.id.name.to_string()),
+                ast::Entry::Term(term) => ids.push(term.id.name.to_string()),
+                _ => {}
+            }
+        }
+    }
+    for (folder, ids) in folders {
+        let mut once = BTreeSet::new();
+        let twice: BTreeSet<&String> = ids.iter().filter(|id| !once.insert(*id)).collect();
+        assert!(twice.is_empty(), "{}: {twice:?}", folder.display());
     }
 }
 
