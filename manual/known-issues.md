@@ -26,7 +26,7 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **Switching two Pokémon in your party** can now and then say only part of a Pokémon's line as
   the two swap, such as "L51" alone.
 
-## Pokémon-Amie
+## Pokémon-Amie and Pokémon Refresh
 
 - **The names of a Pokémon's own parts** have not been checked by a sighted player yet, so some
   may name the wrong part. In every language but English they are a machine's translation.
@@ -162,15 +162,11 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   just after the altar on Poni Island, and from the Pokémon League to the end. It was mostly
   written from Sun, so where Moon shows something else, a description may be missing or wrong. The
   story's cutscenes that play by themselves are described in both games.
-- **In Chinese, Pokémon's names may go unsaid.** The game writes them in characters of its own
-  that a screen reader skips.
+- **Mantine Surf** (Ultra Sun and Ultra Moon): the single spins are said in English whatever your
+  game's language.
 - **The Poké Finder's six photos**, which you choose among after a shoot, are each said
   "photobutton".
-- **In Pokémon Refresh you cannot pet, feed or groom your Pokémon yet**: touch mode offers the
-  screen's buttons, and those are done by dragging. How full each meter is when you choose a Pokémon
-  is not said either.
-- **In Poké Pelago**, the isles for training and for hot springs have not been tried. As you
-  enter, "Poké Bean Effects Last For:" is said without its time; `C` says it.
+- **In Poké Pelago**, the isle for hot springs has not been tried.
 - **At the Festival Plaza** the bottom screen is empty until Sophocles has finished showing you
   around, and touch mode says "nothing to touch" until then. The people who come to play have no
   name pa3ds can read: each is "person" in the map's list, with the hat and top they wear. Two
@@ -179,6 +175,10 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **Townspeople are named by how they look**, "Old woman", "Clerk", "Little boy": the game has
   no word for them, so pa3ds chose one from their clothes and what they say, and one can be
   wrong. A few people, about 15 in the whole game, are still "person".
+- **With the `trainer_names` Extra on, some trainers still have no name of their own**, only
+  the kind they look like: in Sun and Moon a trainer who asks whether you want to battle, and a
+  place's last trainer, who waits until you have beaten everyone else there; in X, Y, Omega Ruby
+  and Alpha Sapphire those you battle by talking to them, as in X and Y's restaurants.
 - **Who is speaking** is said only where the game shows a name over the message, for someone you
   talked to with A, for a trainer who walks up to battle you, and for Rotom in the Rotom Dex. A
   line in a scene with no name over it says nobody. Rotom's tip already showing as the game
@@ -219,6 +219,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **`P` can say "no path" to a thing past a passage about as wide as you are**, though you can
   walk there: on Route 12, the Trainer Tips sign from beside Rising Star Leilani. Go towards it
   by the list's bearing and press `P` again nearer it.
+- **In the Ultra games' Trainers' School, `P` says "no path" to the sparkle in the hallway's
+  top left corner**, though you can walk onto it: it stands against two walls at once. Walk to
+  the bottom left one, which `P` leads to, then north along the wall as the list says.
 - **Someone standing right before a door**: `P` cannot lead you to the spot before it, and
   says "then can't continue". Walk towards the door as the list says it and press A facing
   it.
@@ -248,7 +251,6 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   that step turns you to face the thing.
 - **A message can now and then be said half-written**, its start run into the end of the one
   before, and said again whole a moment later.
-- **In Sun's credits, "LEAD" before a name is sometimes left out.** The name itself is said.
 - **`P` during a scene**: a scene moves the camera as the game's own map of its camera never
   says. `P` waits up to a second for a scene's camera to hold still and says the way by it,
   which can be wrong once the scene gives the camera back: press `P` again then.
@@ -286,6 +288,7 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   checked.
 - **Ultra Moon** has not been played: it is read as Ultra Sun.
 - **What happens between the lines of a talk is not described**, but for a moment at the old
-  bridge. The story's cutscenes that play by themselves are, in both games, from pictures of each
-  one played on its own: none has been heard in play yet, so one may come a little early or late.
+  bridge and Kiawe's trial. The story's cutscenes that play by themselves are, in both games, from
+  pictures of each one played on its own: none has been heard in play yet, so one may come a
+  little early or late.
 - Everything listed for Sun and Moon above applies too.

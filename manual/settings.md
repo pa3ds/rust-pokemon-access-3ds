@@ -31,7 +31,7 @@ pa3ds now for them to take effect; otherwise they take effect the next time pa3d
 | `tones` | `1.0` | The short tone as the map's cursor or touch mode moves: higher the further up, panned the further right. Also the tone as the way up walks you turns, and the pair of tones while `P` looks for a way or a key waits on pa3ds. |
 | `footsteps` | `1.0` | pa3ds's footsteps, where the game plays none. |
 | `ticks` | `0.0` | A short tone at each second of a game's clock, as in Pokémon-Amie's games, the time to choose your team before a battle with another player, and the battle's Command Time. The clock is said each half minute and in its last seconds either way. Off as it ships. |
-| `feedback_sounds` | `1.0` | The game's own short sounds for what a key has done: the PC Box's sounds for picking up and putting down a Pokémon, as touch mode picks up a drag and lets go, and the game's error sound for a key with nothing to do, as a berry Berry Picker's round does not have; and Head It's cue. At 0, pa3ds says them instead: "holding", "let go on" and what was wrong, and plays no cue. It was called `drag_sounds` before. |
+| `feedback_sounds` | `1.0` | The game's own short sounds for what a key has done: the PC Box's sounds for picking up and putting down a Pokémon, as touch mode picks up a drag and lets go, and the game's error sound for a key with nothing to do, as a berry Berry Picker's round does not have or the stylus at the edge of the screen; Head It's cue; and, in Ultra Sun and Ultra Moon, the sound Rotom makes as it opens a screen, when its eyes begin to flash or it looks sad. At 0, pa3ds says them instead: "holding", "let go on" and what was wrong, and plays no cue; what Rotom's eyes show is said either way. It was called `drag_sounds` before. |
 | **`[pa3ds.navigation]`** | | |
 | `positions` | `true` | Say where a thing is in the list: "door, 1 of 3". |
 | `position_first` | `true` | Say the place in the list before the way to it. `false` says "door, 1 north, 1 of 3". |
@@ -45,9 +45,9 @@ pa3ds now for them to take effect; otherwise they take effect the next time pa3d
 | **`[pa3ds.touch]`** | | Touch mode. These were `touch_wrap`, `touch_next_row` and `drag` under `[pa3ds.navigation]`, and pa3ds carries your values over. |
 | `wrap` | `true` | Go from the last button back to the first, and from the bottom row back to the top. `false` stops at the ends, so pressing `O` a few times always ends on the bottom row. |
 | `next_row` | `true` | `J` and `L` go on into the next row at a row's end. `false` keeps them in their row, so pressing `L` a few times always ends at its right. |
-| `drag` | `"hold"` | How to drag: `"hold"` holds Shift, or a key you bind to drag, while you choose where to and lets go as it comes up; `"toggle"` picks up with one press and lets go with the next. Only Pokémon-Amie drags. |
-| **`[pa3ds.amie]`** | | Pokémon-Amie and its games ([Pokémon-Amie](amie.md)). `berry_picker_style` and `head_it_style` were one `feedback_style` for both games, and pa3ds carries your choice to each. |
-| `descriptions` | `false` | Say what your Pokémon is seen doing in Pokémon-Amie as it starts and stops, "Pikachu is looking around", and each of its animations as it plays, in a sentence of that Pokémon's own. It says when your Pokémon holds up its hand for a high five and when one lands, and what a pet shows: "3 hearts", or "Pikachu didn't like that...". See [Pokémon-Amie](amie.md). |
+| `drag` | `"hold"` | How to drag: `"hold"` holds Shift, or a key you bind to drag, while you choose where to and lets go as it comes up; `"toggle"` picks up with one press and lets go with the next. Only Pokémon-Amie and Pokémon Refresh drag. |
+| **`[pa3ds.amie]`** | | Pokémon-Amie and its games, and Pokémon Refresh ([Pokémon-Amie and Pokémon Refresh](amie.md)). `berry_picker_style` and `head_it_style` were one `feedback_style` for both games, and pa3ds carries your choice to each. |
+| `descriptions` | `false` | Say what your Pokémon is seen doing in Pokémon-Amie or Pokémon Refresh as it starts and stops, "Pikachu is looking around", and each of its animations as it plays, in a sentence of that Pokémon's own. It says when your Pokémon holds up its hand for a high five and when one lands, and what a pet shows: "3 hearts", or "Pikachu didn't like that...". See [Pokémon-Amie](amie.md). |
 | `fidgets` | `false` | With `descriptions` on, also say the small movements your Pokémon makes by itself every few seconds. |
 | `berry_first` | `true` | Berry Picker says the berry first, in the order you give it: "Pinap Berry for Pikachu". `false` says "Pikachu wants Pinap Berry". |
 | `one_at_a_time` | `true` | Berry Picker says one Pokémon wanting a berry at a time, and the next once you have given a berry or the one said has gone. `false` says each as it comes. |
@@ -63,6 +63,8 @@ pa3ds now for them to take effect; otherwise they take effect the next time pa3d
 | **`[pa3ds.finder]`** | | Sun and Moon's Poké Finder. See [The Poké Finder](keys.md#the-poké-finder). |
 | `feedback` | `"both"` | What you hear without pressing a key while the Finder's camera is up: `"speech"` which way the camera looks once you stop turning it and where each Pokémon is as it moves; `"tones"` beeps leading to the first Pokémon from the moment the camera is up, faster on the crosshair, as `P` gives them; `"both"`; or `"off"`, nothing. The Finder's keys work with each, and `Alt+P` stops the beeps until `P`. |
 | `directions` | `"degrees"` | `"degrees"` says which way the camera looks as a compass bearing, "facing 135 looking down 20", and a Pokémon as degrees to turn, "Gengar 40 left 30 down". `"compass"` says them in compass directions, up or down past 10 degrees: "facing southeast looking down", and the way to face to have the Pokémon on the crosshair, "Gengar south looking down". |
+| **`[pa3ds.mantine_surf]`** | | Ultra Sun and Ultra Moon's Mantine Surf. See [Mantine Surf](keys.md#mantine-surf). |
+| `feedback` | `"both"` | What you hear without pressing a key during a ride: `"speech"` when to push, "lip", "trough", "spin" and "land", each jump's moves and points as it ends, your speed as it settles, the waves as they get high or low, and what is in your way; `"tones"` the tone that follows Mantine, and the whistles at the lip, the trough and each spin's end; `"both"`; or `"off"`, nothing. The ride's keys work, and its results are said, with each. |
 | **`[pa3ds.extras]`** | | See [Extras](#extras). |
 | `conditions` | `false` | Say a Pokémon's contest conditions as numbers, on its summary and in the Pokéblock Case. |
 | `hidden_items` | `"off"` | List the hidden items you have not found yet among the items, as "hidden item": `"underwater"` under the sea alone, `"all"` everywhere. |
@@ -88,6 +90,14 @@ in a way pa3ds cannot otherwise put into words. Each is off until you turn it on
   and the Scanner under Sea Mauville until you take it. `"all"` lists every hidden item, which
   the game keeps from everyone: on land, the Dowsing Machine finds them. Sun, Moon and the
   Ultra games have no Dowsing Machine and no sea floor, so there only `"all"` lists them.
+- **`trainer_names`**: in every game a trainer on the map is the kind of trainer they look like,
+  "Youngster": the game shows a trainer's own name only once their battle starts. With this on, a
+  trainer is their class and name, "Youngster Jimmy". Some trainers stay unnamed even then: see
+  [Known issues](known-issues.md).
+- **`puzzle_aid`**: some puzzles are left to you to work out. With this on, pa3ds says how to
+  solve two of them: [Sophocles's trial](keys.md#sophocless-trial) in Ultra Sun and Ultra Moon,
+  where `R` ends with the buttons left to press, and the Furfrou in Parfum Palace's garden in X
+  and Y, where the map's list has the [next step](keys.md#finding-the-way).
 
 ## Command-line options
 

@@ -1,9 +1,12 @@
-# Pokémon-Amie
+# Pokémon-Amie and Pokémon Refresh
+
+Pokémon Refresh, in Sun, Moon, Ultra Sun and Ultra Moon, has [a section of its own](#pokémon-refresh)
+at the end. The rest of this page is about Omega Ruby, Alpha Sapphire, X and Y.
 
 Pokémon-Amie is played on the touch screen. pa3ds lets you play it with touch mode
 ([Keys](keys.md#touch-mode)), with keys of its own for petting, and with keys of its own in each of
 its three games. The settings for all of it are under `[pa3ds.amie]` ([Settings](settings.md)). What
-does not work yet is in [Known issues](known-issues.md#pokémon-amie).
+does not work yet is in [Known issues](known-issues.md#pokémon-amie-and-pokémon-refresh).
 
 ## Getting there
 
@@ -176,6 +179,64 @@ stars earned on each, and while you play its points are said only as a puzzle st
 is solved. `C` says the time, once it has started. With `descriptions` under `[pa3ds.ui]` on, the
 picture is described: which of your Pokémon stand where, and where it is set. Over the finished
 picture there is nothing to touch: B goes back.
+
+## Pokémon Refresh
+
+Open it from the X menu. The stylus, its keys and the settings are the same as in Amie:
+
+| Key | What it does |
+|---|---|
+| Arrow keys | Move the stylus a step over your Pokémon, saying the part it comes onto. |
+| `Ctrl` and an arrow | Jump the stylus to the next part that way, or to a paw or hand held up. |
+| `R` | Say your Pokémon's Affection, Fullness and Enjoyment: "Affection 2 of 5". |
+| `U` (tap) | On the stylus, pet for about a second. On "beckon", wake your Pokémon or turn it round. |
+| `Shift` (drag) | On the stylus, pet for as long as you hold it. On a bean or a tool, pick it up. |
+
+Touch mode offers the stylus and the screen's buttons: the Poké Beans, the care tools, another
+Pokémon and "Back". The buttons go away for a couple of seconds whenever your Pokémon moves about.
+The stylus stays, and petting begun then counts once your Pokémon is still.
+
+**When it opens with no buttons.** A Pokémon that is well fed and well petted is asleep when you open
+Refresh, and after five days or more away it may have its back to you. There are no buttons then, not
+even "Back". Touch mode offers to beckon it, "beckon Pikachu": tap that twice, about a second apart,
+and it wakes or turns round, and the buttons appear.
+
+**Petting** is done as in Amie: choose the stylus and tap or hold Shift. It takes about two and a
+half seconds of rubbing to count. While your Pokémon is dirty or ill it cannot be petted.
+
+**Feeding.** Tap "Poké Beans" to open the bar of beans. Each is said by its kind and colour and how
+many you have, "Plain Beans red 3", with "scroll right" and "scroll left" where there are more.
+Hold Shift on a bean, choose your Pokémon with touch mode's keys, and keep Shift down until it has
+eaten all of it. To change your mind, choose "put back" before the first bite. A bean let go
+anywhere else is used up.
+
+**Cleaning and healing.** When you win a battle and one of your Pokémon is dirty, burned, asleep,
+poisoned, paralyzed or frozen, pa3ds says "Care" while the last messages go by. Press `Y`, or tap
+"Care" in touch mode, and Refresh opens on that Pokémon. You have about six seconds, and the
+button does not come up when no Pokémon needs it. This is the only time a Pokémon is dirty: leave
+the battle without it, or close Refresh, and the dirt is gone from your whole party. To see to
+another dirty Pokémon, choose it with "change Pokémon" before you close Refresh. A Pokémon that is
+ill stays ill, and you can heal it in Refresh from the `X` menu too.
+
+Some moves make a mess, of the Pokémon using them and of the one they hit: Tackle may leave
+tangles, Water Gun water, Sludge mud and Sand Attack dust. Rain leaves water, and a sandstorm dust.
+
+As Refresh opens pa3ds says what is wrong: "Pikachu has 3 tangles", "Pikachu is poisoned". Open the
+care tools, hold Shift on a tool, choose a tangle, a patch of mud or dust, a
+drop of water or the ailment, and hold it there: the tool rubs by itself. Each takes about four
+seconds, then "clean, 2 left". With Shift still down, go on to the next. A tap on a tool says what
+the game says it is for.
+
+**A high five.** Hold Shift with the stylus off your Pokémon, as in Amie. Only some kinds of
+Pokémon hold up a paw or hand, and only once they are fond of you.
+
+**Another Pokémon.** Tap "change Pokémon" and choose one of your party: each is said with its
+Affection, Fullness and Enjoyment, "Affection 2 of 5", and "Pikachu needs care" where it is dirty
+or ill. Then tap "Switch Pokémon!" to go to it.
+
+**Left alone** for half a minute, your Pokémon dozes off, and soon after Refresh closes by itself.
+
+With `descriptions` on, pa3ds says what your Pokémon is doing here too.
 
 ## Changing Amie's keys
 

@@ -66,7 +66,10 @@ Jet 10 west", as Sharpedo swims where Lapras does: call Sharpedo at the shore an
 the rock. An item a broken rock drops is listed under items as "dropped item", where the rock
 stood, until you pick it up. Once you have the Zygarde Cube, the Zygarde Cells and Cores the
 game shows are listed under items too, "Zygarde Cell" and "Zygarde Core", each until you collect
-it. The boulders Machamp Shove pushes are obstacles too, each a "big
+it. A sparkle the game shows on the ground with nothing to say when faced is listed under signs,
+"sparkle", while it shows: the four in the corners of the Trainers' School's hallway in the Ultra
+games, which the bulletin board's mystery has you walk onto in turn, are some. The boulders
+Machamp Shove pushes are obstacles too, each a "big
 heavy-looking boulder", and so is each "hole" they drop into: `P` past one says "requires Machamp
 Shove", and `Shift+P` says which to push and how far, "Machamp Shove 6 north". So is each patch of water Lapras Paddle rides over, "water" at the edge nearest
 you: `P` to it walks you up to the nearest of its shore you can get to, your last steps toward
@@ -140,8 +143,8 @@ The battle's keys work throughout.
 | `Alt+P` | Stop guiding. |
 | `Ctrl+P` | Leave out of the list everything `Shift+P` finds no way to from where you stand, or put it back. Everything is listed each time pa3ds starts. |
 | `,` and `.` (comma and period) | Previous and next way to the chosen thing, where there is more than one, such as which way to push a big boulder. |
-| `R` | Say what is yours. Your side of the battle again. In Poké Pelago, your beans. In a contest, your place. In Pokémon-Amie, your Pokémon's numbers, and in Head It, the score. On Super Training's page, your Pokémon's base stats and the kind of shot it fires, and in a regimen, the score and how full the energy meter is. On the PSS's O-Power screens, the energy left, on the O-Power list its regen rate, which goes up with the steps your 3DS counted that day, and each O-Power running with its time left. In a trade with another player, the Pokémon you have offered. |
-| `Shift+R` | Say what is the other side's. The enemy's side of the battle again. In a contest, everyone else's place. In a trade with another player, the Pokémon they have offered, and choosing your team before a battle with one, the team they chose: each Pokémon's name and level. |
+| `R` | Say what is yours. Your side of the battle again, with the form the game draws your Pokémon in, "Alola Form Raichu L30 120/120", "East Sea Shellos L20 50/60". In Poké Pelago, your beans. In a contest, your place. In Pokémon-Amie, your Pokémon's numbers, and in Head It, the score. On Super Training's page, your Pokémon's base stats and the kind of shot it fires, and in a regimen, the score and how full the energy meter is. On the PSS's O-Power screens, the energy left, on the O-Power list its regen rate, which goes up with the steps your 3DS counted that day, and each O-Power running with its time left. In a trade with another player, the Pokémon you have offered. |
+| `Shift+R` | Say what is the other side's. The enemy's side of the battle again, with its form, "Pom-Pom Style Oricorio L20 75%", "Mega Metagross L60 100%". In a contest, everyone else's place. In a trade with another player, the Pokémon they have offered, and choosing your team before a battle with one, the team they chose: each Pokémon's name and level. |
 | `Shift+K` | Give the chosen thing a name of your own. |
 | `Shift+J` | Give whoever spoke last a name of your own. |
 | `C` | Say the square you are standing on, as x and z: x grows going east, z going south. On a screen with a clock, the clock: in Pokémon-Amie's games and a Super Training regimen, the time; choosing your team before a battle with another player, the time left to choose; in a battle, the seconds you have left to choose, the "Command Time" a battle with another player shows. "No timer" where there is none. In Poké Pelago, the isle: see [Poké Pelago](#poké-pelago). |
@@ -170,15 +173,15 @@ The battle's keys work throughout.
 Touch mode walks the buttons on the bottom screen, in reading order. While a panel or a Yes
 and No is up, it leaves out the buttons behind it that a tap no longer reaches. It works where the
 game needs a touch: on the map with the PokéNav Plus and the PSS, in the AreaNav, Pokémon-Amie,
-Super Training, the PSS's profile and its icon choice, the screen after a trade or battle
-online that asks whether to register someone as a friend, the Colosseum where you and another
-player get ready for a battle you chose in the PSS, and the question after a trade or battle
-whether to do something else with them. In Sun, Moon, Ultra Sun and Ultra Moon it works on the map,
-in the Festival Plaza, in Poké Pelago and in Pokémon Refresh (below). Elsewhere, in the Bag, the PC or a
-battle, the game's own buttons do everything a touch does, and touch mode says "nothing to
-touch". A button the game shows greyed out is said with "unavailable" after it, as another
-player's Battle, Trade and O-Power in the PSS are while you are not connected: tapping it does
-nothing.
+Super Training, the PSS's profile and its icon choice, the screen after a trade or battle online
+that asks whether to register someone as a friend, the Colosseum where you and another player get
+ready for a battle you chose in the PSS, and the question after a trade or battle whether to do
+something else with them. In Sun, Moon, Ultra Sun and Ultra Moon it works on the map, in the
+X menu, in the Ride Pager, in the Festival Plaza, in Poké Pelago, in Pokémon Refresh and on the
+"Care" button after a battle (below). Elsewhere, in the Bag, the PC or a battle, the game's own buttons do everything a touch
+does, and touch mode says "nothing to touch". A button the game shows greyed out is said with
+"unavailable" after it, as another player's Battle, Trade and O-Power in the PSS are while you are
+not connected: tapping it does nothing.
 
 On the map and in the PSS's profile, the words on the bottom screen's buttons are not read out
 as they appear, as the PlayNav's three choices or the PSS's Friends, Acquaintances and Passersby
@@ -192,13 +195,35 @@ it.
 | `I` and `O` | The button above and below: the nearest in the previous and next row. |
 | `K` | The chosen button again. |
 | `U` | Tap the chosen button. |
-| `Shift` | In Pokémon-Amie, pick up the chosen button to drag it, with the PC Box's sound for picking up a Pokémon. Keep Shift down: `J`, `L`, `I` and `O` choose where to, and `K` says where it is. Let go of Shift to drop it there, with another sound. With the `drag` setting at `"toggle"`, press once to pick up and again to drop; with `feedback_sounds` at 0, "holding" and "let go on" are said instead of the sounds. In a Super Training regimen, hold it on a goal to charge a shot, as below. Nothing else drags. You can move drag to another key (Changing keys, below). |
+| `Shift` | In Pokémon-Amie, Pokémon Refresh and the X menu of Sun, Moon, Ultra Sun and Ultra Moon, pick up the chosen button to drag it, with the PC Box's sound for picking up a Pokémon. Keep Shift down: `J`, `L`, `I` and `O` choose where to, and `K` says where it is. Let go of Shift to drop it there, with another sound. With the `drag` setting at `"toggle"`, press once to pick up and again to drop; with `feedback_sounds` at 0, "holding" and "let go on" are said instead of the sounds. In a Super Training regimen, hold it on a goal to charge a shot, as below. Nothing else drags. You can move drag to another key (Changing keys, below). |
 
 In Sun, Moon, Ultra Sun and Ultra Moon, touch mode offers:
 
 - **On the map**, the Rotom Dex: the Town Map, the Pokédex and Rotom, who says where to go next when
   you tap them. When Rotom asks you something in Ultra Sun or Ultra Moon, touch mode offers the two
   answers instead.
+- **In the X menu**, its icons, so you can put them in the order you like. Choose an icon, hold
+  `Shift`, choose the icon whose place you want and let go: the two swap. To move one to the
+  other page, choose "next page" or "previous page" while you hold it. The page turns, and the next
+  key goes to its icons. "empty" is a place whose icon the game has not given you yet; you can put
+  an icon there too. For everything else the game's own buttons are quicker. The marks the menu draws
+  on its icons are said after their names, here and as you move the game's cursor: "new" until you
+  first open one, and "requests pending" on the Festival Plaza while a guest there has a request, and
+  "something waiting" on Poké Pelago while it waits for your first visit with six or more Pokémon in your Boxes. "new on
+  the other page" is said as the menu opens, once for each new mark there, and "next page" and
+  "previous page" say it too.
+- **In the Ride Pager**, a "register" button for each ride, which puts it on one of the arrows of the
+  D-pad so you can call it without opening the Ride Pager. Tap "register Tauros Charge", then
+  press the arrow you want on the D-pad, or tap it in touch mode, which says the ride each arrow has
+  now. If another ride has that arrow, the two swap. Choose the arrow a ride is already on to take
+  it off. The list says each ride's arrow after its name, "Tauros Charge left", and "unavailable"
+  after one you can't call where you are.
+- **The Roto Loto**, in Ultra Sun and Ultra Moon: when pa3ds says "Rotom's eyes are flashing",
+  with the sound Rotom makes as it opens a screen, it is ready. Tap "Rotom's eyes" in touch mode
+  to start it, then press `A` to stop the reel and to go on through what Rotom says. When pa3ds
+  says "Rotom looks sad", with the same sound, about every ten minutes of play, tap "Rotom's eyes"
+  once to cheer it up: after a few times they flash. The eyes are offered only while one of these
+  is so.
 - **In the Festival Plaza**, everything on the bottom screen: battles and trades, the player lists,
   your profile, your party, the Bag and the internet connection. In a player list, "next list" and
   "previous list" turn to the others.
@@ -208,9 +233,13 @@ In Sun, Moon, Ultra Sun and Ultra Moon, touch mode offers:
   and `U` in turn to pick them all. In the bean crate, "Plain Beans up 10" puts ten more in. The
   first time, the crate does nothing after Mohn has told you about it until you visit his Raft Hut,
   so touch mode leaves it out until then.
-- **In Pokémon Refresh**, its buttons: the Poké Beans, the grooming and choosing another Pokémon.
-  They go away for a couple of seconds whenever your Pokémon moves about, and touch mode says
-  "nothing to touch" until they are back.
+- **In Pokémon Refresh**, the stylus to pet your Pokémon with, the Poké Beans, the care tools with
+  what there is to clean or heal, and choosing another Pokémon: see
+  [Pokémon Refresh](amie.md#pokémon-refresh). They go away for a couple of seconds whenever your
+  Pokémon moves about, and touch mode says "nothing to touch" until they are back. If it opens on a
+  Pokémon asleep or with its back turned, tap "beckon" twice.
+- **After a battle you win**, "Care", which opens Pokémon Refresh. The game's own `Y` does the
+  same. See [Cleaning and healing](amie.md#pokémon-refresh).
 - **On the pages that explain one of these screens**, as the first time you open Pokémon Refresh or
   from "help" at the Festival Plaza, "previous page", "next page" and "Back", which closes them. The
   game's own `L`, `R` and `B` do the same there. The description "help" opens beside a Berry you can
@@ -296,6 +325,117 @@ map's other keys still work, but answer about the field around you.
 Each photo spot's camera turns only so far, some all the way round and some less than a quarter.
 Where it stops before the beeps come to the middle, the Pokémon is past where it turns: wait for
 it to move, or turn the other way round.
+
+## Mantine Surf
+
+In Ultra Sun and Ultra Moon, Mantine goes forward by itself with a wave on its right. You do three
+things with the Circle Pad: push right to climb the wave, push left to go back down it, and push any
+way in the air to spin. pa3ds says a word when it is time for each.
+
+**To get faster**, go up and down the wave without leaving it:
+
+1. Push right to climb, until you hear "lip", the top of the wave.
+2. Push left to go back down, and hold it until you hear "trough", the bottom.
+3. Push right and hold it, until you hear "lip". Then go on from step 2.
+
+You get faster both on the way down and as you turn back up. "trough" comes once you have gone down
+fast for about half a second, as that is when turning up speeds you up, so you can hear it before you
+are all the way down, and a short dip does nothing. Your speed is said each time it settles,
+from 0 to 100, and each round adds about 15. Flat water, off the bottom of the wave, takes your speed
+away after two seconds.
+
+**To jump**, hold right when you hear "lip" and go over it. The faster you are, the more spins a jump
+has time for:
+
+| Speed | Spins |
+|---|---|
+| under 20 | 1 |
+| 20 | 2 |
+| 33 | 4 |
+| 67 | 6 |
+| 100 | 9 |
+
+**In the air**, push once for each "spin" you hear, letting the Circle Pad go back to the middle
+between pushes. The first comes as you jump and each one after as a spin starts, if another has time
+to follow it: push while you still spin, and the next starts as that one ends. Stop when you
+hear "land": another spin would not end before the water, and you would crash. A spin scores as it starts, so a crash keeps its points and costs you speed. "Right Roll 131
+crashed in Right Roll 87" is one roll done and a second that hit the water.
+
+**A bold move** is three or four spins in one jump, so it needs a speed of 33. `I` says which ways to
+push.
+
+**The four lessons** each give you some time, and if you don't do what they ask, the same lesson comes
+once more. After the second time you go on either way.
+
+| Lesson | What it asks | Time |
+|---|---|---|
+| 1 | a speed of 70 | 30 seconds |
+| 2 | a jump | 30 seconds |
+| 3 | a bold move | 1 minute |
+| 4 | a jump that lands | 30 seconds |
+
+**Points.** The best way to more is bold moves, and not the same one twice in a row: one done after
+another kind scores more, up to half as much again after two others. A spin scores nearly twice as
+much if you push just as the one before it ends as if you push half a second early, and a little more the faster you go. The
+Magikarp Splash, any four spins that are no other bold move, is worth the most of all, once a ride:
+after that it is worth almost nothing.
+
+The results say your score, your best, and then what made it, added up by move with the most points
+first: "2 Huntail Spiral 1139" is two of them, worth 1139 together.
+
+Nothing ends a ride early: you always reach the island. "Waves high" and "waves low" say how high
+the whole wave is for now. It only matters for a few bold moves, which score more on one or the other.
+
+You also hear a tone for where Mantine is, higher as you climb and as you jump, in the right ear while
+you climb and the left while you go down. It beeps slowly on flat water, and quickly while a push will
+speed you up or start a spin there is time for. Over it, a whistle goes up at the lip and down at the
+trough, and a short one sounds as each spin ends, the best moment to push for the next. A spin the
+water cuts short has none. `tones` under `[pa3ds.audio]` makes them all louder.
+
+These keys are the ride's own, in every mode:
+
+| Key | What it does |
+|---|---|
+| `K` | Where you are on the wave, whether you are climbing or going down, and your speed from 0 to 100: "low on the wave climbing speed 21". |
+| `J` and `L` | The previous and next thing in the water ahead, how many seconds away it is and where on the wave: "Tentacool 3 seconds ahead low on the wave". What you are about to hit is said on its own, "Tentacool ahead". |
+| `I` | The bold moves you know and which ways to push for each: "Huntail Spiral right right right". |
+| `O` | How high the waves are, or whether they are getting higher or lower. |
+| `R` | Your score, and your best. |
+| `C` | How much of the ride is done. It can stay the same for ten seconds or so. |
+
+[`[pa3ds.mantine_surf] feedback`](settings.md) chooses the words, the tone, both or neither.
+
+## Sophocles's trial
+
+In Ultra Sun and Ultra Moon, Sophocles's trial has you bring three Charjabug into a line on the
+Roller, a board of nine panels, three by three, with a rotate button at each corner. The map's list
+has the four buttons, "northwest rotate button" and the rest. Face one and interact to turn the
+four panels at its corner a quarter counterclockwise, with whatever is on them. The other five
+panels stay where they are. The middle panel is one of every button's four:
+
+| Button | Where its panels go |
+|---|---|
+| northwest | northwest to west, west to middle, middle to north, north to northwest |
+| northeast | northeast to north, north to middle, middle to east, east to northeast |
+| southwest | southwest to south, south to middle, middle to west, west to southwest |
+| southeast | southeast to east, east to middle, middle to south, south to southeast |
+
+The same button four times puts everything back.
+
+As a round starts pa3ds says which panels the Charjabug are on, which way they face, and which
+panels glow orange: those are the ones to fill, and any Charjabug will do on each. After each turn it
+says where the Charjabug are now. Where no panel is orange, the way the Charjabug face is all the
+screen shows of the line to make. Charjabug joined in a line leave the panels, so no later turn
+breaks it.
+
+| Key | What it does |
+|---|---|
+| `R` | The Roller, while a round is on: "Charjabug west, east and south facing west. Orange panels southwest, south and southeast.", then what a button does. With the `puzzle_aid` Extra on, last come the buttons that solve the round, in the order to press them: "Press southwest, southeast and southeast". |
+
+[`puzzle_aid`](settings.md#extras) is off until you turn it on. After a press, `R` says what is left.
+
+A Charjabug beside a button can be talked to as well. If it answers when you meant to press the
+button, step to the button's other side.
 
 ## Poké Pelago
 
@@ -451,8 +591,9 @@ Town.
 hedge maze at the back of the garden. It stands in the middle of one of the maze's four sides and
 runs to another as you come within three steps of it; Shauna follows you, and waits at one of
 those four places when you talk to her there and answer Yes. While the chase is on, the
-interactables list the four as waiting spots, each with what it is by, and one "next step": where
-Shauna should wait, a walk back to talk to her so she follows again, or where to walk to make the
+interactables list the four as waiting spots, each with what it is by. With the
+[`puzzle_aid`](settings.md#extras) Extra on, they also list one "next step": where Shauna should
+wait, a walk back to talk to her so she follows again, or where to walk to make the
 Furfrou run the right way. Press `P` on the next step, walk the way, do what it says, and look for
 the next one. A "keep off" entry is the line the Furfrou would escape from; `P` leads you round
 it. The whole chase: Shauna waits at the south spot by the entrance, you send the Furfrou to the
@@ -523,9 +664,10 @@ The game never names most people on the map, signs and doors, and pa3ds gives so
 of its own. `Shift+K` names the chosen thing, and `Shift+J` whoever spoke last: type the name and
 press Enter.
 
-In Sun and Moon much of the map is named from the game itself. A trainer is their class and name,
-"Youngster Jimmy", and anyone who looks like a kind of trainer is that kind, "Lass". Someone you
-battle more than once is named wherever they stand: "Pokémon Trainer Hau", "Hala", "Team Skull
+In Sun and Moon much of the map is named from the game itself. A trainer is the kind of trainer
+they look like, "Youngster", "Lass", and not their own name, which the game shows only as the
+battle starts; the `trainer_names` Extra names them, "Youngster Jimmy" (see
+[Settings](settings.md#extras)). Someone you battle more than once is named wherever they stand: "Pokémon Trainer Hau", "Hala", "Team Skull
 Gladion". The rest of the story's people, your mom, Professor Kukui, Lillie and the captains,
 are named by pa3ds, and so are townspeople, by how they look: "Old woman", "Clerk", "Little
 boy". A Pokémon standing on the map is its species, "Meowth". A sign is its
@@ -568,8 +710,10 @@ front of its line: a line you delete is put back the next time pa3ds starts.
 - `[pa3ds.pss.trade]` and `[pa3ds.pss.colosseum]` hold the keys of a trade with another player
   and of choosing your team before a battle with one, taken only while each is up, and
   `[pa3ds.pss.battle]` the keys of a battle's timers, taken in every battle.
-- `[pa3ds.finder]` holds the Poké Finder's keys, taken only while its camera is up, and
-  `[pa3ds.pelago]` Poké Pelago's, taken only while you are there.
+- `[pa3ds.finder]` holds the Poké Finder's keys, taken only while its camera is up,
+  `[pa3ds.mantine_surf]` Mantine Surf's, taken only during a ride, `[pa3ds.roller]` the key of
+  Sophocles's trial, taken only during its rounds, and `[pa3ds.pelago]` Poké Pelago's, taken
+  only while you are there.
 - `[azahar]` rebinds Azahar's own buttons, and `[azahar.circle_pad]` and `[azahar.c_stick]` its
   two sticks. Changes apply the next time pa3ds starts with Azahar closed.
 

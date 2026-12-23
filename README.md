@@ -20,8 +20,8 @@ the Game Boy games. Nothing here is taken from its code.
 - This page: the games, what pa3ds says, setting it up, and updating.
 - [Keys](manual/keys.md): pa3ds's keys, the map's list, touch mode, finding the way, and naming
   things.
-- [Pokémon-Amie](manual/amie.md): petting, beckoning, high fives and Poké Puffs, and the keys of
-  Amie and its three games.
+- [Pokémon-Amie and Pokémon Refresh](manual/amie.md): petting, high fives, Poké Puffs and Poké
+  Beans, cleaning and healing in Refresh, and the keys of Amie and its three games.
 - [Settings](manual/settings.md): every setting, the Azahar settings pa3ds changes, and your files.
 - [Languages](manual/languages.md): the language pa3ds speaks, and translating it.
 - [Known issues](manual/known-issues.md): what pa3ds gets wrong or leaves out for now.
@@ -87,11 +87,17 @@ the Game Boy games. Nothing here is taken from its code.
 - **The map**: exits, interactables (signs and the like), people, items, berry spots, obstacles
   and more, each with its direction and distance, and the way to any of them on foot. In the
   Festival Plaza, staff with the facility they run, and guests by what they wear.
+- **Stars the game writes**, which screen readers skip, in words: a Festival Plaza facility's
+  rating, "Ball Shop 3 stars".
 - **The touch screen**: the buttons on the bottom screen where the game needs a touch, which
   touch mode can tap for you: the PokéNav's and PlayNav's apps, the PSS, the AreaNav's places,
   Pokémon-Amie and Super Training, and in Sun and Moon the Rotom Dex, the Festival Plaza, Poké
-  Pelago and Pokémon Refresh's buttons. A PSS profile's History, a row of icons on the screen, is
+  Pelago, Pokémon Refresh, the X menu's icons, which you can put in your own order, and the Ride
+  Pager, where a ride can be put on the D-pad. A PSS profile's History, a row of icons on the screen, is
   said as how many times each is shown: "History Battle 3 times, Trade once".
+- **The X menu's marks**, in Sun, Moon, Ultra Sun and Ultra Moon: "BATTLE VIDEO new" for an icon the
+  game has given you and you have not opened yet, and "FESTIVAL PLAZA requests pending" while a
+  guest there has a request.
 - **Poké Pelago's numbers**, each with what it counts: "Plain Beans 134" as you pick one up, the
   Pokémon and beans you have in the raft hut, and as you fill the crate how many of that bean you
   have put in, how many in all and how long they last, "Plain Beans 10, 10/20, 03:20". Each isle
@@ -103,6 +109,9 @@ the Game Boy games. Nothing here is taken from its code.
   Poké Puffs; your Pokémon's numbers, and what it is doing, each animation in a sentence of its
   own. In Berry Picker which berry each Pokémon wants, in Head It which Pokémon each ball falls
   at, and in Tile Puzzle where each tile's piece belongs, each game with keys of its own.
+- **Pokémon Refresh** ([its section](manual/amie.md#pokémon-refresh)): what is wrong with your
+  Pokémon after a battle and each thing as you put it right; the part under the stylus as you
+  pet it; the beans by kind and colour; and what your Pokémon is doing.
 - **The AreaNav, the Town Map and the Fly map**: each place as the cursor comes onto it, even
   one it glides straight through, then what is there and what it is like, with a tone as the
   cursor moves. In the AreaNav, the Pokémon
@@ -119,6 +128,15 @@ the Game Boy games. Nothing here is taken from its code.
   and start and stop the beeps ([The Poké Finder's keys](manual/keys.md#the-poké-finder)).
   Settings choose words, beeps, both or neither, and degrees or compass directions. In Acerola's
   trial, a photo with the Pokémon on the crosshair starts the battle.
+- **Mantine Surf** in Ultra Sun and Ultra Moon: a word for when to push, "trough" to turn back up
+  and "lip" to turn back down or jump, "spin" and "land" in the air; a tone that rises as Mantine
+  climbs the wave and jumps; each jump's moves and points, your speed, what is in your way, and the
+  results. Its own keys say more ([how to surf, and its keys](manual/keys.md#mantine-surf)).
+- **The words across the screen in a trial** in Sun, Moon, Ultra Sun and Ultra Moon: "Trial Start"
+  as it begins and "Trial Complete!" as you hold up its Z-Crystal, or "Grand Trial Complete!".
+- **Sophocles's trial** in Ultra Sun and Ultra Moon: which panels the Charjabug are on and which
+  glow orange, as each round starts and after each turn
+  ([how it goes](manual/keys.md#sophocless-trial)).
 - **The Dowsing Machine**, **soaring** on Latios or Latias, and **Secret Bases**, decorating
   them included, a category of decorations you have none of said empty, and other players'
   bases named as the game names them.
@@ -126,14 +144,15 @@ the Game Boy games. Nothing here is taken from its code.
   the Trainer Passport's photos in Sun and Moon, described in pa3ds's own words.
 - **Scenes without words**, described unless the `descriptions` setting is turned off: many in
   Omega Ruby and Alpha Sapphire, the story's in X and Y, down to the sketches behind the credits,
-  and in Sun, Moon, Ultra Sun and Ultra Moon every cutscene of the story that plays by itself,
-  with, in Sun and Moon, much of what the game shows between two lines of a talk: Meowth waking
-  you, the Z-Ring, the island challenge amulet, the dances of Kiawe's trial, each pose they end
-  in, the visit to Aether Paradise, the Pikachu that runs off after each battle of Acerola's
-  trial, the story at Aether Paradise from Lusamine's room to the Master Ball Gladion gives you,
-  the altar on Poni Island and all that follows there, and the Pokémon League, the festival after
-  it and the photos behind the credits. Pokémon-Amie's Tile Puzzle says which of your Pokémon
-  stand where in each picture it draws, and where the picture is set.
+  and in Sun, Moon, Ultra Sun and Ultra Moon every cutscene of the story that plays by itself, the
+  Z-Crystal you are given as a trial is completed, and the dances of Kiawe's trial, each pose they
+  end in, with, in Sun and Moon, much of what the game shows between two lines of a talk: Meowth
+  waking you, the Z-Ring, the island challenge amulet, the visit to Aether Paradise, the Pikachu
+  that runs off after each battle of Acerola's trial, the story at Aether Paradise from Lusamine's
+  room to the Master Ball Gladion gives you, the altar on Poni Island and all that follows there,
+  and the Pokémon League, the festival after it and the photos behind the credits. Pokémon-Amie's
+  Tile Puzzle says which of your Pokémon stand where in each picture it draws, and where the
+  picture is set.
 - **Footsteps** where Omega Ruby, Alpha Sapphire, X and Y play none, as on streets, floors and in
   caves: the game's own step sound, as loud as the game and Azahar would play it.
 
@@ -202,7 +221,10 @@ What changed in each version is in `CHANGELOG.md` beside `pa3ds.exe`, and on the
 
 - **pa3ds says "Waiting for the game" and nothing more while the game runs**: Azahar's RPC server
   is off. Close Azahar, start pa3ds, then start Azahar.
-- **pa3ds says "Reader error"**: part of pa3ds failed on that screen. The log has the details.
+- **pa3ds says "Reader error"**: part of pa3ds failed on that screen. The log has the details,
+  and even with no log, pa3ds saves what it was reading and why it failed in
+  `%LOCALAPPDATA%\pa3ds\captures`, three files named for the moment it happened, ending
+  `_reader-error`: send those with your report.
 - **pa3ds has gone quiet or stopped answering its keys**: start pa3ds again.
 
 To report a problem, send `user\logs\pa3ds.log` from the run where it happened, and say what you
