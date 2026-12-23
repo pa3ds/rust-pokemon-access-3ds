@@ -55,6 +55,7 @@ use crate::core::SyncRefCell;
 use crate::core::binary::{self, u16, u32};
 use crate::core::rom::{Rom, lz11, unpacked};
 use crate::games::common::field::ground::{CUT, ROCK_SMASH, STRENGTH, SURF, WATERFALL};
+use crate::games::common::forms::form_names;
 use crate::games::common::garc::{garc_files, message_lines, plain, singular};
 use crate::games::common::species_tags::tagged_species;
 use crate::games::gen6::field::conveyors::GymFloor;
@@ -65,7 +66,9 @@ use crate::games::gen6::rom::layout::{RomLayout, TownFacilities, zone_table};
 use crate::games::gen6::rom::maps::{
     ChunkSource, MapChunks, StreetSource, Streets, gym_floor, rail_teleports,
 };
-use crate::games::gen6::rom::people::{pokemon_models, trainer_classes, trainer_sprites};
+use crate::games::gen6::rom::people::{
+    own_names, pokemon_models, trainer_classes, trainer_sprites,
+};
 use crate::games::gen6::rom::plates;
 use crate::py::{self, Error, Kind, Result};
 
@@ -149,35 +152,6 @@ pub const BERRY_SPOTS_LEAST: i64 = 32;
 /// Where a species' stats say how many forms it has, its first among them.
 pub const FORM_COUNT: i64 = 0x20;
 
-/// (species, form) -> what the game calls the form, for each form but a species' first: the
-/// forms' text names each species' first form on the line of its national number, then every
-/// other form of every species in national order, after a line between (spike 222: Omega Ruby's
-/// 723 "Mega Venusaur" to 912 "Hoopa Unbound"). A form whose name is its first form's says
-/// nothing more, as Unown's every form is "One form". None where the lines do not come out
-/// even: a list laid out otherwise is not read.
-pub fn form_names(names: &[String], counts: &[i64]) -> IndexMap<(i64, i64), String> {
-    let mut line = counts.len() as i64;
-    let mut out: IndexMap<(i64, i64), String> = IndexMap::new();
-    if names.len() as i64 <= line {
-        return out;
-    }
-    for (species, &count) in counts.iter().enumerate() {
-        for form in 1..count {
-            if line + form < names.len() as i64 {
-                let named = &names[(line + form) as usize];
-                if !named.is_empty() && *named != names[species] {
-                    out.insert((species as i64, form), named.clone());
-                }
-            }
-        }
-        line += (count - 1).max(0);
-    }
-    if line == names.len() as i64 - 1 {
-        out
-    } else {
-        IndexMap::new()
-    }
-}
 /// More cells than any map matrix is wide or tall.
 pub const MATRIX_CELLS: i64 = 0x400;
 
@@ -344,7 +318,7 @@ pub struct GameText {
     pub files: IndexMap<String, Vec<u8>>,
     /// What the game calls each Pokémon, by its national number; none where they are not read.
     pub species: Vec<String>,
-    /// (species, form) -> what the game calls the form (`form_names`); none where they are not
+    /// (species, form) -> what the game calls the form (`common.forms`); none where they are not
     /// read.
     pub forms: IndexMap<(i64, i64), String>,
     /// The ROM's zone table, which the game's in RAM is byte for byte (`FieldReader`); empty
@@ -375,6 +349,9 @@ pub struct GameText {
     /// (zone, warp slot) -> the place indices of the gate a warp goes into and of the place
     /// beyond it (`plates.gate_names`).
     pub gates: IndexMap<(i64, i64), (i64, i64)>,
+    /// (zone, NPC record's index) -> the trainer it is, class and name (`people.own_names`): none
+    /// unless `[pa3ds.extras] trainer_names` asks for them.
+    pub own_trainers: IndexMap<(i64, i64), String>,
     /// (zone, a trigger's script) -> (x, how high in world units, z) of where the teleporter it
     /// is puts the player (`plates.teleports`): Laverre Gym's panels.
     pub teleports: IndexMap<(i64, i64), (i64, i64, i64)>,
@@ -493,6 +470,7 @@ impl Default for GameText {
             natives: IndexMap::new(),
             title: None,
             gates: IndexMap::new(),
+            own_trainers: IndexMap::new(),
             teleports: IndexMap::new(),
             rail_teleports: Vec::new(),
             gym_floor: None,
@@ -519,19 +497,21 @@ impl GameText {
         !self.places.is_empty()
     }
 
-    /// `load(rom, language, layout)`: no zone's teleporters.
+    /// `load(rom, language, layout)`: no zone's teleporters and no trainer's own name.
     pub fn load(rom: &Rom, language: &str, layout: &RomLayout) -> Result<GameText> {
-        GameText::load_with(rom, language, layout, &IndexMap::new())
+        GameText::load_with(rom, language, layout, &IndexMap::new(), false)
     }
 
     /// Read one language's names out of the ROM, and where the teleporters of the zones
-    /// `teleporting` lists put the player (`Game.teleporting`). A RomError when the language is
+    /// `teleporting` lists put the player (`Game.teleporting`), each trainer's own with
+    /// `trainer_names`. A RomError when the language is
     /// not one the game carries or the files are not what the layout says they are.
     pub fn load_with(
         rom: &Rom,
         language: &str,
         layout: &RomLayout,
         teleporting: &IndexMap<i64, i64>,
+        trainer_names: bool,
     ) -> Result<GameText> {
         let Some(archive) = layout.text.get(language) else {
             return Err(Error::new(
@@ -701,7 +681,11 @@ impl GameText {
                             .map_or(1, |&count| count as i64)
                     })
                     .collect();
-                Ok(form_names(&lines_of_file(&files, *names)?, &counts))
+                Ok(form_names(
+                    &lines_of_file(&files, *names)?,
+                    &counts,
+                    &species,
+                ))
             };
             match read() {
                 Ok(read) => forms = read,
@@ -802,6 +786,12 @@ impl GameText {
         let conditions = lines_from(layout.conditions)?;
         let natives = plates::native_furniture(&read)?;
         let gates = plates::gate_names(&read, &table)?;
+        let own_trainers = if trainer_names {
+            let zones = read.iter().map(|(&zone, held)| (zone, &held.0[..]));
+            own_names(zones, &class_of, &classes, &trainers)?
+        } else {
+            IndexMap::new()
+        };
         // Read before `outside` is moved into the text, where Python's reads it in the call.
         let homes = plates::home_plates(&read, &table, &lines_of(story.clone()), &outside)?;
         let mut parts: IndexMap<i64, Vec<i64>> = IndexMap::new();
@@ -939,6 +929,7 @@ impl GameText {
             homes,
             natives,
             gates,
+            own_trainers,
             title: rom.title(language)?,
             teleports: plates::teleports(&read, teleporting)?,
             rail_teleports: rail_teleports_of(rom, layout)?,
@@ -1020,7 +1011,7 @@ impl GameText {
             return None;
         }
         let named = self.forms.get(&(species, form)).map_or("", String::as_str);
-        if named.is_empty() {
+        if form == 0 || named.is_empty() {
             return Some(name.to_string());
         }
         Some(if named.contains(name) {

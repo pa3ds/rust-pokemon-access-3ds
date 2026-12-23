@@ -193,7 +193,10 @@ pub fn game_text_with(
 ) -> Result<GameText> {
     Ok(setup
         .words(
-            |image, language| GameText::load_with(image, language, layout, teleporting),
+            |image, language| {
+                let own = setup.tables.extras.trainer_names;
+                GameText::load_with(image, language, layout, teleporting, own)
+            },
             "the game's own words for places and the rival are off",
         )?
         .unwrap_or_else(no_text))

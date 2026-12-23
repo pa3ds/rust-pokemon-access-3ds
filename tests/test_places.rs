@@ -228,6 +228,21 @@ fn test_a_warp_into_a_gate_is_called_the_gate_and_the_place_beyond_it() {
     );
 }
 
+/// ADR-0017: `GameText.own_trainers` is empty unless `[pa3ds.extras] trainer_names` is on.
+#[test]
+fn test_a_trainers_record_is_them_by_name_where_the_extra_asks_for_it() -> Result<()> {
+    let slot = place_source(MODEL_SOURCE, 7)?;
+    assert_eq!(places(&Town::new()).slot(ROUTE, slot), None);
+    let text = GameText {
+        own_trainers: IndexMap::from([((ROUTE, 7), "Youngster Calvin".to_string())]),
+        ..text()
+    };
+    let named = places_of(&Town::new(), text);
+    assert_eq!(named.slot(ROUTE, slot).as_deref(), Some("Youngster Calvin"));
+    assert_eq!(named.slot(TOWN, slot), None);
+    Ok(())
+}
+
 /// One model draws both of Route 111's fossils, and the game names them only as the item taken:
 /// west the Root Fossil, east the Claw Fossil, listed under items (a player's report, spike
 /// 233). Their names are the ROM's, in the player's language.

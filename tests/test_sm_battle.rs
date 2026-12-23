@@ -4,9 +4,11 @@
 
 use std::sync::Arc;
 
+use indexmap::IndexMap;
+
 use super::fake_layouts::FakeLayouts;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
-use super::test_battle::record_of;
+use super::test_battle::{record_formed, record_of};
 use crate::core::rtti::ClassNames;
 use crate::games::common::battle::{GAUGE_RECORD, MAX_ASKS, RECORD_PARAM};
 use crate::games::common::screen::ScreenText;
@@ -55,7 +57,12 @@ impl Battle {
         }
         fake.track().unwrap();
         let names = Arc::new(ClassNames::new(memory.clone(), CODE));
-        let reader = SunBattleReader::new(memory.clone(), names, fake.layouts.clone());
+        let reader = SunBattleReader::new(
+            memory.clone(),
+            names,
+            fake.layouts.clone(),
+            IndexMap::new(),
+        );
         let mut battle = Battle {
             memory,
             gauge_class,
@@ -238,6 +245,52 @@ fn test_each_side_is_said_from_its_panel_with_the_sign_of_the_pokemon_its_gauge_
     assert_eq!(
         settle(&mut battle, &pieces),
         strings(&["Rowlet♀ L5 22/22", "Popplio♂ L5 100%"])
+    );
+}
+
+/// R and Shift+R say the form the battle draws and never names, by the game's own name for it,
+/// a name that holds the side's whole in its place; the side said as it changes says none.
+#[test]
+fn test_the_keys_say_a_side_with_the_form_the_game_draws_it_in() {
+    let mut battle = Battle::new();
+    battle.reader = SunBattleReader::new(
+        battle.memory.clone(),
+        Arc::new(ClassNames::new(battle.memory.clone(), CODE)),
+        battle.fake.layouts.clone(),
+        IndexMap::from([
+            ((722, 1), "Alola Form".to_string()),
+            ((722, 2), "Mega Popplio".to_string()),
+        ]),
+    );
+    battle
+        .reader
+        .track([battle.mine, battle.theirs], false)
+        .unwrap();
+    battle.memory.write(
+        PARAMS + pokemon::RECORD_IN_PARAM,
+        &record_formed("Rowlet", pokemon::FEMALE, 722, 1),
+    );
+    battle.memory.write(
+        PARAMS + 0x200 + pokemon::RECORD_IN_PARAM,
+        &record_formed("Popplio", pokemon::MALE, 722, 2),
+    );
+    let pieces = screen(&battle);
+    battle.fake.layouts.refresh();
+    battle.reader.poll(&pieces).unwrap();
+    let sides = battle.reader.poll(&pieces).unwrap();
+    assert_eq!(
+        sides.iter().map(|side| &side.text).collect::<Vec<_>>(),
+        ["Rowlet♀ L5 22/22", "Popplio♂ L5 100%"]
+    );
+    assert_eq!(
+        sides
+            .iter()
+            .map(|side| side.asked.as_deref())
+            .collect::<Vec<_>>(),
+        [
+            Some("Alola Form Rowlet♀ L5 22/22"),
+            Some("Mega Popplio♂ L5 100%")
+        ]
     );
 }
 

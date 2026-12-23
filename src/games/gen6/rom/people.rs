@@ -14,6 +14,31 @@ use crate::games::gen6::field::{mmodel, zonedata};
 use crate::games::gen6::rom::layout::RomLayout;
 use crate::py::{self, Error, Result};
 
+/// (zone, NPC record's index) -> the trainer that record is, class and name, "Youngster Calvin",
+/// as the game says them once their battle starts. `zones` holds each zone's data file,
+/// decompressed.
+pub fn own_names<'a>(
+    zones: impl Iterator<Item = (i64, &'a [u8])>,
+    class_of: &[i64],
+    classes: &[String],
+    names: &[String],
+) -> Result<IndexMap<(i64, i64), String>> {
+    let mut out: IndexMap<(i64, i64), String> = IndexMap::new();
+    for (zone, data) in zones {
+        for (index, _sprite, trainer) in zonedata::npc_trainers(data, class_of.len() as i64)? {
+            let class = classes.get(class_of[trainer as usize] as usize);
+            let name = names.get(trainer as usize);
+            if let (Some(class), Some(name)) = (class, name)
+                && !class.is_empty()
+                && !name.is_empty()
+            {
+                out.insert((zone, index), format!("{class} {name}"));
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// A trainer record's battle: every trainer of a pair class — "Twins", "Young Couple" — fights
 /// doubles, and no class of one person does throughout (spike 90).
 pub const DOUBLE: i64 = 1;
@@ -127,7 +152,9 @@ pub fn trainer_sprites(
     let mut standing: IndexMap<i64, Vec<i64>> = IndexMap::new();
     for data in py::slice(zones, 0, layout.zone_table) {
         if !data.is_empty() {
-            for (sprite, trainer) in zonedata::npc_trainers(&lz11(data)?, class_of.len() as i64)? {
+            for (_index, sprite, trainer) in
+                zonedata::npc_trainers(&lz11(data)?, class_of.len() as i64)?
+            {
                 if !pairs.contains(&class_of[trainer as usize]) {
                     standing.entry(sprite).or_default().push(trainer);
                 }

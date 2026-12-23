@@ -6682,7 +6682,7 @@ fn test_a_trainer_is_read_off_the_flag_its_record_holds() -> Result<()> {
         ],
         ..ZoneSpec::default()
     });
-    assert_eq!(npc_trainers(&data, 950)?, [(0xDA, 7), (0xDB, 10)]);
+    assert_eq!(npc_trainers(&data, 950)?, [(0, 0xDA, 7), (1, 0xDB, 10)]);
     assert_eq!(npc_trainers(b"not a zone", 950)?, []);
     Ok(())
 }

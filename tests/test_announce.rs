@@ -4946,6 +4946,8 @@ fn test_each_side_is_kept_as_last_said_until_another_app_starts() {
         panel,
         text: text.to_string(),
         player,
+        asked: None,
+        quiet: false,
     };
     assert_eq!(announcements.sides(true), None);
     announcements.battlers(&[
@@ -4969,6 +4971,26 @@ fn test_each_side_is_kept_as_last_said_until_another_app_starts() {
     announcements.forget_sides();
     assert_eq!(announcements.sides(true), None);
     assert_eq!(announcements.sides(false), None);
+}
+
+#[test]
+fn test_a_form_a_battle_changes_reaches_the_keys_and_is_said_by_nothing() {
+    let backend = Recorder::new();
+    let mut announcements = Announcements::new(Rc::new(Speech::plain(backend.clone())), silent());
+    let side = |asked: Option<&str>, quiet| Battler {
+        panel: 2,
+        text: "Metagross L59 100%".to_string(),
+        player: false,
+        asked: asked.map(str::to_string),
+        quiet,
+    };
+    announcements.battlers(&[side(None, false)]);
+    announcements.battlers(&[side(Some("Mega Metagross L59 100%"), true)]);
+    assert_eq!(
+        announcements.sides(false),
+        Some("Mega Metagross L59 100%".to_string())
+    );
+    assert_eq!(backend.spoken(), ["Metagross L59 100%"]);
 }
 
 /// A Mart writes the count in the bag and the money under "Here you go. Thank you.", and under

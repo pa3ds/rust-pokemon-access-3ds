@@ -214,19 +214,23 @@ pub fn warps(data: &[u8]) -> Result<Vec<(i64, i64, i64)>> {
     Ok(out)
 }
 
-/// (sprite, trainer id) for every NPC record in a zone data file that is a trainer: +0x0a holds
-/// 3000 plus the trainer's id, the flag the game sets once they are beaten (spike 90). `trainers`
-/// is how many there are, so a flag past the last is not taken for one.
-pub fn npc_trainers(data: &[u8], trainers: i64) -> Result<Vec<(i64, i64)>> {
+/// (index, sprite, trainer id) for every NPC record in a zone data file that is a trainer:
+/// +0x0a holds 3000 plus the trainer's id, the flag the game sets once they are beaten (spike
+/// 90). `trainers` is how many there are, so a flag past the last is not taken for one.
+pub fn npc_trainers(data: &[u8], trainers: i64) -> Result<Vec<(i64, i64, i64)>> {
     let memory = Bytes(data);
     let Some(zone) = read_zone(&memory, 0)? else {
         return Ok(Vec::new());
     };
-    let mut found: Vec<(i64, i64)> = Vec::new();
+    let mut found: Vec<(i64, i64, i64)> = Vec::new();
     for record in read_records(&memory, &zone, NPC)? {
         let trainer = u16(&record, NPC_FLAG)? - TRAINER_FLAGS;
         if 0 < trainer && trainer < trainers {
-            found.push((u16(&record, NPC_SPRITE)?, trainer));
+            found.push((
+                u16(&record, NPC_INDEX)?,
+                u16(&record, NPC_SPRITE)?,
+                trainer,
+            ));
         }
     }
     Ok(found)

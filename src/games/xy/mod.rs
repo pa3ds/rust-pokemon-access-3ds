@@ -317,6 +317,9 @@ pub const MOVE_CATEGORIES: (i64, i64) = (127, 17);
 /// Ruby's file found in X's text and Y's, in every language alike (2026-11-18); unread until then,
 /// X said no type, category or language tab. X's text has no status conditions' words.
 pub const LANGUAGE_NAMES: (i64, i64) = (85, 6);
+/// The forms' names, "Mega Venusaur" at 723, as Omega Ruby's file of them (`oras.FORM_NAMES`), and
+/// the Pokémon's stats, 800 files of 0x40 bytes, in X and Y alike (2026-12-22).
+pub const FORM_NAMES: (i64, &str) = (5, "a/2/1/8");
 /// A PSS profile's History, as Omega Ruby's (`oras.HISTORY_ICONS`), the PSS's text file 57.
 pub fn history_icons() -> (i64, IndexMap<String, i64>) {
     (
@@ -348,6 +351,7 @@ pub fn rom() -> &'static RomLayout {
         moves: Some(13),
         map_chunks: Some("a/0/4/1".to_string()),
         species: Some(80),
+        forms: Some((FORM_NAMES.0, FORM_NAMES.1.to_string())),
         pokemon_models: Some(("a/0/2/1".to_string(), MODELS.1)),
         battle_models: Some("a/0/0/7".to_string()),
         puffs: Some(PUFF_NAMES),

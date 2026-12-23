@@ -695,6 +695,29 @@ fn test_a_sprite_trainers_stand_as_is_named_for_their_class() {
     assert_eq!(text.character(0xE9), None);
 }
 
+/// ADR-0017: each by their zone and their record's index, class and name (spike 367).
+#[test]
+fn test_a_trainers_record_says_who_they_are_where_the_extra_asks_for_it() {
+    let tmp_path = TmpDir::new();
+    let rom = open_rom(tmp_path.path(), &oras_files(None), OMEGA_RUBY);
+    let text = GameText::load(&rom, "en", oras::rom()).unwrap();
+    assert!(text.own_trainers.is_empty());
+    let own = GameText::load_with(&rom, "en", oras::rom(), &IndexMap::new(), true)
+        .unwrap()
+        .own_trainers;
+    assert_eq!(
+        [0, 1, 2, 3, 7].map(|record| own[&(OLDALE, record)].as_str()),
+        [
+            "Youngster Calvin",
+            "Youngster Billy",
+            "Twins Amy & Liv",
+            "Team Magma Grunt",
+            "Lass Tiana"
+        ]
+    );
+    assert_eq!(own.len(), TRAINERS_ON_THE_MAP.len());
+}
+
 /// Spike 193: the character 0x1000 + n is drawn with the field's model 0x1BE + n, whose file
 /// names the Pokémon it draws, packed or not: Machoke with the movers, Whismur beside Zinnia. A
 /// model naming two Pokémon is left out.
@@ -1392,40 +1415,14 @@ fn test_the_maps_touch_areas_are_named_by_the_areanav_row_pointing_at_them() {
     );
 }
 
-#[test]
-fn test_each_species_other_forms_are_named_in_turn_after_every_first_form() {
-    // Egg, Unown with three forms, Latios and Groudon with two; a line between, then the forms.
-    let names = strings(&[
-        "",
-        "One form",
-        "Latios",
-        "Groudon",
-        "",
-        "One form",
-        "One form",
-        "Mega Latios",
-        "Primal Reversion",
-    ]);
-    let counts = [1, 3, 2, 2];
-    assert_eq!(
-        archives::form_names(&names, &counts),
-        IndexMap::from([
-            ((2, 1), "Mega Latios".to_string()),
-            ((3, 1), "Primal Reversion".to_string())
-        ])
-    );
-    assert_eq!(
-        archives::form_names(&names[..names.len() - 1], &counts),
-        IndexMap::<(i64, i64), String>::new()
-    );
-}
-
+/// A first form the game names is not said: "Groudon", not "Groudon Groudon".
 #[test]
 fn test_a_form_is_named_as_the_game_names_it_with_its_species_where_it_does_not() {
     let text = GameText {
         species: strings(&["Egg", "Unown", "Latios", "Groudon"]),
         forms: IndexMap::from([
             ((2, 1), "Mega Latios".to_string()),
+            ((3, 0), "Groudon".to_string()),
             ((3, 1), "Primal Reversion".to_string()),
         ]),
         ..GameText::new(strings(&["Littleroot Town"]), strings(&TRAINERS))

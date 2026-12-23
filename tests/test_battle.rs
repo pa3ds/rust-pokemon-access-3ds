@@ -9,6 +9,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use indexmap::IndexMap;
+
 use super::fake_layouts::FakeLayouts;
 use super::fake_memory::{Counting, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
@@ -52,12 +54,22 @@ pub fn record_of(nickname: &str, gender: i64, species: i64) -> Vec<u8> {
 
 /// `record(nickname, gender, species, item)`.
 pub fn record_holding(nickname: &str, gender: i64, species: i64, item: i64) -> Vec<u8> {
+    record_with(nickname, gender, species, item, 0)
+}
+
+/// `record(nickname, gender, species=species, form=form)`.
+pub fn record_formed(nickname: &str, gender: i64, species: i64, form: i64) -> Vec<u8> {
+    record_with(nickname, gender, species, 0, form)
+}
+
+/// `record(nickname, gender, species, item, form)`.
+fn record_with(nickname: &str, gender: i64, species: i64, item: i64, form: i64) -> Vec<u8> {
     let mut plain = vec![0u8; pokemon::RECORD_SIZE as usize];
     let constant: i64 = 0x00000101;
     plain[0..4].copy_from_slice(&(constant as u32).to_le_bytes());
     plain[8..10].copy_from_slice(&(species as u16).to_le_bytes());
     plain[10..12].copy_from_slice(&(item as u16).to_le_bytes());
-    plain[pokemon::GENDER as usize] = (gender << 1) as u8;
+    plain[pokemon::GENDER as usize] = (gender << 1 | form << 3) as u8;
     let name = utf16le(nickname);
     let at = pokemon::NICKNAME as usize;
     plain[at..at + name.len()].copy_from_slice(&name);
@@ -190,7 +202,12 @@ impl Battle {
             memory.clone(),
             Arc::new(ClassNames::new(memory.clone(), CODE)),
         ));
-        let reader = BattleReader::new(fake.layouts.clone(), battlers.clone(), gauges.clone());
+        let reader = BattleReader::new(
+            fake.layouts.clone(),
+            battlers.clone(),
+            gauges.clone(),
+            IndexMap::new(),
+        );
         let mut battle = Battle {
             memory,
             strbuf_class,
@@ -297,11 +314,26 @@ impl Battle {
             self.memory.clone(),
             Arc::new(ClassNames::new(self.memory.clone(), CODE)),
         ));
+        self.naming(&[]);
+    }
+
+    /// A new reader over the gauges there are, telling these forms apart.
+    fn naming(&mut self, forms: &[((i64, i64), &str)]) {
         self.reader = BattleReader::new(
             self.fake.layouts.clone(),
             self.battlers.clone(),
             self.gauges.clone(),
+            forms
+                .iter()
+                .map(|&(key, name)| (key, name.to_string()))
+                .collect(),
         );
+    }
+
+    /// The record of the Pokémon at `index` written again.
+    fn becomes(&self, index: i64, record: &[u8]) {
+        self.memory
+            .write(PARAMS + index * 0x200 + pokemon::RECORD_IN_PARAM, record);
     }
 
     fn heard(&mut self, pieces: &[ScreenText]) -> Vec<String> {
@@ -350,6 +382,69 @@ fn test_the_enemy_is_named_by_its_gauge_whatever_the_party_holds() {
         settle(&mut battle, &pieces),
         strings(&["Emrys♂ L5 20/20", "Poochyena♂ L2 100%"])
     );
+}
+
+/// R and Shift+R say a form by the game's own name for it, as Sun's do: a genderless Pokémon
+/// with no plate by its nickname, and a name holding the side's whole in its place.
+#[test]
+fn test_the_keys_say_a_side_with_the_form_the_game_draws_it_in() {
+    let mut battle = Battle::with(
+        &["Shellos♀"],
+        [("Shellos", pokemon::FEMALE), ("Metagross", 2)],
+    );
+    battle.becomes(0, &record_formed("Shellos", pokemon::FEMALE, 422, 1));
+    battle.becomes(1, &record_formed("Metagross", 2, 376, 1));
+    battle.naming(&[
+        ((422, 0), "West Sea"),
+        ((422, 1), "East Sea"),
+        ((376, 1), "Mega Metagross"),
+    ]);
+    let pieces = screen(&battle);
+    battle.fake.layouts.refresh();
+    battle.reader.poll(&pieces).unwrap();
+    let sides = battle.reader.poll(&pieces).unwrap();
+    assert_eq!(
+        sides.iter().map(|side| &side.text).collect::<Vec<_>>(),
+        ["Shellos♀ L5 20/20", "Metagross L2 100%"]
+    );
+    assert_eq!(
+        sides
+            .iter()
+            .map(|side| side.asked.as_deref())
+            .collect::<Vec<_>>(),
+        [
+            Some("East Sea Shellos♀ L5 20/20"),
+            Some("Mega Metagross L2 100%")
+        ]
+    );
+}
+
+/// A Mega Evolution changes no number the box shows: R said the form before it until the side
+/// was hurt or healed (or_champion_steven).
+#[test]
+fn test_a_mega_evolution_reaches_the_keys_at_once_and_is_said_by_nothing() {
+    let mut battle = Battle::with(
+        &["Shellos♀"],
+        [("Shellos", pokemon::FEMALE), ("Metagross", 2)],
+    );
+    battle.becomes(1, &record_formed("Metagross", 2, 376, 0));
+    battle.naming(&[((376, 1), "Mega Metagross")]);
+    let pieces = screen(&battle);
+    assert_eq!(
+        settle(&mut battle, &pieces),
+        strings(&["Shellos♀ L5 20/20", "Metagross L2 100%"])
+    );
+    battle.becomes(1, &record_formed("Metagross", 2, 376, 1));
+    battle.fake.layouts.refresh();
+    let sides = battle.reader.poll(&pieces).unwrap();
+    assert_eq!(
+        sides
+            .iter()
+            .map(|side| (side.text.as_str(), side.asked.as_deref(), side.quiet))
+            .collect::<Vec<_>>(),
+        [("Metagross L2 100%", Some("Mega Metagross L2 100%"), true)]
+    );
+    assert_eq!(battle.reader.poll(&pieces).unwrap(), []);
 }
 
 /// The Chinese fan Omega Ruby writes a plate's ♂ as the font's U+E08E, and its battles said

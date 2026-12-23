@@ -64,17 +64,19 @@ impl PlaceNames {
     /// numbered in a table of its own. A warp into one of X's gates is the gate and the place
     /// beyond it, "Lumiose Gate to Route 4": Lumiose's five gates are all "Lumiose Gate".
     /// A thing the player takes an item at is that item, by its record
-    /// (`Game.items_at`): Route 111's Root Fossil and Claw Fossil.
+    /// (`Game.items_at`): Route 111's Root Fossil and Claw Fossil. A trainer's record is them,
+    /// "Youngster Calvin", where `[pa3ds.extras] trainer_names` asks for it.
     pub fn slot(&self, zone: i64, slot: i64) -> Option<String> {
         let text = &self.text;
         if source_kind(slot) == MODEL_SOURCE {
-            let item = self.items_at.get(&(zone, source_number(slot)));
+            let record = (zone, source_number(slot));
             let items = &text.items;
-            return match item {
+            return match self.items_at.get(&record) {
+                None => text.own_trainers.get(&record).cloned(),
                 Some(&item) if item < items.len() as i64 => {
                     Some(items[item as usize].clone()).filter(|name| !name.is_empty())
                 }
-                _ => None,
+                Some(_) => None,
             };
         }
         if source_kind(slot) != WARP_SOURCE {

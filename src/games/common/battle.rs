@@ -35,4 +35,11 @@ pub struct Battler {
     pub text: String,
     /// True for the player's side, which is the panel that shows a number over a number.
     pub player: bool,
+    /// What the keys that say a side again say of it where it is more than `text`: its form,
+    /// which the battle draws and never names, "Alola Form Raichu♂ L30 120/120" (Sun's).
+    pub asked: Option<String>,
+    /// Only `asked` has changed, which the keys say and nothing else: a Mega Evolution changes no
+    /// number its box shows, and R said the form it was in before until the side was hurt or
+    /// healed (or_champion_steven: Blaze's Mega Blaziken, 5 s late, and only for a level gained).
+    pub quiet: bool,
 }

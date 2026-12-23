@@ -118,6 +118,7 @@ fn test_the_first_run_writes_every_default_and_reads_them_back() {
                 "hidden_items".to_string(),
                 toml::Value::String("off".to_string())
             ),
+            ("trainer_names".to_string(), toml::Value::Boolean(false)),
         ]))
     );
     let shipped: toml::Table = config::azahar()

@@ -581,7 +581,12 @@ impl Gen6Profile {
         )));
         let battlers = Rc::new(Battlers::new(memory.clone(), names.clone()));
         let gauges = Rc::new(Gauges::new(memory.clone(), names.clone()));
-        let battle = BattleReader::new(layouts.clone(), battlers.clone(), gauges.clone());
+        let battle = BattleReader::new(
+            layouts.clone(),
+            battlers.clone(),
+            gauges.clone(),
+            text.forms.clone(),
+        );
         // How many Pokémon a trainer has, from the tray of balls its battle opens with (spike 285),
         // said or beeped as the player chose.
         let opponents = (ui.trainer_party != PARTY_OFF)

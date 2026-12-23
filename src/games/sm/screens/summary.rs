@@ -210,6 +210,15 @@ impl Types {
         })
     }
 
+    /// How many forms each species has, by its national number up to `species`, the last the
+    /// version has (`rom.forms`).
+    pub fn forms(&self, species: i64) -> Vec<i64> {
+        py::slice(&self.entries, 0, species + 1)
+            .iter()
+            .map(|entry| entry.get(FORMS as usize).map_or(1, |&count| count as i64))
+            .collect()
+    }
+
     /// The species' types, one where both are the same; none for a species not there. Python's
     /// `form` defaults to 0.
     pub fn of(&self, species: i64, form: i64) -> Result<Vec<i64>> {

@@ -71,6 +71,7 @@ use crate::core::rtti::ClassNames;
 use crate::core::speech::symbol;
 use crate::core::words::own;
 use crate::games::common::battle::{Battler, GAUGE_RECORD, MAX_ASKS, REASK, RECORD_PARAM, SIGNS};
+use crate::games::common::forms::with_form;
 use crate::games::common::layout::Layouts;
 use crate::games::common::screen::ScreenText;
 use crate::games::common::touch::ImageOf;
@@ -355,6 +356,7 @@ impl Battlers {
 /// Says each side of a battle when what it shows has changed and settled.
 pub struct BattleReader {
     layouts: Rc<Layouts>,
+    forms: IndexMap<(i64, i64), String>,
     battlers: Rc<Battlers>,
     gauges: Rc<Gauges>,
     /// Level TextBoxes of the HP box at the last poll whose gauge is not known.
@@ -367,6 +369,8 @@ pub struct BattleReader {
     pending: IndexMap<i64, String>,
     /// Group -> what was last announced for it.
     said: IndexMap<i64, String>,
+    /// Group -> its reading with its form as last handed on (`Battler.quiet`).
+    told: IndexMap<i64, Option<String>>,
     /// Whether the player's side has been said this battle, before which an enemy waits.
     ours_said: bool,
     /// Screen polls an enemy's reading has waited for the player's side (`OURS_FIRST`).
@@ -382,9 +386,17 @@ pub struct BattleReader {
 }
 
 impl BattleReader {
-    pub fn new(layouts: Rc<Layouts>, battlers: Rc<Battlers>, gauges: Rc<Gauges>) -> Self {
+    /// `forms` (`common.forms`) name what the keys that say a side again say of its form
+    /// (`Battler.asked`): "Mega Metagross L60 100%", "East Sea Shellos♀ L20 31/50".
+    pub fn new(
+        layouts: Rc<Layouts>,
+        battlers: Rc<Battlers>,
+        gauges: Rc<Gauges>,
+        forms: IndexMap<(i64, i64), String>,
+    ) -> Self {
         BattleReader {
             layouts,
+            forms,
             battlers,
             gauges,
             wanted: PySet::new(),
@@ -392,6 +404,7 @@ impl BattleReader {
             widest: IndexMap::new(),
             pending: IndexMap::new(),
             said: IndexMap::new(),
+            told: IndexMap::new(),
             ours_said: false,
             enemy_waited: 0,
             in_battle: false,
@@ -433,6 +446,7 @@ impl BattleReader {
     pub fn begin(&mut self) {
         self.pending.clear();
         self.said.clear();
+        self.told.clear();
         self.asked.clear();
         self.at.clear();
         self.ours_said = false;
@@ -540,6 +554,18 @@ impl BattleReader {
                 "battle-battler",
                 &[("name", &name), ("level", &level), ("hp", &detail)],
             );
+            let asked = self
+                .forms
+                .get(&(gauge.pokemon.species, gauge.pokemon.form))
+                .map(|form| {
+                    let nickname = &gauge.pokemon.nickname;
+                    let sign: String = name.chars().skip(nickname.chars().count()).collect();
+                    let formed = with_form(nickname, &sign, form);
+                    own(
+                        "battle-battler",
+                        &[("name", &formed), ("level", &level), ("hp", &detail)],
+                    )
+                });
             if self.pending.get(&gauge.group) != Some(&text) {
                 // Held for one poll before it counts: the bar drains as an animation and the HP
                 // box counts down with it, so a single poll catches a frame rather than a value.
@@ -547,6 +573,16 @@ impl BattleReader {
                 continue;
             }
             if self.said.get(&gauge.group) == Some(&text) {
+                if self.told.get(&gauge.group).unwrap_or(&None) != &asked {
+                    self.told.insert(gauge.group, asked.clone());
+                    out.push(Battler {
+                        panel: gauge.group,
+                        text,
+                        player: gauge.player,
+                        asked,
+                        quiet: true,
+                    });
+                }
                 continue;
             }
             if !gauge.player && !self.ours_said && self.enemy_waited < OURS_FIRST {
@@ -555,10 +591,13 @@ impl BattleReader {
             }
             self.ours_said = self.ours_said || gauge.player;
             self.said.insert(gauge.group, text.clone());
+            self.told.insert(gauge.group, asked.clone());
             out.push(Battler {
                 panel: gauge.group,
                 text,
                 player: gauge.player,
+                asked,
+                quiet: false,
             });
         }
         if enemy_held {

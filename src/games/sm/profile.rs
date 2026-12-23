@@ -52,6 +52,7 @@ use crate::games::common::field::keys::{
 use crate::games::common::field::navigate::{self, Navigator};
 use crate::games::common::field::pad::{ARRIVAL_QUIET, facing_tone};
 use crate::games::common::field::things::{Field, Interactable, Naming};
+use crate::games::common::forms::form_names;
 use crate::games::common::layout::Layouts;
 use crate::games::common::lyt as common_lyt;
 use crate::games::common::scenes::{Scene, Scenes};
@@ -71,7 +72,8 @@ use crate::games::sm::images::Images;
 use crate::games::sm::pelago::{PROCESS as PELAGO, Pelago};
 use crate::games::sm::rom::clothes::Clothes;
 use crate::games::sm::rom::gametext::{
-    LAPRAS_PADDLE, MACHAMP_SHOVE, MUDSDALE_GALLOP, SHARPEDO_JET, SunGameText, TAUROS_CHARGE,
+    FORM_NAMES, LAPRAS_PADDLE, MACHAMP_SHOVE, MUDSDALE_GALLOP, SHARPEDO_JET, SPECIES, SunGameText,
+    TAUROS_CHARGE,
 };
 use crate::games::sm::rom::text::SunText;
 use crate::games::sm::screens::bag;
@@ -557,7 +559,18 @@ impl SunProfile {
             },
             rotom.clone(),
         ));
-        let battle = SunBattleReader::new(panes.clone(), names.clone(), layouts.clone());
+        let forms = match (&text, &types) {
+            (Some(text), Some(types)) => {
+                let species = text.lines(SPECIES);
+                form_names(
+                    &text.lines(FORM_NAMES),
+                    &types.forms(species.len() as i64 - 1),
+                    &species,
+                )
+            }
+            _ => IndexMap::new(),
+        };
+        let battle = SunBattleReader::new(panes.clone(), names.clone(), layouts.clone(), forms);
         // A battle shows no plate: its pages are said as they come, its question before the menu
         // under it (us_battling_hau), but after the HP a gauge is still counting to.
         let announcements = Rc::new(RefCell::new(Announcements::with(

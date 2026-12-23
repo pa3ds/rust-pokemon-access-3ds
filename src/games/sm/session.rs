@@ -94,7 +94,9 @@ pub fn start(
         None => None,
         Some(zones) => setup
             .words(
-                |image, language| SunGameText::load(image, language, zones),
+                |image, language| {
+                    SunGameText::load(image, language, zones, setup.tables.extras.trainer_names)
+                },
                 "people, signs, things and doors go unnamed",
             )?
             .map(Arc::new),

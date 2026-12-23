@@ -6,10 +6,11 @@
 //! the model it is drawn as (`CLASS_MODEL`), and a model is what every trainer of its classes is
 //! (`_drawn`): "Youngster", "Pokémon Trainer Hau", "Hala". Where its classes are two words, a model
 //! two trainers or more stand as, all of one class, is that class, as gen 6's sprites are (spike
-//! 90). The trainer standing on their own record is their class and name, "Youngster Jimmy". A
-//! Pokémon's model is its species, "Meowth": the field's models (`sm.VersionLayout`) are model n
-//! file n, a Pokémon's tagged with its national number as gen 6's are (`gen6.rom.people`),
-//! Meowth's `0x77` `pm0052`.
+//! 90). The trainer standing on their own record is their class and name, "Youngster Jimmy", with
+//! `[pa3ds.extras] trainer_names` on: the game shows a trainer's name as the battle starts, "You
+//! are challenged by", and X, Y and ORAS name trainers by their look alone. A Pokémon's model is
+//! its species, "Meowth": the field's models (`sm.VersionLayout`) are model n file n, a Pokémon's
+//! tagged with its national number as gen 6's are (`gen6.rom.people`), Meowth's `0x77` `pm0052`.
 //!
 //! **Signs and things** say what their zone's script shows first (`script`): a sign a line of story
 //! file 21 (Ultra Sun's 23, `sm.VersionLayout`), its first line its name, "Trainer Tips", "Route
@@ -53,6 +54,7 @@
 //! Bound by:
 //! - ADR-0008: the game's words come out of the player's own ROM, in their language.
 //! - ADR-0023: the game's own word comes behind the player's names and ahead of the shipped.
+//! - ADR-0017: a trainer's own name, which the game shows only as the battle starts, is an Extra.
 
 use crate::core::SyncRefCell;
 use std::cmp::Reverse;
@@ -98,6 +100,8 @@ pub const TRAINER_CLASS: i64 = 0x00;
 pub const CLASS_MODEL: i64 = 0x08;
 /// System text file 55, the species' names by national number.
 pub const SPECIES: i64 = 55;
+/// System text file 114, the forms' names (`common.forms`).
+pub const FORM_NAMES: i64 = 114;
 /// System text file 82, the rides' names, a line a ride: "Tauros Charge", "Stoutland Search",
 /// "Machamp Shove", "Mudsdale Gallop", "Lapras Paddle" and "Sharpedo Jet" at lines 0, 2, 3, 5, 6
 /// and 7.
@@ -187,7 +191,8 @@ fn sentence_match(chars: &[char]) -> Option<usize> {
 pub struct SunGameText {
     /// Model -> the kind of trainer drawn as it.
     pub sprites: IndexMap<i64, String>,
-    /// (zone, record) -> the trainer standing on it, class and name.
+    /// (zone, record) -> the trainer standing on it, class and name: none unless
+    /// `[pa3ds.extras] trainer_names` asks for them.
     pub trainers: IndexMap<(i64, i64), String>,
     pub places: IndexMap<Slot, String>,
     /// A `frozenset` only tested.
@@ -265,9 +270,14 @@ impl SunGameText {
         self.door_signs.contains(&(zone, slot))
     }
 
-    /// Every name, out of the ROM in `language`. A RomError where Sun has no text in it or a
-    /// table is not what Sun has.
-    pub fn load(rom: &Rom, language: &str, zones: &SunZones) -> Result<SunGameText> {
+    /// Every name, out of the ROM in `language`, each trainer's own with `trainer_names`. A
+    /// RomError where Sun has no text in it or a table is not what Sun has.
+    pub fn load(
+        rom: &Rom,
+        language: &str,
+        zones: &SunZones,
+        trainer_names: bool,
+    ) -> Result<SunGameText> {
         let Some(story) = story_archives().get(language).cloned() else {
             return Err(Error::new(
                 Kind::RomError,
@@ -333,7 +343,11 @@ impl SunGameText {
             .collect::<Result<Vec<_>>>()?;
         Ok(SunGameText {
             sprites,
-            trainers: own_names,
+            trainers: if trainer_names {
+                own_names
+            } else {
+                IndexMap::new()
+            },
             places,
             door_signs,
             text: Some(text.text),

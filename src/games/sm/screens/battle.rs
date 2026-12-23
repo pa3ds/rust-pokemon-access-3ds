@@ -56,6 +56,7 @@ use crate::core::rtti::ClassNames;
 use crate::core::words::own;
 use crate::games::common::battle::{Battler, GAUGE_RECORD, MAX_ASKS, REASK, RECORD_PARAM, SIGNS};
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll, cursors_off};
+use crate::games::common::forms::with_form;
 use crate::games::common::layout::Layouts;
 use crate::games::common::pictures::pane_words;
 use crate::games::common::pokemon;
@@ -128,6 +129,11 @@ pub struct SunBattleReader {
     memory: Arc<dyn Memory>,
     names: Arc<ClassNames>,
     layouts: Rc<Layouts>,
+    forms: IndexMap<(i64, i64), String>,
+    /// Panel -> its last reading with its form, for the keys, or None for no form named.
+    asked: IndexMap<i64, Option<String>>,
+    /// Panel -> its reading with its form as last handed on (`Battler.quiet`).
+    told: IndexMap<i64, Option<String>>,
     gauges: Vec<i64>,
     /// Panel -> its gauge, as last polled.
     panels: IndexMap<i64, i64>,
@@ -151,12 +157,22 @@ pub struct SunBattleReader {
 
 impl SunBattleReader {
     /// `memory` should read only where Sun keeps its objects, as the layouts do: a gauge's
-    /// pointers are followed into the battle's records (`heaps.InMemory`, ADR-0035).
-    pub fn new(memory: Arc<dyn Memory>, names: Arc<ClassNames>, layouts: Rc<Layouts>) -> Self {
+    /// pointers are followed into the battle's records (`heaps.InMemory`, ADR-0035). `forms`
+    /// (`common.forms`) name what the keys that say a side again say of its form
+    /// (`Battler.asked`).
+    pub fn new(
+        memory: Arc<dyn Memory>,
+        names: Arc<ClassNames>,
+        layouts: Rc<Layouts>,
+        forms: IndexMap<(i64, i64), String>,
+    ) -> Self {
         SunBattleReader {
             memory,
             names,
             layouts,
+            forms,
+            asked: IndexMap::new(),
+            told: IndexMap::new(),
             gauges: Vec::new(),
             panels: IndexMap::new(),
             boxes: HashSet::new(),
@@ -280,10 +296,14 @@ impl SunBattleReader {
                     && self.said.get(&panel) != Some(&text)
                 {
                     self.said.insert(panel, text.clone());
+                    let asked = self.asked.get(&panel).cloned().flatten();
+                    self.told.insert(panel, asked.clone());
                     out.push(Battler {
                         panel,
                         text,
                         player,
+                        asked,
+                        quiet: false,
                     });
                 }
                 continue;
@@ -315,6 +335,17 @@ impl SunBattleReader {
                     ("hp", &detail),
                 ],
             );
+            let asked = self.forms.get(&(shown.species, shown.form)).map(|form| {
+                own(
+                    "battle-battler",
+                    &[
+                        ("name", &with_form(name, sign, form)),
+                        ("level", level),
+                        ("hp", &detail),
+                    ],
+                )
+            });
+            self.asked.insert(panel, asked.clone());
             if self.pending.get(&panel) != Some(&text) {
                 // Held for one poll before it counts: the box's words and its fill are rewritten
                 // as the count runs, and a single poll catches a frame rather than a value.
@@ -324,13 +355,26 @@ impl SunBattleReader {
                 continue;
             }
             if self.said.get(&panel) == Some(&text) {
+                if self.told.get(&panel).unwrap_or(&None) != &asked {
+                    self.told.insert(panel, asked.clone());
+                    out.push(Battler {
+                        panel,
+                        text,
+                        player,
+                        asked,
+                        quiet: true,
+                    });
+                }
                 continue;
             }
             self.said.insert(panel, text.clone());
+            self.told.insert(panel, asked.clone());
             out.push(Battler {
                 panel,
                 text,
                 player,
+                asked,
+                quiet: false,
             });
         }
         // A panel with the player's numbers on it and no gauge yet: ask for a sweep.
@@ -347,6 +391,8 @@ impl SunBattleReader {
         if self.gauges.is_empty() {
             self.pending.clear();
             self.said.clear();
+            self.asked.clear();
+            self.told.clear();
             self.shown.clear();
         }
         Ok(out)
