@@ -147,6 +147,28 @@ fn test_fullwidth_digits_are_said_as_plain_ones() {
     assert_eq!(spoken(&backend), [("Puka Lv.5 22/22".to_string(), false)]);
 }
 
+/// A screen reader skips "★": the Festival Plaza's facilities were heard unrated.
+#[test]
+fn test_stars_are_said_in_words() {
+    let backend = Rc::new(Recorder::default());
+    for line in [
+        "Ball Shop ★★★, General Store ★",
+        "★ Test Results ★",
+        "got 12 ★s in total",
+    ] {
+        Speech::plain(backend.clone()).say(line, Category::Screen);
+    }
+    let said: Vec<String> = spoken(&backend).into_iter().map(|(said, _)| said).collect();
+    assert_eq!(
+        said,
+        [
+            "Ball Shop 3 stars, General Store star",
+            "star Test Results star",
+            "got 12 stars in total"
+        ]
+    );
+}
+
 /// Ultra Sun's adventure rules, said with a gap where each button was (us_opening).
 #[test]
 fn test_the_game_fonts_button_glyphs_become_the_letters_on_the_buttons() {

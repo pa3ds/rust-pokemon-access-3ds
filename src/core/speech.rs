@@ -25,6 +25,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::core::chinese;
+use crate::core::words::own;
 use crate::py::{self, Error, Kind, Result};
 
 /// What a piece of speech is. Decides whether it interrupts.
@@ -120,6 +121,35 @@ pub fn symbol(c: char) -> char {
     }
 }
 
+/// The stars game text draws, said in words: a screen reader at its usual punctuation skips "★",
+/// and the Festival Plaza's facilities are rated in them, "Ball Shop ★★★" (Ultra Sun's system text
+/// 50), heard as "Ball Shop" whatever their rating. A run is counted, one alone is the word, as in
+/// "got 12 ★s" and "★ Test Results ★".
+pub const STAR: char = '★';
+
+/// `STARS.sub(_stars, text)`.
+fn stars(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text.chars().peekable();
+    while let Some(c) = rest.next() {
+        if c != STAR {
+            out.push(c);
+            continue;
+        }
+        let mut count = 1i64;
+        while rest.next_if_eq(&STAR).is_some() {
+            count += 1;
+        }
+        if count == 1 {
+            out.push_str(&own("star", &[]));
+        } else {
+            out.push(' ');
+            out.push_str(&own("dexnav-stars", &[("count", &count)]));
+        }
+    }
+    out
+}
+
 /// Where speech goes: the part of a Prism backend pa3ds uses.
 pub trait Backend {
     fn speak(&self, text: &str, interrupt: bool);
@@ -180,7 +210,7 @@ impl Speech {
     /// Whitespace is collapsed first: a line break in game text is where a box ran out of
     /// width, and a screen reader pauses on it as though a sentence ended.
     pub fn say(&self, text: &str, category: Category) -> bool {
-        let translated: String = text.chars().map(symbol).collect();
+        let translated: String = stars(text).chars().map(symbol).collect();
         let spoken = py::split(&translated).join(" ");
         if spoken.is_empty() {
             return false;

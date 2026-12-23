@@ -155,7 +155,7 @@ fn test_what_tells_somebody_apart_is_said_beside_their_name() {
     rig.press(ITEM_READ);
     assert_eq!(
         said(&rig.backend),
-        ["person running haunted house Ghost Den ★, 1 of 1, 2 north"]
+        ["person running haunted house Ghost Den star, 1 of 1, 2 north"]
     );
 }
 
