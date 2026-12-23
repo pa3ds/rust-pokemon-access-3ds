@@ -64,6 +64,16 @@ pub struct VersionLayout {
     /// Where the GameManager keeps its lists of the layouts drawn (`anchors`): Ultra Sun's fields
     /// from +0x54 on are 4 bytes on, a `RotomPowerManager` before them (spike 325).
     pub drawn: i64,
+    /// The X menu's icons' names, each a line of system text 24 by the icon's number
+    /// (`touch_targets`): Ultra Sun's has PHOTO ALBUM fourth, and SAVE a button of its own.
+    pub menu_icons: [i64; 12],
+    /// Where the save's `Savedata::FieldMenu` keeps the X menu's icons by their places and the
+    /// word of what is new, and how far up that word's bits start (`screens.xmenu`), in each
+    /// decompile.
+    pub menu_save: (i64, i64, i64),
+    /// Where the save's `Savedata::FieldMenu` keeps the ride on each arrow of the D-pad
+    /// (`screens.ride`): Ultra Sun's +0x18, in each decompile.
+    pub ride_arrows: i64,
     /// Where a battle's `BtlvUi` keeps its four HP gauges, a word a position (`anchors`).
     pub gauges: i64,
     /// Where it keeps its four trays of balls (`anchors`).
@@ -186,6 +196,9 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     event_works: 0x1590,
     resident: "a/1/1/4",
     drawn: 0xA8,
+    menu_icons: [2, 3, 4, 6, 8, 9, 5, 12, 13, 11, 10, 7],
+    menu_save: (0x08, 0x04, 1),
+    ride_arrows: 0x16,
     gauges: 0x52C,
     balls: 0x544,
     actor_lists: &[(0x138, 24), (0x25C, 24), (0x424, 16), (0x464, 4)],
@@ -247,6 +260,9 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     event_works: 0x15D8,
     resident: "a/1/1/5",
     drawn: 0xAC,
+    menu_icons: [2, 3, 4, 16, 8, 9, 5, 12, 13, 11, 10, 7],
+    menu_save: (0x0C, 0x30, 0),
+    ride_arrows: 0x18,
     gauges: 0x548,
     balls: 0x560,
     actor_lists: &[(0x140, 24), (0x264, 28), (0x43C, 16), (0x47C, 4)],

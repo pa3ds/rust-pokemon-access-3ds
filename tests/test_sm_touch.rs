@@ -20,7 +20,8 @@ use crate::games::sm::lyt;
 use crate::games::sm::pelago::{self, Line, Pelago};
 use crate::games::sm::rotom::{self, RotomEyes};
 use crate::games::sm::screens::lists::LIST_VIEW;
-use crate::games::sm::touch_targets::SunTouchTargets;
+use crate::games::sm::screens::ride::{self, Rides};
+use crate::games::sm::touch_targets::{ICON_REST, ICON_TEXT, SunTouchTargets};
 
 const VIEW: i64 = 0x30001000;
 const LIST: i64 = 0x30002000;
@@ -122,21 +123,7 @@ impl Screen {
         memory.u32(LAYOUT + 0x800 + 4, &[work]);
         let views: Rc<RefCell<Vec<(i64, String)>>> = Rc::default();
         let words: Rc<RefCell<Vec<ScreenText>>> = Rc::default();
-        let targets = SunTouchTargets::new(
-            memory.clone(),
-            Arc::new(ClassNames::new(memory.clone(), CODE)),
-            fake.layouts.clone(),
-            {
-                let views = views.clone();
-                Rc::new(move || Ok(views.borrow().clone()))
-            },
-            {
-                let words = words.clone();
-                Rc::new(move || words.borrow().clone())
-            },
-            line(),
-            Some("Rotom".to_string()),
-        );
+        let targets = Screen::targets_named_by(&memory, &fake, &views, &words, line());
         Screen {
             memory,
             fake,
@@ -147,6 +134,31 @@ impl Screen {
             buttons: Cell::new(0),
             targets,
         }
+    }
+
+    fn targets_named_by(
+        memory: &Arc<FakeMemory>,
+        fake: &FakeLayouts,
+        views: &Rc<RefCell<Vec<(i64, String)>>>,
+        words: &Rc<RefCell<Vec<ScreenText>>>,
+        line: Line,
+    ) -> SunTouchTargets {
+        let (views, words) = (views.clone(), words.clone());
+        SunTouchTargets::new(
+            memory.clone(),
+            Arc::new(ClassNames::new(memory.clone(), CODE)),
+            fake.layouts.clone(),
+            Rc::new(move || Ok(views.borrow().clone())),
+            Rc::new(move || words.borrow().clone()),
+            line,
+            Some("Rotom".to_string()),
+        )
+    }
+
+    /// The same targets, their game's text this instead.
+    fn named_by(&mut self, line: Line) {
+        self.targets =
+            Screen::targets_named_by(&self.memory, &self.fake, &self.views, &self.words, line);
     }
 
     /// A view up and taking input, its manager without buttons yet.
@@ -423,6 +435,178 @@ fn test_the_pages_that_tell_of_a_screen_are_turned_and_closed() {
     let refresh = screen.view("N3App9Kawaigari18KawaigariUIManagerE");
     screen.memory.write(refresh + 0x2D, &[0]);
     assert_eq!(screen.names(), ["previous page", "next page", "Back"]);
+}
+
+/// Ultra Sun live: an icon pressed still lifts, and the manager then takes no input and the icons'
+/// words are hidden; the edge first of the new page's targets had turned it back.
+#[test]
+fn test_the_x_menu_s_icons_are_dragged_and_a_page_s_edge_is_the_last_place_to_take_one() {
+    let mut screen = Screen::new();
+    screen.named_by(Rc::new(|file, line| {
+        let icons = ["Pokémon", "Pokédex", "Bag", "QR Scanner"];
+        let named = icons.get(line as usize).filter(|_| file == ICON_TEXT);
+        named.map(|name| name.to_string())
+    }));
+    screen.targets.icons = vec![0, 1, 2, 3];
+    let view = screen.view("N3App9FieldMenu8MenuDrawE");
+    let manager = screen.manager_of(view);
+    let icon = (115.0, 52.0);
+    screen.button(manager, "Cursor_R", (136.0, 104.0), (16.0, 24.0));
+    screen.button(manager, "PageButton_01", (16.0, 104.0), (30.0, 14.0));
+    screen.button(manager, "CustomButton_01", (-70.0, 67.0), icon);
+    screen.button(manager, "CustomButton_00", (73.0, 67.0), icon);
+    screen.button(manager, "CustomButton_02", (250.0, 67.0), icon);
+    let greyed = ButtonOf {
+        active: false,
+        ..ButtonOf::default()
+    };
+    screen.button_of(manager, "CustomButton_03", (-70.0, 7.0), icon, greyed);
+    let rests: Vec<(String, f64)> = screen
+        .found()
+        .into_iter()
+        .map(|target| (target.name, target.rest))
+        .collect();
+    assert_eq!(
+        rests,
+        [
+            ("next page".to_string(), 0.0),
+            ("Pokédex".to_string(), ICON_REST),
+            ("Pokémon".to_string(), ICON_REST),
+            ("empty".to_string(), ICON_REST),
+        ]
+    );
+    screen.words.borrow_mut().clear();
+    screen.memory.write(manager + 0x25, &[0]);
+    assert!(screen.names().is_empty());
+    // The Pokédex carried: still where it was, to be put back.
+    screen.memory.write(view + 0xAD, &[1]);
+    screen.memory.write(view + 0xCC, &[1]);
+    let drops: Vec<(String, Option<(i64, i64)>)> = screen
+        .found()
+        .into_iter()
+        .map(|target| (target.name, target.drop))
+        .collect();
+    assert_eq!(
+        drops,
+        [
+            ("Pokédex".to_string(), None),
+            ("Pokémon".to_string(), None),
+            ("empty".to_string(), None),
+            ("next page".to_string(), Some((310, 120))),
+        ]
+    );
+}
+
+/// The Ride Pager's list, Tauros on left, Lapras on none and greyed, Charizard on up.
+struct Pager {
+    screen: Screen,
+    pager: Rc<Cell<i64>>,
+    rides: Rc<Rides>,
+}
+
+impl Pager {
+    const SAVED: i64 = 0x30009000;
+    const ARROWS: i64 = 0x18;
+
+    fn new(gap: &str) -> Self {
+        let mut screen = Screen::new();
+        let view = screen.view("N3App9FieldMenu8RideDrawE");
+        let pager = Rc::new(Cell::new(view));
+        let rides = Rc::new(Rides::new(
+            screen.memory.clone(),
+            screen.fake.layouts.clone(),
+            {
+                let pager = pager.clone();
+                Rc::new(move || pager.get())
+            },
+            Self::ARROWS,
+            gap,
+        ));
+        screen.targets.rides = Some(rides.clone());
+        screen.memory.u32(view + ride::SAVED, &[Self::SAVED]);
+        screen.memory.u32(view + ride::COUNT, &[3]);
+        screen.memory.write(view + ride::RIDES, &[0, 2, 5]);
+        screen.memory.write(view + ride::BARRED + 2, &[1]);
+        screen
+            .memory
+            .write(Self::SAVED + Self::ARROWS, &[5, 0xFF, 0, 0xFF]);
+        let manager = screen.manager_of(view);
+        let named = ["Tauros Charge", "Lapras Paddle", "Charizard Glide"];
+        for at in 0..10 {
+            let row = ButtonOf {
+                words: named.get(at).copied().unwrap_or_default(),
+                ..ButtonOf::default()
+            };
+            let place = (20.0, 90.0 - 40.0 * at as f64);
+            screen.button_of(
+                manager,
+                &format!("Button_{at:02}"),
+                place,
+                (200.0, 36.0),
+                row,
+            );
+        }
+        for at in 0..10 {
+            let place = (-116.0, 90.0 - 40.0 * at as f64);
+            screen.button(manager, &format!("Parts_{at:02}"), place, (30.0, 30.0));
+        }
+        screen.button(manager, "BackButton", (-140.0, -104.0), (40.0, 30.0));
+        Pager {
+            screen,
+            pager,
+            rides,
+        }
+    }
+
+    fn said(&self) -> Vec<String> {
+        self.screen.fake.layouts.refresh();
+        self.screen.fake.track().unwrap();
+        let words = self.screen.words.borrow().clone();
+        let found = words.into_iter().map(|piece| (piece.r#box, piece));
+        let said = self.rides.reworded(found.collect()).unwrap();
+        said.into_values().map(|piece| piece.text).collect()
+    }
+}
+
+#[test]
+fn test_a_ride_s_row_says_its_arrow_and_that_it_cannot_be_called() {
+    assert_eq!(
+        Pager::new(" ").said(),
+        [
+            "Tauros Charge left",
+            "Lapras Paddle unavailable",
+            "Charizard Glide up"
+        ]
+    );
+    assert_eq!(Pager::new(", ").said()[0], "Tauros Charge, left");
+}
+
+#[test]
+fn test_a_ride_s_d_pad_is_offered_and_the_arrows_it_opens_with_the_ride_on_each() {
+    let pager = Pager::new(" ");
+    pager.said();
+    assert_eq!(
+        pager.screen.names(),
+        [
+            "register Tauros Charge left",
+            "register Lapras Paddle",
+            "register Charizard Glide up",
+            "Back"
+        ]
+    );
+    let arrows: Vec<Option<String>> = (21..25)
+        .map(|at| pager.rides.button(at).unwrap())
+        .collect();
+    assert_eq!(
+        arrows,
+        ["up Charizard Glide", "down", "left Tauros Charge", "right"]
+            .map(|said| Some(said.to_string()))
+    );
+    pager.pager.set(0);
+    assert_eq!(
+        pager.said(),
+        ["Tauros Charge", "Lapras Paddle", "Charizard Glide"]
+    );
 }
 
 /// The Berries to plant, two on the list and a third under its edge.

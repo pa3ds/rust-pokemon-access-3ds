@@ -60,7 +60,7 @@ use crate::games::common::screen::{self, Pictures, ScreenText, ScreenTextReader}
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer, one_line};
 use crate::games::common::screen_order;
 use crate::games::common::session::{Profile, Ways};
-use crate::games::common::touch::{ModeOptions, Tone, TouchMode, default_touch};
+use crate::games::common::touch::{ModeOptions, Target, Tone, TouchMode, default_touch};
 use crate::games::sm::anchors::{NAME_ENTRY, SunAnchors};
 use crate::games::sm::apps::{self, RunningApp};
 use crate::games::sm::field::camera_regions::CameraSource;
@@ -83,9 +83,11 @@ use crate::games::sm::screens::beans;
 use crate::games::sm::screens::r#box;
 use crate::games::sm::screens::langselect::{self, LangSelectReader};
 use crate::games::sm::screens::moved::CHASE;
+use crate::games::sm::screens::ride::Rides;
 use crate::games::sm::screens::shop;
 use crate::games::sm::screens::sources::CursorSources;
 use crate::games::sm::screens::summary;
+use crate::games::sm::screens::xmenu::MenuMarks;
 use crate::games::sm::screens::{lists, party};
 use crate::games::sm::talk::{self, Speakers};
 use crate::games::sm::touch_targets::SunTouchTargets;
@@ -261,6 +263,7 @@ pub struct SunProfile {
     /// The Poké Finder's view, its compass turned as the field's is (spike 347).
     pub finder: RefCell<FinderReader>,
     pub eyes: Option<Rc<RotomEyes>>,
+    marks: Rc<MenuMarks>,
     /// The bottom screen's buttons, where a screen needs a touch, and Poké Pelago's beans and
     /// Pokémon, walked and tapped on the player's keys as in gen 6 (ADR-0009): Python's
     /// `self.touch` is the navigator's `touch`, which it owns here.
@@ -514,9 +517,41 @@ impl SunProfile {
                 .map(|name| String::from_utf8_lossy(name).into_owned())
                 .collect(),
         );
+        let ui = ui.unwrap_or_default();
+        let gap = if ui.pauses { ", " } else { " " };
+        let anchors = game_manager.map(|game_manager| {
+            Rc::new(RefCell::new(SunAnchors::with(
+                memory.clone(),
+                names.clone(),
+                game_manager,
+                layout.unwrap_or(SUN_LAYOUT),
+            )))
+        });
+        let view_of = |view: fn(&SunAnchors) -> &Cell<i64>| -> Rc<dyn Fn() -> i64> {
+            let anchors = anchors.clone();
+            Rc::new(move || match &anchors {
+                None => 0,
+                Some(anchors) => view(&anchors.borrow()).get(),
+            })
+        };
+        let rides = Rc::new(Rides::new(
+            panes.clone(),
+            layouts.clone(),
+            view_of(|anchors| &anchors.ride_view),
+            layout.unwrap_or(SUN_LAYOUT).ride_arrows,
+            gap,
+        ));
+        let marks = Rc::new(MenuMarks::new(
+            panes.clone(),
+            layouts.clone(),
+            view_of(|anchors| &anchors.icons_view),
+            layout.unwrap_or(SUN_LAYOUT).menu_save,
+            gap,
+        ));
         screen.set_reworded({
             let (pictures, layouts, images) = (pictures.clone(), layouts.clone(), images.clone());
             let (app, later) = (app.clone(), later.clone());
+            let (rides, marks) = (rides.clone(), marks.clone());
             // Words apart, and the pictures hung from panes of their own their
             // panel's (`summary.Pictures.reworded`), and a Mart's count with its label.
             // Poké Pelago's numbers are named by what each counts (`beans`).
@@ -526,7 +561,8 @@ impl SunProfile {
                         sources.beans.reworded(found, Some(&*images))
                     })
                 } else {
-                    shop::in_bag(&layouts, pictures.reworded(lyt::words_apart(found)?)?)
+                    let found = pictures.reworded(lyt::words_apart(found)?)?;
+                    marks.reworded(rides.reworded(shop::in_bag(&layouts, found)?)?)
                 }
             })
         });
@@ -549,7 +585,6 @@ impl SunProfile {
                 Rc::new(move || of_sources(&later, CursorSources::naming))
             },
         );
-        let ui = ui.unwrap_or_default();
         let screen_announcer =
             ScreenAnnouncer::with_clocks(speech.clone(), log.clone(), ui.pauses, None, true);
         let people: Rc<RefCell<IndexMap<i64, Interactable>>> = Rc::default();
@@ -630,14 +665,6 @@ impl SunProfile {
         let running = Rc::new(RefCell::new(RunningApp::new(memory.clone(), names.clone())));
         // What the readers read, followed from the GameManager as the game reaches it, where a
         // sweep found it seconds on: the X menu's util waited for the next whole sweep (spike 325).
-        let anchors = game_manager.map(|game_manager| {
-            Rc::new(RefCell::new(SunAnchors::with(
-                memory.clone(),
-                names.clone(),
-                game_manager,
-                layout.unwrap_or(SUN_LAYOUT),
-            )))
-        });
         // Every screen's cursor source, the Mart's, the PC Box's, the Bag's, the lists', a
         // battle's menus' and the summary's pages, asked in their order (`sources`, ADR-0044).
         let screen = Rc::new(RefCell::new(screen));
@@ -749,6 +776,8 @@ impl SunProfile {
         };
         let mut pelago: Option<Rc<Pelago>> = None;
         let mut touch_mode: Option<TouchMode> = None;
+        // Python's `self.touch.targets`, asked by the drag key too.
+        let mut offered: Option<Rc<dyn Fn() -> Result<Vec<Target>>>> = None;
         if let (Some(text), Some(game_text), Some(anchors)) = (&text, &game_text, &anchors) {
             let line = {
                 let text = text.clone();
@@ -773,7 +802,7 @@ impl SunProfile {
                     Rc::new(move |number| game_text.species_name(number))
                 },
             ));
-            let targets = SunTouchTargets::with(
+            let mut targets = SunTouchTargets::with(
                 panes.clone(),
                 names.clone(),
                 layouts.clone(),
@@ -792,11 +821,16 @@ impl SunProfile {
                     let isle = isle.clone();
                     Rc::new(move |free| isle.targets(free))
                 },
-                if ui.pauses { ", " } else { " " },
+                gap,
             );
+            targets.icons = layout.unwrap_or(SUN_LAYOUT).menu_icons.to_vec();
+            targets.rides = Some(rides);
+            targets.marks = Some(marks.clone());
             pelago = Some(isle);
+            let found: Rc<dyn Fn() -> Result<Vec<Target>>> = Rc::new(move || targets.targets());
+            offered = Some(found.clone());
             touch_mode = Some(TouchMode::new(
-                Rc::new(move || targets.targets()),
+                found,
                 log.clone(),
                 ModeOptions {
                     screen: touch_screen,
@@ -853,6 +887,12 @@ impl SunProfile {
                     Rc::new(move |player| Ok(announcements.borrow().sides(player)))
                 }),
                 touch: touch_mode,
+                drags: Some(Rc::new(move || {
+                    Ok(match &offered {
+                        None => false,
+                        Some(offered) => offered()?.iter().any(|target| target.rest != 0.0),
+                    })
+                })),
                 speaker: Some({
                     let spoke = spoke.clone();
                     Rc::new(move || spoke.get())
@@ -911,6 +951,7 @@ impl SunProfile {
             field: reader,
             finder: RefCell::new(finder),
             eyes,
+            marks,
             pelago,
             census: RefCell::new(census.then(Vec::new)),
             navigator: RefCell::new(navigator),
@@ -1386,6 +1427,10 @@ impl SunProfile {
                 let line = screen_order::join(&polled.page, self.pauses);
                 (self.log)(&format!("page: {line}"));
                 self.speech.say(&line, Category::Screen);
+            }
+            if let Some(marked) = self.marks.poll()?.filter(|marked| !marked.is_empty()) {
+                (self.log)(&format!("x menu: {marked}"));
+                self.speech.say(&marked, Category::Screen);
             }
         }
         let balls = match &self.opponents {

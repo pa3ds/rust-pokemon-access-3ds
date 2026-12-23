@@ -7437,7 +7437,7 @@ fn test_while_a_touch_is_held_shift_keys_walk_and_letting_go_of_shift_lets_go() 
         Rc::new(|_line: &str| {}),
         Options {
             touch: Some(targets),
-            drags: Some(Rc::new(|| true)),
+            drags: Some(Rc::new(|| Ok(true))),
             ..Options::default()
         },
     );
@@ -7498,7 +7498,7 @@ fn holding_navigator(
         Options {
             touch: Some(targets),
             toggle,
-            drags,
+            drags: drags.map(|drags| Rc::new(move || Ok(drags())) as Rc<dyn Fn() -> _>),
             bindings,
             ..Options::default()
         },

@@ -197,7 +197,7 @@ pub struct Options {
     /// What the game calls the place a zone is in, which a leg of P's way into another says.
     pub place: Option<Place>,
     /// None is never.
-    pub drags: Option<Rc<dyn Fn() -> bool>>,
+    pub drags: Option<Rc<dyn Fn() -> Result<bool>>>,
     /// Whether a drag is picked up by one press and let go by the next, rather than held
     /// (`[pa3ds.touch] drag` "toggle").
     pub toggle: bool,
@@ -332,7 +332,7 @@ pub struct Navigator {
     pub(crate) touch: Option<TouchMode>,
     /// Whether Shift alone, or a key bound to drag, drags in touch mode now: on a screen that
     /// drags (ADR-0009 as amended 2026-10-28).
-    drags: Rc<dyn Fn() -> bool>,
+    drags: Rc<dyn Fn() -> Result<bool>>,
     /// Whether a drag is picked up by one press and let go by the next, rather than held
     /// (`[pa3ds.touch] drag` "toggle").
     toggle: bool,
@@ -458,7 +458,7 @@ impl Navigator {
                 .chain(categories)
                 .collect(),
             touch,
-            drags: drags.unwrap_or_else(|| Rc::new(|| false)),
+            drags: drags.unwrap_or_else(|| Rc::new(|| Ok(false))),
             toggle,
             wording,
             speech,
@@ -556,7 +556,7 @@ impl Navigator {
             return Ok(());
         }
         if down && !holding && self.mode == TOUCH {
-            if (self.drags)() {
+            if (self.drags)()? {
                 let said = self.touch.as_mut().expect("checked above").press(DRAG)?;
                 self.say(&said);
             } else if bound {

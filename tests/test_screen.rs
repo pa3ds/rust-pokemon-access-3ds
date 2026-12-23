@@ -1750,6 +1750,33 @@ fn test_words_moving_onto_their_screen_unchanged_have_scrolled_in() {
     assert_eq!((piece.text.as_str(), piece.scrolled), ("Japanese", true));
 }
 
+/// A mark put after an icon's name: Ultra Sun's X menu, its page turned, said "FESTIVAL PLAZA
+/// requests pending" beside the cursor's own icon.
+#[test]
+fn test_words_said_in_others_have_scrolled_in_by_what_is_drawn() {
+    let mut game = Game::new();
+    game.reader.set_reworded(Rc::new(|mut found| {
+        for piece in found.values_mut() {
+            piece.text = format!("{} new", piece.text);
+        }
+        Ok(found)
+    }));
+    let (_work, group) = game.screen(BOTTOM);
+    let row = game.text_box(BOTTOM + 0x1000, group, "BAG");
+    game.place(row, (-120.0, -160.0), 100.0, 12.5);
+    game.sweep();
+    assert_eq!(game.heard_now(), words(&[]));
+    game.place(row, (-120.0, -100.0), 100.0, 12.5);
+    let [piece]: [ScreenText; 1] = game
+        .reader
+        .poll(&none(), false)
+        .unwrap()
+        .texts
+        .try_into()
+        .unwrap();
+    assert_eq!((piece.text.as_str(), piece.scrolled), ("BAG new", true));
+}
+
 /// What is heard each poll of the credits' "LEAD :" and the name 60 left of it, moved through
 /// these places.
 fn heard_scrolling(places: &[(f64, f64)]) -> Vec<Vec<String>> {

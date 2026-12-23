@@ -42,16 +42,27 @@
 //! screen, three or four turned. It ends standing still, as the game lets a list run on that is let
 //! go of moving.
 //!
+//! The X menu's icons change places as one is dragged onto another (`App::FieldMenu::MenuDraw`,
+//! both decompiles; Ultra Sun live): pressed still for ten frames an icon lifts, and let go on
+//! another the two swap, or anywhere else it goes back. While one is carried the manager takes no
+//! input and the icons' words are hidden, so each is named by the game's text; a strip down the edge
+//! of the screen turns the page, where the page's arrow takes a carried icon.
+//!
+//! ```text
+//! view       +0xad u8 the icon carried    +0xcc u8 whether one is
+//! ```
+//!
 //! A button is called by the words on it; or else by the game's own word for what it opens; or else
 //! by pa3ds's own, of its view's class and its pane, `button-LowerUIDraw-PageCursor_L`, or of its
 //! pane alone (`pictures.pane_words`).
 //!
 //! Bound by:
-//! - ADR-0009: targets only on the screens that need a touch (`OFFERED`): the rest are worked with
-//!   the game's buttons; and a button the game greys is offered, said unavailable.
+//! - ADR-0009: targets, and a drag, only on the screens that need one (`OFFERED`): the rest are
+//!   worked with the game's buttons; and a button the game greys is offered, said unavailable.
 //! - ADR-0035: every read is to the byte, and only where Sun keeps its objects.
 //! - ADR-0036: a picture the game never names is said in a word of pa3ds's own, out of a data file.
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -63,7 +74,7 @@ use crate::core::memory::Memory;
 use crate::core::rtti::{ClassNames, demangle};
 use crate::core::words::{current, own};
 use crate::games::common::layout::Layouts;
-use crate::games::common::pictures::{PANE, UNAVAILABLE, pane_words};
+use crate::games::common::pictures::{EMPTY, PANE, UNAVAILABLE, pane_words};
 use crate::games::common::pokemon;
 use crate::games::common::screen::ScreenText;
 use crate::games::common::screen_order::{distinct, in_rows, join};
@@ -72,6 +83,8 @@ use crate::games::common::touch_targets::drawn_middle;
 use crate::games::sm::pelago::Line;
 use crate::games::sm::rotom::{self, RotomEyes};
 use crate::games::sm::screens::lists::{LIST_HEIGHT, LIST_SCROLL, LIST_VIEW, VIEW_LIST};
+use crate::games::sm::screens::ride::{self, Rides};
+use crate::games::sm::screens::xmenu::MenuMarks;
 use crate::games::sm::{SPECIES_MAX, pelago};
 use crate::py::{self, Result};
 
@@ -103,12 +116,17 @@ pub const MOST_BUTTONS: i64 = 64;
 
 /// The Rotom Dex under the field.
 pub const MENU: &str = "App::FieldMenu::MenuBase";
+/// The X menu.
+pub const MENU_ICONS: &str = "App::FieldMenu::MenuDraw";
 /// The views touch mode offers the buttons of, by how their class starts: the Rotom Dex under the
-/// field, the Festival Plaza's bottom screen with its lists and profiles, Poké Pelago, and Pokémon
-/// Refresh with its choice of Pokémon. None has a cursor, and most of their buttons no key: B
-/// leaves neither Poké Pelago nor that choice.
-pub const OFFERED: [&str; 7] = [
+/// field, the X menu, whose icons are dragged, the Ride Pager's list (`screens.ride`), the Festival
+/// Plaza's bottom screen with its lists and profiles, Poké Pelago, and Pokémon Refresh with its
+/// choice of Pokémon. But for the X menu and the Ride Pager none has a cursor, and most of their
+/// buttons no key: B leaves neither Poké Pelago nor that choice.
+pub const OFFERED: [&str; 9] = [
     MENU,
+    MENU_ICONS,
+    ride::VIEW,
     "NetApp::JoinFestaSubScreen::",
     "NetAppLib::JoinFestaUI::",
     "NetApp::JoinFestaProfile::",
@@ -141,8 +159,9 @@ pub const WORDS: [((&str, &str), (i64, i64)); 9] = [
 /// Rotom's face, which says where to go next when tapped.
 pub const ROTOM: (&str, &str) = ("MenuBase", "Bound_08");
 /// Rotom's eyes and the edges of its face, which only make it wince but where its eyes ask for a
-/// touch (`rotom`), and the Festival Plaza's news, where a tap does nothing.
-pub const LEFT_OUT: [(&str, &str); 7] = [
+/// touch (`rotom`), the Festival Plaza's news, where a tap does nothing, and the X menu's marks of
+/// its pages, which its arrows turn.
+pub const LEFT_OUT: [(&str, &str); 9] = [
     ("MenuBase", "Bound_01"),
     ("MenuBase", "Bound_02"),
     ("MenuBase", "Bound_03"),
@@ -150,6 +169,22 @@ pub const LEFT_OUT: [(&str, &str); 7] = [
     ("MenuBase", "Bound_05"),
     ("MenuBase", "Bound_06"),
     ("JoinFestaSubScreenMainLowerView", "TextBox_00"),
+    ("MenuDraw", "PageButton_00"),
+    ("MenuDraw", "PageButton_01"),
+];
+// The X menu's icons' panes, by the icon's number, and the file of Sun's system text naming them.
+pub const ICON: &str = "CustomButton_";
+pub const ICON_TEXT: i64 = 24;
+pub const CARRIED: i64 = 0xAD;
+pub const CARRYING: i64 = 0xCC;
+/// How long an icon is pressed before it is carried off: ten of the menu's frames, a third of a
+/// second, and a margin.
+pub const ICON_REST: f64 = 0.5;
+/// Where a carried icon turns the page, by the arrow that turns it otherwise: the strips `Wipe_L`
+/// and `Wipe_R`, 20 pixels wide.
+pub const EDGES: [(&str, (i64, i64)); 2] = [
+    ("Cursor_L", (10, HEIGHT / 2)),
+    ("Cursor_R", (WIDTH - 10, HEIGHT / 2)),
 ];
 // The view choosing which Pokémon to care for, and its buttons' pictures, a member of the party
 // each.
@@ -211,6 +246,15 @@ pub struct SunTouchTargets {
     eyes: Option<Rc<RotomEyes>>,
     models: Models,
     gap: String,
+    /// The lines naming the X menu's icons (`VersionLayout.menu_icons`); Python's `icons`, given
+    /// by the profile alone, as are the two after it.
+    pub icons: Vec<i64>,
+    /// The Ride Pager's list, whose buttons it calls by name (`screens.ride.Rides.button`).
+    pub rides: Option<Rc<Rides>>,
+    /// What the X menu draws on its icons and its pages.
+    pub marks: Option<Rc<MenuMarks>>,
+    /// The X menu's buttons by their panes, as they were before an icon was carried off.
+    resting: RefCell<IndexMap<String, Button>>,
 }
 
 impl SunTouchTargets {
@@ -269,6 +313,10 @@ impl SunTouchTargets {
             eyes,
             models,
             gap: gap.to_string(),
+            icons: Vec::new(),
+            rides: None,
+            marks: None,
+            resting: RefCell::default(),
         }
     }
 
@@ -331,13 +379,21 @@ impl SunTouchTargets {
         }
         let mut found: Vec<Button> = Vec::new();
         for (&view, of) in &offered {
-            if taking.contains(&view) {
-                found.extend(
-                    self.buttons(u32(&heads[&view], VIEW_MANAGER)?, &|at, picture, active| {
-                        self.name(view, of, at, picture, active)
-                    })?,
-                );
+            if !taking.contains(&view) {
+                continue;
             }
+            let icons = named[&view] == MENU_ICONS;
+            let carrying = icons && self.memory.read(view + CARRYING, 1)?[0] != 0;
+            let buttons = self.buttons(
+                u32(&heads[&view], VIEW_MANAGER)?,
+                &|at, picture, active| self.name(view, of, at, picture, active),
+                carrying,
+            )?;
+            found.extend(if icons {
+                self.icon_drags(view, buttons, carrying)?
+            } else {
+                buttons
+            });
         }
         for (view, mangled) in &views {
             if mangled == LIST_VIEW
@@ -356,6 +412,54 @@ impl SunTouchTargets {
         Ok(out)
     }
 
+    /// The X menu's buttons as a drag takes them: each icon pressed still before it is carried,
+    /// and each arrow at the edge that turns the page: last while one is, so that the next key
+    /// after the page turns goes to its first icon, not back over the other edge. An icon being
+    /// carried is where it was picked up, to be put back there, or on the menu's other page
+    /// nowhere.
+    fn icon_drags(&self, view: i64, buttons: Vec<Button>, carrying: bool) -> Result<Vec<Button>> {
+        let mut found: IndexMap<String, Button> = IndexMap::new();
+        for (target, width) in buttons {
+            let pane = self.layouts.pane_name(self.layouts.parent(target.pane)?)?;
+            let edge = EDGES.iter().find(|(arrow, _)| *arrow == pane);
+            let target = Target {
+                rest: if pane.starts_with(ICON) {
+                    ICON_REST
+                } else {
+                    0.0
+                },
+                drop: edge.map(|&(_, at)| at),
+                ..target
+            };
+            found.insert(pane, (target, width));
+        }
+        let mut resting = self.resting.borrow_mut();
+        if !carrying {
+            if !found.is_empty() {
+                resting.clone_from(&found);
+            }
+            return Ok(found.into_values().collect());
+        }
+        let carried = format!("{ICON}{:02}", self.memory.read(view + CARRIED, 1)?[0]);
+        found.shift_remove(&carried);
+        if let Some(rested) = resting.get(&carried)
+            && found.keys().all(|pane| resting.contains_key(pane))
+        {
+            found.insert(carried, rested.clone());
+        }
+        Ok(found
+            .into_values()
+            .map(|(target, width)| {
+                let row = if target.drop.is_some() {
+                    -HEIGHT as f64
+                } else {
+                    target.row
+                };
+                (Target { row, ..target }, width)
+            })
+            .collect())
+    }
+
     /// `found` with the rows of a list a tap reaches, the help beside each row named with it, and
     /// the slides that turn the list.
     fn with_list(&self, view: i64, found: Vec<Button>) -> Result<Vec<Button>> {
@@ -368,14 +472,15 @@ impl SunTouchTargets {
             return Ok(found);
         }
         // A count touches the name after it: "2 Pecha Berry" was "2Pecha Berry".
-        let rows = self.buttons(u32(&body, LIST_MANAGER)?, &|_at, picture, _on| {
+        let named: Named = &|_at, picture, _on| {
             let words: Vec<String> = self
                 .words(picture)?
                 .into_iter()
                 .map(|piece| piece.text)
                 .collect();
             Ok(Some(words.join(" ")))
-        })?;
+        };
+        let rows = self.buttons(u32(&body, LIST_MANAGER)?, named, false)?;
         let middle = HEIGHT as f64 / 2.0;
         let top = middle - f32(&body, LIST_UPPER)?;
         let bottom = middle - f32(&body, LIST_LOWER)?;
@@ -439,9 +544,10 @@ impl SunTouchTargets {
         Ok(out)
     }
 
-    /// The buttons of a manager a tap reaches now, with how wide each is, by the name `named`
-    /// gives its place among them, its picture and whether it is active; None for one left out.
-    fn buttons(&self, manager: i64, named: Named) -> Result<Vec<Button>> {
+    /// The buttons of a manager a tap reaches now, or while one is dragged (`carrying`) what it
+    /// may be let go on, with how wide each is, by the name `named` gives its place among them,
+    /// its picture and whether it is active; None for one left out.
+    fn buttons(&self, manager: i64, named: Named, carrying: bool) -> Result<Vec<Button>> {
         let mut out = Vec::new();
         if manager == 0 {
             return Ok(out);
@@ -450,7 +556,7 @@ impl SunTouchTargets {
         let body = read(manager, MANAGER_INPUT + 1)?;
         let count = u32(&body, MANAGER_COUNT)?;
         if body[MANAGER_LOCKED as usize] != 0
-            || body[MANAGER_INPUT as usize] == 0
+            || !(body[MANAGER_INPUT as usize] != 0 || carrying)
             || !(0 < count && count <= MOST_BUTTONS)
         {
             return Ok(out);
@@ -480,7 +586,7 @@ impl SunTouchTargets {
             let Some(mut name) = named(at, picture, active)?.filter(|name| !name.is_empty()) else {
                 continue;
             };
-            if !active {
+            if !active && name != own(EMPTY, &[]) {
                 name = format!("{name}{}{}", self.gap, own(UNAVAILABLE, &[]));
             }
             out.push((
@@ -492,6 +598,15 @@ impl SunTouchTargets {
             ));
         }
         Ok(out)
+    }
+
+    /// A name of the X menu's with the mark drawn on it.
+    fn marked(&self, name: Option<String>, mark: Option<String>) -> Option<String> {
+        let mark = mark.filter(|mark| !mark.is_empty());
+        name.map(|name| match mark {
+            Some(mark) if !name.is_empty() => format!("{name}{}{mark}", self.gap),
+            _ => name,
+        })
     }
 
     /// The words on a button, in reading order.
@@ -554,6 +669,33 @@ impl SunTouchTargets {
             let param = u32(&self.memory.read(member, 4)?, 0)?;
             let held = pokemon::read(&*self.memory, &self.names, param, SPECIES_MAX)?;
             return Ok(held.map(|held| held.nickname));
+        }
+        if of == "RideDraw" && pane != "BackButton" {
+            return match &self.rides {
+                Some(rides) => rides.button(at),
+                None => Ok(None),
+            };
+        }
+        if of == "MenuDraw"
+            && let Some(number) = pane.strip_prefix(ICON)
+        {
+            // One the story has not given yet draws no name, and another may be put there.
+            if !active {
+                return Ok(Some(own(EMPTY, &[])));
+            }
+            let icon = py::int_base10(number)?;
+            let mark = match &self.marks {
+                Some(marks) => marks.icon(icon)?,
+                None => None,
+            };
+            return Ok(self.marked((self.line)(ICON_TEXT, self.icons[icon as usize]), mark));
+        }
+        if of == "MenuDraw" && EDGES.iter().any(|(arrow, _)| *arrow == pane) {
+            let mark = match &self.marks {
+                Some(marks) => marks.other_page()?,
+                None => None,
+            };
+            return Ok(self.marked(Some(own(&format!("{PANE}{of}-{pane}"), &[])), mark));
         }
         let words = self.words(picture)?;
         if !words.is_empty() {

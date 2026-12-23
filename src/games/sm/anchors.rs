@@ -46,7 +46,9 @@ use crate::games::sm::field::camera;
 use crate::games::sm::field::reader as field;
 use crate::games::sm::heaps::readable;
 use crate::games::sm::screens::chosen::{LYTWK_WORK, mangled};
-use crate::games::sm::screens::{bag, battle, r#box, chosen, langselect, lists, shop, summary};
+use crate::games::sm::screens::{
+    bag, battle, r#box, chosen, langselect, lists, ride, shop, summary, xmenu,
+};
 use crate::games::sm::{SUN_LAYOUT, VersionLayout, apps, finder, msgwin, savedata, talk};
 use crate::py::Result;
 
@@ -78,7 +80,7 @@ pub const MOST_WORKS: i64 = 64;
 pub fn cursors() -> IndexMap<String, Vec<i64>> {
     [
         ("App::FieldMenu::MenuDraw", 0xF0),
-        ("App::FieldMenu::RideDraw", 0xC4),
+        (ride::VIEW, 0xC4),
         ("App::WazaOmoidasi::WazaOmoidasiDraw", 0xBC),
         ("app::bag::BagWazaSelect", 0x94),
         ("btl::app::BattleUIActSelectLowerDraw", 0x290),
@@ -214,6 +216,10 @@ pub struct SunAnchors {
     pub confirm_view: Cell<i64>,
     /// The field menu, as the views were last followed, or 0 (`rotom`).
     pub menu_view: Cell<i64>,
+    /// The Ride Pager's list, as the views were last followed, or 0 (`screens.ride`).
+    pub ride_view: Cell<i64>,
+    /// The X menu's icons, as the views were last followed, or 0 (`screens.xmenu`).
+    pub icons_view: Cell<i64>,
     /// The views that say which button their cursor is on, with their classes, as the views
     /// were last followed (`chosen`).
     pub choosing: RefCell<Vec<(i64, String)>>,
@@ -264,6 +270,8 @@ impl SunAnchors {
             bag_view: Cell::new(0),
             confirm_view: Cell::new(0),
             menu_view: Cell::new(0),
+            ride_view: Cell::new(0),
+            icons_view: Cell::new(0),
             choosing: RefCell::default(),
             over_action: Cell::new(false),
             stats_works: RefCell::new(HashSet::new()),
@@ -349,10 +357,13 @@ impl SunAnchors {
         self.bag_view.set(0);
         self.confirm_view.set(0);
         self.menu_view.set(0);
+        self.ride_view.set(0);
+        self.icons_view.set(0);
         self.over_action.set(false);
         self.choosing.borrow_mut().clear();
         let (item_confirm, under_action) = (item_confirm(), under_action());
         let stats_page_class = stats_page();
+        let (ride_list, icons) = (mangled(ride::VIEW), mangled(xmenu::VIEW));
         let mut stats: Vec<i64> = Vec::new();
         for view in self.words(self.word(manager + VIEWS)?, VIEW_SLOTS)? {
             let name = self.class(view)?;
@@ -364,6 +375,12 @@ impl SunAnchors {
             let stats_page = name.as_deref() == Some(stats_page_class.as_str());
             if name.as_deref() == Some(talk::MENU_CLASS) {
                 self.menu_view.set(view);
+            }
+            if name.as_deref() == Some(ride_list.as_str()) {
+                self.ride_view.set(view);
+            }
+            if name.as_deref() == Some(icons.as_str()) {
+                self.icons_view.set(view);
             }
             if name.as_deref() == Some(battle::ACT_SELECT) {
                 self.act_view.set(view);

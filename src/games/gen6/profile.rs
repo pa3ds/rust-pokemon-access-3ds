@@ -1164,10 +1164,11 @@ impl Gen6Profile {
                 drags: Some({
                     let apps = apps.clone();
                     Rc::new(move || {
-                        apps.borrow()
+                        Ok(apps
+                            .borrow()
                             .running
                             .as_deref()
-                            .is_some_and(|running| subscreen::DRAGS.contains(&running))
+                            .is_some_and(|running| subscreen::DRAGS.contains(&running)))
                     })
                 }),
                 toggle: touch_settings.drag == DRAG_TOGGLE,

@@ -25,7 +25,7 @@
 //! - ADR-0037: stars counted, Potential's and a result's, one drawn as a shadow not earned and
 //!   unsaid.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -548,6 +548,12 @@ impl ScreenTextReader {
         found = by_their_labels(&found, &self.labels);
         found = places_last(&found);
         found = counts_under_their_words(&found);
+        // What a row off its screen reads is kept as drawn: a mark put after an icon's name made
+        // the X menu's page turned to say "FESTIVAL PLAZA requests pending" by itself.
+        let drawn: HashMap<i64, String> = found
+            .iter()
+            .map(|(&r#box, piece)| (r#box, piece.text.clone()))
+            .collect();
         if let Some(reworded) = &self.reworded {
             found = reworded(found)?;
         }
@@ -623,7 +629,7 @@ impl ScreenTextReader {
         scrolled.extend(outside);
         self.scrolled = scrolled
             .into_iter()
-            .filter(|(r#box, text)| found.get(r#box).is_some_and(|piece| &piece.text == text))
+            .filter(|(r#box, text)| drawn.get(r#box) == Some(text))
             .collect();
 
         let mut out: Vec<ScreenText> = Vec::new();
