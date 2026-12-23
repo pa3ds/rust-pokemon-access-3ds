@@ -170,7 +170,8 @@ struct State {
     rested: f64,
     /// Whether the held press was let go while it slid, and lets go at `held` for that.
     letting_go: bool,
-    /// When the last press let go.
+    /// When the last press let go: Python's starts at 0, long past on the machine's own clock,
+    /// where `time::monotonic` counts from pa3ds's start and the first press would wait `LIFT`.
     up: f64,
     /// The ends a press rubs between, while one does (`rub`).
     rub: Option<((i64, i64), (i64, i64))>,
@@ -232,7 +233,7 @@ impl Finger {
                 held: 0.0,
                 rested: 0.0,
                 letting_go: false,
-                up: 0.0,
+                up: -LIFT,
                 rub: None,
                 closing: false,
                 held_for: HELD,

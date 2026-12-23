@@ -203,7 +203,7 @@ fn test_a_held_press_asked_to_rest_is_still_that_long_before_it_slides() {
     assert_eq!(screen.after(0.3), [Some((95, 23))]);
     made.r#move(160, 120);
     assert!(!screen.after(0.1).is_empty());
-    ended(&made, &screen);
+    lifted(&made, &screen);
 }
 
 /// Let go part way to a goal, a Charged Shot flew to between two goals and missed
@@ -524,5 +524,5 @@ fn test_a_rub_asked_to_rest_stays_where_it_went_down_though_carried_on_at_once()
     assert_eq!(touched[0], Some((80, 23)));
     let rows: HashSet<Option<i64>> = touched[1..].iter().map(|at| at.map(|at| at.1)).collect();
     assert_eq!(rows, HashSet::from([Some(120)]));
-    ended(&made, &screen);
+    lifted(&made, &screen);
 }

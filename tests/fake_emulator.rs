@@ -9,7 +9,6 @@ use std::net::UdpSocket;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::Duration;
 
 use crate::core::rpc::{HEADER_SIZE, INPUT_SIZE, LONGEST, MAX_READ, PROTOCOL_VERSION, PacketType};
 
@@ -69,9 +68,9 @@ impl FakeEmulator {
         drop_every: i64,
         version: u32,
     ) -> Self {
+        // No read timeout: Windows loses a datagram that comes as one runs out, and a press asked
+        // for a round time after the last was lost so.
         let sock = UdpSocket::bind("127.0.0.1:0").expect("bind");
-        sock.set_read_timeout(Some(Duration::from_millis(200)))
-            .expect("timeout");
         let port = sock.local_addr().expect("addr").port();
         let state = Arc::new(Mutex::new(State {
             memory,
@@ -152,6 +151,10 @@ impl FakeEmulator {
 impl Drop for FakeEmulator {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
+        // An empty datagram, to wake the thread waiting for one.
+        UdpSocket::bind("127.0.0.1:0")
+            .and_then(|sock| sock.send_to(&[], ("127.0.0.1", self.port)))
+            .expect("wake");
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -175,6 +178,9 @@ fn serve(sock: &UdpSocket, state: &Mutex<State>, stop: &AtomicBool) {
         let Ok((got, peer)) = sock.recv_from(&mut raw) else {
             continue;
         };
+        if got == 0 {
+            continue; // `drop`'s
+        }
         let word = |at: usize| u32::from_le_bytes(raw[at..at + 4].try_into().unwrap());
         let (version, request_id, packet_type, size) =
             (word(0), word(4), word(8), word(12) as usize);
