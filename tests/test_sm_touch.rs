@@ -594,9 +594,7 @@ fn test_a_ride_s_d_pad_is_offered_and_the_arrows_it_opens_with_the_ride_on_each(
             "Back"
         ]
     );
-    let arrows: Vec<Option<String>> = (21..25)
-        .map(|at| pager.rides.button(at).unwrap())
-        .collect();
+    let arrows: Vec<Option<String>> = (21..25).map(|at| pager.rides.button(at).unwrap()).collect();
     assert_eq!(
         arrows,
         ["up Charizard Glide", "down", "left Tauros Charge", "right"]

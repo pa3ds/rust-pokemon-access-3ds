@@ -751,15 +751,13 @@ impl ScreenAnnouncer {
             .collect();
         // What ticks, turns or scores is the clocks' (`common.clocks`), neither a change nor
         // words come on screen, and taken as said.
-        let unsaid = self
-            .clocks
-            .unsaid(
-                &heard,
-                texts,
-                &self.on_screen_since,
-                words.turns,
-                words.own_clocks,
-            )?;
+        let unsaid = self.clocks.unsaid(
+            &heard,
+            texts,
+            &self.on_screen_since,
+            words.turns,
+            words.own_clocks,
+        )?;
         let mut changed: Vec<ScreenText> = heard
             .iter()
             .filter(|p| p.changed && !unsaid.contains(&p.r#box))

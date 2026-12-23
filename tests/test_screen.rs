@@ -2104,7 +2104,10 @@ fn test_a_picture_the_game_names_by_its_image_is_heard_where_it_is() {
 #[test]
 fn test_a_picture_said_alone_needs_no_words_in_its_layout() {
     for (alone, said) in [
-        (HashSet::from(["TextL_00".to_string()]), &["Trial Start"][..]),
+        (
+            HashSet::from(["TextL_00".to_string()]),
+            &["Trial Start"][..],
+        ),
         (HashSet::new(), &[]),
     ] {
         let mut game = Game::new();

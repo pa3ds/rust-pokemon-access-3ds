@@ -310,9 +310,7 @@ fn test_a_line_a_scroll_left_is_not_taken_for_a_later_page_saying_it_again() {
 fn test_a_page_cleared_to_a_line_the_page_before_had_is_said() {
     let mut scene = Scene::new(false);
     let (blank, far) = ("\u{3000}", format!("{}・", "\u{3000}".repeat(18)));
-    scene.message(&format!(
-        "Stains.{CLEAR}\n{blank}\n{far}{CLEAR}\n{far}"
-    ));
+    scene.message(&format!("Stains.{CLEAR}\n{blank}\n{far}{CLEAR}\n{far}"));
     scene.r#type(0, "Stains.");
     scene.said();
     scene.r#type(0, blank);

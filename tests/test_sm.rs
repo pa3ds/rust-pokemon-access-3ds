@@ -34,7 +34,6 @@ use crate::games::sm::lyt::{self, words_apart};
 use crate::games::sm::profile::{Options, SunProfile};
 use crate::games::sm::rom::text::SunText;
 use crate::games::sm::screens::battle::stat_rows;
-use crate::games::sm::screens::{bag, chosen};
 use crate::games::sm::screens::langselect::{self, LangSelectReader, Shown};
 use crate::games::sm::screens::lists::counted_rows;
 use crate::games::sm::screens::moved::Word;
@@ -43,6 +42,7 @@ use crate::games::sm::screens::shop::{self, ShopReader};
 use crate::games::sm::screens::summary::{
     chart_stats, labelled_rows, labelled_rows_among, types_after_moves,
 };
+use crate::games::sm::screens::{bag, chosen};
 use crate::games::sm::talk::Speakers;
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout, apps, msgwin, talk};
 use crate::py::Result;

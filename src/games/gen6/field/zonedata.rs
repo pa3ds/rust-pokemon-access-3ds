@@ -226,11 +226,7 @@ pub fn npc_trainers(data: &[u8], trainers: i64) -> Result<Vec<(i64, i64, i64)>> 
     for record in read_records(&memory, &zone, NPC)? {
         let trainer = u16(&record, NPC_FLAG)? - TRAINER_FLAGS;
         if 0 < trainer && trainer < trainers {
-            found.push((
-                u16(&record, NPC_INDEX)?,
-                u16(&record, NPC_SPRITE)?,
-                trainer,
-            ));
+            found.push((u16(&record, NPC_INDEX)?, u16(&record, NPC_SPRITE)?, trainer));
         }
     }
     Ok(found)

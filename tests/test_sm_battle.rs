@@ -57,12 +57,8 @@ impl Battle {
         }
         fake.track().unwrap();
         let names = Arc::new(ClassNames::new(memory.clone(), CODE));
-        let reader = SunBattleReader::new(
-            memory.clone(),
-            names,
-            fake.layouts.clone(),
-            IndexMap::new(),
-        );
+        let reader =
+            SunBattleReader::new(memory.clone(), names, fake.layouts.clone(), IndexMap::new());
         let mut battle = Battle {
             memory,
             gauge_class,

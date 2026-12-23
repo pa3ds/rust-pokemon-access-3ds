@@ -1,4 +1,3 @@
-
 //! Each form's name out of the game's file of them: a line a species, a line between, then the other
 //! forms in the species' order to the file's end, in gen 6 and the Sun family alike.
 
@@ -100,9 +99,9 @@ fn test_a_file_whose_lines_do_not_come_out_even_names_none() {
 
 #[test]
 fn test_a_form_holding_the_name_is_said_whole_and_another_after_it() {
-    assert_eq!(with_form("Venusaur", "♂", "Mega Venusaur"), "Mega Venusaur♂");
     assert_eq!(
-        with_form("Raichu", "♀", "Alola Form"),
-        "Alola Form Raichu♀"
+        with_form("Venusaur", "♂", "Mega Venusaur"),
+        "Mega Venusaur♂"
     );
+    assert_eq!(with_form("Raichu", "♀", "Alola Form"), "Alola Form Raichu♀");
 }

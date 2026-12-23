@@ -1,4 +1,3 @@
-
 //! Each Pokémon form's name as the game's own Pokédex writes it, in every game pa3ds reads.
 //!
 //! A file of the system text holds them (ORAS's and X's 5, Sun's 114 and Ultra Sun's 119): a line a
