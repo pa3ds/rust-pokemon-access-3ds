@@ -1286,6 +1286,50 @@ fn test_a_sticker_fished_up_is_taken_from_where_its_thing_reaches() {
     assert!(r#where.of("signs").iter().all(|item| item.cell != (49, 64)));
 }
 
+/// The Trainers' School's corners in the Ultra games, a sparkle on each, each on a thing that
+/// runs no case, which is not listed: the bulletin board's mystery has the player walk onto them
+/// in turn (us_trainer_school_mystery). One hidden is not listed, and one on a thing that runs a
+/// case is that thing, listed already.
+#[test]
+fn test_a_sparkle_on_a_thing_that_runs_nothing_is_listed_while_shown() {
+    let bedroom = Bedroom::laid_out(ULTRA_LAYOUT);
+    let (ground, found) = shown_models(
+        &bedroom,
+        &[
+            (49.5, 603, 0x20, 1),
+            (45.5, 604, 0x20, 0),
+            (41.5, 605, 0x20, 1),
+        ],
+    );
+    let things = [(49.5, 603, 0), (45.5, 604, 0), (41.5, 605, 50226)]
+        .map(|(x, number, code)| Record {
+            zone: Some(BEDROOM),
+            code,
+            number,
+            ..record(x * C, 62.5 * C, None)
+        })
+        .to_vec();
+    let area = Area {
+        things: vec![things],
+        ..ground.areas[&AREA].clone()
+    };
+    let ground = SunZones {
+        areas: IndexMap::from([(AREA, area)]),
+        ..ground
+    };
+    let models = IndexMap::from([(0x20, "sparkle".to_string())]);
+    let r#where = bedroom
+        .listed_naming(Some(ground), Some(&found), "off", models)
+        .unwrap();
+    let sparkles: Vec<_> = r#where
+        .of("signs")
+        .iter()
+        .filter(|item| item.kind == "sparkle")
+        .map(|item| item.cell)
+        .collect();
+    assert_eq!(sparkles, [(49, 62)]);
+}
+
 /// The bedroom's area with a static model at each of `models`' places, cell x and z 62.5,
 /// under its number and model, its actor's model in the scene or not, and the sweep finding them
 /// all.

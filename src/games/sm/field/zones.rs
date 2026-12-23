@@ -104,7 +104,7 @@ use indexmap::IndexMap;
 use crate::core::binary::{self, f32, u16, u32};
 use crate::core::rom::{Rom, lz11, pack, unpacked};
 use crate::games::common::garc::{garc_files, garc_spans};
-use crate::games::sm::field::parts::AreaParts;
+use crate::games::sm::field::parts::{self, AreaParts};
 use crate::games::sm::rom::script::{self, ZoneScript};
 use crate::games::sm::rom::text::SunText;
 use crate::games::sm::{MOON, ULTRA_MOON, VERSIONS, layout_of};
@@ -414,7 +414,8 @@ pub struct Record {
     pub z: f64,
     pub shape: Option<Shape>,
     /// The zone whose part holds it: for a warp its own +0x34, for the rest the zone of the
-    /// part's warps, or None in a part without any.
+    /// part's warps, or in a part without any the zone its area's shapes leave it (`homed`), else
+    /// None.
     pub zone: Option<i64>,
     /// For a warp, the zone it comes out in.
     pub leads_to: Option<i64>,
@@ -657,12 +658,23 @@ impl SunZones {
                 format!("{} holds no event data", files.archive),
             ));
         }
+        let shaped = parts::shapes(rom)?;
+        let areas = areas
+            .into_iter()
+            .map(|(number, area)| {
+                let zones: Vec<i64> = shaped
+                    .get(&number)
+                    .map(|zones| zones.keys().copied().collect())
+                    .unwrap_or_default();
+                (number, homed(area, &zones))
+            })
+            .collect();
         Ok(SunZones {
             rows,
             text: text.clone(),
             areas,
             plaza: layout_of(rom.title_id).plaza.iter().copied().collect(),
-            parts: crate::games::sm::field::parts::load(rom)?,
+            parts: parts::of(&shaped),
         })
     }
 
@@ -995,6 +1007,55 @@ fn parts(data: &[u8], section: i64) -> Result<Vec<Vec<u8>>> {
     } else {
         pack(body, py::slice(body, 0, 2))
     }
+}
+
+impl Area {
+    /// `PARTED`: Area's lists a part each, the part's records all of one zone.
+    fn parted(&mut self) -> [&mut Vec<Vec<Record>>; 10] {
+        [
+            &mut self.warps,
+            &mut self.things,
+            &mut self.people,
+            &mut self.items,
+            &mut self.trainers,
+            &mut self.spots,
+            &mut self.rocks,
+            &mut self.fishing,
+            &mut self.models,
+            &mut self.steps,
+        ]
+    }
+}
+
+/// `area` with the zone of the one part no warp of its own names, where its zone shapes have
+/// one zone no other part is (`parts.shapes`). A part's zone is its first warp's, and a part with
+/// no warp was of no zone: Hano Beach's swimmers, the second part of the Hano Grand Resort's
+/// area, had neither their names nor "Only this one" to rename one alone; and an area with no
+/// warp at all, Ultra Space's, none for anyone in it. Every such part of both games is the one of
+/// its area, with one zone of the shapes to spare, and every zone a warp gives is in the shapes
+/// (2026-12-22: 71 in Ultra Sun, 22 in Sun).
+pub(crate) fn homed(mut area: Area, zones: &[i64]) -> Area {
+    let count = area.parted().iter().map(|parts| parts.len()).max();
+    let mut homes: Vec<Option<i64>> = area
+        .warps
+        .iter()
+        .map(|part| part.first().and_then(|warp| warp.zone))
+        .collect();
+    homes.resize(count.unwrap_or(0), None);
+    let mut spare = zones.iter().filter(|zone| !homes.contains(&Some(**zone)));
+    let (Some(&zone), None) = (spare.next(), spare.next()) else {
+        return area;
+    };
+    let mut without = (0..homes.len()).filter(|&at| homes[at].is_none());
+    let (Some(index), None) = (without.next(), without.next()) else {
+        return area;
+    };
+    for parts in area.parted() {
+        for record in parts.get_mut(index).into_iter().flatten() {
+            record.zone = Some(zone);
+        }
+    }
+    area
 }
 
 /// `area` with each crossing's places on both records of its pair (`Record.crosses`), out of

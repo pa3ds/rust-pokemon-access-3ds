@@ -116,6 +116,14 @@ pub struct VersionLayout {
     /// sun_zygarde_cube). Ultra Sun has Totem Stickers there instead, 0x27, and 0x10027 on four,
     /// and no Cell on the field. A `frozenset` only looked in.
     pub collected: &'static [i64],
+    /// The static models (`zones.MODELS`) drawn as a sparkle on a thing of kind 3, at 13 places in
+    /// Sun and 30 in Ultra Sun, Sun's at the same places: listed while the game shows one where its
+    /// thing runs no case (`zones.NO_CASE`), which leaves it unlisted, as the four in the corners of
+    /// the Trainers' School's hallway in the Ultra games, each on a story step the bulletin board's
+    /// mystery arms in turn (Ultra Sun's area 41, things 603 to 606; us_trainer_school_mystery). The
+    /// word is the player's, of those four (2026-12-21); the others are this model's alone. A
+    /// `frozenset` only looked in.
+    pub sparkles: &'static [i64],
     /// The static models (`zones.MODELS`) drawn as a teleporter's panel, each with a story step on
     /// it that moves the player to another zone: Sun's 0xe7, two in the ROM and no more, at the
     /// north end of Lusamine's room in Aether Paradise, zone 0x117, and where it puts the player in
@@ -188,6 +196,7 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     bag_medicine: 0,
     sprays: &[0x87, 0x8B],
     collected: &[0x22, 0x23],
+    sparkles: &[0x20],
     panels: &[0xE7],
     plaza_guest: 0x170,
     plaza_staff: 0x24,
@@ -247,6 +256,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     bag_medicine: 1,
     sprays: &[0x88, 0x8C],
     collected: &[0x27, 0x10027],
+    sparkles: &[0x20],
     panels: &[0xE9],
     plaza_guest: 0x1A4,
     plaza_staff: 0x48,

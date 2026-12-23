@@ -516,6 +516,7 @@ pub struct SunFieldReader {
     area_number: i64,
     sprays: &'static [i64],
     collected: &'static [i64],
+    sparkles: &'static [i64],
     panels: &'static [i64],
     layout: VersionLayout,
     /// Who the Festival Plaza's people are (`with_plaza`); None without the field, the words or
@@ -622,6 +623,7 @@ impl SunFieldReader {
             area_number: layout.area_number,
             sprays: layout.sprays,
             collected: layout.collected,
+            sparkles: layout.sparkles,
             panels: layout.panels,
             layout,
             plaza: None,
@@ -2162,14 +2164,29 @@ impl SunFieldReader {
     /// What is collected is taken from where its thing, the record of its part under the same
     /// number, reaches: four of the five stickers fished up hang with no ground beside them, up
     /// to four cells from where the rod is cast.
+    ///
+    /// A sparkle (`VersionLayout.sparkles`) is listed where its thing runs no case, which is not
+    /// listed: a thing that runs one is, and the sparkle would be it twice.
     fn shown_list(&self, area: i64, zone: i64) -> Result<Vec<Interactable>> {
-        let wanted = |code: i64| self.sprays.contains(&code) || self.collected.contains(&code);
+        let wanted = |code: i64| {
+            self.sprays.contains(&code)
+                || self.collected.contains(&code)
+                || self.sparkles.contains(&code)
+        };
         let found = self.zones.as_ref().and_then(|zones| zones.areas.get(&area));
         let mut places: IndexMap<(i64, i64), &Record> = IndexMap::new();
         if let Some(found) = found {
-            for record in found.models.iter().flatten() {
-                if wanted(record.code) {
-                    places.insert(cell_of((record.x, record.z))?, record);
+            for (index, models) in found.models.iter().enumerate() {
+                let part = found.things.get(index).map_or(&[][..], Vec::as_slice);
+                for record in models {
+                    if wanted(record.code)
+                        && !(self.sparkles.contains(&record.code)
+                            && part.iter().any(|thing| {
+                                thing.number == record.number && thing.code != sm_zones::NO_CASE
+                            }))
+                    {
+                        places.insert(cell_of((record.x, record.z))?, record);
+                    }
                 }
             }
         }
@@ -2237,7 +2254,11 @@ impl SunFieldReader {
                 ("signs", SPRAY)
             } else {
                 (
-                    "items",
+                    if self.sparkles.contains(&code) {
+                        "signs"
+                    } else {
+                        "items"
+                    },
                     self.models.get(&code).map_or("object", String::as_str),
                 )
             };

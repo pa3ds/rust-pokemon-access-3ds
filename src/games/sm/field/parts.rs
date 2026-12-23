@@ -118,11 +118,26 @@ impl AreaParts {
 /// Every area of more than one zone, by its number. A RomError where the shapes are not as
 /// Sun has them.
 pub fn load(rom: &Rom) -> Result<IndexMap<i64, AreaParts>> {
-    let mut out: IndexMap<i64, AreaParts> = IndexMap::new();
+    Ok(of(&shapes(rom)?))
+}
+
+/// The areas of more than one zone among `shaped` (`shapes`).
+pub fn of(shaped: &Areas) -> IndexMap<i64, AreaParts> {
+    shaped
+        .iter()
+        .filter(|(_area, zones)| zones.len() > 1)
+        .map(|(&area, zones)| (area, AreaParts::of(zones.clone())))
+        .collect()
+}
+
+/// Every area's zones, one or more, each as its triangles, by the area's number: the one place
+/// the ROM says which zone an area with no warp is (`zones.homed`). A RomError where the shapes
+/// are not as Sun has them.
+pub fn shapes(rom: &Rom) -> Result<Areas> {
+    let mut out = Areas::new();
     for (number, raw) in garc_files(&rom.read(SHAPES)?)?.into_iter().enumerate() {
-        let data = unpacked(&raw)?;
-        let areas = match file(&data) {
-            Ok(areas) => areas,
+        match unpacked(&raw).and_then(|data| file(&data)) {
+            Ok(areas) => out.extend(areas),
             Err(error) if error.is(Kind::StructError) || error.is(Kind::IndexError) => {
                 return Err(Error::new(
                     Kind::RomError,
@@ -130,11 +145,6 @@ pub fn load(rom: &Rom) -> Result<IndexMap<i64, AreaParts>> {
                 ));
             }
             Err(error) => return Err(error),
-        };
-        for (area, zones) in areas {
-            if zones.len() > 1 {
-                out.insert(area, AreaParts::of(zones));
-            }
         }
     }
     Ok(out)
@@ -166,8 +176,8 @@ fn words(blob: &[u8], offset: i64, count: i64) -> Result<Vec<i64>> {
     (0..count).map(|at| u32(blob, offset + 4 * at)).collect()
 }
 
-/// The areas of one file, each with its zones' triangles.
-type Areas = IndexMap<i64, IndexMap<i64, Vec<Triangle>>>;
+/// Areas by number, each with its zones' triangles.
+pub type Areas = IndexMap<i64, IndexMap<i64, Vec<Triangle>>>;
 
 fn file(data: &[u8]) -> Result<Areas> {
     if py::slice(data, 0, 2) != WD {

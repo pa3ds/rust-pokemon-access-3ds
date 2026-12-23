@@ -10,7 +10,7 @@ use super::fake_rom::{
 };
 use crate::core::rom::Rom;
 use crate::games::sm::field::parts;
-use crate::games::sm::field::zones::{self, Area, Shape, SunZones};
+use crate::games::sm::field::zones::{self, Area, Record, Shape, SunZones};
 use crate::games::sm::rom::text::{SunText, TEXT_ARCHIVES};
 use crate::games::sm::{MOON, SUN, ULTRA_MOON};
 use crate::py;
@@ -914,6 +914,35 @@ fn test_an_area_built_with_its_warps_and_things_alone_has_no_people() {
         None
     );
     assert_eq!(rom.record(1, zones::ITEMS, 0.0, 0.0).unwrap(), None);
+}
+
+/// Hano Grand Resort's area: the resort's part has a warp, and the beach's, where the swimmers
+/// stand, none. Where two parts lack one, which is which is not known, and both stay of none.
+#[test]
+fn test_a_part_with_no_warp_is_the_zone_its_area_s_shapes_have_to_spare() {
+    let at = |place: f64, zone: Option<i64>| Record {
+        x: place,
+        z: place,
+        zone,
+        ..Default::default()
+    };
+    let area = Area {
+        warps: vec![vec![at(0.0, Some(86))], vec![]],
+        things: vec![vec![], vec![at(1.0, None)]],
+        trainers: vec![vec![], vec![at(2.0, None), at(3.0, None)]],
+        ..Default::default()
+    };
+    let homed = zones::homed(area, &[86, 87]);
+    let trainers: Vec<_> = homed.trainers.iter().flatten().map(|r| r.zone).collect();
+    assert_eq!(trainers, [Some(87), Some(87)]);
+    assert_eq!(homed.things[1][0].zone, Some(87));
+    assert_eq!(homed.warps[0][0].zone, Some(86));
+    let two = Area {
+        warps: vec![vec![], vec![]],
+        things: vec![vec![at(1.0, None)], vec![at(1.0, None)]],
+        ..Default::default()
+    };
+    assert_eq!(zones::homed(two.clone(), &[86, 87]), two);
 }
 
 /// Area 0's events as they lie, area 1's packed in LZ11, and area 2's first file not events,
