@@ -176,6 +176,14 @@ dowsing-red = rot
 dowsing-nothing = nichts
 decorating-placeable = platzierbar
 decorating-not-placeable = nicht platzierbar
+page-placed = { $sign }, { $row ->
+        [top] oben
+       *[bottom] unten
+    } { $side ->
+        [left] links
+        [middle] Mitte
+       *[right] rechts
+    }
 
 ## The Pokédex's habitat map
 
@@ -373,13 +381,13 @@ setting-pa3ds-touch-wrap-about = Im Touch-Modus von der letzten Schaltfläche zu
 setting-pa3ds-touch-next_row = In die nächste Reihe weitergehen
 setting-pa3ds-touch-next_row-about = Im Touch-Modus gehen J und L am Ende einer Reihe in die Reihe darüber oder darunter weiter; false hält sie in ihrer Reihe, sodass ein paar Mal L drücken immer an ihrem rechten Ende endet.
 setting-pa3ds-touch-drag = Wie gezogen wird
-setting-pa3ds-touch-drag-about = Mit gehaltener Umschalttaste ziehen, oder mit einer eigenen Taste, die in keys.toml auf Ziehen gelegt ist, und die Berührung loslassen, wenn die Taste losgelassen wird („hold“), oder die Taste einmal drücken zum Aufnehmen und noch einmal zum Loslassen („toggle“). Nur in PokéMonAmi wird gezogen.
+setting-pa3ds-touch-drag-about = Mit gehaltener Umschalttaste ziehen, oder mit einer eigenen Taste, die in keys.toml auf Ziehen gelegt ist, und die Berührung loslassen, wenn die Taste losgelassen wird („hold“), oder die Taste einmal drücken zum Aufnehmen und noch einmal zum Loslassen („toggle“). Nur in PokéMonAmi und PokéPause wird gezogen.
 setting-pa3ds-touch-drag-hold = Umschalt halten
 setting-pa3ds-touch-drag-toggle = Drücken zum Aufnehmen, drücken zum Loslassen
 setting-pa3ds-amie-descriptions = Beschreiben, was das Pokémon tut
-setting-pa3ds-amie-descriptions-about = In PokéMonAmi sagen, was dein Pokémon sichtbar tut, wenn es damit anfängt und aufhört: sich umsehen, deine Hand beobachten, fressen, die Hand zum Abklatschen hochhalten. Jede seiner Animationen wird beim Abspielen in einem eigenen Satz beschrieben. Auch die Herzen, die Streicheln bringt, und wenn das Abklatschen gelingt.
+setting-pa3ds-amie-descriptions-about = In PokéMonAmi und PokéPause sagen, was dein Pokémon sichtbar tut, wenn es damit anfängt und aufhört: sich umsehen, deine Hand beobachten, fressen, die Hand zum Abklatschen hochhalten. Jede seiner Animationen wird beim Abspielen in einem eigenen Satz beschrieben. Auch die Herzen, die Streicheln bringt, und wenn das Abklatschen gelingt.
 setting-pa3ds-amie-fidgets = Beschreiben, wie sich das Pokémon von selbst bewegt
-setting-pa3ds-amie-fidgets-about = Sagt bei eingeschalteten Beschreibungen in PokéMonAmi auch die kleinen Bewegungen, die dein Pokémon alle paar Sekunden von selbst macht. Ausgeschaltet wird nur gesagt, wie es auf dich reagiert.
+setting-pa3ds-amie-fidgets-about = Sagt bei eingeschalteten Beschreibungen auch die kleinen Bewegungen, die dein Pokémon alle paar Sekunden von selbst macht. Ausgeschaltet wird nur gesagt, wie es auf dich reagiert.
 setting-pa3ds-amie-berry_first = Beerenernte nennt die Beere zuerst
 setting-pa3ds-amie-berry_first-about = Jedes Pokémon, das eine Beere möchte, in der Reihenfolge ansagen, in der du sie gibst, erst die Beere und dann das Pokémon, „Sananabeere für Pikachu“; false nennt zuerst das Pokémon, „Pikachu möchte Sananabeere“.
 setting-pa3ds-amie-one_at_a_time = Beerenernte nennt ein Pokémon nach dem anderen
@@ -425,6 +433,12 @@ setting-pa3ds-finder-directions = Richtungen im Pokémon-Sucher
 setting-pa3ds-finder-directions-about = Wohin der Pokémon-Sucher blickt und wo ein Pokémon liegt: in Grad („degrees“) oder in Himmelsrichtungen („compass“).
 setting-pa3ds-finder-directions-degrees = Grad
 setting-pa3ds-finder-directions-compass = Himmelsrichtungen
+setting-pa3ds-mantine_surf-feedback = Was das Mantax-Surfen von sich aus sagt
+setting-pa3ds-mantine_surf-feedback-about = Beim Mantax-Surfen der Ultra-Spiele, was du hörst, ohne eine Taste zu drücken: wann du nach rechts drücken, umkehren, drehen und landen sollst, deine Punkte, dein Tempo, wie hoch die Wellen sind und was im Weg ist („speech“), einen Ton, der steigt, wenn Mantax die Welle hinaufgleitet und springt, und schnell piept, solange ein Druck auf das Schiebepad schneller macht oder noch Zeit für eine Drehung ist, dazu ein Pfiff an der Spitze, im Tal und am Ende jeder Drehung („tones“), beides („both“) oder nichts („off“). Die Tasten antworten und die Ergebnisse werden in jedem Fall gesagt.
+setting-pa3ds-mantine_surf-feedback-both = Sprache und Töne
+setting-pa3ds-mantine_surf-feedback-speech = Sprache
+setting-pa3ds-mantine_surf-feedback-tones = Töne
+setting-pa3ds-mantine_surf-feedback-off = Aus
 setting-pa3ds-extras-base_stats = Super-Training-Werte als Zahlen
 setting-pa3ds-extras-base_stats-about = R sagt auf der Super-Training-Seite die Punkte jedes Werts, wo das Spiel sie als Diagramm zeichnet, statt eines ungefähren Anteils.
 setting-pa3ds-extras-hidden_items = Versteckte Items
@@ -432,6 +446,10 @@ setting-pa3ds-extras-hidden_items-about = Die noch nicht gefundenen versteckten 
 setting-pa3ds-extras-hidden_items-off = Aus
 setting-pa3ds-extras-hidden_items-underwater = Unter dem Meer
 setting-pa3ds-extras-hidden_items-all = Überall
+setting-pa3ds-extras-trainer_names = Eigene Namen der Trainer
+setting-pa3ds-extras-trainer_names-about = Einen Trainer auf der Karte mit Klasse und eigenem Namen nennen, statt mit der Art Trainer, nach der er aussieht: das Spiel zeigt den Namen eines Trainers erst, wenn sein Kampf beginnt.
+setting-pa3ds-extras-puzzle_aid = Hilfe bei Rätseln
+setting-pa3ds-extras-puzzle_aid-about = Sagen, wie ein Rätsel gelöst wird, was das Spiel dem Spieler überlässt: den nächsten Schritt der Jagd nach Coiffwaff im Garten des Magnum-Opus-Palasts in X und Y, in der Liste der Karte, und welche Knöpfe in Chrys' Prüfung in Ultrasonne und Ultramond zu drücken sind, auf der Taste des Drehfelds (R).
 settings-title = Mod-Einstellungen
 settings-page-general = Allgemein
 settings-page-speech = Sprachausgabe
@@ -441,6 +459,7 @@ settings-page-touch = Touch-Modus
 settings-page-amie = PokéMonAmi
 settings-page-training = Superausbildung
 settings-page-finder = Pokémon-Sucher
+settings-page-mantine-surf = Mantax-Surfen
 settings-page-extras = Extras
 settings-browse = &Durchsuchen...
 settings-language-game = Die Sprache des Spiels
@@ -538,6 +557,7 @@ kind-crumbled-cliff = eingestürzte Klippe
 ## Battle
 
 battle-battler = { $name } Lv{ $level } { $hp }
+pokemon-form = { $form } { $name }
 battle-share = { $percent } %
 battle-party = { $count } Pokémon
 

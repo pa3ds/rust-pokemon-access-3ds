@@ -105,7 +105,7 @@ pub struct Target {
     pub held: bool,
     /// Told once a slide along `path` has begun, for a target that moves what the screen shows:
     /// Amie's beckon and its Pokémon brought between the screens, whose still picture is taken anew
-    /// (`amie_stylus.Stylus.look_again`).
+    /// (`stylus.Stylus.look_again`).
     pub after: After,
 }
 

@@ -95,12 +95,25 @@ amulet-1 = The amulet now hangs from the bottom of your backpack: a flat gold tr
 
 # Kiawe's trial, after "Watch carefully and memorize this dance." and "What was different from
 # the previous dance?" in each of its three rounds.
-kiawe-1 = Three { POKEMON(105) } stand in a row, each holding up a bone that burns with green flame at both ends. They twirl and swing their bones in step, one spinning forward to the front, and after a flash of light they hold a pose: the left one turned to the left and the right one to the right, each with its bone raised behind it, and the middle one facing you, its bone raised behind it too.
-kiawe-2 = They dance again, holding up their bones, then twirling and swinging them in step, one spinning forward to the front, and after a flash of light they hold a pose: the left one turned to the left and the right one to the right, each with its bone raised behind it, and the middle one with its back to you, crouched, holding its bone level across its shoulders.
+kiawe-1 = Three { POKEMON(105) } stand in a row, each holding up a bone that burns with green flame at both ends. They twirl and swing their bones, one spinning forward to the front, and after a flash of light they hold a pose: the left one turned to the left and the right one to the right, each with its bone raised behind its head, and the middle one facing you, its bone raised behind its head too.
+kiawe-2 = They dance again, holding up their bones, then twirling and swinging them, one spinning forward to the front, and after a flash of light they hold a pose: the left one turned to the left and the right one to the right, each with its bone raised behind its head, and the middle one facing you with its head thrown back, its snout pointing straight up, holding its bone level in front of its belly with both hands.
 kiawe-3 = The three { POKEMON(105) } dance, twirling and swinging their burning bones, and after a flash of light they hold a pose, all three crouched low, each holding its bone level across in front of it.
 kiawe-4 = They dance again, and after a flash of light they hold the same pose, all three crouched low with their bones held level, and a man in a green cap pops up right in front of you, grinning wide.
 kiawe-5 = The three { POKEMON(105) } dance, and after a flash of light they hold a pose with the man in the green cap: he strides in the middle in a green vest, one hand raised, one { POKEMON(105) } stands at the front on the left with its back to you and an arm raised, and the other two crouch behind him with their bones.
 kiawe-6 = They dance again, and after a flash of light they hold the same pose, the man striding in the middle with his hand raised, and behind him now stands a slender black Pokémon like a lizard, its long pink-tipped claws raised high.
+ultra-kiawe-3 = The three { POKEMON(105) } dance, twirling and swinging their burning bones, one spinning forward to the front, and after a flash of light they hold a pose: the left one facing you and the middle one looking to the left, each holding its bone level, low in front of it, and the right one with its back to you. Close in front of you, hiding most of the right one, is a man in a green cap, with long blond hair and a big backpack, smiling with his mouth closed.
+ultra-kiawe-4 = They dance again, and after a flash of light they hold a pose: the left one facing you and the middle one looking to the left, each holding its bone level, low in front of it, and the right one with its back to you. Close in front of you, hiding most of the right one, is the man in the green cap, grinning with his mouth wide open.
+ultra-kiawe-5 = The three { POKEMON(105) } dance, and after a flash of light they hold a pose with the man in the green cap: he is on the right, bent forward under his big backpack, his face turned to you, grinning. One { POKEMON(105) } stands at the front on the left with its back to you, one arm raised and no bone to be seen, and the other two lean forward on either side of the man, facing you, green flame burning beside each.
+ultra-kiawe-6 = They dance again, and after a flash of light they hold the same pose, the man bent forward on the right, one { POKEMON(105) } at the front on the left with its back to you, and the other two on either side of him. Behind the one on the right now stands a fourth { POKEMON(105) }, much bigger than the others, green flame burning at its side.
+
+# The end of the trial, after Kiawe hands over the Firium Z and after "This is how you use the
+# Fire-type Z-Power!", in every version.
+kiawe-7 = You walk up to him, and he holds out his hand to you. What he gives you is a see-through pink crystal in the shape of a long diamond, with a curling red flame drawn inside it.
+kiawe-8 = { TEXT(58, 15) } shuts his eyes, then opens them wide and shows you the pose: he crosses his arms in front of his face and sweeps them down to his sides, swings both hands low to one side, spreads his arms wide, lifts his hands on either side of his head and reaches one arm straight up, and ends with one open hand held up in front of him and the other arm bent across his chest. Behind him his { POKEMON(105) } go on dancing.
+
+# The Z-Crystal of a trial completed, whichever trial it is.
+trial-crystal-1 = The crystal floats up, turning, in a deep blue light, and glints, then flashes white as your hand reaches for it.
+trial-crystal-2 = You hold up your fist, the ring on your wrist, spin round and crouch with both fists at your chest, then stand tall and punch the air, your hand shining with light of every colour.
 
 # Faba's invitation, after "Wait! Take me, too!", "...By which I mean to say, the ferry." and
 # "Ho, I can't wait to actually see inside Aether Paradise for myself!"; the trips to Aether
@@ -119,6 +132,9 @@ ferry-2 = You smile up at { TRAINER(132) }, and the screen fades.
 ferry-3 = Out at the harbour, { TRAINER(132) } leads you and { TEXT(58, 7) } down a flight of steps to the pier, where a small white boat with a gold rail is moored.
 ferry-4 = { TEXT(58, 7) } climbs aboard after { TRAINER(132) }, leaving you on the pier.
 ferry-5 = You smile, and follow them aboard.
+# The Ultra games' harbour: Hau runs off behind the boat, and nothing shows anyone boarding.
+ferry-run = { TEXT(58, 7) } runs off along the pier, out of sight behind the boat, leaving you standing there.
+ferry-aboard = You follow him along the pier.
 aether-trip-1 = A map of the islands. A marker leaves the island you were on and follows a dotted line west across the sea, to a small white island alone in the middle.
 aether-trip-2 = The view closes in on it, a white island built on the sea.
 aether-trip-3 = A great white building rises over a white plaza, its whole front tall windows of glass, a big diamond emblem at its middle.
@@ -142,6 +158,15 @@ wormhole-7 = Back on the walkway, the creature floats in front of you, { TEXT(58
 creature-1 = Back among the trees, the creature hangs in the air before the glass wall, swaying, its tendrils curling.
 creature-2 = A flash of white, and it is gone, only the sky beyond the glass.
 creature-3 = { TRAINER(131) } has stepped forward alone. She stares at the empty air where the creature was, one green eye wide, the faintest smile on her lips.
+# The Ultra games' own, after the battle with the creature and before the Ultra Recon Squad.
+creature-flicker = Back among the trees, the creature hangs in the air before the glass wall, flickering in and out of sight.
+lusamine-bowed = { TRAINER(131) } bows her head and closes her eyes, then opens them, her head still low.
+newcomers = Two people stand facing you in matching helmets and white suits panelled in dark blue-grey, one tall, the other coming up only to his waist.
+newcomer-tall = Close up, the tall one: a dark blue-grey helmet framing his pale grey face, purple marks about his eyes, his mouth turned slightly down.
+newcomer-small = Then the small one: a girl in the same suit and helmet, a long orange braid hanging from under it over her shoulder. She raises both fists.
+newcomers-moon = Two people in matching helmets and white suits panelled in dark blue-grey stand behind you, and you, { TEXT(58, 7) } and { TRAINER(131) } turn round to face them.
+newcomer-moustache = Close up, one of them: a man, his pale blue-grey face narrow-eyed under the helmet's dark brim, a great violet-blue moustache curling up at both ends, a pointed beard beneath it. He reaches up and draws one tip of the moustache out between his fingers.
+newcomer-hair = Then the other: a woman in the same helmet, her face nearly white, long violet-blue hair swept down over one eye and onto her chest. She holds both hands up before her chin, smiling slightly, then lowers them.
 ferry-6 = In the ferry's cabin you sit side by side. { TEXT(58, 7) } bites into a round pastry in a paper wrapper, his eyes shut, and chews with a big grin.
 ferry-7 = { TEXT(58, 7) } turns to you with a grin, the paper wrapper in his hands already empty. A man in a white coat strolls past your seats.
 ulaula-trip-1 = The map of the islands again. The marker leaves the white island in the middle and follows a dotted line east, to the big island in the southeast.
@@ -441,11 +466,11 @@ mantine-2 = { POKEMON(226) } carries you out over the bay, and you stand up on i
 mantine-3 = On the beach { TEXT(58, 7) } laughs, bright flags and surfboards behind him.
 mantine-4 = You speed over the water with your arms out, throwing up a great plume of spray.
 mantine-5 = { POKEMON(226) } leaps clear of the water with you on its back.
-lusamine-1 = { TEXT(58, 20) } holds up a dark metal device that crackles with blue light.
-lusamine-2 = A ball of light shoots out of it and bursts open into a great round hole, blazing white and ringed with lightning.
-lusamine-3 = { TEXT(58, 20) } stands before the hole, her long blonde hair lifting round her like a cloak, and spreads her arms.
-lusamine-4 = { TEXT(58, 23) } runs at the hole, teeth bared, and leaps into it.
-lusamine-5 = The hole shrinks to nothing. { TEXT(58, 20) } and { TEXT(58, 23) } are both gone, and the device lies on the floor. You, { TEXT(58, 7) }, { TEXT(58, 6) } and { TEXT(58, 19) } are left staring.
+device-1 = { TEXT(58, 20) } holds up a dark metal device that crackles with blue light.
+device-2 = A ball of light shoots out of it and bursts open into a great round hole, blazing white and ringed with lightning.
+device-3 = { TEXT(58, 20) } stands before the hole, her long blonde hair lifting round her like a cloak, and spreads her arms.
+device-4 = { TEXT(58, 23) } runs at the hole, teeth bared, and leaps into it.
+device-5 = The hole shrinks to nothing. { TEXT(58, 20) } and { TEXT(58, 23) } are both gone, and the device lies on the floor. You, { TEXT(58, 7) }, { TEXT(58, 6) } and { TEXT(58, 19) } are left staring.
 necrozma-1 = Light flares above you. { TEXT(58, 23) } comes flying out of it and crashes down in front of you and { TEXT(58, 6) }.
 necrozma-2 = { TEXT(58, 20) } falls out after him and lands on top of him.
 necrozma-3 = On the great stone disc overhead, a ball of white light swells into a hole, and out of it comes a huge black creature, all jagged edges like dark crystal, with great claws at the ends of its arms.

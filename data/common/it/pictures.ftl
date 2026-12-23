@@ -87,6 +87,7 @@ dexnav-stars = { $count ->
     [one] { $count } stella
    *[other] { $count } stelle
 }
+star = stella
 stars-and-a-half = { $count ->
     [0] mezza stella
     [one] { $count } stella e mezza

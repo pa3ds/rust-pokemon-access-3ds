@@ -225,3 +225,5 @@ impl Drop for RLockHeld<'_> {
         self.0.release();
     }
 }
+
+pub mod chinese;

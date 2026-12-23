@@ -293,6 +293,17 @@ dowsing-nothing = nothing
 # (spike 154).
 decorating-placeable = placeable
 decorating-not-placeable = not placeable
+# A page of dialogue whose only words are one sign the game places on it with blanks, said with
+# where it stands, as the Trainers' School's bulletin board in the Ultra games draws a dot in a
+# corner of its paper a page: "・, bottom left".
+page-placed = { $sign }, { $row ->
+        [top] top
+       *[bottom] bottom
+    } { $side ->
+        [left] left
+        [middle] middle
+       *[right] right
+    }
 
 ## The Pokédex's habitat map (spike 152)
 
@@ -592,13 +603,13 @@ setting-pa3ds-touch-wrap-about = In touch mode, go from the last button back to 
 setting-pa3ds-touch-next_row = Go on to the next row
 setting-pa3ds-touch-next_row-about = In touch mode, J and L go on into the row above or below at a row's end; false keeps them in their row, so pressing L a few times always ends at its right.
 setting-pa3ds-touch-drag = How to drag
-setting-pa3ds-touch-drag-about = Drag with Shift held, or a key of your own bound to drag in keys.toml, letting go of the touch as it comes up ("hold"), or tap it to pick up and tap it again to let go ("toggle"). Only Pokémon-Amie drags.
+setting-pa3ds-touch-drag-about = Drag with Shift held, or a key of your own bound to drag in keys.toml, letting go of the touch as it comes up ("hold"), or tap it to pick up and tap it again to let go ("toggle"). Only Pokémon-Amie and Pokémon Refresh drag.
 setting-pa3ds-touch-drag-hold = Hold Shift
 setting-pa3ds-touch-drag-toggle = Tap to pick up, tap to let go
 setting-pa3ds-amie-descriptions = Describe what the Pokémon is doing
-setting-pa3ds-amie-descriptions-about = In Pokémon-Amie, say what your Pokémon is seen doing as it starts and stops: looking around, watching your hand, eating, holding up its hand for a high five. Each of its animations is described as it plays, in a sentence of that Pokémon's own. It also says the hearts a pet brings, and when a high five lands.
+setting-pa3ds-amie-descriptions-about = In Pokémon-Amie and Pokémon Refresh, say what your Pokémon is seen doing as it starts and stops: looking around, watching your hand, eating, holding up its hand for a high five. Each of its animations is described as it plays, in a sentence of that Pokémon's own. It also says the hearts a pet brings, and when a high five lands.
 setting-pa3ds-amie-fidgets = Describe the Pokémon's idle movements
-setting-pa3ds-amie-fidgets-about = With Pokémon-Amie's descriptions on, also say the small movements your Pokémon makes by itself every few seconds. Off, only what it does in reaction to you is said.
+setting-pa3ds-amie-fidgets-about = With descriptions on, also say the small movements your Pokémon makes by itself every few seconds. Off, only what it does in reaction to you is said.
 setting-pa3ds-amie-berry_first = Berry Picker says the berry first
 setting-pa3ds-amie-berry_first-about = Say each Pokémon wanting a berry in the order you give it, the berry and then the Pokémon, "Pinap Berry for Pikachu"; false says the Pokémon first, "Pikachu wants Pinap Berry".
 setting-pa3ds-amie-one_at_a_time = Berry Picker says one Pokémon at a time
@@ -644,6 +655,12 @@ setting-pa3ds-finder-directions = Poké Finder directions
 setting-pa3ds-finder-directions-about = Which way the Poké Finder looks, and the way to a Pokémon: in degrees, "facing 135 looking down 20" and "Gengar 40 left 30 down" ("degrees"), or in compass directions, "facing southeast looking down" and "Gengar south looking down" ("compass").
 setting-pa3ds-finder-directions-degrees = Degrees
 setting-pa3ds-finder-directions-compass = Compass directions
+setting-pa3ds-mantine_surf-feedback = What Mantine Surf tells you unasked
+setting-pa3ds-mantine_surf-feedback-about = In the Ultra games' Mantine Surf, what you hear without pressing a key: when to push right, turn back, spin and land, your points, your speed, how high the waves are and what is in your way ("speech"); a tone that rises as Mantine climbs the wave and jumps, and beeps quickly while a push of the Circle Pad will speed you up or there is still time for a spin, with a whistle at the lip, at the trough and as each spin ends ("tones"); "both"; or "off". The keys answer, and the results are said, in every one.
+setting-pa3ds-mantine_surf-feedback-both = Speech and tones
+setting-pa3ds-mantine_surf-feedback-speech = Speech
+setting-pa3ds-mantine_surf-feedback-tones = Tones
+setting-pa3ds-mantine_surf-feedback-off = Off
 setting-pa3ds-extras-base_stats = Super Training's stats as numbers
 setting-pa3ds-extras-base_stats-about = Have R on Super Training's page say each stat's points where the game draws them as a chart, rather than a rough share of each.
 setting-pa3ds-extras-hidden_items = Hidden items
@@ -652,6 +669,10 @@ setting-pa3ds-extras-hidden_items-about = List the hidden items still to be foun
 setting-pa3ds-extras-hidden_items-off = Off
 setting-pa3ds-extras-hidden_items-underwater = Under the sea
 setting-pa3ds-extras-hidden_items-all = Everywhere
+setting-pa3ds-extras-trainer_names = Trainers' own names
+setting-pa3ds-extras-trainer_names-about = Call a trainer on the map by their class and own name, "Youngster Jimmy", rather than the kind of trainer they look like: the game shows a trainer's name only once their battle starts.
+setting-pa3ds-extras-puzzle_aid = Help with puzzles
+setting-pa3ds-extras-puzzle_aid-about = Say how to solve a puzzle, which the game leaves to the player: the next step of the Furfrou chase in Parfum Palace's garden in X and Y, in the map's list, and which buttons to press in Sophocles's trial in Ultra Sun and Ultra Moon, on the Roller's key (R).
 # The settings dialog: its title, its pages, and what is not a setting's.
 settings-title = Mod settings
 settings-page-general = General
@@ -662,6 +683,7 @@ settings-page-touch = Touch mode
 settings-page-amie = Pokémon-Amie
 settings-page-training = Super Training
 settings-page-finder = Poké Finder
+settings-page-mantine-surf = Mantine Surf
 settings-page-extras = Extras
 settings-browse = &Browse...
 # The first of the languages pa3ds can speak in: none chosen.
@@ -805,6 +827,9 @@ kind-crumbled-cliff = crumbled cliff
 # Each side's Pokémon, its name and gender sign, its level, and its HP: yours as the game shows it,
 # "20/20", the enemy's as a share of its bar, since a bar is all the game shows (ADR-0015).
 battle-battler = { $name } L{ $level } { $hp }
+# A Pokémon with the form the game draws it in, its name from the game's own Pokédex, for
+# the battle keys that say a side again: "Alola Form Raichu♂", "Pom-Pom Style Oricorio".
+pokemon-form = { $form } { $name }
 battle-share = { $percent }%
 battle-party = { $count } Pokémon
 

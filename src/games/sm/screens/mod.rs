@@ -18,3 +18,6 @@ pub mod pokedex;
 pub mod shop;
 pub mod sources;
 pub mod summary;
+
+pub mod ride;
+pub mod xmenu;

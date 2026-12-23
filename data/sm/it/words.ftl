@@ -45,6 +45,7 @@ box-tab-items = strumenti tenuti
 box-tab-teams = Squadre Lotta
 # A slot of the Battle Team on the Box's right, where the party is on the other tabs.
 box-team-slot = Posto { $number } della Squadra Lotta
+box-group-slot = Posto { $number } del gruppo
 # A box with no room left, in the view of every box.
 box-full = { $box }, pieno
 
@@ -70,6 +71,40 @@ finder-ahead = dritto davanti
 finder-none = nessun Pokémon
 finder-aim-off = bip disattivati
 
+## Mantine Surf
+
+surf-flat = in acqua piatta
+surf-low = in basso sull’onda
+surf-middle = a metà dell’onda
+surf-high = in alto sull’onda
+surf-air = in aria
+surf-climbing = in salita
+surf-descending = in discesa
+surf-straight = dritto
+surf-place = { $where } { $way } velocità { $percent }
+surf-speed = velocità { $percent }
+surf-lip = cresta
+surf-trough = base
+surf-spin = ruota
+surf-land = atterra
+surf-wave-low = onde basse
+surf-wave-rising = le onde crescono
+surf-wave-high = onde alte
+surf-wave-falling = le onde calano
+surf-ahead = { $seconds ->
+    [one] { $what } tra { $seconds } secondo { $where }
+   *[other] { $what } tra { $seconds } secondi { $where }
+}
+surf-clear = niente davanti
+surf-in-the-way = { $what } davanti
+surf-reef = scogliera
+surf-score = { $score } punti record { $best }
+surf-progress = { $percent } per cento del percorso
+surf-crash = caduta durante { $move }
+surf-fell = caduta
+surf-landing = bonus atterraggio
+surf-move = manovra
+
 ## Poké Pelago
 
 pelago-bean-plain = Pokégiolo comune
@@ -93,6 +128,59 @@ pelago-bottle = Bottiglia di Pokégioli
 pelago-ripe = { $berry } da raccogliere
 pelago-take-out = togli { $berry }
 
+## Pokémon Refresh
+
+refresh-beans = { $beans } { $colour } { $count }
+refresh-red = rossi
+refresh-blue = blu
+refresh-sky = azzurri
+refresh-green = verdi
+refresh-yellow = gialli
+refresh-purple = viola
+refresh-orange = arancioni
+refresh-beans-left = scorri a sinistra
+refresh-beans-right = scorri a destra
+refresh-put-back = rimetti a posto
+refresh-on = { $what }, { $part }
+refresh-hair = nodo
+refresh-mud = fango
+refresh-dust = polvere
+refresh-water = acqua
+refresh-burn = scottatura
+refresh-sleep = sonno
+refresh-paralysis = paralisi
+refresh-poison = veleno
+refresh-freeze = congelato
+refresh-has-hair = { $count ->
+    [one] { $pokemon } ha un nodo
+   *[other] { $pokemon } ha { $count } nodi
+}
+refresh-has-mud = { $count ->
+    [one] { $pokemon } ha una macchia di fango
+   *[other] { $pokemon } ha { $count } macchie di fango
+}
+refresh-has-dust = { $count ->
+    [one] { $pokemon } ha una macchia di polvere
+   *[other] { $pokemon } ha { $count } macchie di polvere
+}
+refresh-has-water = { $count ->
+    [one] { $pokemon } ha una goccia d'acqua addosso
+   *[other] { $pokemon } ha { $count } gocce d'acqua addosso
+}
+refresh-has-burn = { $pokemon } è scottato
+refresh-has-sleep = { $pokemon } dorme
+refresh-has-paralysis = { $pokemon } è paralizzato
+refresh-has-poison = { $pokemon } è avvelenato
+refresh-has-freeze = { $pokemon } è congelato
+refresh-cleaned = { $count ->
+    [0] tutto pulito
+   *[other] pulito, ne restano { $count }
+}
+refresh-cured = { $pokemon } è guarito
+# Where another Pokémon is chosen, one that is dirty or ill, which a picture of a soiled
+# Pokémon shows beside its name.
+refresh-needs-care = { $pokemon } ha bisogno di cure
+
 ## The Festival Plaza
 
 plaza-facility = { $kind } { $name }
@@ -103,3 +191,33 @@ plaza-guest = { $person } con { $about }
 
 touch-list-up = scorri in su
 touch-list-down = scorri in giù
+
+## The Ride Pager
+
+ride-register = registra { $ride }
+
+## The Rotom Dex
+
+rotom-eyes = occhi di { $rotom }
+rotom-flashing = Gli occhi di { $rotom } lampeggiano
+rotom-sad = { $rotom } sembra triste
+
+## The Roller, in Sophocles's trial in the Ultra games
+
+# The panel in the middle, the others said by the compass.
+roller-middle = centro
+# The panels the Charjabug are on: "Charjabug west, east and south".
+roller-charjabug = { $charjabug } { $panels }
+# Panels and the way the Charjabug on them face, or the outline on an orange one.
+roller-facing = { $panels } verso { $way }
+# The panels that glow orange, to be filled, and where none does.
+roller-orange = Pannelli arancioni { $panels }
+roller-no-orange = Nessun pannello arancione
+# What a button does, as the arrows on the panels show while they turn.
+roller-buttons = Ogni pulsante ruota i quattro pannelli del suo angolo in senso antiorario
+roller-press = Premi { $buttons }
+
+x-menu-new = nuovo
+x-menu-requests = richieste in sospeso
+x-menu-waiting = qualcosa in attesa
+x-menu-other-page = { $mark } nell'altra pagina

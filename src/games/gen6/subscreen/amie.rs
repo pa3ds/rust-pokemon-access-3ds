@@ -1,6 +1,6 @@
 //! The Pokémon-Amie page, the PlayNav's in ORAS and the bottom screen's own in X, whose Pokémon is a
 //! picture named by its species (spike 198); and Amie itself. Its decorate screen is
-//! `amie_decorate`'s, and the stylus's geometry `amie_stylus`'s.
+//! `amie_decorate`'s, and the stylus's geometry `stylus`'s.
 //!
 //! After the tutorial the page shows one Pokémon of the player's walking in its ring, a 40 by 30
 //! touch area on a picture of its own, and the game names neither: touch mode said "touch: 2 of
@@ -57,7 +57,7 @@
 //! found with the arrows had gone by the next press. So the stylus moves over a **still picture** of
 //! it, taken as it appears (`Stylus.settle`), its parts staying where the player found them, and a
 //! tap or drag goes to the part chosen wherever the Pokémon has moved it to
-//! (`amie_stylus.placed`). A Pokémon too big for the bottom screen stays on the top screen, a strip
+//! (`stylus.placed`). A Pokémon too big for the bottom screen stays on the top screen, a strip
 //! of it showing, until a press held at the touch screen's top edge brings it down; touch mode offers that as a target of its own (`AmiePage._view`, `BOTH_SCREENS`), and the
 //! still picture is taken anew.
 //!
@@ -89,14 +89,14 @@ use crate::core::rtti::ClassNames;
 use crate::core::speech::Category;
 use crate::core::words::{Values, current, own};
 use crate::games::common::field::keys::{STYLUS, STYLUS_JUMPS, STYLUS_MOVES, STYLUS_NUMBERS};
+use crate::games::common::stylus::{
+    COLUMN, HAND, HAND_RAISED, LOOK, OFF_PICTURE, Picture, SETTLE, Stylus,
+};
 use crate::games::common::touch::{After, Target};
 use crate::games::common::{lyt, pokemon, touch};
 use crate::games::gen6::apps::FIELD;
 use crate::games::gen6::pokeicon;
 use crate::games::gen6::screens::townmap;
-use crate::games::gen6::subscreen::amie_stylus::{
-    COLUMN, HAND, HAND_RAISED, LOOK, OFF_PICTURE, Picture, SETTLE, Stylus,
-};
 use crate::games::gen6::subscreen::berry_picker::{Name, Touching};
 use crate::py::{self, Error, Kind, PySet, Result};
 
@@ -138,7 +138,7 @@ pub const PLAYER: &str = "N9kawaigari6PlayerE";
 pub const PICTURE_HOLDER: &str = "N3gfl4heap11NwAllocatorE";
 /// The picture's two buffers, and after them which is current, 0 or 1.
 pub const BUFFERS: i64 = 0x164;
-/// Where the screen's picture starts in a buffer, its columns `amie_stylus.COLUMN` apart.
+/// Where the screen's picture starts in a buffer, its columns `stylus.COLUMN` apart.
 pub const PICTURE: i64 = 0x30000;
 /// Where a drag carries a Poké Puff to on the Pokémon, its mouth: held there, Pikachu leaned in,
 /// ate it in about 2.5 s and showed a heart; held at the screen's middle, over its eyes, it frowned

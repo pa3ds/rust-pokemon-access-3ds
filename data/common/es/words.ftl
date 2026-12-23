@@ -176,6 +176,14 @@ dowsing-red = rojo
 dowsing-nothing = nada
 decorating-placeable = colocable
 decorating-not-placeable = no colocable
+page-placed = { $sign }, { $row ->
+        [top] arriba
+       *[bottom] abajo
+    } { $side ->
+        [left] a la izquierda
+        [middle] en el centro
+       *[right] a la derecha
+    }
 
 ## The Pokédex's habitat map
 
@@ -373,13 +381,13 @@ setting-pa3ds-touch-wrap-about = En modo táctil, pasar del último botón al pr
 setting-pa3ds-touch-next_row = Pasar a la fila siguiente
 setting-pa3ds-touch-next_row-about = En modo táctil, J y L pasan a la fila de arriba o de abajo al final de una fila; con false se quedan en su fila, así que pulsar L unas cuantas veces siempre acaba a su derecha.
 setting-pa3ds-touch-drag = Cómo arrastrar
-setting-pa3ds-touch-drag-about = Arrastrar con Mayús pulsada, o con una tecla propia asignada a arrastrar en keys.toml, soltando el toque al levantarla ("hold"), o pulsarla para coger y pulsarla otra vez para soltar ("toggle"). Solo se arrastra en el Poké Recreo.
+setting-pa3ds-touch-drag-about = Arrastrar con Mayús pulsada, o con una tecla propia asignada a arrastrar en keys.toml, soltando el toque al levantarla ("hold"), o pulsarla para coger y pulsarla otra vez para soltar ("toggle"). Solo se arrastra en el Poké Recreo y en Poké Relax.
 setting-pa3ds-touch-drag-hold = Mantener Mayús
 setting-pa3ds-touch-drag-toggle = Pulsar para coger, pulsar para soltar
 setting-pa3ds-amie-descriptions = Describir lo que hace el Pokémon
-setting-pa3ds-amie-descriptions-about = En el Poké Recreo, decir lo que se ve hacer a tu Pokémon cuando empieza y cuando termina: mirar a su alrededor, mirar tu mano, comer, levantar la mano para chocarla. Cada una de sus animaciones se describe mientras se reproduce, con una frase propia de ese Pokémon. También dice los corazones que trae una caricia, y cuándo aciertas al chocarla.
+setting-pa3ds-amie-descriptions-about = En el Poké Recreo y en Poké Relax, decir lo que se ve hacer a tu Pokémon cuando empieza y cuando termina: mirar a su alrededor, mirar tu mano, comer, levantar la mano para chocarla. Cada una de sus animaciones se describe mientras se reproduce, con una frase propia de ese Pokémon. También dice los corazones que trae una caricia, y cuándo aciertas al chocarla.
 setting-pa3ds-amie-fidgets = Describir los movimientos espontáneos del Pokémon
-setting-pa3ds-amie-fidgets-about = Con las descripciones del Poké Recreo activadas, dice también los pequeños movimientos que tu Pokémon hace por sí solo cada pocos segundos. Desactivado, solo se dice cómo reacciona a ti.
+setting-pa3ds-amie-fidgets-about = Con las descripciones activadas, dice también los pequeños movimientos que tu Pokémon hace por sí solo cada pocos segundos. Desactivado, solo se dice cómo reacciona a ti.
 setting-pa3ds-amie-berry_first = Recogebayas dice primero la baya
 setting-pa3ds-amie-berry_first-about = Decir cada Pokémon que quiere una baya en el orden en que se la das, la baya y luego el Pokémon, "Baya Pinia para Pikachu"; con false dice primero el Pokémon, "Pikachu quiere Baya Pinia".
 setting-pa3ds-amie-one_at_a_time = Recogebayas dice un Pokémon cada vez
@@ -425,6 +433,12 @@ setting-pa3ds-finder-directions = Direcciones del Pokévisor
 setting-pa3ds-finder-directions-about = Hacia dónde mira el Pokévisor y hacia dónde está un Pokémon: en grados («degrees») o en puntos cardinales («compass»).
 setting-pa3ds-finder-directions-degrees = Grados
 setting-pa3ds-finder-directions-compass = Puntos cardinales
+setting-pa3ds-mantine_surf-feedback = Lo que dice el Surfeo Mantine sin pedírselo
+setting-pa3ds-mantine_surf-feedback-about = En el Surfeo Mantine de los juegos Ultra, lo que oyes sin pulsar ninguna tecla: cuándo empujar a la derecha, volver, girar y amerizar, tus puntos, tu velocidad, la altura de las olas y lo que hay en tu camino («speech»), un tono que sube cuando Mantine remonta la ola y salta, y que pita rápido mientras mover el botón deslizante te acelera o aún hay tiempo para un giro, con un silbido en la cresta, en el valle y al acabar cada giro («tones»), ambos («both») o nada («off»). Las teclas responden y los resultados se dicen siempre.
+setting-pa3ds-mantine_surf-feedback-both = Voz y tonos
+setting-pa3ds-mantine_surf-feedback-speech = Voz
+setting-pa3ds-mantine_surf-feedback-tones = Tonos
+setting-pa3ds-mantine_surf-feedback-off = Desactivado
 setting-pa3ds-extras-base_stats = Estadísticas del Superentrenamiento en números
 setting-pa3ds-extras-base_stats-about = R dice en la página de Superentrenamiento los puntos de cada estadística, que el juego dibuja como gráfico, en vez de una proporción aproximada.
 setting-pa3ds-extras-hidden_items = Objetos ocultos
@@ -432,6 +446,10 @@ setting-pa3ds-extras-hidden_items-about = Incluir entre los objetos los objetos 
 setting-pa3ds-extras-hidden_items-off = Desactivado
 setting-pa3ds-extras-hidden_items-underwater = Bajo el mar
 setting-pa3ds-extras-hidden_items-all = En todas partes
+setting-pa3ds-extras-trainer_names = Nombres propios de los entrenadores
+setting-pa3ds-extras-trainer_names-about = Llamar a un entrenador del mapa por su clase y su nombre, en vez de por el tipo de entrenador que parece: el juego solo muestra el nombre de un entrenador cuando empieza su combate.
+setting-pa3ds-extras-puzzle_aid = Ayuda con los puzles
+setting-pa3ds-extras-puzzle_aid-about = Decir cómo se resuelve un puzle, algo que el juego deja al jugador: el siguiente paso de la persecución de Furfrou en el jardín del Palacio Cénit en X e Y, en la lista del mapa, y qué botones pulsar en la prueba de Chris en Ultrasol y Ultraluna, con la tecla del tablero giratorio (R).
 settings-title = Ajustes del mod
 settings-page-general = General
 settings-page-speech = Voz
@@ -441,6 +459,7 @@ settings-page-touch = Modo táctil
 settings-page-amie = Poké Recreo
 settings-page-training = Superentrenamiento
 settings-page-finder = Pokévisor
+settings-page-mantine-surf = Surfeo Mantine
 settings-page-extras = Extras
 settings-browse = &Examinar...
 settings-language-game = El idioma del propio juego
@@ -538,6 +557,7 @@ kind-crumbled-cliff = acantilado derrumbado
 ## Battle
 
 battle-battler = { $name } Nv{ $level } { $hp }
+pokemon-form = { $form } { $name }
 battle-share = { $percent } %
 battle-party = { $count } Pokémon
 

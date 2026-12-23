@@ -86,6 +86,7 @@ button-unavailable = 無法使用
 dexnav-stars = { $count ->
    *[other] { $count }顆星
 }
+star = 星
 stars-and-a-half = { $count ->
     [0] 半顆星
    *[other] { $count }顆半星

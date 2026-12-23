@@ -483,7 +483,7 @@ id = "amulet-1"
 # pose as it is shown, every dancer in it, never which is different. The two lines are the same
 # words in every round, told apart by the round's first line, its `since`. Sun's and Moon's:
 # its rounds are story files 149, 150 and 152, the two ROMs' story text and the trial area's
-# scripts the same to the byte, and the Ultra games' trial is another.
+# scripts the same to the byte.
 [[scene]]
 after = "story:149:1"
 since = "story:149:0"
@@ -537,6 +537,126 @@ title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
 id = "kiawe-6"
+
+# The Ultra games' trial, zone 0x65, described from screenshots of us_kiawe's_trial a tenth of a
+# second apart, the emulator held to half its speed (2026-12-21). Its rounds are story files 176, 177
+# and 179, the two ROMs' story text and every area's scripts the same to the byte; 178, "Halfway
+# there! Onward to the third dance!", is played in neither movie, as Sun's 151 is not. The first
+# round is Sun's, picture for picture, and says its words; the other two are the Ultra games' own.
+[[scene]]
+after = "story:176:1"
+since = "story:176:0"
+zone = 0x65
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "kiawe-1"
+
+[[scene]]
+after = "story:176:2"
+since = "story:176:0"
+zone = 0x65
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "kiawe-2"
+
+[[scene]]
+after = "story:177:1"
+since = "story:177:0"
+zone = 0x65
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "ultra-kiawe-3"
+
+[[scene]]
+after = "story:177:2"
+since = "story:177:0"
+zone = 0x65
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "ultra-kiawe-4"
+
+[[scene]]
+after = "story:179:1"
+since = "story:179:0"
+zone = 0x65
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "ultra-kiawe-5"
+
+[[scene]]
+after = "story:179:2"
+since = "story:179:0"
+zone = 0x65
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "ultra-kiawe-6"
+
+# The trial's end, the same in Sun and Ultra Sun: the crystal handed over after "The Totem Pokémon
+# protected this Firium Z. Now it is yours.", its demo 8 s on, and Kiawe's pose after "This is how
+# you use the Fire-type Z-Power!", 10 s with no words.
+[[scene]]
+after = "story:153:1"
+zone = 0x57
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "kiawe-7"
+
+[[scene]]
+after = "story:153:2"
+zone = 0x57
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+id = "kiawe-8"
+
+[[scene]]
+after = "story:180:1"
+zone = 0x65
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "kiawe-7"
+
+[[scene]]
+after = "story:180:2"
+zone = 0x65
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "kiawe-8"
+
+# The Z-Crystal of a trial completed, demo 75 in Sun and Moon and 77 in the Ultra games, 16 s, every
+# trial's with its own crystal; described from screenshots of Sun's and Ultra Sun's.
+[[scene]]
+demo = 75
+title = [0x0004000000164800, 0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "trial-crystal-1"
+
+[[scene.beat]]
+at = 6
+id = "trial-crystal-2"
+
+[[scene]]
+demo = 77
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "trial-crystal-1"
+
+[[scene.beat]]
+at = 6
+id = "trial-crystal-2"
 
 # Faba's invitation in the Hano Grand Resort's lobby, zone 0x78, described from screenshots of
 # sun_aether_foundation_nihilego_encounter half a second to a second apart (2026-12-13): Hau
@@ -2822,6 +2942,12 @@ id = "wormhole-5"
 at = 19
 id = "wormhole-6"
 
+# Over the field after it, as Sun's: in us_aether_foundation_nihilego_encounter the screen stayed
+# black until 28.6 s, the walkway with the creature in front of you, and "You are—" came at 31.4 s.
+[[scene.beat]]
+at = 27
+id = "wormhole-7"
+
 [[scene]]
 demo = 6
 title = [0x00040000001B5000, 0x00040000001B5100]
@@ -3018,6 +3144,209 @@ id = "aether-trip-1"
 at = 7
 id = "aether-trip-2"
 
+# What the field shows as it takes over, Sun's pictures in the Ultra games' zones: the building
+# outside, zone 0x130, 13 s after the demo started, and the dock, zone 0x135, 11 s after that, in
+# us_aether_foundation_nihilego_encounter (2026-12-22). The movie came at night, the building's
+# windows lit; a player's clock may show it by day, as Sun's movie did.
+[[scene.beat]]
+zone = 0x130
+at = 2
+id = "aether-trip-3"
+
+[[scene.beat]]
+at = 6
+id = "aether-trip-4"
+
+[[scene.beat]]
+zone = 0x135
+at = 2
+id = "aether-trip-5"
+
+# Faba's invitation and the ferry, and his leaving at the dock, Sun's pictures under the Ultra
+# games' lines (Sun's story text 175 to 178, 206 to 209 here) and zones: the lobby 0x8b, the
+# harbour 0x56, the dock 0x135. Described from screenshots of
+# us_aether_foundation_nihilego_encounter a second apart (2026-12-22), at Sun's times but the
+# last of the harbour: there Hau runs off along the pier behind the boat as his line comes, and
+# the player follows 5 s on, and nothing shows anyone boarding or smiling.
+[[scene]]
+after = "story:206:5"
+zone = 0x8b
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "ferry-1"
+
+[[scene]]
+after = "story:206:13"
+zone = 0x8b
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "ferry-2"
+
+[[scene.beat]]
+zone = 0x56
+at = 2
+id = "ferry-3"
+
+[[scene]]
+after = "story:207:5"
+zone = 0x56
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "ferry-run"
+
+[[scene.beat]]
+at = 5
+id = "ferry-aboard"
+
+[[scene]]
+after = "story:208:3"
+zone = 0x135
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "aether-dock-1"
+
+[[scene.beat]]
+at = 9
+id = "aether-dock-2"
+
+[[scene]]
+after = "story:209:3"
+zone = 0x135
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "aether-dock-3"
+
+# Lusamine in the conservation area, zone 0x133, Sun's pictures under Sun's story text 184 at
+# 215 here, at Sun's times (us_aether_foundation_nihilego_encounter, 2026-12-22).
+[[scene]]
+after = "story:215:1"
+zone = 0x133
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 2
+id = "lusamine-1"
+
+[[scene]]
+after = "story:215:12"
+zone = 0x133
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "lusamine-2"
+
+[[scene]]
+after = "story:215:15"
+zone = 0x133
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "lusamine-3"
+
+[[scene]]
+after = "story:215:16"
+zone = 0x133
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "lusamine-4"
+
+[[scene.beat]]
+at = 6
+id = "lusamine-5"
+
+# After the battle with the creature, as Sun's, under "You are— Have you come from...a distant
+# world?" (217:0) here: in the same movie the field came back 6 s after the Exp. Share's line, the
+# creature flickering in and out of sight, and it vanished at 12 s. Then the Ultra games' own: Lusamine bows her head before she
+# speaks, where Sun's steps forward and smiles after, and the Ultra Recon Squad comes, each in
+# close-up with the line saying their name. In Ultra Sun alone: it is Dulse and Zossie there, and
+# Phyco and Soliera in Ultra Moon, whose introduction is a line of its own (218:11) and who
+# have not been seen yet.
+[[scene]]
+after = ["text:17:44", "text:17:45", "text:17:46", "text:17:69"]
+since = "story:217:0"
+zone = 0x133
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 7
+id = "creature-flicker"
+
+[[scene.beat]]
+at = 12
+id = "creature-2"
+
+[[scene]]
+after = "story:218:0"
+zone = 0x133
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 2
+id = "lusamine-bowed"
+
+[[scene]]
+after = "story:218:3"
+zone = 0x133
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+id = "newcomers"
+
+[[scene]]
+after = "story:218:8"
+zone = 0x133
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+id = "newcomer-tall"
+
+[[scene]]
+after = "story:218:9"
+zone = 0x133
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+id = "newcomer-small"
+
+# Ultra Moon's squad, Phyco and Soliera, from screenshots of us_aether_foundation_nihilego_encounter
+# played on Ultra Moon a second apart (2026-12-22): the lines are Ultra Moon's own, "Why so
+# shocked?" (218:4) where Ultra Sun's is 218:3, then each in close-up with "So we meet again,
+# trial-goer." (218:10) and the introduction (218:11). The two seen from behind at 1 s.
+[[scene]]
+after = "story:218:4"
+zone = 0x133
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "newcomers-moon"
+
+[[scene]]
+after = "story:218:10"
+zone = 0x133
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+id = "newcomer-moustache"
+
+[[scene]]
+after = "story:218:11"
+zone = 0x133
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+id = "newcomer-hair"
+
 [[scene]]
 demo = 80
 title = [0x00040000001B5000, 0x00040000001B5100]
@@ -3177,23 +3506,23 @@ title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]
 at = 3
-id = "lusamine-1"
+id = "device-1"
 
 [[scene.beat]]
 at = 8
-id = "lusamine-2"
+id = "device-2"
 
 [[scene.beat]]
 at = 12
-id = "lusamine-3"
+id = "device-3"
 
 [[scene.beat]]
 at = 16
-id = "lusamine-4"
+id = "device-4"
 
 [[scene.beat]]
 at = 22
-id = "lusamine-5"
+id = "device-5"
 
 # At the altar, demo 17, Ultra Moon's 16. Lusamine names Necrozma in the line after it.
 [[scene]]

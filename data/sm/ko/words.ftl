@@ -45,6 +45,7 @@ box-tab-items = 지닌물건
 box-tab-teams = 배틀팀
 # A slot of the Battle Team on the Box's right, where the party is on the other tabs.
 box-team-slot = 배틀팀 { $number }번째
+box-group-slot = 그룹 { $number }번째
 # A box with no room left, in the view of every box.
 box-full = { $box }, 가득 참
 
@@ -70,6 +71,37 @@ finder-ahead = 정면
 finder-none = 포켓몬 없음
 finder-aim-off = 신호음 끔
 
+## Mantine Surf
+
+surf-flat = 잔잔한 물 위
+surf-low = 파도 아래쪽
+surf-middle = 파도 중간
+surf-high = 파도 위쪽
+surf-air = 공중
+surf-climbing = 올라가는 중
+surf-descending = 내려가는 중
+surf-straight = 직진 중
+surf-place = { $where } { $way } 속도 { $percent }
+surf-speed = 속도 { $percent }
+surf-lip = 꼭대기
+surf-trough = 바닥
+surf-spin = 회전
+surf-land = 착수
+surf-wave-low = 파도 낮음
+surf-wave-rising = 파도가 높아지는 중
+surf-wave-high = 파도 높음
+surf-wave-falling = 파도가 낮아지는 중
+surf-ahead = { $what } { $seconds }초 앞 { $where }
+surf-clear = 앞에 아무것도 없음
+surf-in-the-way = 앞에 { $what }
+surf-reef = 암초
+surf-score = 스코어 { $score } 최고 { $best }
+surf-progress = 코스의 { $percent }퍼센트
+surf-crash = { $move }에서 착수 실패
+surf-fell = 착수 실패
+surf-landing = 착수 보너스
+surf-move = 기술
+
 ## Poké Pelago
 
 pelago-bean-plain = 일반포켓콩
@@ -93,6 +125,47 @@ pelago-bottle = 콩병
 pelago-ripe = 수확할 수 있는 { $berry }
 pelago-take-out = { $berry } 빼기
 
+## Pokémon Refresh
+
+refresh-beans = { $beans } { $colour } { $count }
+refresh-red = 빨강
+refresh-blue = 파랑
+refresh-sky = 하늘색
+refresh-green = 초록
+refresh-yellow = 노랑
+refresh-purple = 보라
+refresh-orange = 주황
+refresh-beans-left = 왼쪽으로 넘기기
+refresh-beans-right = 오른쪽으로 넘기기
+refresh-put-back = 되돌리기
+refresh-on = { $what } { $part }
+refresh-hair = 엉킨 털
+refresh-mud = 진흙
+refresh-dust = 모래 먼지
+refresh-water = 물
+refresh-burn = 화상
+refresh-sleep = 잠듦
+refresh-paralysis = 마비
+refresh-poison = 독
+refresh-freeze = 얼음
+refresh-has-hair = { $pokemon } 털이 { $count }곳 엉킴
+refresh-has-mud = { $pokemon } 진흙이 { $count }곳 묻음
+refresh-has-dust = { $pokemon } 모래 먼지가 { $count }곳 묻음
+refresh-has-water = { $pokemon } 물이 { $count }곳 묻음
+refresh-has-burn = { $pokemon } 화상 상태
+refresh-has-sleep = { $pokemon } 잠듦
+refresh-has-paralysis = { $pokemon } 마비 상태
+refresh-has-poison = { $pokemon } 독 상태
+refresh-has-freeze = { $pokemon } 얼음 상태
+refresh-cleaned = { $count ->
+    [0] 모두 깨끗해짐
+   *[other] 깨끗해짐, { $count }곳 남음
+}
+refresh-cured = { $pokemon } 나음
+# Where another Pokémon is chosen, one that is dirty or ill, which a picture of a soiled
+# Pokémon shows beside its name.
+refresh-needs-care = { $pokemon } 손질이 필요함
+
 ## The Festival Plaza
 
 plaza-facility = { $kind } { $name }
@@ -103,3 +176,33 @@ plaza-guest = { $about } 차림의 { $person }
 
 touch-list-up = 위로 스크롤
 touch-list-down = 아래로 스크롤
+
+## The Ride Pager
+
+ride-register = { $ride } 등록
+
+## The Rotom Dex
+
+rotom-eyes = { $rotom }의 눈
+rotom-flashing = { $rotom }의 눈이 깜박인다
+rotom-sad = { $rotom }의 표정이 슬퍼 보인다
+
+## The Roller, in Sophocles's trial in the Ultra games
+
+# The panel in the middle, the others said by the compass.
+roller-middle = 가운데
+# The panels the Charjabug are on: "Charjabug west, east and south".
+roller-charjabug = { $charjabug } { $panels }
+# Panels and the way the Charjabug on them face, or the outline on an orange one.
+roller-facing = { $panels } { $way } 방향을 봄
+# The panels that glow orange, to be filled, and where none does.
+roller-orange = 주황색 패널 { $panels }
+roller-no-orange = 주황색 패널 없음
+# What a button does, as the arrows on the panels show while they turn.
+roller-buttons = 각 버튼은 자기 모서리의 패널 4개를 시계 반대 방향으로 돌림
+roller-press = 누를 순서 { $buttons }
+
+x-menu-new = 새로움
+x-menu-requests = 부탁 있음
+x-menu-waiting = 확인할 것 있음
+x-menu-other-page = 다른 페이지 { $mark }

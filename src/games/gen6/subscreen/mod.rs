@@ -73,7 +73,6 @@
 
 pub mod amie;
 pub mod amie_decorate;
-pub mod amie_stylus;
 pub mod amie_switch;
 pub mod berry_picker;
 pub mod head_it;

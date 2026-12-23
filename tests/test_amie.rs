@@ -18,6 +18,7 @@ use crate::games::common::field::keys::{STYLUS, STYLUS_NUMBERS};
 use crate::games::common::layout::Layouts;
 use crate::games::common::pictures::named;
 use crate::games::common::screen::ScreenText;
+use crate::games::common::stylus;
 use crate::games::common::touch::{ImageOf, Target};
 use crate::games::common::{lyt, pokemon};
 use crate::games::gen6::apps::FIELD;
@@ -25,7 +26,7 @@ use crate::games::gen6::g2d::UTIL_CLASS;
 use crate::games::gen6::pokeicon;
 use crate::games::gen6::screens::partyicons::COUNT;
 use crate::games::gen6::subscreen::berry_picker::{Name, Touching};
-use crate::games::gen6::subscreen::{amie, amie_decorate, amie_stylus, amie_switch};
+use crate::games::gen6::subscreen::{amie, amie_decorate, amie_switch};
 use crate::games::xy;
 use crate::py::{self, Result, time};
 
@@ -54,7 +55,7 @@ impl Memory for Paged {
     fn read(&self, address: i64, size: i64) -> Result<Vec<u8>> {
         let mut data = self.0.read(address, size)?;
         if address == BUFFER + amie::PICTURE {
-            data.rotate_left((amie_stylus::COLUMN / 2) as usize);
+            data.rotate_left((stylus::COLUMN / 2) as usize);
         }
         Ok(data)
     }
@@ -267,17 +268,17 @@ const BUFFER: i64 = 0x14100000;
 
 /// A picture of the Pokémon's parts: a grey a rectangle, (left, top, right, bottom), the later
 /// over the earlier.
-fn picture(parts: &[(u8, (i64, i64, i64, i64))]) -> amie_stylus::Picture {
-    let mut raw = vec![0u8; (320 * amie_stylus::COLUMN) as usize];
+fn picture(parts: &[(u8, (i64, i64, i64, i64))]) -> stylus::Picture {
+    let mut raw = vec![0u8; (320 * stylus::COLUMN) as usize];
     for &(grey, (left, top, right, bottom)) in parts {
         for x in left..right {
             for y in top..bottom {
-                let at = (x * amie_stylus::COLUMN + (239 - y) * 4) as usize;
+                let at = (x * stylus::COLUMN + (239 - y) * 4) as usize;
                 raw[at..at + 4].copy_from_slice(&[0xFF, grey, grey, grey]);
             }
         }
     }
-    amie_stylus::Picture::new(raw)
+    stylus::Picture::new(raw)
 }
 
 /// `picture` in the current buffer.
@@ -287,8 +288,8 @@ fn drawn(memory: &FakeMemory, parts: &[(u8, (i64, i64, i64, i64))]) {
 
 /// A stylus whose still picture is `picture`'s, taken as the Pokémon idles: nothing read, and
 /// the time handed to it.
-fn still(parts: &[(u8, (i64, i64, i64, i64))]) -> amie_stylus::Stylus {
-    let (mut stylus, shown) = (amie_stylus::Stylus::new(), Rc::new(picture(parts)));
+fn still(parts: &[(u8, (i64, i64, i64, i64))]) -> stylus::Stylus {
+    let (mut stylus, shown) = (stylus::Stylus::new(), Rc::new(picture(parts)));
     stylus
         .settle(0.0, || Ok(Some(0)), || Ok(Some(shown.clone())))
         .unwrap();
@@ -434,7 +435,7 @@ fn test_a_rub_goes_across_the_part_the_stylus_is_on_the_way_it_is_longer() {
     assert_eq!(rub(20, 90), ((24, 90), (24, 90)));
     // Where the picture cannot be read, before Azahar 2126.2, it rubs where it is all the same.
     assert_eq!(
-        amie_stylus::Stylus::new().rub(|| Ok(None)).unwrap(),
+        stylus::Stylus::new().rub(|| Ok(None)).unwrap(),
         ((154, 120), (166, 120))
     );
     assert_eq!(
@@ -525,7 +526,7 @@ fn test_a_picture_not_yet_drawn_is_no_part() {
     let mut k = keyed(&[]);
     k.memory.write(
         BUFFER + amie::PICTURE,
-        &vec![0xFF; (320 * amie_stylus::COLUMN) as usize],
+        &vec![0xFF; (320 * stylus::COLUMN) as usize],
     );
     k.now.set(k.now.get() + 1.0);
     k.poll(amie::AMIE);
@@ -714,7 +715,7 @@ fn test_a_speck_of_a_part_is_left_out_of_the_still_picture() {
     );
     for y in [85, 86, 87] {
         k.memory.write(
-            BUFFER + amie::PICTURE + 160 * amie_stylus::COLUMN + (239 - y) * 4,
+            BUFFER + amie::PICTURE + 160 * stylus::COLUMN + (239 - y) * 4,
             &[0xFF, 8, 8, 8],
         );
     }
@@ -945,7 +946,7 @@ fn test_while_its_hand_is_raised_a_jump_goes_to_the_hand_whichever_way() {
     k.found.borrow_mut().stylus.place((40, 100), None);
     assert_eq!(k.press("stylus jump right"), "head");
     k.found.borrow_mut().stylus.place((40, 100), None);
-    mood(&k.memory, Some(amie_stylus::HAND_RAISED));
+    mood(&k.memory, Some(stylus::HAND_RAISED));
     drawn(&k.memory, &[(9, BODY), (8, HEAD), (10, (180, 60, 200, 80))]); // it rose
     k.now.set(k.now.get() + 1.0);
     k.found.borrow_mut().poll(Some(amie::AMIE));
@@ -967,7 +968,7 @@ fn test_while_its_hand_is_raised_a_jump_goes_to_the_hand_whichever_way() {
 fn test_a_hand_the_still_picture_does_not_show_is_jumped_to_all_the_same() {
     let mut k = keyed(&[(9, BODY), (8, HEAD)]);
     k.found.borrow_mut().stylus.place((40, 100), None);
-    mood(&k.memory, Some(amie_stylus::HAND_RAISED));
+    mood(&k.memory, Some(stylus::HAND_RAISED));
     drawn(&k.memory, &[(9, BODY), (8, HEAD), (10, (180, 60, 200, 80))]);
     k.now.set(k.now.get() + 1.0);
     k.found.borrow_mut().poll(Some(amie::AMIE));
@@ -1025,7 +1026,7 @@ fn test_a_press_off_the_pokemon_goes_to_the_side_of_the_screen_clear_of_it() {
     let parts = [(9, BODY), (8, HEAD)];
     let (mut stylus, now) = (still(&parts), Rc::new(picture(&parts)));
     stylus.place((98, 100), None); // off it, by the still picture
-    let rub = |stylus: &amie_stylus::Stylus, live: &Rc<amie_stylus::Picture>| {
+    let rub = |stylus: &stylus::Stylus, live: &Rc<stylus::Picture>| {
         stylus.rub(|| Ok(Some(live.clone()))).unwrap()
     };
     assert_eq!(rub(&stylus, &now), ((24, 100), (24, 100)));
@@ -1043,7 +1044,7 @@ fn test_the_arrows_keep_the_stylus_within_a_step_of_the_pokemon() {
     stylus.place((100, 60), None); // the head's top left corner
     assert!(stylus.step(-1, 0) && !stylus.step(-1, 0) && stylus.at == (94, 60));
     assert!(stylus.step(0, -1) && !stylus.step(0, -1) && stylus.at == (94, 54));
-    let mut unread = amie_stylus::Stylus::new(); // no picture yet: the screen's edges alone
+    let mut unread = stylus::Stylus::new(); // no picture yet: the screen's edges alone
     unread.place((3, 3), None);
     assert!(unread.step(-1, -1) && unread.at == (0, 0) && !unread.step(-1, 0));
 }
@@ -1087,7 +1088,7 @@ fn test_the_still_picture_takes_in_more_of_the_pokemon_at_first_and_then_stays()
     k.poll(amie::AMIE);
     assert_eq!(k.part().as_deref(), Some("right eye"));
     mood(&k.memory, Some(0));
-    k.now.set(k.now.get() + amie_stylus::RICHER + 1.0);
+    k.now.set(k.now.get() + stylus::RICHER + 1.0);
     k.poll(amie::AMIE);
     assert_eq!(k.part().as_deref(), Some("right eye")); // settled
     mood(&k.memory, Some(7));
@@ -1119,7 +1120,7 @@ fn test_a_beckon_takes_the_still_picture_again_once_the_pokemon_has_come_close()
         Some((150, 100, 169, 119))
     ); // not stopped yet
     k.now
-        .set(k.now.get() + amie::BECKON_SECONDS + amie_stylus::SETTLE);
+        .set(k.now.get() + amie::BECKON_SECONDS + stylus::SETTLE);
     k.poll(amie::AMIE);
     assert_eq!(k.found.borrow().stylus.outline(), Some((100, 60, 219, 179)));
     let x = k.found.borrow().stylus.at.0;
@@ -1161,8 +1162,7 @@ fn test_a_pokemon_too_big_for_the_bottom_screen_is_offered_to_bring_down_and_sen
     after();
     drawn(&k.memory, &[(9, (0, 0, 320, 240)), (8, (60, 20, 260, 120))]);
     assert!(k.poll(amie::AMIE).is_empty());
-    k.now
-        .set(k.now.get() + amie::VIEW_SECONDS + amie_stylus::SETTLE);
+    k.now.set(k.now.get() + amie::VIEW_SECONDS + stylus::SETTLE);
     let said: Vec<String> = k
         .poll(amie::AMIE)
         .into_iter()
@@ -1287,7 +1287,7 @@ fn test_what_a_pet_or_a_high_five_shows_is_said_as_the_numbers_move() {
     // a puff, whose dance `Moods._moving` says, and no hearts
     assert!(said(66, 165, Some(0)).is_empty());
     assert!(said(66, 175, Some(0)).is_empty()); // Enjoyment rising by itself, no hand up
-    said(66, 175, Some(amie_stylus::HAND_RAISED));
+    said(66, 175, Some(stylus::HAND_RAISED));
     assert_eq!(said(66, 185, Some(0)), ["High five!"]);
     k.now.set(k.now.get() + amie::HIGH_FIVE_SECONDS);
     assert!(said(66, 195, Some(0)).is_empty());

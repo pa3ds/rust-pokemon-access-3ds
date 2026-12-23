@@ -174,6 +174,14 @@ dowsing-red = 红
 dowsing-nothing = 无反应
 decorating-placeable = 可放置
 decorating-not-placeable = 不可放置
+page-placed = { $sign }, { $side ->
+        [left] 左
+        [middle] 中
+       *[right] 右
+    }{ $row ->
+        [top] 上
+       *[bottom] 下
+    }
 
 ## The Pokédex's habitat map
 
@@ -365,13 +373,13 @@ setting-pa3ds-touch-wrap-about = 在触摸模式中，从最后一个按钮回�
 setting-pa3ds-touch-next_row = 继续到下一行
 setting-pa3ds-touch-next_row-about = 在触摸模式中，J和L到达一行的尽头时继续进入上一行或下一行；设为false则让它们留在本行，这样按几次L总会停在这一行的最右边。
 setting-pa3ds-touch-drag = 拖动方式
-setting-pa3ds-touch-drag-about = 按住Shift拖动，或者用你在keys.toml中绑定为拖动的按键，松开按键时触摸也随之松开（"hold"）；或者按一下拿起，再按一下松开（"toggle"）。目前只有宝可拍乐乐需要拖动。
+setting-pa3ds-touch-drag-about = 按住Shift拖动，或者用你在keys.toml中绑定为拖动的按键，松开按键时触摸也随之松开（"hold"）；或者按一下拿起，再按一下松开（"toggle"）。目前只有宝可拍乐乐和宝可清爽乐需要拖动。
 setting-pa3ds-touch-drag-hold = 按住Shift
 setting-pa3ds-touch-drag-toggle = 按一下拿起，再按一下松开
 setting-pa3ds-amie-descriptions = 描述宝可梦在做什么
-setting-pa3ds-amie-descriptions-about = 在宝可拍乐乐中，在宝可梦开始和停止动作时说出能看到的动作：东张西望、看着你的手、吃东西、举手等着击掌。它的每个动作也会在播放时用它自己的一句话描述。也会说出抚摸带来的心，以及击掌成功。
+setting-pa3ds-amie-descriptions-about = 在宝可拍乐乐和宝可清爽乐中，在宝可梦开始和停止动作时说出能看到的动作：东张西望、看着你的手、吃东西、举手等着击掌。它的每个动作也会在播放时用它自己的一句话描述。也会说出抚摸带来的心，以及击掌成功。
 setting-pa3ds-amie-fidgets = 描述宝可梦的小动作
-setting-pa3ds-amie-fidgets-about = 开启宝可拍乐乐的描述时，也说出宝可梦每隔几秒自己做的小动作。关闭时只说它对你的反应。
+setting-pa3ds-amie-fidgets-about = 开启描述时，也说出宝可梦每隔几秒自己做的小动作。关闭时只说它对你的反应。
 setting-pa3ds-amie-berry_first = 采摘坚果先说树果
 setting-pa3ds-amie-berry_first-about = 按你给树果的顺序说出每只想要树果的宝可梦，先说树果再说宝可梦，如“凰梨果给皮卡丘”；设为false则先说宝可梦，如“皮卡丘想要凰梨果”。
 setting-pa3ds-amie-one_at_a_time = 采摘坚果一次说一只宝可梦
@@ -417,6 +425,12 @@ setting-pa3ds-finder-directions = 宝可搜寻镜的方向
 setting-pa3ds-finder-directions-about = 以角度（“degrees”）或方位（“compass”）告知宝可搜寻镜的朝向和宝可梦所在的方向。
 setting-pa3ds-finder-directions-degrees = 角度
 setting-pa3ds-finder-directions-compass = 方位
+setting-pa3ds-mantine_surf-feedback = 巨翅飞鱼冲浪自动告知的内容
+setting-pa3ds-mantine_surf-feedback-about = 在《究极之日／究极之月》的巨翅飞鱼冲浪中，不按键也能听到的内容：何时向右推、折返、旋转和降落，以及得分、速度、海浪的高度和挡在前方的东西（“speech”）、随巨翅飞鱼爬上海浪和跳跃而升高、在推动滑控钮能加速或还来得及旋转时快速鸣响的提示音，以及在浪尖、浪底和每次旋转结束时的哨声（“tones”）、两者（“both”）或无（“off”）。无论哪种，按键都会回答，结果都会朗读。
+setting-pa3ds-mantine_surf-feedback-both = 语音和提示音
+setting-pa3ds-mantine_surf-feedback-speech = 语音
+setting-pa3ds-mantine_surf-feedback-tones = 提示音
+setting-pa3ds-mantine_surf-feedback-off = 关闭
 setting-pa3ds-extras-base_stats = 超级特训能力显示为数字
 setting-pa3ds-extras-base_stats-about = 在超级特训页面按 R 时，读出游戏以图表绘制的各项能力点数，而不是大致比例。
 setting-pa3ds-extras-hidden_items = 隐藏道具
@@ -424,6 +438,10 @@ setting-pa3ds-extras-hidden_items-about = 在道具类中列出尚未找到的�
 setting-pa3ds-extras-hidden_items-off = 关闭
 setting-pa3ds-extras-hidden_items-underwater = 海底
 setting-pa3ds-extras-hidden_items-all = 所有地方
+setting-pa3ds-extras-trainer_names = 训练家的名字
+setting-pa3ds-extras-trainer_names-about = 以训练家的职业和名字称呼地图上的训练家，而不是以其外表所属的训练家种类：游戏只在对战开始时才显示训练家的名字。
+setting-pa3ds-extras-puzzle_aid = 谜题帮助
+setting-pa3ds-extras-puzzle_aid-about = 说出谜题的解法，而游戏把它留给玩家自己想：X和Y中追赶多丽米亚时的下一步，列在地图列表里；究极之日和究极之月的马玛内的考验中该按哪些按键，用转盘键（R）说出。
 settings-title = 模组设置
 settings-page-general = 常规
 settings-page-speech = 语音
@@ -433,6 +451,7 @@ settings-page-touch = 触摸模式
 settings-page-amie = 宝可拍乐乐
 settings-page-training = 超级特训
 settings-page-finder = 宝可搜寻镜
+settings-page-mantine-surf = 巨翅飞鱼冲浪
 settings-page-extras = 附加功能
 settings-browse = 浏览(&B)...
 settings-language-game = 跟随游戏语言
@@ -530,6 +549,7 @@ kind-crumbled-cliff = 崩塌的悬崖
 ## Battle
 
 battle-battler = { $name } 等级{ $level } { $hp }
+pokemon-form = { $form } { $name }
 battle-share = { $percent }%
 battle-party = { $count }只宝可梦
 

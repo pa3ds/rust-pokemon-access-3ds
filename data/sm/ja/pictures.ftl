@@ -31,5 +31,7 @@ button-PageCursor_L = まえ
 button-PageCursor_R = つぎ
 button-InfoWindowBookType-Cursor_L = まえの ページ
 button-InfoWindowBookType-Cursor_R = つぎの ページ
+button-MenuDraw-Cursor_L = まえの ページ
+button-MenuDraw-Cursor_R = つぎの ページ
 button-KawaigariUIManager-MameButton = ポケマメ
 button-KawaigariUIManager-PokeSelectButton = ポケモンを かえる

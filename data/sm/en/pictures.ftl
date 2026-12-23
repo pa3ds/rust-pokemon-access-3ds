@@ -67,6 +67,10 @@ button-PageCursor_R = next
 button-InfoWindowBookType-Cursor_L = previous page
 button-InfoWindowBookType-Cursor_R = next page
 
+# The X menu's arrows, which turn its page.
+button-MenuDraw-Cursor_L = previous page
+button-MenuDraw-Cursor_R = next page
+
 # Pokémon Refresh: its tray of beans, and the Poké Ball that picks another Pokémon.
 button-KawaigariUIManager-MameButton = Poké Beans
 button-KawaigariUIManager-PokeSelectButton = change Pokémon

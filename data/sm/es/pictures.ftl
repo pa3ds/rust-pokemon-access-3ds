@@ -31,5 +31,7 @@ button-PageCursor_L = anterior
 button-PageCursor_R = siguiente
 button-InfoWindowBookType-Cursor_L = página anterior
 button-InfoWindowBookType-Cursor_R = página siguiente
+button-MenuDraw-Cursor_L = página anterior
+button-MenuDraw-Cursor_R = página siguiente
 button-KawaigariUIManager-MameButton = Pokéhabas
 button-KawaigariUIManager-PokeSelectButton = cambiar de Pokémon

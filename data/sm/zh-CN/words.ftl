@@ -47,6 +47,7 @@ box-tab-items = 持有物
 box-tab-teams = 对战队伍
 # A slot of the Battle Team on the Box's right, where the party is on the other tabs.
 box-team-slot = 对战队伍第{ $number }只
+box-group-slot = 小组第{ $number }只
 # A box with no room left, in the view of every box.
 box-full = { $box }，已满
 
@@ -72,6 +73,37 @@ finder-ahead = 正前方
 finder-none = 没有宝可梦
 finder-aim-off = 提示音关闭
 
+## Mantine Surf
+
+surf-flat = 平静的水面
+surf-low = 海浪低处
+surf-middle = 海浪中段
+surf-high = 海浪高处
+surf-air = 空中
+surf-climbing = 上升中
+surf-descending = 下滑中
+surf-straight = 直行中
+surf-place = { $where } { $way } 速度{ $percent }
+surf-speed = 速度{ $percent }
+surf-lip = 浪尖
+surf-trough = 浪底
+surf-spin = 旋转
+surf-land = 降落
+surf-wave-low = 海浪低
+surf-wave-rising = 海浪正在升高
+surf-wave-high = 海浪高
+surf-wave-falling = 海浪正在降低
+surf-ahead = { $what } 前方{ $seconds }秒 { $where }
+surf-clear = 前方没有东西
+surf-in-the-way = 前方{ $what }
+surf-reef = 礁石
+surf-score = 得分{ $score } 最高{ $best }
+surf-progress = 路程的百分之{ $percent }
+surf-crash = { $move } 时降落失败
+surf-fell = 降落失败
+surf-landing = 水面降落奖励
+surf-move = 技能
+
 ## Poké Pelago
 
 pelago-bean-plain = 普通宝可豆
@@ -95,6 +127,47 @@ pelago-bottle = 豆瓶
 pelago-ripe = 可收获的{ $berry }
 pelago-take-out = 取出{ $berry }
 
+## Pokémon Refresh
+
+refresh-beans = { $beans } { $colour } { $count }
+refresh-red = 红色
+refresh-blue = 蓝色
+refresh-sky = 浅蓝色
+refresh-green = 绿色
+refresh-yellow = 黄色
+refresh-purple = 紫色
+refresh-orange = 橙色
+refresh-beans-left = 向左滚动
+refresh-beans-right = 向右滚动
+refresh-put-back = 放回
+refresh-on = { $what } { $part }
+refresh-hair = 打结的毛
+refresh-mud = 泥巴
+refresh-dust = 沙尘
+refresh-water = 水
+refresh-burn = 灼伤
+refresh-sleep = 睡眠
+refresh-paralysis = 麻痹
+refresh-poison = 中毒
+refresh-freeze = 冰冻
+refresh-has-hair = { $pokemon }的毛有{ $count }处打结
+refresh-has-mud = { $pokemon }身上有{ $count }处泥巴
+refresh-has-dust = { $pokemon }身上有{ $count }处沙尘
+refresh-has-water = { $pokemon }身上有{ $count }处水
+refresh-has-burn = { $pokemon }灼伤了
+refresh-has-sleep = { $pokemon }睡着了
+refresh-has-paralysis = { $pokemon }麻痹了
+refresh-has-poison = { $pokemon }中毒了
+refresh-has-freeze = { $pokemon }冻住了
+refresh-cleaned = { $count ->
+    [0] 全部干净了
+   *[other] 干净了，还有{ $count }处
+}
+refresh-cured = { $pokemon }治好了
+# Where another Pokémon is chosen, one that is dirty or ill, which a picture of a soiled
+# Pokémon shows beside its name.
+refresh-needs-care = { $pokemon }需要照料
+
 ## The Festival Plaza
 
 plaza-facility = { $kind } { $name }
@@ -105,3 +178,33 @@ plaza-guest = 穿着{ $about }的{ $person }
 
 touch-list-up = 向上滚动
 touch-list-down = 向下滚动
+
+## The Ride Pager
+
+ride-register = 登录{ $ride }
+
+## The Rotom Dex
+
+rotom-eyes = { $rotom }的眼睛
+rotom-flashing = { $rotom }的眼睛在闪光
+rotom-sad = { $rotom }看起来很难过
+
+## The Roller, in Sophocles's trial in the Ultra games
+
+# The panel in the middle, the others said by the compass.
+roller-middle = 中间
+# The panels the Charjabug are on: "Charjabug west, east and south".
+roller-charjabug = { $charjabug } { $panels }
+# Panels and the way the Charjabug on them face, or the outline on an orange one.
+roller-facing = { $panels } 朝{ $way }
+# The panels that glow orange, to be filled, and where none does.
+roller-orange = 橙色面板 { $panels }
+roller-no-orange = 没有橙色面板
+# What a button does, as the arrows on the panels show while they turn.
+roller-buttons = 每个按键把所在角的四块面板逆时针转动
+roller-press = 依次按 { $buttons }
+
+x-menu-new = 新
+x-menu-requests = 有待处理的请求
+x-menu-waiting = 有事待办
+x-menu-other-page = 另一页 { $mark }

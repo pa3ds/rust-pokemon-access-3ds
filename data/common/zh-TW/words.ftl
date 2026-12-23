@@ -174,6 +174,14 @@ dowsing-red = 紅
 dowsing-nothing = 無反應
 decorating-placeable = 可放置
 decorating-not-placeable = 不可放置
+page-placed = { $sign }, { $side ->
+        [left] 左
+        [middle] 中
+       *[right] 右
+    }{ $row ->
+        [top] 上
+       *[bottom] 下
+    }
 
 ## The Pokédex's habitat map
 
@@ -365,13 +373,13 @@ setting-pa3ds-touch-wrap-about = 在觸控模式中，從最後一個按鈕回�
 setting-pa3ds-touch-next_row = 繼續到下一列
 setting-pa3ds-touch-next_row-about = 在觸控模式中，J和L到了一列的盡頭時繼續進入上一列或下一列；設為false則讓它們停留在同一列，這樣按幾次L一定會停在該列的最右邊。
 setting-pa3ds-touch-drag = 拖曳方式
-setting-pa3ds-touch-drag-about = 按住Shift拖曳，或使用你在keys.toml中綁定為拖曳的按鍵，放開按鍵時觸控也跟著放開（「hold」）；或按一下拿起，再按一下放開（「toggle」）。目前只有寶可拍樂樂需要拖曳。
+setting-pa3ds-touch-drag-about = 按住Shift拖曳，或使用你在keys.toml中綁定為拖曳的按鍵，放開按鍵時觸控也跟著放開（「hold」）；或按一下拿起，再按一下放開（「toggle」）。目前只有寶可拍樂樂和寶可清爽樂需要拖曳。
 setting-pa3ds-touch-drag-hold = 按住Shift
 setting-pa3ds-touch-drag-toggle = 按一下拿起，再按一下放開
 setting-pa3ds-amie-descriptions = 描述寶可夢在做什麼
-setting-pa3ds-amie-descriptions-about = 在寶可拍樂樂中，在寶可夢開始和停止動作時說出看得到的動作：東張西望、看著你的手、吃東西、舉手等著擊掌。牠的每個動作也會在播放時用牠自己的一句話描述。也會說出撫摸帶來的心，以及擊掌成功。
+setting-pa3ds-amie-descriptions-about = 在寶可拍樂樂和寶可清爽樂中，在寶可夢開始和停止動作時說出看得到的動作：東張西望、看著你的手、吃東西、舉手等著擊掌。牠的每個動作也會在播放時用牠自己的一句話描述。也會說出撫摸帶來的心，以及擊掌成功。
 setting-pa3ds-amie-fidgets = 描述寶可夢的小動作
-setting-pa3ds-amie-fidgets-about = 開啟寶可拍樂樂的描述時，也說出寶可夢每隔幾秒自己做的小動作。關閉時只說牠對你的反應。
+setting-pa3ds-amie-fidgets-about = 開啟描述時，也說出寶可夢每隔幾秒自己做的小動作。關閉時只說牠對你的反應。
 setting-pa3ds-amie-berry_first = 採果樂先說樹果
 setting-pa3ds-amie-berry_first-about = 依照你給樹果的順序說出每隻想要樹果的寶可夢，先說樹果再說寶可夢，例如「凰梨果給皮卡丘」；設為false則先說寶可夢，例如「皮卡丘想要凰梨果」。
 setting-pa3ds-amie-one_at_a_time = 採果樂一次說一隻寶可夢
@@ -417,6 +425,12 @@ setting-pa3ds-finder-directions = 寶可搜尋鏡的方向
 setting-pa3ds-finder-directions-about = 以角度（「degrees」）或方位（「compass」）告知寶可搜尋鏡的朝向和寶可夢所在的方向。
 setting-pa3ds-finder-directions-degrees = 角度
 setting-pa3ds-finder-directions-compass = 方位
+setting-pa3ds-mantine_surf-feedback = 巨翅飛魚衝浪自動告知的內容
+setting-pa3ds-mantine_surf-feedback-about = 在《究極之日／究極之月》的巨翅飛魚衝浪中，不按鍵也能聽到的內容：何時向右推、折返、旋轉和降落，以及得分、速度、海浪的高度和擋在前方的東西（「speech」）、隨巨翅飛魚爬上海浪和跳躍而升高、在推動滑控鈕能加速或還來得及旋轉時快速鳴響的提示音，以及在浪頂、浪底和每次旋轉結束時的哨聲（「tones」）、兩者（「both」）或無（「off」）。無論哪種，按鍵都會回答，結果都會朗讀。
+setting-pa3ds-mantine_surf-feedback-both = 語音和提示音
+setting-pa3ds-mantine_surf-feedback-speech = 語音
+setting-pa3ds-mantine_surf-feedback-tones = 提示音
+setting-pa3ds-mantine_surf-feedback-off = 關閉
 setting-pa3ds-extras-base_stats = 超級特訓能力顯示為數字
 setting-pa3ds-extras-base_stats-about = 在超級特訓頁面按 R 時，讀出遊戲以圖表繪製的各項能力點數，而不是大致比例。
 setting-pa3ds-extras-hidden_items = 隱藏道具
@@ -424,6 +438,10 @@ setting-pa3ds-extras-hidden_items-about = 在道具中列出尚未找到的隱�
 setting-pa3ds-extras-hidden_items-off = 關閉
 setting-pa3ds-extras-hidden_items-underwater = 海底
 setting-pa3ds-extras-hidden_items-all = 所有地方
+setting-pa3ds-extras-trainer_names = 訓練家的名字
+setting-pa3ds-extras-trainer_names-about = 以訓練家的職業和名字稱呼地圖上的訓練家，而不是以其外表所屬的訓練家種類：遊戲只在對戰開始時才顯示訓練家的名字。
+setting-pa3ds-extras-puzzle_aid = 謎題幫助
+setting-pa3ds-extras-puzzle_aid-about = 說出謎題的解法，而遊戲把它留給玩家自己想：X和Y中追趕多麗米亞時的下一步，列在地圖列表裡；究極之日和究極之月的馬瑪內的考驗中該按哪些按鍵，用轉盤鍵（R）說出。
 settings-title = 模組設定
 settings-page-general = 一般
 settings-page-speech = 語音
@@ -433,6 +451,7 @@ settings-page-touch = 觸控模式
 settings-page-amie = 寶可拍樂樂
 settings-page-training = 超級特訓
 settings-page-finder = 寶可搜尋鏡
+settings-page-mantine-surf = 巨翅飛魚衝浪
 settings-page-extras = 額外功能
 settings-browse = 瀏覽(&B)...
 settings-language-game = 遊戲本身的語言
@@ -530,6 +549,7 @@ kind-crumbled-cliff = 崩塌的懸崖
 ## Battle
 
 battle-battler = { $name } 等級{ $level } { $hp }
+pokemon-form = { $form } { $name }
 battle-share = { $percent }%
 battle-party = { $count }隻寶可夢
 

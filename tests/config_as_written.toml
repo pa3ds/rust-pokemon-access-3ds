@@ -140,19 +140,19 @@ next_row = true
 
 # Drag with Shift held, or a key of your own bound to drag in keys.toml, letting go of the touch
 # as it comes up ("hold"), or tap it to pick up and tap it again to let go ("toggle"). Only
-# Pokémon-Amie drags.
+# Pokémon-Amie and Pokémon Refresh drag.
 drag = "hold"
 
 [pa3ds.amie]
 
-# In Pokémon-Amie, say what your Pokémon is seen doing as it starts and stops: looking around,
-# watching your hand, eating, holding up its hand for a high five. Each of its animations is
-# described as it plays, in a sentence of that Pokémon's own. It also says the hearts a pet
-# brings, and when a high five lands.
+# In Pokémon-Amie and Pokémon Refresh, say what your Pokémon is seen doing as it starts and
+# stops: looking around, watching your hand, eating, holding up its hand for a high five. Each
+# of its animations is described as it plays, in a sentence of that Pokémon's own. It also says
+# the hearts a pet brings, and when a high five lands.
 descriptions = false
 
-# With Pokémon-Amie's descriptions on, also say the small movements your Pokémon makes by itself
-# every few seconds. Off, only what it does in reaction to you is said.
+# With descriptions on, also say the small movements your Pokémon makes by itself every few
+# seconds. Off, only what it does in reaction to you is said.
 fidgets = false
 
 # Say each Pokémon wanting a berry in the order you give it, the berry and then the Pokémon,
@@ -218,6 +218,16 @@ feedback = "both"
 # looking down" and "Gengar south looking down" ("compass").
 directions = "degrees"
 
+[pa3ds.mantine_surf]
+
+# In the Ultra games' Mantine Surf, what you hear without pressing a key: when to push right,
+# turn back, spin and land, your points, your speed, how high the waves are and what is in your
+# way ("speech"); a tone that rises as Mantine climbs the wave and jumps, and beeps quickly
+# while a push of the Circle Pad will speed you up or there is still time for a spin, with a
+# whistle at the lip, at the trough and as each spin ends ("tones"); "both"; or "off". The keys
+# answer, and the results are said, in every one.
+feedback = "both"
+
 [pa3ds.extras]
 
 # Say a Pokémon's contest conditions as numbers where the game draws them as a star, on the
@@ -234,6 +244,15 @@ base_stats = false
 # glint among the rocks and the weed, or everywhere ("all"), which tells what the game keeps
 # from everyone; "off" lists none.
 hidden_items = "off"
+
+# Call a trainer on the map by their class and own name, "Youngster Jimmy", rather than the kind
+# of trainer they look like: the game shows a trainer's name only once their battle starts.
+trainer_names = false
+
+# Say how to solve a puzzle, which the game leaves to the player: the next step of the Furfrou
+# chase in Parfum Palace's garden in X and Y, in the map's list, and which buttons to press in
+# Sophocles's trial in Ultra Sun and Ultra Moon, on the Roller's key (R).
+puzzle_aid = false
 
 [azahar]
 

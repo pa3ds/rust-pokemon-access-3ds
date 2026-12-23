@@ -47,6 +47,7 @@ box-tab-items = objets tenus
 box-tab-teams = Équipes Combat
 # A slot of the Battle Team on the Box's right, where the party is on the other tabs.
 box-team-slot = Place { $number } de l’Équipe Combat
+box-group-slot = Place { $number } du groupe
 # A box with no room left, in the view of every box.
 box-full = { $box }, pleine
 
@@ -72,6 +73,40 @@ finder-ahead = droit devant
 finder-none = aucun Pokémon
 finder-aim-off = bips désactivés
 
+## Mantine Surf
+
+surf-flat = en eau plate
+surf-low = en bas de la vague
+surf-middle = à mi-hauteur de la vague
+surf-high = en haut de la vague
+surf-air = en l’air
+surf-climbing = en montée
+surf-descending = en descente
+surf-straight = tout droit
+surf-place = { $where } { $way } vitesse { $percent }
+surf-speed = vitesse { $percent }
+surf-lip = crête
+surf-trough = pied
+surf-spin = vrille
+surf-land = atterris
+surf-wave-low = vagues basses
+surf-wave-rising = les vagues montent
+surf-wave-high = vagues hautes
+surf-wave-falling = les vagues descendent
+surf-ahead = { $seconds ->
+    [one] { $what } dans { $seconds } seconde { $where }
+   *[other] { $what } dans { $seconds } secondes { $where }
+}
+surf-clear = rien devant
+surf-in-the-way = { $what } devant
+surf-reef = récif
+surf-score = { $score } points record { $best }
+surf-progress = { $percent } pour cent du trajet
+surf-crash = chute pendant { $move }
+surf-fell = chute
+surf-landing = bonus de réception
+surf-move = figure
+
 ## Poké Pelago
 
 pelago-bean-plain = Poké Fève Simple
@@ -95,6 +130,59 @@ pelago-bottle = Bouteille de Fèves
 pelago-ripe = { $berry } à récolter
 pelago-take-out = retirer { $berry }
 
+## Pokémon Refresh
+
+refresh-beans = { $beans } { $colour } { $count }
+refresh-red = rouges
+refresh-blue = bleues
+refresh-sky = bleu clair
+refresh-green = vertes
+refresh-yellow = jaunes
+refresh-purple = violettes
+refresh-orange = orange
+refresh-beans-left = défiler à gauche
+refresh-beans-right = défiler à droite
+refresh-put-back = remettre
+refresh-on = { $what }, { $part }
+refresh-hair = nœud
+refresh-mud = boue
+refresh-dust = poussière
+refresh-water = eau
+refresh-burn = brûlure
+refresh-sleep = sommeil
+refresh-paralysis = paralysie
+refresh-poison = poison
+refresh-freeze = gel
+refresh-has-hair = { $count ->
+    [one] { $pokemon } a un nœud
+   *[other] { $pokemon } a { $count } nœuds
+}
+refresh-has-mud = { $count ->
+    [one] { $pokemon } a une tache de boue
+   *[other] { $pokemon } a { $count } taches de boue
+}
+refresh-has-dust = { $count ->
+    [one] { $pokemon } a une tache de poussière
+   *[other] { $pokemon } a { $count } taches de poussière
+}
+refresh-has-water = { $count ->
+    [one] { $pokemon } a une goutte d'eau sur lui
+   *[other] { $pokemon } a { $count } gouttes d'eau sur lui
+}
+refresh-has-burn = { $pokemon } est brûlé
+refresh-has-sleep = { $pokemon } dort
+refresh-has-paralysis = { $pokemon } est paralysé
+refresh-has-poison = { $pokemon } est empoisonné
+refresh-has-freeze = { $pokemon } est gelé
+refresh-cleaned = { $count ->
+    [0] tout est propre
+   *[other] propre, reste { $count }
+}
+refresh-cured = { $pokemon } est guéri
+# Where another Pokémon is chosen, one that is dirty or ill, which a picture of a soiled
+# Pokémon shows beside its name.
+refresh-needs-care = { $pokemon } a besoin de soins
+
 ## The Festival Plaza
 
 plaza-facility = { $kind } { $name }
@@ -105,3 +193,33 @@ plaza-guest = { $person } avec { $about }
 
 touch-list-up = défiler vers le haut
 touch-list-down = défiler vers le bas
+
+## The Ride Pager
+
+ride-register = enregistrer { $ride }
+
+## The Rotom Dex
+
+rotom-eyes = yeux de { $rotom }
+rotom-flashing = Les yeux de { $rotom } clignotent
+rotom-sad = { $rotom } a l'air triste
+
+## The Roller, in Sophocles's trial in the Ultra games
+
+# The panel in the middle, the others said by the compass.
+roller-middle = centre
+# The panels the Charjabug are on: "Charjabug west, east and south".
+roller-charjabug = { $charjabug } { $panels }
+# Panels and the way the Charjabug on them face, or the outline on an orange one.
+roller-facing = { $panels } face vers { $way }
+# The panels that glow orange, to be filled, and where none does.
+roller-orange = Plaques orange { $panels }
+roller-no-orange = Aucune plaque orange
+# What a button does, as the arrows on the panels show while they turn.
+roller-buttons = Chaque bouton fait tourner les quatre plaques de son coin dans le sens antihoraire
+roller-press = Appuie sur { $buttons }
+
+x-menu-new = nouveau
+x-menu-requests = demandes en attente
+x-menu-waiting = quelque chose t'attend
+x-menu-other-page = { $mark } sur l'autre page

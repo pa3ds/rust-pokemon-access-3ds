@@ -144,6 +144,11 @@ furniture-0xc6ad = せきぞう
 furniture-0xc6c1 = せきぞう
 furniture-0xc6d5 = せきぞう
 furniture-0xc789 = せきぞう
+# rotate button: cases 38702 to 38705, the four at the corners of the Roller in Ultra Sun's Sophocles's trial and nothing else in Sun or Ultra Sun; facing one before the trial, "You probably shouldn’t mess with the rotate buttons...": the word of Ultra Sun's story text 478 line 0, the game's own in each language, by its corner
+furniture-0x972e = 北西のかいてんボタン
+furniture-0x972f = 北東のかいてんボタン
+furniture-0x9730 = 南西のかいてんボタン
+furniture-0x9731 = 南東のかいてんボタン
 
 ## models
 # What a thing that stands still in the player's way is, by the model the game draws it as, the same thing wherever it stands.
@@ -155,11 +160,13 @@ model-0xe = がんじょうそうな いわ
 # big heavy-looking boulder: models 0xcb and 0xcc, the boulders of the pushing puzzles: the first in six of Sun's areas and seven of Ultra Sun's, Ten Carat Hill's the first, and the second in three, the Ruins of Hope's among them (sun_machamp_shove); each named by a record of its area's 'PR' section (findings, spike 339); facing one without Machamp Shove, "It's a big heavy-looking boulder. Maybe a powerful Pokémon could move it...": the words of Sun's story text 11 line 6, the game's own in each language
 model-0xcb = おおきくて おもたそうな いわ
 model-0xcc = おおきくて おもたそうな いわ
-# Zygarde Cell, Zygarde Core: models 0x23 and 0x22, Sun's 95 Cells and five Cores, and 0x27 and 0x10027 Ultra Sun's Cells, each listed only while the game shows it, from when the player has the Zygarde Cube until it is picked up (sun_zygarde_cube); the words the game calls them by in Sina's lines as each is first picked up, Sun's story text 774 lines 2 and 6, the game's own in each language
+# Zygarde Cell, Zygarde Core: models 0x23 and 0x22, Sun's 95 Cells and five Cores, each listed only while the game shows it, from when the player has the Zygarde Cube until it is picked up (sun_zygarde_cube); the words the game calls them by in Sina's lines as each is first picked up, Sun's story text 774 lines 2 and 6, the game's own in each language
 model-0x22 = ジガルデ・コア
 model-0x23 = ジガルデ・セル
-model-0x27 = ジガルデ・セル
-model-0x10027 = ジガルデ・セル
+# Totem Sticker: models 0x27 and 0x10027, Ultra Sun's, in place of Sun's Zygarde Cells, each listed while it is stuck where it is; the words the game calls them by as one is picked up, Ultra Sun's story text 507 lines 1 and 7, the game's own in each language
+model-0x27 = ヌシール
+model-0x10027 = ヌシール
+model-0x20 = キラキラ
 
 ## places
 # A thing running its own zone's script, which every other thing in the game does as well, so named by its slot as the player's names file names one: zone, furniture, and its cell, x times 65536 plus z. Sun's and Ultra Sun's zones differ, and neither key names a thing in the other game.
@@ -188,3 +195,5 @@ place-0xdb-furniture-6094882 = ひこうの間へのドア
 # throne: the Champion's, a seat of pale crystal under a Poké Ball's sign before a peak of the same, facing the stairs up to the Champion's chamber, sat on with A once the Elite Four are beaten (kind 0x1b, case 1; sun_champion's_chamber); Sun's zone 0xe0, Ultra Sun's 0x100; pa3ds's own words
 place-0xe0-furniture-2752539 = 玉座
 place-0x100-furniture-2752539 = 玉座
+# Pinger: Sophocles's machine at the north of his trial's room (case 2); Ultra Sun's zone 0xf5; the name of Ultra Sun's story text 472 line 1, the game's own in each language
+place-0xf5-furniture-917510 = こいこいちゃん

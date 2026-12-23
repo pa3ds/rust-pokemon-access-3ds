@@ -31,5 +31,7 @@ button-PageCursor_L = 이전
 button-PageCursor_R = 다음
 button-InfoWindowBookType-Cursor_L = 이전 페이지
 button-InfoWindowBookType-Cursor_R = 다음 페이지
+button-MenuDraw-Cursor_L = 이전 페이지
+button-MenuDraw-Cursor_R = 다음 페이지
 button-KawaigariUIManager-MameButton = 포켓콩
 button-KawaigariUIManager-PokeSelectButton = 포켓몬 바꾸기

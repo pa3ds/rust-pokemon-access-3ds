@@ -31,5 +31,7 @@ button-PageCursor_L = 上一个
 button-PageCursor_R = 下一个
 button-InfoWindowBookType-Cursor_L = 上一页
 button-InfoWindowBookType-Cursor_R = 下一页
+button-MenuDraw-Cursor_L = 上一页
+button-MenuDraw-Cursor_R = 下一页
 button-KawaigariUIManager-MameButton = 宝可豆
 button-KawaigariUIManager-PokeSelectButton = 更换宝可梦

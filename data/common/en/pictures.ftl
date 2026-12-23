@@ -151,12 +151,15 @@ dexnav-caught = caught
 # Said after a button the game shows greyed, switched off and faded, where a tap does
 # nothing: another player's Battle, Trade and O-Power in the PSS, offline.
 button-unavailable = unavailable
-# Potential's stars as words, three in a row filled or not; and the stars Pokémon-Amie's games rate
-# a result with, out of five.
+# Potential's stars as words, three in a row filled or not; the stars Pokémon-Amie's games rate
+# a result with, out of five; and a run of stars in the game's words, which a screen reader at its
+# usual punctuation skips, as a Festival Plaza facility's rating: "Ball Shop 3 stars".
 dexnav-stars = { $count ->
     [one] { $count } star
    *[other] { $count } stars
 }
+# One star alone in the game's words: "★ Test Results ★".
+star = star
 # Those games' stars with half a star after the whole ones: "4 and a half stars".
 stars-and-a-half = { $count ->
     [0] half a star

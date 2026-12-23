@@ -176,6 +176,14 @@ dowsing-red = rouge
 dowsing-nothing = rien
 decorating-placeable = plaçable
 decorating-not-placeable = non plaçable
+page-placed = { $sign }, { $row ->
+        [top] en haut
+       *[bottom] en bas
+    } { $side ->
+        [left] à gauche
+        [middle] au centre
+       *[right] à droite
+    }
 
 ## The Pokédex's habitat map
 
@@ -373,13 +381,13 @@ setting-pa3ds-touch-wrap-about = En mode tactile, passer du dernier bouton au pr
 setting-pa3ds-touch-next_row = Passer à la rangée suivante
 setting-pa3ds-touch-next_row-about = En mode tactile, J et L passent à la rangée du dessus ou du dessous au bout d'une rangée ; false les garde dans leur rangée, pour qu'appuyer quelques fois sur L finisse toujours à son extrémité droite.
 setting-pa3ds-touch-drag = Comment faire glisser
-setting-pa3ds-touch-drag-about = Faire glisser en maintenant Maj, ou une touche de votre choix assignée au glissement dans keys.toml, et relâcher le toucher quand la touche est relâchée (« hold »), ou appuyer une fois pour prendre et une autre fois pour relâcher (« toggle »). Seul Poké Récré fait glisser.
+setting-pa3ds-touch-drag-about = Faire glisser en maintenant Maj, ou une touche de votre choix assignée au glissement dans keys.toml, et relâcher le toucher quand la touche est relâchée (« hold »), ou appuyer une fois pour prendre et une autre fois pour relâcher (« toggle »). Seuls Poké Récré et Poké Détente font glisser.
 setting-pa3ds-touch-drag-hold = Maintenir Maj
 setting-pa3ds-touch-drag-toggle = Appuyer pour prendre, appuyer pour relâcher
 setting-pa3ds-amie-descriptions = Décrire ce que fait le Pokémon
-setting-pa3ds-amie-descriptions-about = Dans Poké Récré, dire ce que votre Pokémon est vu faire quand il commence et s'arrête : regarder partout, regarder votre main, manger, lever la main pour taper dedans. Chacune de ses animations est décrite pendant qu'elle se joue, par une phrase propre à ce Pokémon. Dit aussi les cœurs qu'apporte une caresse, et quand vous tapez bien dans sa main.
+setting-pa3ds-amie-descriptions-about = Dans Poké Récré et Poké Détente, dire ce que votre Pokémon est vu faire quand il commence et s'arrête : regarder partout, regarder votre main, manger, lever la main pour taper dedans. Chacune de ses animations est décrite pendant qu'elle se joue, par une phrase propre à ce Pokémon. Dit aussi les cœurs qu'apporte une caresse, et quand vous tapez bien dans sa main.
 setting-pa3ds-amie-fidgets = Décrire les mouvements spontanés du Pokémon
-setting-pa3ds-amie-fidgets-about = Avec les descriptions de Poké Récré activées, dit aussi les petits mouvements que votre Pokémon fait tout seul toutes les quelques secondes. Désactivé, seule sa réaction à vous est dite.
+setting-pa3ds-amie-fidgets-about = Avec les descriptions activées, dit aussi les petits mouvements que votre Pokémon fait tout seul toutes les quelques secondes. Désactivé, seule sa réaction à vous est dite.
 setting-pa3ds-amie-berry_first = Cueille-Baies annonce la baie d'abord
 setting-pa3ds-amie-berry_first-about = Annoncer chaque Pokémon qui veut une baie dans l'ordre où vous la donnez, la baie puis le Pokémon, « Baie Nanana pour Pikachu » ; false annonce le Pokémon d'abord, « Pikachu veut Baie Nanana ».
 setting-pa3ds-amie-one_at_a_time = Cueille-Baies annonce un Pokémon à la fois
@@ -425,6 +433,12 @@ setting-pa3ds-finder-directions = Directions du Poké Scope
 setting-pa3ds-finder-directions-about = Où regarde le Poké Scope et où se trouve un Pokémon : en degrés (« degrees ») ou en points cardinaux (« compass »).
 setting-pa3ds-finder-directions-degrees = Degrés
 setting-pa3ds-finder-directions-compass = Points cardinaux
+setting-pa3ds-mantine_surf-feedback = Ce que dit le Surf Démanta de lui-même
+setting-pa3ds-mantine_surf-feedback-about = Dans le Surf Démanta des jeux Ultra, ce que vous entendez sans appuyer sur une touche : quand pousser à droite, redescendre, vriller et atterrir, vos points, votre vitesse, la hauteur des vagues et ce qui se trouve sur votre route (« speech »), un son qui monte quand Démanta gravit la vague et saute, et bipe rapidement tant que pousser le pad circulaire vous accélère ou qu’il reste le temps d’une vrille, avec un sifflement à la crête, au pied et à la fin de chaque vrille (« tones »), les deux (« both ») ou rien (« off »). Les touches répondent et les résultats sont dits dans tous les cas.
+setting-pa3ds-mantine_surf-feedback-both = Voix et sons
+setting-pa3ds-mantine_surf-feedback-speech = Voix
+setting-pa3ds-mantine_surf-feedback-tones = Sons
+setting-pa3ds-mantine_surf-feedback-off = Désactivé
 setting-pa3ds-extras-base_stats = Stats du Super Entraînement en chiffres
 setting-pa3ds-extras-base_stats-about = R dit sur la page du Super Entraînement les points de chaque stat, que le jeu dessine en graphique, plutôt qu'une part approximative.
 setting-pa3ds-extras-hidden_items = Objets cachés
@@ -432,6 +446,10 @@ setting-pa3ds-extras-hidden_items-about = Lister parmi les objets ceux qui sont 
 setting-pa3ds-extras-hidden_items-off = Désactivé
 setting-pa3ds-extras-hidden_items-underwater = Sous la mer
 setting-pa3ds-extras-hidden_items-all = Partout
+setting-pa3ds-extras-trainer_names = Noms propres des Dresseurs
+setting-pa3ds-extras-trainer_names-about = Appeler un Dresseur sur la carte par sa classe et son nom, plutôt que par le genre de Dresseur qu'il a l'air d'être : le jeu ne montre le nom d'un Dresseur qu'au début de son combat.
+setting-pa3ds-extras-puzzle_aid = Aide pour les énigmes
+setting-pa3ds-extras-puzzle_aid-about = Dire comment résoudre une énigme, ce que le jeu laisse au joueur : l'étape suivante de la poursuite de Couafarel dans le jardin du Palais Chaydeuvre dans X et Y, dans la liste de la carte, et quels boutons presser dans l'épreuve de Chrys dans Ultra-Soleil et Ultra-Lune, avec la touche du plateau tournant (R).
 settings-title = Paramètres du mod
 settings-page-general = Général
 settings-page-speech = Parole
@@ -441,6 +459,7 @@ settings-page-touch = Mode tactile
 settings-page-amie = Poké Récré
 settings-page-training = Super Entraînement
 settings-page-finder = Poké Scope
+settings-page-mantine-surf = Surf Démanta
 settings-page-extras = Extras
 settings-browse = &Parcourir...
 settings-language-game = La langue du jeu
@@ -538,6 +557,7 @@ kind-crumbled-cliff = falaise effondrée
 ## Battle
 
 battle-battler = { $name } N{ $level } { $hp }
+pokemon-form = { $form } { $name }
 battle-share = { $percent } %
 battle-party = { $count } Pokémon
 

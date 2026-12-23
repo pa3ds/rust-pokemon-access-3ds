@@ -95,12 +95,25 @@ amulet-1 = L'amuleto ora pende dal fondo del tuo zaino: un triangolo piatto e do
 
 # La prova di Kiawe, dopo "Watch carefully and memorize this dance." e "What was different from
 # the previous dance?" in ciascuno dei suoi tre turni (righe del gioco inglese).
-kiawe-1 = Tre { POKEMON(105) } stanno in fila, ciascuno alzando un osso che arde di fiamma verde a entrambe le estremità. Fanno roteare e oscillare le ossa a tempo, uno girando in avanti, e dopo un lampo di luce restano in posa: quello a sinistra girato a sinistra e quello a destra girato a destra, ciascuno con l'osso alzato dietro di sé, e quello in mezzo rivolto verso di te, anche lui con l'osso alzato dietro di sé.
-kiawe-2 = Danzano di nuovo, alzando le ossa, poi facendole roteare e oscillare a tempo, uno girando in avanti, e dopo un lampo di luce restano in posa: quello a sinistra girato a sinistra e quello a destra girato a destra, ciascuno con l'osso alzato dietro di sé, e quello in mezzo di spalle, accovacciato, con l'osso tenuto orizzontale sulle spalle.
+kiawe-1 = Tre { POKEMON(105) } stanno in fila, ciascuno alzando un osso che arde di fiamma verde a entrambe le estremità. Fanno roteare e oscillare le ossa, uno girando in avanti, e dopo un lampo di luce restano in posa: quello a sinistra girato a sinistra e quello a destra girato a destra, ciascuno con l'osso alzato dietro la testa, e quello in mezzo rivolto verso di te, anche lui con l'osso alzato dietro la testa.
+kiawe-2 = Danzano di nuovo, alzando le ossa, poi facendole roteare e oscillare, uno girando in avanti, e dopo un lampo di luce restano in posa: quello a sinistra girato a sinistra e quello a destra girato a destra, ciascuno con l'osso alzato dietro la testa, e quello in mezzo rivolto verso di te con la testa gettata all'indietro, il muso puntato verso l'alto, l'osso tenuto orizzontale davanti alla pancia con entrambe le mani.
 kiawe-3 = I tre { POKEMON(105) } danzano, facendo roteare e oscillare le ossa ardenti, e dopo un lampo di luce restano in posa, tutti e tre accovacciati, ciascuno con l'osso tenuto orizzontale davanti a sé.
 kiawe-4 = Danzano di nuovo, e dopo un lampo di luce restano nella stessa posa, tutti e tre accovacciati con le ossa orizzontali, e un uomo con un berretto verde spunta proprio davanti a te, con un gran sorriso.
 kiawe-5 = I tre { POKEMON(105) } danzano, e dopo un lampo di luce restano in posa con l'uomo dal berretto verde: lui avanza nel mezzo con un gilet verde, una mano alzata, un { POKEMON(105) } sta davanti a sinistra di spalle con un braccio alzato, e gli altri due sono accovacciati dietro di lui con le loro ossa.
 kiawe-6 = Danzano di nuovo, e dopo un lampo di luce restano nella stessa posa, l'uomo che avanza nel mezzo con la mano alzata, e dietro di lui ora c'è un Pokémon nero e slanciato simile a una lucertola, con i lunghi artigli dalle punte rosa alzati in alto.
+ultra-kiawe-3 = I tre { POKEMON(105) } danzano, facendo roteare e oscillare le ossa ardenti, uno girando in avanti, e dopo un lampo di luce restano in posa: quello a sinistra rivolto verso di te e quello in mezzo che guarda a sinistra, ciascuno con l'osso tenuto orizzontale, in basso davanti a sé, e quello a destra di spalle. Vicinissimo davanti a te, e copre quasi del tutto quello a destra, c'è un uomo con un berretto verde, lunghi capelli biondi e un grosso zaino, che sorride a bocca chiusa.
+ultra-kiawe-4 = Danzano di nuovo, e dopo un lampo di luce restano in posa: quello a sinistra rivolto verso di te e quello in mezzo che guarda a sinistra, ciascuno con l'osso tenuto orizzontale, in basso davanti a sé, e quello a destra di spalle. Vicinissimo davanti a te, e copre quasi del tutto quello a destra, c'è l'uomo dal berretto verde, che sorride a bocca spalancata.
+ultra-kiawe-5 = I tre { POKEMON(105) } danzano, e dopo un lampo di luce restano in posa con l'uomo dal berretto verde: lui è a destra, piegato in avanti sotto il suo grosso zaino, il viso rivolto verso di te, con un gran sorriso. Un { POKEMON(105) } sta davanti a sinistra di spalle, con un braccio alzato e nessun osso in vista, e gli altri due si sporgono in avanti ai due lati dell'uomo, rivolti verso di te, con una fiamma verde che arde accanto a ciascuno.
+ultra-kiawe-6 = Danzano di nuovo, e dopo un lampo di luce restano nella stessa posa, l'uomo piegato in avanti a destra, un { POKEMON(105) } davanti a sinistra di spalle e gli altri due ai suoi lati. Dietro a quello di destra ora c'è un quarto { POKEMON(105) }, molto più grande degli altri, con una fiamma verde che arde al suo fianco.
+
+# La fine della prova, dopo che Kiawe consegna il cristallo e dopo "This is how you use the
+# Fire-type Z-Power!", in ogni versione.
+kiawe-7 = Ti avvicini a lui e lui ti tende la mano. Quello che ti dà è un cristallo rosa trasparente a forma di lungo rombo, con una fiamma rossa arricciata disegnata all'interno.
+kiawe-8 = { TEXT(58, 15) } chiude gli occhi, poi li spalanca e ti mostra la posa: incrocia le braccia davanti al viso e le abbassa lungo i fianchi, fa oscillare entrambe le mani in basso da un lato, allarga le braccia, solleva le mani ai due lati della testa e tende un braccio dritto verso l'alto, e finisce con una mano aperta alzata davanti a sé e l'altro braccio piegato sul petto. Dietro di lui i suoi { POKEMON(105) } continuano a danzare.
+
+# Il cristallo Z di una prova superata, qualunque sia.
+trial-crystal-1 = Il cristallo sale fluttuando e girando in una luce blu intensa, e luccica, poi lampeggia di bianco quando la tua mano si tende verso di lui.
+trial-crystal-2 = Alzi il pugno, con il cerchio al polso, giri su te stesso e ti accovacci con entrambi i pugni al petto, poi ti raddrizzi e lanci il pugno in aria, la mano che brilla di luce di ogni colore.
 
 # L'invito di Faba e la strada verso il traghetto; i viaggi verso Aether Paradise e poi verso
 # Ula'ula, demo 77 e 78, sulla mappa delle isole, e l'arrivo dopo il primo; Faba che se ne va;
@@ -111,6 +124,8 @@ ferry-2 = Sorridi a { TRAINER(132) }, e lo schermo si scurisce.
 ferry-3 = Fuori, al porto, { TRAINER(132) } accompagna te e { TEXT(58, 7) } giù per una scalinata fino al pontile, dove è ormeggiata una piccola barca bianca con la ringhiera dorata.
 ferry-4 = { TEXT(58, 7) } sale a bordo dopo { TRAINER(132) }, lasciandoti sul pontile.
 ferry-5 = Sorridi, e li segui a bordo.
+ferry-run = { TEXT(58, 7) } corre via lungo il pontile e sparisce dietro la barca, lasciandoti lì.
+ferry-aboard = Lo segui lungo il pontile.
 aether-trip-1 = Una mappa delle isole. Un segnalino lascia l'isola in cui eri e segue una linea tratteggiata verso ovest attraverso il mare, fino a una piccola isola bianca, sola nel mezzo.
 aether-trip-2 = La visuale si avvicina a essa, un'isola bianca costruita sul mare.
 aether-trip-3 = Un grande edificio bianco si erge su un piazzale bianco, tutta la facciata di alte vetrate, un grande emblema a rombo al centro.
@@ -134,6 +149,14 @@ wormhole-7 = Di nuovo sulla passerella, la creatura fluttua davanti a te, a { TE
 creature-1 = Di nuovo tra gli alberi, la creatura fluttua a mezz'aria davanti alla parete di vetro, ondeggiando, i tentacoli che si arricciano.
 creature-2 = Un lampo bianco, ed è sparita: resta solo il cielo oltre il vetro.
 creature-3 = { TRAINER(131) } si è fatta avanti da sola. Fissa l'aria vuota dove c'era la creatura, un occhio verde spalancato, l'ombra di un sorriso sulle labbra.
+creature-flicker = Di nuovo tra gli alberi, la creatura fluttua a mezz'aria davanti alla parete di vetro, e tremola, ora visibile, ora no.
+lusamine-bowed = { TRAINER(131) } china il capo e chiude gli occhi, poi li riapre, il capo ancora chino.
+newcomers = Due persone ti stanno di fronte, con caschi uguali e tute bianche a pannelli grigio-blu scuro, una alta, l'altra che le arriva appena alla vita.
+newcomer-tall = Da vicino, quello alto: un casco grigio-blu scuro gli incornicia il viso grigio pallido, segni viola intorno agli occhi, la bocca leggermente all'ingiù.
+newcomer-small = Poi quella piccola: una ragazza con la stessa tuta e lo stesso casco, una lunga treccia arancione che ne esce e le ricade sulla spalla. Alza entrambi i pugni.
+newcomers-moon = Due persone con caschi uguali e tute bianche a pannelli grigio-blu scuro stanno dietro di te, e tu, { TEXT(58, 7) } e { TRAINER(131) } vi voltate verso di loro.
+newcomer-moustache = Da vicino, una delle due: un uomo, il viso grigio-azzurro pallido dagli occhi socchiusi sotto la visiera scura del casco, grandi baffi blu violaceo arricciati all'insù alle due estremità e sotto un pizzetto a punta. Alza la mano e tira tra le dita una punta dei baffi.
+newcomer-hair = Poi l'altra: una donna con lo stesso casco, il viso quasi bianco, lunghi capelli blu violaceo che le scendono su un occhio e fino al petto. Tiene entrambe le mani davanti al mento, con un lieve sorriso, poi le abbassa.
 ferry-6 = Nella cabina del traghetto sedete fianco a fianco. { TEXT(58, 7) } addenta un dolce rotondo avvolto nella carta, gli occhi chiusi, e mastica con un gran sorriso.
 ferry-7 = { TEXT(58, 7) } si volta verso di te sorridendo, l'incarto ormai vuoto tra le mani. Un uomo in camice bianco passa con calma accanto ai vostri sedili.
 ulaula-trip-1 = Di nuovo la mappa delle isole. Il segnalino lascia l'isola bianca nel mezzo e segue una linea tratteggiata verso est, fino alla grande isola a sud-est.
@@ -417,11 +440,11 @@ mantine-2 = { POKEMON(226) } ti porta al largo nella baia, e ti alzi in piedi su
 mantine-3 = Sulla spiaggia { TEXT(58, 7) } ride, con bandiere colorate e tavole da surf alle spalle.
 mantine-4 = Sfrecci sull'acqua a braccia aperte, sollevando un alto getto di schiuma.
 mantine-5 = { POKEMON(226) } balza fuori dall'acqua con te sul dorso.
-lusamine-1 = { TEXT(58, 20) } solleva un congegno di metallo scuro che crepita di luce blu.
-lusamine-2 = Ne schizza fuori una sfera di luce che esplode in un grande varco rotondo, di un bianco accecante e cerchiato di fulmini.
-lusamine-3 = { TEXT(58, 20) } sta davanti al varco, i lunghi capelli biondi che le si sollevano intorno come un mantello, e allarga le braccia.
-lusamine-4 = { TEXT(58, 23) } corre verso il varco a denti stretti e ci salta dentro.
-lusamine-5 = Il varco si restringe fino a sparire. { TEXT(58, 20) } e { TEXT(58, 23) } non ci sono più, e il congegno è rimasto a terra. Tu, { TEXT(58, 7) }, { TEXT(58, 6) } e { TEXT(58, 19) } restate a guardare.
+device-1 = { TEXT(58, 20) } solleva un congegno di metallo scuro che crepita di luce blu.
+device-2 = Ne schizza fuori una sfera di luce che esplode in un grande varco rotondo, di un bianco accecante e cerchiato di fulmini.
+device-3 = { TEXT(58, 20) } sta davanti al varco, i lunghi capelli biondi che le si sollevano intorno come un mantello, e allarga le braccia.
+device-4 = { TEXT(58, 23) } corre verso il varco a denti stretti e ci salta dentro.
+device-5 = Il varco si restringe fino a sparire. { TEXT(58, 20) } e { TEXT(58, 23) } non ci sono più, e il congegno è rimasto a terra. Tu, { TEXT(58, 7) }, { TEXT(58, 6) } e { TEXT(58, 19) } restate a guardare.
 necrozma-1 = Una luce divampa sopra di voi. { TEXT(58, 23) } ne vola fuori e si schianta davanti a te e { TEXT(58, 6) }.
 necrozma-2 = { TEXT(58, 20) } cade dopo di lui e gli finisce addosso.
 necrozma-3 = Sul grande disco di pietra in alto, una sfera di luce bianca si gonfia in un varco, e ne esce un'enorme creatura nera, tutta spigoli come cristallo scuro, con grandi artigli in fondo alle braccia.

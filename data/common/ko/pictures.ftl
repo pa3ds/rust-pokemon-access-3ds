@@ -86,6 +86,7 @@ button-unavailable = 사용할 수 없음
 dexnav-stars = { $count ->
    *[other] 별 { $count }개
 }
+star = 별
 stars-and-a-half = { $count ->
     [0] 별 반 개
    *[other] 별 { $count }개 반
