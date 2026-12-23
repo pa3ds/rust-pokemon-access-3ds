@@ -48,6 +48,10 @@ pub const LONGEST: i64 = 32 * MAX_READ;
 /// its own 40. Less than a page of the console's memory, 4 KB, so nothing between two reads of
 /// mapped memory is unmapped (spike 361).
 pub const NEAR: i64 = MAX_READ;
+/// Where addresses end. **A read that runs past it takes Azahar down**: it goes on through its page
+/// table's end and stops itself at what it finds there (`Unreachable code!`, spike 368). `Rpc`
+/// sends none, so no reader has to check a pointer for it.
+pub const ADDRESS_SPACE: i64 = 1 << 32;
 pub const DEFAULT_HOST: &str = "127.0.0.1";
 pub const DEFAULT_PORT: u16 = 45987;
 /// The environment variable an `Rpc` given no port takes its port from, before `DEFAULT_PORT`.
@@ -81,6 +85,11 @@ pub fn reads_of(spans: &[(i64, i64)]) -> Vec<(i64, i64)> {
                 .map(move |at| (at, MAX_READ.min(high - at)))
         })
         .collect()
+}
+
+/// Whether a read runs out of the address space, at either end.
+pub fn past_the_end(address: i64, size: i64) -> bool {
+    address < 0 || address + size > ADDRESS_SPACE
 }
 
 /// Reads near one another in memory, asked for as one.
@@ -165,7 +174,8 @@ pub trait Rpc: Send + Sync {
         unimplemented!("a stand-in for the emulator has no port")
     }
 
-    /// Read `size` bytes, `MAX_READ` at most.
+    /// Read `size` bytes, `MAX_READ` at most; zeros past the end of the address space, as memory
+    /// not mapped reads.
     fn read(&self, address: i64, size: i64) -> Result<Vec<u8>>;
 
     /// Read many equal-sized blocks, pipelined. Missing replies are retried.
@@ -176,7 +186,8 @@ pub trait Rpc: Send + Sync {
         self.read_each(&reads)
     }
 
-    /// Read each (address, size), pipelined, keyed by address.
+    /// Read each (address, size), pipelined, keyed by address. One past the end of the address
+    /// space is left out, as one that went unanswered is.
     fn read_each(&self, reads: &[(i64, i64)]) -> Result<IndexMap<i64, Vec<u8>>>;
 
     /// Put the finger down on the touch screen at this pixel of it, or with None lift it: all
@@ -454,6 +465,9 @@ impl Rpc for UdpRpc {
                 "size must be 1..{MAX_READ}, got {size}"
             )));
         }
+        if past_the_end(address, size) {
+            return Ok(vec![0; size as usize]);
+        }
         self.check()?;
         self.call(PacketType::ReadMemory, &args(address, size)?)
     }
@@ -468,7 +482,12 @@ impl Rpc for UdpRpc {
                 )));
             }
         }
-        let mut todo = runs(reads, LONGEST, NEAR);
+        let reads: Vec<(i64, i64)> = reads
+            .iter()
+            .copied()
+            .filter(|&(address, size)| !past_the_end(address, size))
+            .collect();
+        let mut todo = runs(&reads, LONGEST, NEAR);
         let (began, count) = (time::perf_counter(), todo.len());
         let mut out = IndexMap::new();
         let mut in_flight: IndexMap<u32, Run> = IndexMap::new();

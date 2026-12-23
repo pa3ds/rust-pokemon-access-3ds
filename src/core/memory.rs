@@ -10,12 +10,11 @@ use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
-use crate::core::rpc::{MAX_READ, Rpc};
+use crate::core::rpc::{MAX_READ, Rpc, past_the_end};
 use crate::py::{Error, Kind, Result};
 
 /// A cached page: one RPC read, which is why it matches the read cap.
 pub const PAGE: i64 = MAX_READ;
-pub const ADDRESS_SPACE: i64 = 1 << 32;
 /// Where a process's memory begins, with its code: nothing is mapped below it, so a read there is
 /// a null pointer followed. Azahar logged each as `unmapped ReadBlock @ 0x00000000`, every 0.2 s
 /// through every session, as the dialogue reader's pages were fetched ahead (2026-09-29).
@@ -23,7 +22,7 @@ pub const LOWEST: i64 = 0x00100000;
 
 /// Whether a read is of memory no process has, which reads as zeros without being sent.
 pub fn nowhere(address: i64, size: i64) -> bool {
-    address < LOWEST || address + size > ADDRESS_SPACE
+    address < LOWEST || past_the_end(address, size)
 }
 
 /// Anything that reads bytes by address: `PageCache`, `RpcMemory`, a `Snapshot`, or a fake.

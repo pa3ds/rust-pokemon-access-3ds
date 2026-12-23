@@ -128,7 +128,7 @@ pub fn heap_classes() -> Vec<&'static str> {
 /// Without a message window class there is nothing to read: not this game, or not this version.
 pub const REQUIRED: [&str; 2] = msgwin::CLASSES;
 /// Seconds between follows of the GameManager's chains (`anchors`), and at once as an app starts,
-/// as gen 6 follows its app's.
+/// as gen 6 follows its app's, or as the Bag draws a layout not known (`_poll_screen`).
 pub const ANCHOR_EVERY: f64 = 0.2;
 
 /// Python's `SunProfile(...)` arguments after `memory`, `names`, `speech` and `log`, each as Python
@@ -213,7 +213,7 @@ pub struct SunProfile {
     pub langselect: RefCell<LangSelectReader>,
     /// The class of the app running, as `poll_app` last learnt it. Shared with the dialogue's
     /// `says_retyped` and the cursor sources' `app`.
-    app: Rc<RefCell<Option<String>>>,
+    pub(crate) app: Rc<RefCell<Option<String>>>,
     stats_seen: RefCell<Option<String>>,
     /// A level-up's stats panel as the last poll read it, and as it was last said.
     stats_said: RefCell<Option<String>>,
@@ -248,6 +248,9 @@ pub struct SunProfile {
     /// The works the drawn lists held at their last read that held any (`_poll_screen`). A set
     /// only tested.
     drawn_before: RefCell<HashSet<i64>>,
+    /// The Bag's works drawn that no layout is known by, though the chains were followed for
+    /// them: each is followed for once (`_poll_screen`).
+    unknown: RefCell<HashSet<i64>>,
     pub scenes: Option<RefCell<Scenes>>,
     /// The message windows read: the last sweep's, and any a util has held since.
     windows: RefCell<Vec<i64>>,
@@ -885,6 +888,7 @@ impl SunProfile {
             chased: Cell::new(false),
             cursor_said: Cell::new(false),
             drawn_before: RefCell::new(HashSet::new()),
+            unknown: RefCell::new(HashSet::new()),
             scenes,
             windows: RefCell::new(Vec::new()),
             utils: RefCell::new(Vec::new()),
@@ -937,6 +941,11 @@ impl SunProfile {
             anchors.borrow_mut().poll_running(app.as_deref())
         })?;
         self.sources.borrow_mut().followed();
+        self.take_in(anchored)
+    }
+
+    /// Hand the readers what the GameManager's chains led to that is new.
+    fn take_in(&self, anchored: Option<Found>) -> Result<()> {
         if let Some(anchored) = anchored {
             (self.log)(&format!("anchors: {}", anchored.counts()));
             self.track(&anchored)?;
@@ -1097,6 +1106,28 @@ impl SunProfile {
         if let Some(drawn) = drawn
             && !drawn.is_empty()
         {
+            let app = self.app.borrow().clone();
+            if app.as_deref() == Some(bag::PROCESS)
+                && let Some(anchors) = &self.anchors
+            {
+                // The Bag's cursor is in a layout of its own, built a moment after its list's.
+                // Followed for as it is drawn, not up to `ANCHOR_EVERY` later: the list, known
+                // first, was read whole as the Bag opened, "Lv.10 Potion Lv.8 Paralyze Heal …"
+                // (us_bag). The Bag's alone: known as early, the save screen's words came before
+                // its question (sun_title_options_save).
+                let not_known = || -> HashSet<i64> {
+                    let works = self.layouts.works();
+                    let unknown = drawn.iter().filter(|work| !works.contains_key(*work));
+                    unknown.copied().collect()
+                };
+                let followed_for = self.unknown.take();
+                let fresh = |work: &i64| *work != 0 && !followed_for.contains(work);
+                if not_known().iter().any(fresh) {
+                    let anchored = anchors.borrow_mut().poll_running(app.as_deref())?;
+                    self.take_in(anchored)?;
+                }
+                self.unknown.replace(not_known());
+            }
             let before = self.drawn_before.borrow().clone();
             let away: Vec<i64> = self
                 .layouts

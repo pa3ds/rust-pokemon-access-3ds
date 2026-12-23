@@ -9,6 +9,7 @@ use std::sync::Arc;
 use indexmap::{IndexMap, IndexSet};
 
 use super::fake_emulator::FakeEmulator;
+use super::fake_layouts::FakeLayouts;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use super::fake_speech::Recorder;
 use super::test_sm_summary::Panes;
@@ -29,10 +30,11 @@ use crate::games::common::screen_order::{by_rows, columns, in_rows, join, panels
 use crate::games::common::session::Profile;
 use crate::games::sm::field::reader as field;
 use crate::games::sm::heaps::{self, Heaps};
-use crate::games::sm::lyt::words_apart;
-use crate::games::sm::profile::SunProfile;
+use crate::games::sm::lyt::{self, words_apart};
+use crate::games::sm::profile::{Options, SunProfile};
 use crate::games::sm::rom::text::SunText;
 use crate::games::sm::screens::battle::stat_rows;
+use crate::games::sm::screens::{bag, chosen};
 use crate::games::sm::screens::langselect::{self, LangSelectReader, Shown};
 use crate::games::sm::screens::lists::counted_rows;
 use crate::games::sm::screens::moved::Word;
@@ -466,6 +468,55 @@ fn test_a_window_its_util_holds_is_read_before_any_sweep_finds_it() {
         scene.said(&[(0, "Ahhh!")], &[TALK, UTIL], &[]),
         ["Mom: Ahhh! Can't you just feel that warmth?"]
     );
+}
+
+/// The Bag's list was known a follow of the chains before the layout its cursor is in, and was
+/// read whole as it opened, every item with its level.
+///
+/// Python stands in for the chains and counts their follows; here a GameManager drew the two
+/// works, and the one not built is built later, which only another follow would find.
+#[test]
+fn test_a_layout_the_bag_draws_and_not_known_is_looked_for_at_once() {
+    let memory = FakeMemory::new();
+    let fake = FakeLayouts::with_shape(&memory, &FakeClasses::new(memory.clone()), lyt::SHAPE);
+    let (work, _group) = fake.screen(0x30010000);
+    let unbuilt = 0x30020000;
+    let (instance, manager, drawn, list) = (0x0067206C, 0x34000000, 0x34008000, 0x34009000);
+    let lytwks = [0x34006000, 0x34007000];
+    memory.u32(instance, &[manager]);
+    memory.u32(manager + SUN_LAYOUT.drawn, &[drawn]);
+    memory.u32(drawn + 8, &[0, 0, 1, 0, list]);
+    memory.u32(list, &lytwks);
+    for (lytwk, work) in lytwks.into_iter().zip([work, unbuilt]) {
+        memory.u32(lytwk + chosen::LYTWK_WORK, &[work]);
+    }
+    let reads: Arc<dyn Memory> = memory.clone();
+    let profile = SunProfile::with(
+        reads.clone(),
+        Arc::new(ClassNames::new(reads, CODE)),
+        Rc::new(Speech::plain(Recorder::new())),
+        Rc::new(|_line: &str| {}),
+        Options {
+            game_manager: Some(instance),
+            ..Options::default()
+        },
+    );
+    // No other screen's is: each has its words come in an order of its own.
+    profile.poll_screen().unwrap();
+    assert!(!profile.layouts.works().contains_key(&work));
+    *profile.app.borrow_mut() = Some(bag::PROCESS.to_string());
+    profile.poll_screen().unwrap();
+    assert!(profile.layouts.works().contains_key(&work));
+    // One still not known is not looked for again at every poll.
+    fake.screen(unbuilt);
+    profile.poll_screen().unwrap();
+    assert!(!profile.layouts.works().contains_key(&unbuilt));
+    // It is once it has gone and come back.
+    memory.u32(list, &[lytwks[0], 0]);
+    profile.poll_screen().unwrap();
+    memory.u32(list, &lytwks);
+    profile.poll_screen().unwrap();
+    assert!(profile.layouts.works().contains_key(&unbuilt));
 }
 
 /// A script event, its block's header `OBJECT` and a header before it.

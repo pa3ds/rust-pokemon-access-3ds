@@ -127,6 +127,28 @@ fn test_reads_near_one_another_share_a_packet() {
     assert_eq!(emu.reads(), 2); // the last is a byte over `NEAR` from the one before
 }
 
+/// One ends Azahar. A heap's list that led to 0xffffffff had the 16 pages from there asked for in
+/// one packet, as Ultra Sun's Totem Togedemaru appeared (spike 368).
+#[test]
+fn test_no_read_past_the_end_of_the_address_space_is_sent() {
+    let emu = FakeEmulator::new(HashMap::new());
+    let rpc = rpc(&emu);
+    rpc.attach().unwrap();
+    let pages: Vec<(i64, i64)> = (-2..14)
+        .map(|page| (0xFFFFFC00 + page * MAX_READ, MAX_READ))
+        .collect();
+    let blank = vec![0; MAX_READ as usize];
+    assert_eq!(
+        rpc.read_each(&pages).unwrap(),
+        IndexMap::from([0xFFFFF400, 0xFFFFF800, 0xFFFFFC00].map(|at| (at, blank.clone())))
+    );
+    assert_eq!(emu.reads(), 1);
+    let before_it = rpc.read_each(&[(-MAX_READ, MAX_READ)]).unwrap();
+    assert!(before_it.is_empty());
+    assert_eq!(rpc.read(0xFFFFFFFC, 16).unwrap(), vec![0; 16]);
+    assert_eq!(emu.reads(), 1);
+}
+
 #[test]
 fn test_read_many_retries_dropped_replies() {
     let memory: HashMap<i64, Vec<u8>> = (0x100000..0x108000)
