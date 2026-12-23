@@ -183,6 +183,9 @@ pub struct ModeOptions {
     pub sound: Option<Rc<dyn Fn(bool)>>,
     /// None is full speed, 1.
     pub pace: Option<Rc<dyn Fn() -> f64>>,
+    /// Kept as `TouchMode.holding` is, for a page whose targets turn on it, Pokémon Refresh's:
+    /// Python's asks touch mode, which here is borrowed while it lists them.
+    pub held: Rc<Cell<bool>>,
 }
 
 impl Default for ModeOptions {
@@ -194,6 +197,7 @@ impl Default for ModeOptions {
             delayed: None,
             sound: None,
             pace: None,
+            held: Rc::default(),
         }
     }
 }
@@ -228,6 +232,8 @@ pub struct TouchMode {
     settings: Touch,
     /// The target picked up to drag, while one is.
     picked: Option<Target>,
+    /// Whether one is, as a page it is shared with asks (`ModeOptions.held`).
+    held: Rc<Cell<bool>>,
     /// The target the keys have chosen to drag it to, while one is picked up.
     over: Option<Target>,
     /// Whether the press is down: from the first move away from the target picked up, where the
@@ -249,6 +255,7 @@ impl TouchMode {
             delayed,
             sound,
             pace,
+            held,
         } = options;
         TouchMode {
             targets,
@@ -260,6 +267,7 @@ impl TouchMode {
             pace: pace.unwrap_or_else(|| Rc::new(|| 1.0)),
             settings,
             picked: None,
+            held,
             over: None,
             pressed: false,
             chosen: None,
@@ -326,6 +334,7 @@ impl TouchMode {
                 self.pressed = true;
             }
             self.picked = Some(target.clone());
+            self.held.set(true);
             self.over = Some(target.clone());
             (self.log)(&format!(
                 "touch: pick up {} at ({}, {})",
@@ -497,6 +506,7 @@ impl TouchMode {
     pub fn drop(&mut self) -> String {
         let (picked, over, pressed) = (self.picked.take(), self.over.take(), self.pressed);
         self.pressed = false;
+        self.held.set(false);
         let (Some(picked), Some(over)) = (picked, over) else {
             return String::new();
         };

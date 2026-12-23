@@ -273,6 +273,11 @@ pub fn start(
             touch: Some(setup.tables.touch.clone()),
             touch_screen: setup.touch_screen.clone(),
             census: setup.census,
+            amie: Some(setup.tables.amie.clone()),
+            drawn: Some({
+                let rpc = rpc.clone();
+                Rc::new(move |reads: &[(i64, i64)]| rpc.read_each(reads))
+            }),
             credits: Some(Credits::of(
                 Source {
                     app: apps::CREDITS,

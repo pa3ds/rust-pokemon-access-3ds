@@ -222,9 +222,9 @@ pub const EXPLAINED: [(&str, &str); 32] = [
     ),
     (
         DRAG,
-        "In Pokémon-Amie, picks up the button touch mode last said to drag it, held or pressed \
-         twice as the drag setting says. \"shift\" is Shift alone; bound to another key, Shift \
-         drags nothing.",
+        "In Pokémon-Amie and Pokémon Refresh, picks up the button touch mode last said to drag it, \
+         held or pressed twice as the drag setting says. \"shift\" is Shift alone; bound to another \
+         key, Shift drags nothing.",
     ),
     (
         BERRIES[0],
@@ -268,18 +268,19 @@ pub const EXPLAINED: [(&str, &str); 32] = [
     ),
     (
         "stylus up",
-        "In Pokémon-Amie, moves the stylus over your Pokémon, saying the part it comes onto; touch \
-         mode's tap or drag key on the stylus pets there.",
+        "In Pokémon-Amie and Pokémon Refresh, moves the stylus over your Pokémon, saying the part \
+         it comes onto; touch mode's tap or drag key on the stylus pets there.",
     ),
     (
         "stylus jump up",
-        "In Pokémon-Amie, jumps the stylus to the next part of your Pokémon that way.",
+        "In Pokémon-Amie and Pokémon Refresh, jumps the stylus to the next part of your Pokémon \
+         that way.",
     ),
     (REPEAT, "Says again the last thing pa3ds said."),
     (
         STYLUS_NUMBERS,
-        "In Pokémon-Amie, says your Pokémon's Affection, Fullness and Enjoyment, as its Switch \
-         screen shows them.",
+        "In Pokémon-Amie and Pokémon Refresh, says your Pokémon's Affection, Fullness and \
+         Enjoyment, as the screen to choose another Pokémon shows them.",
     ),
     (
         YOUR_OFFER,

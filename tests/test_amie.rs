@@ -1476,31 +1476,37 @@ fn test_an_animation_is_read_where_x_keeps_it_four_bytes_later() {
 }
 
 /// The census's sentences are written by a script from thousands of lines: one here that
-/// no key can reach is never heard, and nothing else would say so.
+/// no key can reach is never heard, and nothing else would say so. Sun's are of the Pokémon new to
+/// it, and of older ones in the forms Amie never had.
 #[test]
 fn test_every_species_has_sentences_each_naming_it_and_an_animation_pa3ds_reads() {
-    let line =
-        regex::Regex::new(r"^amie-motion-(\d+)(?:-(?:\d+|f))?-(\w+) = \{ \$pokemon \} \S").unwrap();
-    let mut species: std::collections::BTreeSet<i64> = std::collections::BTreeSet::new();
-    let folder = data_path().unwrap().join("common").join("en");
-    for entry in std::fs::read_dir(&folder).unwrap() {
-        let path = entry.unwrap().path();
-        let name = path.file_name().unwrap().to_string_lossy().to_string();
-        if !(name.starts_with("amie-motions-") && name.ends_with(".ftl")) {
-            continue;
-        }
-        for text in py::splitlines(&std::fs::read_to_string(&path).unwrap()) {
-            if !text.is_empty() && !text.starts_with('#') {
-                let found = line.captures(text).unwrap_or_else(|| panic!("{text}"));
-                assert!(
-                    petting::MOTIONS.iter().any(|(_, word)| *word == &found[2]),
-                    "{text}"
-                );
-                species.insert(py::int_base10(&found[1]).unwrap());
+    let line = regex::Regex::new(r"^amie-motion-(\d+)(?:-(\d+|f|cap))?-(\w+) = \{ \$pokemon \} \S")
+        .unwrap();
+    for (area, numbers) in [("common", 1..722), ("sm", 722..808)] {
+        let mut species: std::collections::BTreeSet<i64> = std::collections::BTreeSet::new();
+        let folder = data_path().unwrap().join(area).join("en");
+        for entry in std::fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.file_name().unwrap().to_string_lossy().to_string();
+            if !(name.starts_with("amie-motions-") && name.ends_with(".ftl")) {
+                continue;
+            }
+            for text in py::splitlines(&std::fs::read_to_string(&path).unwrap()) {
+                if !text.is_empty() && !text.starts_with('#') {
+                    let found = line.captures(text).unwrap_or_else(|| panic!("{text}"));
+                    assert!(
+                        petting::MOTIONS.iter().any(|(_, word)| *word == &found[3]),
+                        "{text}"
+                    );
+                    let number = py::int_base10(&found[1]).unwrap();
+                    if numbers.contains(&number) || found.get(2).is_none() {
+                        species.insert(number);
+                    }
+                }
             }
         }
+        assert_eq!(species, numbers.collect(), "{area}");
     }
-    assert_eq!(species, (1..722).collect());
 }
 
 /// Panes of the Switch screen by their places as they rest: seven of the party's buttons, the last

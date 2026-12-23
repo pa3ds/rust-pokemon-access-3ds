@@ -275,6 +275,29 @@ fn test_a_layout_taken_in_before_its_panes_are_built_has_them_read_as_they_come(
     assert!(!fake.layouts.revive().unwrap());
 }
 
+/// Refresh draws its picture of parts where the layouts of the screen that chooses a Pokémon
+/// were, and the look at each poll for their being built again spoiled it.
+#[test]
+fn test_a_freed_layout_forgotten_is_read_no_more() {
+    let memory = FakeMemory::new();
+    let fake = FakeLayouts::new(&memory, &FakeClasses::new(memory.clone()));
+    let (work, root) = fake.screen_with(0x14B00000, false, false);
+    fake.track().unwrap();
+    let was = memory.read(work, lyt::WORK_HEAD).unwrap();
+    memory.write(work, &vec![0; lyt::WORK_HEAD as usize]);
+    fake.layouts.track(Vec::new()).unwrap();
+    assert!(!fake.layouts.revive().unwrap());
+    fake.layouts.forget_freed(work, work + 1);
+    memory.write(work, &was);
+    assert!(!fake.layouts.revive().unwrap(), "not looked at");
+    fake.track().unwrap();
+    assert_eq!(
+        fake.layouts.works(),
+        IndexMap::from([(work, root)]),
+        "a sweep finds it as it would a new one"
+    );
+}
+
 /// The battle takes its command buttons off the system's list of layouts to draw while its move
 /// list is up, and every flag of their own still says drawn (spike 188, movie23); a layout an app
 /// draws itself is never on the list, and is drawn all the same.

@@ -1068,6 +1068,7 @@ impl Gen6Profile {
                     Rc::new(move || subscreens.pace())
                 }),
                 sound: sounds.dragged(),
+                ..touch::ModeOptions::default()
             },
         );
         // The Hoenn map's cursor says nothing between places: a tone says where it is.

@@ -349,6 +349,21 @@ impl SunAnchors {
         Ok(out)
     }
 
+    /// The first of those views of a class, or None (`refresh`): Python's `next` over `views`,
+    /// which looks at no view after it.
+    pub fn view_of(&self, wanted: &str) -> Result<Option<i64>> {
+        let manager = self.manager()?;
+        if manager == 0 {
+            return Ok(None);
+        }
+        for view in self.words(self.word(manager + VIEWS)?, VIEW_SLOTS)? {
+            if view != 0 && self.class(view)?.as_deref() == Some(wanted) {
+                return Ok(Some(view));
+            }
+        }
+        Ok(None)
+    }
+
     /// Each view's talk window or field menu, its cursor's layout, its util, the util's window
     /// and layouts; the battle's action menu kept for its choice (`battle.BattleMenus.chosen`).
     fn _views(&self, manager: i64) -> Result<Vec<Led>> {

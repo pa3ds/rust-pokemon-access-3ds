@@ -495,6 +495,16 @@ impl Layouts {
         Ok(back)
     }
 
+    /// Look no more, at every poll, at freed layouts between two addresses, where the game has
+    /// put what is not to be read; built there again, they are found as new ones are.
+    pub fn forget_freed(&self, low: i64, high: i64) {
+        for works in [&self.dead, &self.pending] {
+            works
+                .borrow_mut()
+                .retain(|&work, _| !(low <= work && work < high));
+        }
+    }
+
     /// A layout just taken in, or built again.
     fn taken(&self, root: i64) {
         self.built.borrow_mut().insert(root, BUILT_POLLS);

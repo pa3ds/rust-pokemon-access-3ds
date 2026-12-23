@@ -114,6 +114,8 @@ pub const PARTS: [(i64, &str); 26] = [
     (28, "amie-part-body"),
 ];
 pub const PART: &str = "amie-part";
+pub const DOZING: i64 = 8;
+pub const ASLEEP: i64 = 9;
 pub const NEXT_BITE: i64 = 15;
 /// `LoveFoodIdle`: a puff held out, and where eating goes to when more of it is left; and the last
 /// of `LoveFoodEat`'s.
@@ -254,10 +256,10 @@ pub struct Pet {
     /// (`view_said`).
     moving: Option<(f64, String)>,
     /// Whether a Pokémon too big for the bottom screen has been brought down (`view`).
-    down: bool,
+    pub(crate) down: bool,
     /// When the picture was last read, and the picture as it was: in a cell, as `picture` is
     /// asked through a shared page as well (`with_stylus`).
-    whole: RefCell<(f64, Option<Rc<Picture>>)>,
+    pub(crate) whole: RefCell<(f64, Option<Rc<Picture>>)>,
     /// `motion_line` as a test replaces it, where Python's test sets the method on the page.
     pub(crate) motion_line_of: Option<fn(&str) -> Option<String>>,
     /// The page itself, as it is shared (`shared`), for a target's `after` to reach it, where
@@ -314,9 +316,30 @@ pub trait Petted: DerefMut<Target = Pet> {
         page
     }
 
-    /// What the moods call what it is fed, by the name of the target picked up.
-    fn treat(&self, picked: &str) -> String {
-        picked.to_string()
+    /// What the moods call what it is fed, by the name of the target picked up, or "" for
+    /// none.
+    fn treat(&self, picked: &str) -> Result<String> {
+        Ok(picked.to_string())
+    }
+
+    /// What Affection rising by `gained` and Enjoyment by `enjoyed` shows, `raised` where its
+    /// hand was up a moment before. A pet takes from Enjoyment and gives the hearts seen to
+    /// Affection, and one it dislikes takes and gives none, Pikachu's ears 20 on
+    /// or_amie_interactions, where a puff eaten gave Affection 2, took nothing, and brought no
+    /// hearts on either screen, its dance said by `Moods`. At full Affection a pet looks like a
+    /// dislike, so says nothing.
+    fn showed(&mut self, gained: i64, enjoyed: i64, raised: bool) -> Result<Option<String>> {
+        let numbers = self.numbers()?;
+        if enjoyed < 0 && gained > 0 {
+            return Ok(Some(own("amie-hearts", &[("count", &gained)])));
+        }
+        if enjoyed < 0 && numbers.is_some_and(|(affection, _, _)| affection < METER_FULL) {
+            return Ok(Some(own(
+                "amie-mood-disliked",
+                &[("pokemon", &self.called()?)],
+            )));
+        }
+        Ok((enjoyed == HIGH_FIVE && raised).then(|| own("amie-high-five", &[])))
     }
 
     /// The picture of parts as drawn, read again once `fresh` has gone by; None where it
@@ -565,7 +588,10 @@ impl Moods {
             self.raised = py::time::monotonic();
         }
         if let Some(picked) = touch.picked().filter(|picked| !picked.is_empty()) {
-            self.puff = self.page.borrow().treat(&picked);
+            let treat = self.page.borrow().treat(&picked)?;
+            if !treat.is_empty() {
+                self.puff = treat;
+            }
         }
         let mut moods: Vec<String> = Vec::new();
         if self.mood != before && !(before == Some(LAST_BITE) && self.mood == Some(NEXT_BITE)) {
@@ -575,12 +601,14 @@ impl Moods {
                     .find(|(key, _)| *key == number)
                     .map(|(_, word)| *word)
             };
-            for word in [
-                word(&MOODS_OVER, before.unwrap_or(0)),
-                word(&MOODS, self.mood.unwrap_or(0)),
-            ]
-            .into_iter()
-            .flatten()
+            let over = if (before, self.mood) == (Some(DOZING), Some(ASLEEP)) {
+                None
+            } else {
+                word(&MOODS_OVER, before.unwrap_or(0))
+            };
+            for word in [over, word(&MOODS, self.mood.unwrap_or(0))]
+                .into_iter()
+                .flatten()
             {
                 if self.puff.is_empty() && OF_THE_PUFF.contains(&word) {
                     continue;
@@ -622,13 +650,10 @@ impl Moods {
         Ok(line.filter(|line| !line.is_empty()).into_iter().collect())
     }
 
-    /// What the Pokémon's numbers moving shows: a pet takes from Enjoyment and gives the hearts
-    /// seen to Affection, and one it dislikes takes and gives none, Pikachu's ears 20 on
-    /// or_amie_interactions, where a puff eaten gave Affection 2, took nothing, and brought no
-    /// hearts on either screen, its dance said by `_moving`. At full Affection a pet looks like a
-    /// dislike, so says nothing. Affection filling another of its row's icons brings an animation
-    /// of its own and a fountain of hearts, and the last of them a longer one, the Pokémon
-    /// tumbling round the screen for 8 s (or_amie_affection_increase, or_amie_affection_max).
+    /// What the Pokémon's numbers moving shows (`Petted.showed`); and Affection filling another
+    /// of its row's icons brings an animation of its own and a fountain of hearts, and the last
+    /// of them a longer one, the Pokémon tumbling round the screen for 8 s
+    /// (or_amie_affection_increase, or_amie_affection_max).
     fn shown(&mut self) -> Result<Vec<(String, String, Option<Category>)>> {
         let before = self.numbers;
         self.numbers = self.page.borrow().numbers()?;
@@ -637,16 +662,14 @@ impl Moods {
         };
         let gained = numbers.0 - before.0;
         let enjoyed = numbers.2 - before.2;
-        let name = self.page.borrow_mut().called()?;
-        let mut lines: Vec<String> = Vec::new();
-        if enjoyed < 0 && gained > 0 {
-            lines.push(own("amie-hearts", &[("count", &gained)]));
-        } else if enjoyed < 0 && numbers.0 < METER_FULL {
-            lines.push(own("amie-mood-disliked", &[("pokemon", &name)]));
-        } else if enjoyed == HIGH_FIVE && py::time::monotonic() - self.raised < HIGH_FIVE_SECONDS {
-            lines.push(own("amie-high-five", &[]));
-        }
+        let raised = py::time::monotonic() - self.raised < HIGH_FIVE_SECONDS;
+        let showed = self.page.borrow_mut().showed(gained, enjoyed, raised)?;
+        let mut lines: Vec<String> = showed
+            .filter(|showed| !showed.is_empty())
+            .into_iter()
+            .collect();
         if meter(numbers.0) > meter(before.0) {
+            let name = self.page.borrow_mut().called()?;
             lines.push(own(
                 if numbers.0 >= METER_FULL {
                     "amie-mood-best-friends"

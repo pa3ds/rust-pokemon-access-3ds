@@ -27,7 +27,8 @@ use std::sync::Arc;
 use indexmap::IndexMap;
 
 use crate::core::config::{
-    HIDDEN_OFF, MantineSurf, Navigation, PARTY_BEEPS, PARTY_OFF, PokeFinder, Touch, Ui,
+    Amie, DRAG_TOGGLE, HIDDEN_OFF, MantineSurf, Navigation, PARTY_BEEPS, PARTY_OFF, PokeFinder,
+    Touch, Ui,
 };
 use crate::core::discovery::Found;
 use crate::core::heaps::ReadEach;
@@ -50,7 +51,7 @@ use crate::games::common::field::ground::{GALLOP, Ground, JET, ROCK_SMASH, STREN
 use crate::games::common::field::guide::FieldSource;
 use crate::games::common::field::keys::{
     Bindings, Contexts, DEFAULT_CONTEXTS, FINDER, MANTINE_SURF, PELAGO as PELAGO_KEYS,
-    PELAGO_BEANS, ROLLER,
+    PELAGO_BEANS, ROLLER, STYLUS,
 };
 use crate::games::common::field::navigate::{self, Navigator};
 use crate::games::common::field::pad::{ARRIVAL_QUIET, facing_tone};
@@ -58,12 +59,15 @@ use crate::games::common::field::things::{Field, Interactable, Naming};
 use crate::games::common::forms::form_names;
 use crate::games::common::layout::Layouts;
 use crate::games::common::lyt as common_lyt;
+use crate::games::common::petting::{Moods, Petted, StylusKeys};
 use crate::games::common::scenes::{Scene, Scenes};
 use crate::games::common::screen::{self, Pictures, ScreenText, ScreenTextReader};
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer, one_line};
 use crate::games::common::screen_order;
 use crate::games::common::session::{Profile, Ways};
-use crate::games::common::touch::{ModeOptions, Target, Tone, TouchMode, default_touch};
+use crate::games::common::touch::{
+    ModeOptions, Target, Tone, TouchMode, Touching, default_touch,
+};
 use crate::games::sm::anchors::{NAME_ENTRY, SunAnchors};
 use crate::games::sm::apps::{self, RunningApp};
 use crate::games::sm::field::camera_regions::CameraSource;
@@ -74,6 +78,9 @@ use crate::games::sm::heaps::InMemory;
 use crate::games::sm::images::Images;
 use crate::games::sm::pelago::{PROCESS as PELAGO, Pelago};
 use crate::games::sm::roller::{CHARJABUG, Roller};
+use crate::games::sm::refresh::{
+    CHOICE, PROCESS as REFRESH, Reads, Refresh, VIEW as REFRESH_VIEW, choosing,
+};
 use crate::games::sm::rom::clothes::Clothes;
 use crate::games::sm::rom::gametext::{
     FORM_NAMES, LAPRAS_PADDLE, MACHAMP_SHOVE, MUDSDALE_GALLOP, SHARPEDO_JET, SPECIES, SunGameText,
@@ -189,6 +196,9 @@ pub struct Options {
     pub touch: Option<Touch>,
     pub touch_screen: Option<Rc<dyn TouchScreen>>,
     pub census: bool,
+    /// `[pa3ds.amie]`; None is its default.
+    pub amie: Option<Amie>,
+    pub drawn: Option<Reads>,
 }
 
 /// Sun's readers, and what each sweep and poll does with them.
@@ -279,6 +289,11 @@ pub struct SunProfile {
     /// Pokémon, walked and tapped on the player's keys as in gen 6 (ADR-0009): Python's
     /// `self.touch` is the navigator's `touch`, which it owns here.
     pub pelago: Option<Rc<Pelago>>,
+    /// Pokémon Refresh's own keys, the arrows that move the stylus.
+    stylus: Option<Rc<RefCell<StylusKeys>>>,
+    refresh: Option<Rc<RefCell<Refresh>>>,
+    /// What is said in Pokémon Refresh at each poll.
+    petting: Vec<Petting>,
     /// The names `census` last logged, or None where it logs nothing.
     census: RefCell<Option<Vec<String>>>,
     pub navigator: RefCell<Navigator>,
@@ -302,6 +317,11 @@ pub struct SunProfile {
     #[allow(dead_code)]
     spoke: Rc<Cell<Option<(i64, Option<Naming>)>>>,
 }
+
+/// `reader.poll(app)` of one of `SunProfile`'s petting readers, `Refresh`, `StylusKeys` or `Moods`,
+/// each handed touch mode, which Python's keep.
+type Petting =
+    Box<dyn Fn(Option<&str>, &mut dyn Touching) -> Result<Vec<(String, String, Option<Category>)>>>;
 
 /// The cursor sources, for the readers they are built after: Python's lambdas look `self.sources`
 /// up as they are called.
@@ -390,7 +410,8 @@ impl SunProfile {
     /// (`[pa3ds.mantine_surf]`), and `puzzle_aid` is `[pa3ds.extras]`'s. `credits` is what of the
     /// credits the player wants unsaid (`[pa3ds.ui]`). `touch` is how touch mode's keys walk
     /// (`[pa3ds.touch]`), `touch_screen` what it taps on, None in a replay, and `census` logs its
-    /// targets as they change (`census`).
+    /// targets as they change (`census`). `amie` is how Pokémon Refresh is described, as
+    /// Pokémon-Amie is (`[pa3ds.amie]`), and `drawn` reads its picture of parts (`refresh`).
     pub fn with(
         memory: Arc<dyn Memory>,
         names: Arc<ClassNames>,
@@ -430,6 +451,8 @@ impl SunProfile {
             touch,
             touch_screen,
             census,
+            amie,
+            drawn,
         } = options;
         // The layout readers follow pointers down each layout's tree to its words, a pointer out
         // of Sun's memory read as zeros.
@@ -568,12 +591,15 @@ impl SunProfile {
             let (rides, marks) = (rides.clone(), marks.clone());
             // Words apart, and the pictures hung from panes of their own their
             // panel's (`summary.Pictures.reworded`), and a Mart's count with its label.
-            // Poké Pelago's numbers are named by what each counts (`beans`).
+            // Poké Pelago's numbers are named by what each counts (`beans`), and where Refresh
+            // chooses another Pokémon each number is a row of pictures (`refresh.choosing`).
             Rc::new(move |found| {
                 if app.borrow().as_deref() == Some(PELAGO) {
                     of_sources(&later, |sources| {
                         sources.beans.reworded(found, Some(&*images))
                     })
+                } else if app.borrow().as_deref() == Some(CHOICE) {
+                    choosing(&layouts, found)
                 } else {
                     let found = pictures.reworded(lyt::words_apart(found)?)?;
                     marks.reworded(rides.reworded(shop::in_bag(&layouts, found)?)?)
@@ -818,7 +844,11 @@ impl SunProfile {
             }
             _ => None,
         };
+        let touch = touch.unwrap_or_else(default_touch);
         let mut pelago: Option<Rc<Pelago>> = None;
+        let mut stylus: Option<Rc<RefCell<StylusKeys>>> = None;
+        let mut refresh: Option<Rc<RefCell<Refresh>>> = None;
+        let mut petting: Vec<Petting> = Vec::new();
         let mut touch_mode: Option<TouchMode> = None;
         // Python's `self.touch.targets`, asked by the drag key too.
         let mut offered: Option<Rc<dyn Fn() -> Result<Vec<Target>>>> = None;
@@ -846,6 +876,25 @@ impl SunProfile {
                     Rc::new(move |number| game_text.species_name(number))
                 },
             ));
+            let held: Rc<Cell<bool>> = Rc::default();
+            let page = Refresh::new(
+                memory.clone(),
+                names.clone(),
+                {
+                    let (app, anchors) = (app.clone(), anchors.clone());
+                    Rc::new(move || {
+                        if app.borrow().as_deref() == Some(REFRESH) {
+                            anchors.borrow().view_of(REFRESH_VIEW)
+                        } else {
+                            Ok(None)
+                        }
+                    })
+                },
+                held.clone(),
+                line.clone(),
+                drawn,
+            )
+            .shared();
             let mut targets = SunTouchTargets::with(
                 panes.clone(),
                 names.clone(),
@@ -862,8 +911,12 @@ impl SunProfile {
                 rotom,
                 eyes.clone(),
                 {
-                    let isle = isle.clone();
-                    Rc::new(move |free| isle.targets(free))
+                    let (isle, page) = (isle.clone(), page.clone());
+                    Rc::new(move |free| {
+                        let mut found = isle.targets(free)?;
+                        found.extend(page.borrow_mut().targets()?);
+                        Ok(found)
+                    })
                 },
                 gap,
             );
@@ -884,10 +937,34 @@ impl SunProfile {
                             let _ = tones.play(across, down, sine);
                         }) as Tone
                     }),
-                    settings: touch.unwrap_or_else(default_touch),
+                    settings: touch.clone(),
+                    held,
                     ..ModeOptions::default()
                 },
             ));
+            // Pokémon Refresh, petted as Pokémon-Amie is (`common.petting`): read first at each
+            // poll, as the stylus's keys and the moods ask it.
+            let amie = amie.unwrap_or_default();
+            let keys = Rc::new(RefCell::new(StylusKeys::new(
+                page.clone(),
+                Rc::new(str::to_string),
+                page.borrow().labels(),
+            )));
+            petting.push({
+                let page = page.clone();
+                Box::new(move |app, touch| Refresh::poll(&page, app, touch))
+            });
+            petting.push({
+                let keys = keys.clone();
+                Box::new(move |app, touch| keys.borrow().poll(app, touch))
+            });
+            if amie.descriptions {
+                let moods = RefCell::new(Moods::new(page.clone(), amie.fidgets));
+                petting.push(Box::new(move |app, touch| {
+                    moods.borrow_mut().poll(app, touch)
+                }));
+            }
+            (stylus, refresh) = (Some(keys), Some(page));
         }
         // What breaks a rock is said where ORAS says Rock Smash, what pushes a boulder where it
         // says Strength, and what rides over water where it says Surf, by the game's own name
@@ -931,12 +1008,19 @@ impl SunProfile {
                     Rc::new(move |player| Ok(announcements.borrow().sides(player)))
                 }),
                 touch: touch_mode,
-                drags: Some(Rc::new(move || {
-                    Ok(match &offered {
-                        None => false,
-                        Some(offered) => offered()?.iter().any(|target| target.rest != 0.0),
+                drags: Some({
+                    let app = app.clone();
+                    Rc::new(move || {
+                        if app.borrow().as_deref() == Some(REFRESH) {
+                            return Ok(true);
+                        }
+                        Ok(match &offered {
+                            None => false,
+                            Some(offered) => offered()?.iter().any(|target| target.rest != 0.0),
+                        })
                     })
-                })),
+                }),
+                toggle: touch.drag == DRAG_TOGGLE,
                 speaker: Some({
                     let spoke = spoke.clone();
                     Rc::new(move || spoke.get())
@@ -999,6 +1083,9 @@ impl SunProfile {
             surf: RefCell::new(surf),
             roller: RefCell::new(roller),
             pelago,
+            stylus,
+            refresh,
+            petting,
             census: RefCell::new(census.then(Vec::new)),
             navigator: RefCell::new(navigator),
             place: RefCell::new(None),
@@ -1261,6 +1348,15 @@ impl SunProfile {
                 .collect();
             self.layouts.put_away(away);
             *self.drawn_before.borrow_mut() = drawn;
+        }
+        // Refresh's picture of parts is drawn where another screen's layouts were, the one that
+        // chooses a Pokémon's, and a look at them for being built again spoiled it.
+        if self.app.borrow().as_deref() == Some(REFRESH)
+            && let Some(refresh) = &self.refresh
+        {
+            for (low, high) in refresh.borrow().buffers()? {
+                self.layouts.forget_freed(low, high);
+            }
         }
         let revived = self.layouts.revive()?;
         if self.layouts.poll_pools()? || revived {
@@ -1859,6 +1955,24 @@ impl Profile for SunProfile {
             (self.log)(&format!("rotom: {shown}"));
             self.speech.say(&shown, Category::Screen);
         }
+        self.phase("refresh", || {
+            let app = self.app.borrow().clone();
+            for poll in &self.petting {
+                let said = {
+                    let mut navigator = self.navigator.borrow_mut();
+                    let touch = navigator
+                        .touch
+                        .as_mut()
+                        .expect("Refresh is read only where touch mode is built");
+                    poll(app.as_deref(), touch)?
+                };
+                for (logged, line, category) in said {
+                    (self.log)(&format!("{logged}: {line}"));
+                    self.speech.say(&line, category.unwrap_or(Category::Screen));
+                }
+            }
+            Ok(())
+        })?;
         let listing = self.phase("field", || {
             let Some(at) = self.field.poll()? else {
                 self.facing.set(None);
@@ -1980,6 +2094,16 @@ impl Profile for SunProfile {
                 self.surf.borrow_mut().press(&action)?
             } else if context == Some(ROLLER) {
                 self.roller.borrow().asked()
+            } else if context == Some(STYLUS)
+                && let Some(stylus) = &self.stylus
+            {
+                let app = self.app.borrow().clone();
+                let mut navigator = self.navigator.borrow_mut();
+                let touch = navigator
+                    .touch
+                    .as_mut()
+                    .expect("Refresh has keys only where touch mode is built");
+                Some(stylus.borrow_mut().press(&action, app.as_deref(), touch)?)
             } else {
                 self.finder.borrow_mut().press(&action)?
             };
@@ -1992,7 +2116,7 @@ impl Profile for SunProfile {
     }
 
     /// The screen up that has keys of its own: the Poké Finder, while its camera is up, Mantine
-    /// Surf, the Roller or Poké Pelago.
+    /// Surf, the Roller, Poké Pelago or Pokémon Refresh.
     fn context(&self) -> Result<Option<&'static str>> {
         if self.finder.borrow().open() {
             return Ok(Some(FINDER));
@@ -2002,6 +2126,11 @@ impl Profile for SunProfile {
         }
         if self.roller.borrow().open() {
             return Ok(Some(ROLLER));
+        }
+        if let Some(stylus) = &self.stylus
+            && let Some(context) = stylus.borrow().context(self.app.borrow().as_deref())
+        {
+            return Ok(Some(context));
         }
         let pelago = self.pelago.is_some() && self.app.borrow().as_deref() == Some(PELAGO);
         Ok(pelago.then_some(PELAGO_KEYS))

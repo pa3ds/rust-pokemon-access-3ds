@@ -286,9 +286,9 @@ impl SunTouchTargets {
     /// `views` are the GameManager's views now, with their classes (`SunAnchors.views`),
     /// `on_screen` the words on screen at the last poll, `line` a line of Sun's system text,
     /// `rotom` Rotom's name, `eyes` its eyes where a touch on them does something, and `models`
-    /// what a tap reaches that is no button, Poké Pelago's beans and Pokémon (`pelago`), told
-    /// which pixels no button lies over. `gap` is what stands between a button's name and
-    /// "unavailable" (`[pa3ds.ui] pauses`).
+    /// what a touch reaches that is no button, Poké Pelago's beans and Pokémon (`pelago`) and
+    /// Pokémon Refresh's stylus, beans and tools (`refresh`), told which pixels no button lies
+    /// over. `gap` is what stands between a button's name and "unavailable" (`[pa3ds.ui] pauses`).
     #[allow(clippy::too_many_arguments)]
     pub fn with(
         memory: Arc<dyn Memory>,
@@ -403,7 +403,16 @@ impl SunTouchTargets {
                 found = self.with_list(*view, found)?;
             }
         }
-        let mut out = (self.models)(&|x, y| !found.iter().any(|button| over(x, y, button)))?;
+        // Under a window that tells of the screen a page at a time, only its own buttons answer.
+        // It stays, no longer modal, once it is closed.
+        let told = taking
+            .iter()
+            .any(|view| named[view] == TOLD && heads[view][VIEW_MODAL as usize] != 0);
+        let mut out = if told {
+            Vec::new()
+        } else {
+            (self.models)(&|x, y| !found.iter().any(|button| over(x, y, button)))?
+        };
         let mut cleared = Vec::new();
         for (target, width) in &found {
             cleared.push(clear(target, *width, &found)?);
