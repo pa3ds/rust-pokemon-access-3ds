@@ -76,6 +76,7 @@ use crate::games::sm::rom::gametext::{
     TAUROS_CHARGE,
 };
 use crate::games::sm::rom::text::SunText;
+use crate::games::sm::rotom::RotomEyes;
 use crate::games::sm::screens::bag;
 use crate::games::sm::screens::battle::{self, SunBattleReader, SunOpponentsParty};
 use crate::games::sm::screens::beans;
@@ -259,6 +260,7 @@ pub struct SunProfile {
     pub field: Rc<SunFieldReader>,
     /// The Poké Finder's view, its compass turned as the field's is (spike 347).
     pub finder: RefCell<FinderReader>,
+    pub eyes: Option<Rc<RotomEyes>>,
     /// The bottom screen's buttons, where a screen needs a touch, and Poké Pelago's beans and
     /// Pokémon, walked and tapped on the player's keys as in gen 6 (ADR-0009): Python's
     /// `self.touch` is the navigator's `touch`, which it owns here.
@@ -733,6 +735,18 @@ impl SunProfile {
         }
         // The bottom screen's buttons, where a screen needs a touch, and Poké Pelago's beans and
         // Pokémon, walked and tapped on the player's keys as in gen 6 (ADR-0009).
+        let eyes = match (&anchors, &rotom) {
+            (Some(anchors), Some(rotom)) if layout.unwrap_or(SUN_LAYOUT).roto_loto => {
+                let anchors = anchors.clone();
+                Some(Rc::new(RotomEyes::new(
+                    memory.clone(),
+                    names.clone(),
+                    Rc::new(move || anchors.borrow().menu_view.get()),
+                    rotom.clone(),
+                )))
+            }
+            _ => None,
+        };
         let mut pelago: Option<Rc<Pelago>> = None;
         let mut touch_mode: Option<TouchMode> = None;
         if let (Some(text), Some(game_text), Some(anchors)) = (&text, &game_text, &anchors) {
@@ -773,6 +787,7 @@ impl SunProfile {
                 },
                 line,
                 rotom,
+                eyes.clone(),
                 {
                     let isle = isle.clone();
                     Rc::new(move |free| isle.targets(free))
@@ -895,6 +910,7 @@ impl SunProfile {
             zones,
             field: reader,
             finder: RefCell::new(finder),
+            eyes,
             pelago,
             census: RefCell::new(census.then(Vec::new)),
             navigator: RefCell::new(navigator),
@@ -1724,6 +1740,12 @@ impl Profile for SunProfile {
         for (line, category) in said {
             (self.log)(&format!("finder: {line}"));
             self.speech.say(&line, category);
+        }
+        if let Some(eyes) = &self.eyes
+            && let Some(shown) = eyes.poll()?.filter(|shown| !shown.is_empty())
+        {
+            (self.log)(&format!("rotom: {shown}"));
+            self.speech.say(&shown, Category::Screen);
         }
         let listing = self.phase("field", || {
             let Some(at) = self.field.poll()? else {

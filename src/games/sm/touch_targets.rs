@@ -70,6 +70,7 @@ use crate::games::common::screen_order::{distinct, in_rows, join};
 use crate::games::common::touch::{HEIGHT, OnScreen, Target, WIDTH, in_order};
 use crate::games::common::touch_targets::drawn_middle;
 use crate::games::sm::pelago::Line;
+use crate::games::sm::rotom::{self, RotomEyes};
 use crate::games::sm::screens::lists::{LIST_HEIGHT, LIST_SCROLL, LIST_VIEW, VIEW_LIST};
 use crate::games::sm::{SPECIES_MAX, pelago};
 use crate::py::{self, Result};
@@ -100,12 +101,14 @@ pub const LIST_INPUT: i64 = 0xCD;
 /// More buttons than one view has: a count past it is not a count.
 pub const MOST_BUTTONS: i64 = 64;
 
+/// The Rotom Dex under the field.
+pub const MENU: &str = "App::FieldMenu::MenuBase";
 /// The views touch mode offers the buttons of, by how their class starts: the Rotom Dex under the
 /// field, the Festival Plaza's bottom screen with its lists and profiles, Poké Pelago, and Pokémon
 /// Refresh with its choice of Pokémon. None has a cursor, and most of their buttons no key: B
 /// leaves neither Poké Pelago nor that choice.
 pub const OFFERED: [&str; 7] = [
-    "App::FieldMenu::MenuBase",
+    MENU,
     "NetApp::JoinFestaSubScreen::",
     "NetAppLib::JoinFestaUI::",
     "NetApp::JoinFestaProfile::",
@@ -137,8 +140,8 @@ pub const WORDS: [((&str, &str), (i64, i64)); 9] = [
 ];
 /// Rotom's face, which says where to go next when tapped.
 pub const ROTOM: (&str, &str) = ("MenuBase", "Bound_08");
-/// Rotom's eyes and the edges of its face, which only make it wince, and the Festival Plaza's
-/// news, where a tap does nothing.
+/// Rotom's eyes and the edges of its face, which only make it wince but where its eyes ask for a
+/// touch (`rotom`), and the Festival Plaza's news, where a tap does nothing.
 pub const LEFT_OUT: [(&str, &str); 7] = [
     ("MenuBase", "Bound_01"),
     ("MenuBase", "Bound_02"),
@@ -205,13 +208,14 @@ pub struct SunTouchTargets {
     on_screen: OnScreen,
     line: Line,
     rotom: Option<String>,
+    eyes: Option<Rc<RotomEyes>>,
     models: Models,
     gap: String,
 }
 
 impl SunTouchTargets {
-    /// `SunTouchTargets(memory, names, layouts, views, on_screen, line, rotom)`: no models, and a
-    /// space for the gap.
+    /// `SunTouchTargets(memory, names, layouts, views, on_screen, line, rotom)`: no eyes, no
+    /// models, and a space for the gap.
     pub fn new(
         memory: Arc<dyn Memory>,
         names: Arc<ClassNames>,
@@ -229,6 +233,7 @@ impl SunTouchTargets {
             on_screen,
             line,
             rotom,
+            None,
             Rc::new(|_free| Ok(Vec::new())),
             " ",
         )
@@ -236,9 +241,10 @@ impl SunTouchTargets {
 
     /// `views` are the GameManager's views now, with their classes (`SunAnchors.views`),
     /// `on_screen` the words on screen at the last poll, `line` a line of Sun's system text,
-    /// `rotom` Rotom's name, and `models` what a tap reaches that is no button, Poké Pelago's
-    /// beans and Pokémon (`pelago`), told which pixels no button lies over. `gap` is what stands
-    /// between a button's name and "unavailable" (`[pa3ds.ui] pauses`).
+    /// `rotom` Rotom's name, `eyes` its eyes where a touch on them does something, and `models`
+    /// what a tap reaches that is no button, Poké Pelago's beans and Pokémon (`pelago`), told
+    /// which pixels no button lies over. `gap` is what stands between a button's name and
+    /// "unavailable" (`[pa3ds.ui] pauses`).
     #[allow(clippy::too_many_arguments)]
     pub fn with(
         memory: Arc<dyn Memory>,
@@ -248,6 +254,7 @@ impl SunTouchTargets {
         on_screen: OnScreen,
         line: Line,
         rotom: Option<String>,
+        eyes: Option<Rc<RotomEyes>>,
         models: Models,
         gap: &str,
     ) -> Self {
@@ -259,6 +266,7 @@ impl SunTouchTargets {
             on_screen,
             line,
             rotom,
+            eyes,
             models,
             gap: gap.to_string(),
         }
@@ -303,7 +311,14 @@ impl SunTouchTargets {
             .map(|(&view, _)| view)
             .collect();
         for (view, name) in &named {
-            if name == SHEET && taking.contains(view) && heads[view][VIEW_MODAL as usize] != 0 {
+            if taking.contains(view)
+                && ((name == SHEET && heads[view][VIEW_MODAL as usize] != 0)
+                    || (name == MENU
+                        && match &self.eyes {
+                            Some(eyes) => eyes.playing(*view)?,
+                            None => false,
+                        }))
+            {
                 return Ok(vec![Target::new(
                     *view,
                     &own("touch-continue", &[]),
@@ -501,6 +516,11 @@ impl SunTouchTargets {
     ) -> Result<Option<String>> {
         let said = |name: Option<String>| name.filter(|name| !name.is_empty());
         let pane = self.layouts.pane_name(picture)?;
+        if (of, &*pane) == rotom::EYE
+            && let Some(eyes) = &self.eyes
+        {
+            return eyes.name(view);
+        }
         if LEFT_OUT.contains(&(of, &*pane)) {
             return Ok(None);
         }

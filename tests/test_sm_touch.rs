@@ -18,6 +18,7 @@ use crate::games::common::screen::ScreenText;
 use crate::games::common::touch::Target;
 use crate::games::sm::lyt;
 use crate::games::sm::pelago::{self, Line, Pelago};
+use crate::games::sm::rotom::{self, RotomEyes};
 use crate::games::sm::screens::lists::LIST_VIEW;
 use crate::games::sm::touch_targets::SunTouchTargets;
 
@@ -261,6 +262,58 @@ fn test_the_rotom_dex_s_map_is_tapped_beside_the_face_drawn_over_it() {
             ("Rotom".to_string(), (160, 158)),
         ])
     );
+}
+
+/// Ultra Sun's eyes, as `sm.rotom` finds them: over the view's own bytes, where Python hands the
+/// targets a stand-in for them.
+#[test]
+fn test_rotom_s_eyes_are_offered_while_they_ask_and_the_roto_loto_goes_on_by_a_tap() {
+    let mut screen = Screen::new();
+    let menu = screen.view("N3App9FieldMenu8MenuBaseE");
+    screen.memory.u32(menu + rotom::SAVE, &[SAVE]);
+    let names = Arc::new(ClassNames::new(screen.memory.clone(), CODE));
+    screen.targets = SunTouchTargets::with(
+        screen.memory.clone(),
+        names.clone(),
+        screen.fake.layouts.clone(),
+        {
+            let views = screen.views.clone();
+            Rc::new(move || Ok(views.borrow().clone()))
+        },
+        {
+            let words = screen.words.clone();
+            Rc::new(move || words.borrow().clone())
+        },
+        line(),
+        Some("Rotom".to_string()),
+        Some(Rc::new(RotomEyes::new(
+            screen.memory.clone(),
+            names,
+            Rc::new(move || menu),
+            "Rotom".to_string(),
+        ))),
+        Rc::new(|_free| Ok(Vec::new())),
+        " ",
+    );
+    let manager = screen.manager_of(menu);
+    screen.button(manager, "Bound_08", (0.0, -38.0), (80.0, 60.0));
+    screen.button(manager, "Bound_01", (-73.0, 77.0), (78.0, 86.0));
+    screen.button(manager, "Bound_02", (73.0, 77.0), (78.0, 86.0));
+    assert_eq!(screen.names(), ["Rotom"]);
+    screen.memory.u32(menu + rotom::FACE, &[rotom::SAD]);
+    assert_eq!(
+        screen
+            .found()
+            .into_iter()
+            .map(|target| (target.name, target.x, target.y))
+            .collect::<Vec<_>>(),
+        [
+            ("Rotom's eyes".to_string(), 87, 43),
+            ("Rotom".to_string(), 160, 158)
+        ]
+    );
+    screen.memory.write(menu + rotom::LOTO, b"\x01");
+    assert_eq!(screen.names(), ["continue"]);
 }
 
 #[test]

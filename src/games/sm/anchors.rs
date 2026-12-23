@@ -212,6 +212,8 @@ pub struct SunAnchors {
     pub bag_view: Cell<i64>,
     /// A battle's item confirmation, as the views were last followed, or 0.
     pub confirm_view: Cell<i64>,
+    /// The field menu, as the views were last followed, or 0 (`rotom`).
+    pub menu_view: Cell<i64>,
     /// The views that say which button their cursor is on, with their classes, as the views
     /// were last followed (`chosen`).
     pub choosing: RefCell<Vec<(i64, String)>>,
@@ -261,6 +263,7 @@ impl SunAnchors {
             act_view: Cell::new(0),
             bag_view: Cell::new(0),
             confirm_view: Cell::new(0),
+            menu_view: Cell::new(0),
             choosing: RefCell::default(),
             over_action: Cell::new(false),
             stats_works: RefCell::new(HashSet::new()),
@@ -345,6 +348,7 @@ impl SunAnchors {
         self.act_view.set(0);
         self.bag_view.set(0);
         self.confirm_view.set(0);
+        self.menu_view.set(0);
         self.over_action.set(false);
         self.choosing.borrow_mut().clear();
         let (item_confirm, under_action) = (item_confirm(), under_action());
@@ -358,6 +362,9 @@ impl SunAnchors {
                 out.push((view, name.clone()));
             }
             let stats_page = name.as_deref() == Some(stats_page_class.as_str());
+            if name.as_deref() == Some(talk::MENU_CLASS) {
+                self.menu_view.set(view);
+            }
             if name.as_deref() == Some(battle::ACT_SELECT) {
                 self.act_view.set(view);
             }
