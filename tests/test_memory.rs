@@ -228,6 +228,26 @@ fn test_an_exact_phase_fetches_the_reads_it_made_last_time_and_no_byte_more() {
     assert_eq!(cache.read(0x08001010, 4).unwrap(), [0xAA; 4]);
 }
 
+/// The port's own: the reads are fetched in a Python set's order, whose last at an address is held.
+/// In the order they were made, the 4 bytes were held and the 16 read alone at every poll.
+#[test]
+fn an_exact_phase_holds_the_size_a_python_set_gives_last() {
+    let emu = FakeEmulator::new(HashMap::from([(0x08001000, counting())]));
+    let cache = ExactCache::new(connect(&emu));
+    let look = || {
+        cache.read(0x08001010, 16)?;
+        cache.read(0x08001010, 4)
+    };
+    phase(&cache, "heaps", || look().map(drop)).unwrap();
+    phase(&cache, "heaps", || {
+        let before = emu.reads();
+        look()?;
+        assert_eq!(emu.reads(), before);
+        Ok(())
+    })
+    .unwrap();
+}
+
 /// Sun's reader errors left no snapshot until it had pages to give (ADR-0019).
 #[test]
 fn test_an_exact_cache_names_the_pages_under_its_reads_for_a_failures_snapshot() {

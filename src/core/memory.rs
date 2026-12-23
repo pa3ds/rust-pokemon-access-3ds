@@ -8,10 +8,10 @@ use crate::core::{RLock, SyncRefCell};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
-use indexmap::{IndexMap, IndexSet};
+use indexmap::IndexMap;
 
 use crate::core::rpc::{MAX_READ, Rpc, past_the_end};
-use crate::py::{Error, Kind, Result};
+use crate::py::{Error, Kind, PySet, Result};
 
 /// A cached page: one RPC read, which is why it matches the read cap.
 pub const PAGE: i64 = MAX_READ;
@@ -397,9 +397,10 @@ pub struct ExactCache {
 struct ExactState {
     held: IndexMap<i64, Vec<u8>>,
     /// The reads the phase in progress has made, or None outside one.
-    reads: Option<IndexSet<(i64, i64)>>,
-    /// Phase name -> the reads it made the last time it ran.
-    used: IndexMap<String, IndexSet<(i64, i64)>>,
+    reads: Option<PySet<(i64, i64)>>,
+    /// Phase name -> the reads it made the last time it ran. In a set's own order, which says
+    /// which of two sizes read at one address is held for the phase, and which is read alone.
+    used: IndexMap<String, PySet<(i64, i64)>>,
 }
 
 impl ExactCache {
@@ -427,7 +428,7 @@ impl Memory for ExactCache {
             && size <= PAGE
             && let Some(reads) = self.state.borrow_mut().reads.as_mut()
         {
-            reads.insert((address, size));
+            reads.add((address, size));
         }
         Ok(data)
     }
@@ -452,8 +453,8 @@ impl Cache for ExactCache {
         let all: BTreeSet<i64> = state
             .used
             .values()
-            .flatten()
-            .flat_map(|&(at, size)| (at - at % PAGE..at + size).step_by(PAGE as usize))
+            .flat_map(PySet::iter)
+            .flat_map(|(at, size)| (at - at % PAGE..at + size).step_by(PAGE as usize))
             .collect();
         all.into_iter().collect()
     }
@@ -466,7 +467,7 @@ impl Cache for ExactCache {
             .get(name)
             .cloned()
             .unwrap_or_default();
-        let wanted: Vec<(i64, i64)> = reads.iter().copied().collect();
+        let wanted: Vec<(i64, i64)> = reads.iter().collect();
         let replies = if wanted.is_empty() {
             IndexMap::new()
         } else {
@@ -480,14 +481,14 @@ impl Cache for ExactCache {
                 _ => None,
             })
             .collect();
-        state.reads = Some(IndexSet::new());
+        state.reads = Some(PySet::new());
         Ok(())
     }
 
     fn end(&self, name: &str) {
         let mut state = self.state.borrow_mut();
         let reads = state.reads.take().unwrap_or_default();
-        state.used.insert(name.to_string(), reads);
+        state.used.insert(name.to_string(), reads.copy());
         state.held.clear();
     }
 
