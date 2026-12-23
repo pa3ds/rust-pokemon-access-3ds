@@ -108,14 +108,14 @@ pub struct VersionLayout {
     /// and their files in four archives are Sun's to the byte; no movie has shown one. A
     /// `frozenset` only looked in.
     pub sprays: &'static [i64],
-    /// The static models (`zones.MODELS`) drawn as Zygarde's Cores and Cells, each under the
-    /// number and flag of the thing that runs its case (`zones.ZYGARDE`): Sun's 0x22, its five
-    /// Cores, and 0x23, its 95 Cells. The field builds each one's actor with the area, its model
-    /// out of the scene until the player has the Zygarde Cube and again once it is picked up
-    /// (spike 342's `statics` over sun_pokefinder_tutorial and sun_zygarde_cube). Ultra Sun's Cells
-    /// are 0x27, and 0x10027 on four; its Cores were not found, and no movie has shown one. A
-    /// `frozenset` only looked in.
-    pub zygarde: &'static [i64],
+    /// The static models (`zones.MODELS`) drawn as what the player collects all over Alola, each
+    /// under the number and flag of the thing that runs its case (`zones.COLLECTED`): in Sun
+    /// Zygarde's, 0x22 its five Cores and 0x23 its 95 Cells. The field builds each one's actor
+    /// with the area, its model out of the scene until the player has the Zygarde Cube and again
+    /// once it is picked up (spike 342's `statics` over sun_pokefinder_tutorial and
+    /// sun_zygarde_cube). Ultra Sun has Totem Stickers there instead, 0x27, and 0x10027 on four,
+    /// and no Cell on the field. A `frozenset` only looked in.
+    pub collected: &'static [i64],
     /// The static models (`zones.MODELS`) drawn as a teleporter's panel, each with a story step on
     /// it that moves the player to another zone: Sun's 0xe7, two in the ROM and no more, at the
     /// north end of Lusamine's room in Aether Paradise, zone 0x117, and where it puts the player in
@@ -187,11 +187,22 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     bag_frame: (0x54, 0x64, 0x6C),
     bag_medicine: 0,
     sprays: &[0x87, 0x8B],
-    zygarde: &[0x22, 0x23],
+    collected: &[0x22, 0x23],
     panels: &[0xE7],
     plaza_guest: 0x170,
     plaza_staff: 0x24,
     plaza_model: 0x32,
+};
+/// `{file: file + (4 if file < 53 else 5) for file in range(26, 122)}`.
+const ULTRA_FILES: [(i64, i64); 96] = {
+    let mut files = [(0, 0); 96];
+    let mut n = 0;
+    while n < 96 {
+        let file = 26 + n as i64;
+        files[n] = (file, file + if file < 53 { 4 } else { 5 });
+        n += 1;
+    }
+    files
 };
 /// Ultra Sun's, read against Sun's in its ROM and its bedroom (spike 317, 2026-11-23): every class
 /// the readers find has Sun's name, and every field of each is where Sun's is but a move model's,
@@ -207,23 +218,7 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
 /// placement data's lists 8 on from the steps and 0x18 on from the props, its things' list 28
 /// slots.
 pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
-    system_files: &[
-        (36, 40),
-        (46, 50),
-        (49, 53),
-        (50, 54),
-        (51, 55),
-        (55, 60),
-        (58, 63),
-        (67, 72),
-        (82, 87),
-        (100, 105),
-        (105, 110),
-        (106, 111),
-        (107, 112),
-        (112, 117),
-        (113, 118),
-    ],
+    system_files: &ULTRA_FILES,
     sign_text: 23,
     trainers: "a/1/0/6",
     classes: "a/1/0/5",
@@ -251,7 +246,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     bag_frame: (0x54, 0x64, 0x6C),
     bag_medicine: 1,
     sprays: &[0x88, 0x8C],
-    zygarde: &[0x27, 0x10027],
+    collected: &[0x27, 0x10027],
     panels: &[0xE9],
     plaza_guest: 0x1A4,
     plaza_staff: 0x48,

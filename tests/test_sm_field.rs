@@ -1217,6 +1217,75 @@ fn test_a_zygarde_cell_is_an_item_while_the_game_shows_its_model() {
     assert_eq!(items, [("Zygarde Cell".to_string(), (49, 62))]);
 }
 
+/// Ultra Sun's Totem Stickers: the five that are fished up hang over water, four with no
+/// ground beside them, and P to one said "no path". The thing that runs its case, under the
+/// model's number, has the ground it is faced from and how high that is, the model up a wall;
+/// and it is not listed beside its model as an object.
+#[test]
+fn test_a_sticker_fished_up_is_taken_from_where_its_thing_reaches() {
+    let bedroom = Bedroom::laid_out(ULTRA_LAYOUT);
+    let (ground, found) = shown_models(&bedroom, &[(49.5, 606, 0x27, 1)]);
+    let thing = Record {
+        zone: Some(BEDROOM),
+        code: 5706,
+        number: 606,
+        height: Some(0.0),
+        ..record(
+            49.5 * C,
+            64.5 * C,
+            Some(Shape {
+                west: 49.2 * C,
+                north: 64.2 * C,
+                east: 50.8 * C,
+                south: 64.8 * C,
+            }),
+        )
+    };
+    bedroom.memory.u32(AGAIN, &[bedroom.vtables[field::THING]]);
+    floats(
+        &bedroom.memory,
+        AGAIN + field::ACTOR_X,
+        &[thing.x, 0.0, thing.z],
+    );
+    let area = Area {
+        things: vec![vec![thing]],
+        ..ground.areas[&AREA].clone()
+    };
+    let ground = SunZones {
+        areas: IndexMap::from([(AREA, area)]),
+        ..ground
+    };
+    let mut heap = found.heap.clone();
+    heap.insert(AGAIN, field::THING.to_string());
+    let found = found_of(&found.pages, heap);
+    let models = IndexMap::from([(0x27, "Totem Sticker".to_string())]);
+    let r#where = bedroom
+        .listed_naming(Some(ground), Some(&found), "off", models)
+        .unwrap();
+    let items: Vec<_> = r#where
+        .of("items")
+        .iter()
+        .map(|item| {
+            (
+                item.kind.clone(),
+                item.cell,
+                item.height,
+                item.talked_from.clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        items,
+        [(
+            "Totem Sticker".to_string(),
+            (49, 62),
+            Some(0.0),
+            vec![((49, 64), Some("north")), ((50, 64), Some("north"))],
+        )]
+    );
+    assert!(r#where.of("signs").iter().all(|item| item.cell != (49, 64)));
+}
+
 /// The bedroom's area with a static model at each of `models`' places, cell x and z 62.5,
 /// under its number and model, its actor's model in the scene or not, and the sweep finding them
 /// all.

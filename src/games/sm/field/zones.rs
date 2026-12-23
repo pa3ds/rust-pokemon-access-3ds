@@ -40,7 +40,7 @@
 //!             it comes out in, +0x38 u32 its type (`WARP_*`), +0x3c f32 x, y, z where a player
 //!             coming in through it is put, +0x54 u32 its shape
 //! 3  things   0x3c, read by facing them: +0x24 u32 script, +0x28 u32 1 on 100 of them, the
-//!             95 Zygarde Cells among them (`ZYGARDE`), +0x30 u32 the case it runs, of the
+//!             95 Zygarde Cells among them (`COLLECTED`), +0x30 u32 the case it runs, of the
 //!             zone's script or a global one's (`NO_CASE`), +0x34 u32 its kind where the
 //!             script is 0 (`SIGNS`), +0x38 u32 its shape
 //! 4  models   0x38, what stands still and is drawn, the section tagged 'ES': +0x24 u32 the
@@ -101,7 +101,7 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 
-use crate::core::binary::{self, u16, u32};
+use crate::core::binary::{self, f32, u16, u32};
 use crate::core::rom::{Rom, lz11, pack, unpacked};
 use crate::games::common::garc::{garc_files, garc_spans};
 use crate::games::sm::field::parts::AreaParts;
@@ -312,12 +312,14 @@ pub const SIGNS: [i64; 6] = [0x0E, 0x10, 0x11, 0x12, 0x14, 0x15];
 /// five more on their places, which P led to one after another with nothing said in play
 /// (2026-11-28). Not listed.
 pub const NO_CASE: i64 = 0;
-/// The cases of global script file 33 (`a/0/9/2`) that Zygarde's Cores and Cells run: 5700 to
-/// 5704 one a Core, in five places, and 5705 all 95 Cells, as many as Sun has. The game shows none
-/// until the player has the Zygarde Cube, far into the story, and Route 1's were listed as objects
-/// in play: the things are not listed, but each one's model is while the game shows it
-/// (`VersionLayout.zygarde`). In Ultra Sun 94 things run 5705, and none 5700 to 5704.
-pub const ZYGARDE: std::ops::Range<i64> = 5700..5706;
+/// The cases of global script file 33 (`a/0/9/2`) that what the player collects runs: in Sun 5700
+/// to 5704 one a Zygarde Core, in five places, and 5705 all 95 Cells, as many as Sun has. The game
+/// shows none until the player has the Zygarde Cube, far into the story, and Route 1's were listed
+/// as objects in play: the things are not listed, but each one's model is while the game shows it
+/// (`VersionLayout.collected`). Ultra Sun's 100 Totem Stickers are told apart by their flags: 92
+/// run 5705, two of them placed twice, five 5706, fished up, and three 5707, one beneath another
+/// on a wall of Po Town. None there runs 5700 to 5704, and none in Sun 5706 or 5707.
+pub const COLLECTED: std::ops::Range<i64> = 5700..5708;
 /// The kinds of the things that, pressed A at, move the player past what they stand in, whose
 /// case's function hands on the place it puts the player (`script.ZoneScript.moves_to`). 0x2a is
 /// the Trainers' School's fence, at (21, 14) in both games, and 0x29 Hau'oli City's, eight pairs in
@@ -444,6 +446,9 @@ pub struct Record {
     /// For a warp placed only while the story allows it, the flag or event work it waits on and
     /// the value that holds then, 0 for a flag: not set (`WARP_HIDDEN`).
     pub when: Option<(i64, i64)>,
+    /// For a thing, how high the ground it is faced from is: a Totem Sticker's own model is up a
+    /// wall, 80 over the street in Hau'oli City.
+    pub height: Option<f64>,
     /// For a warp, where the game puts a player coming in through it, the world's x, y and z
     /// (`WARP_FRONT`).
     pub put: Option<(f64, f64, f64)>,
@@ -1120,6 +1125,7 @@ fn thing(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
         code: u32(part, at + THING_CODE)?,
         number: u32(part, at + NUMBER)?,
         front,
+        height: Some(f32(part, at + 8)?),
         ..Default::default()
     })
 }

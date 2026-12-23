@@ -515,7 +515,7 @@ pub struct SunFieldReader {
     place: i64,
     area_number: i64,
     sprays: &'static [i64],
-    zygarde: &'static [i64],
+    collected: &'static [i64],
     panels: &'static [i64],
     layout: VersionLayout,
     /// Who the Festival Plaza's people are (`with_plaza`); None without the field, the words or
@@ -621,7 +621,7 @@ impl SunFieldReader {
             place,
             area_number: layout.area_number,
             sprays: layout.sprays,
-            zygarde: layout.zygarde,
+            collected: layout.collected,
             panels: layout.panels,
             layout,
             plaza: None,
@@ -2152,14 +2152,18 @@ impl SunFieldReader {
     }
 
     /// What the field shows at times of the area's models: the sprays of water (`SPRAY`),
-    /// turned as the pad walks them, and Zygarde's Cells and Cores (`VersionLayout.zygarde`),
-    /// from when the player has the Zygarde Cube until each is picked up, named by their models
-    /// as the rocks are. Each is a static model's actor in the scene that stands where the
-    /// area's records put one, its own record that one's, for the trial's other models share a
-    /// spray's place (a census of Brooklet Hill, spike 342). Read only where the area has
-    /// one.
+    /// turned as the pad walks them, and what the player collects (`VersionLayout.collected`),
+    /// Sun's Zygarde Cells and Cores from when the player has the Zygarde Cube and Ultra Sun's
+    /// Totem Stickers, until each is picked up, named by their models as the rocks are. Each is a
+    /// static model's actor in the scene that stands where the area's records put one, its own
+    /// record that one's, for the trial's other models share a spray's place (a census of Brooklet
+    /// Hill, spike 342). Read only where the area has one.
+    ///
+    /// What is collected is taken from where its thing, the record of its part under the same
+    /// number, reaches: four of the five stickers fished up hang with no ground beside them, up
+    /// to four cells from where the rod is cast.
     fn shown_list(&self, area: i64, zone: i64) -> Result<Vec<Interactable>> {
-        let wanted = |code: i64| self.sprays.contains(&code) || self.zygarde.contains(&code);
+        let wanted = |code: i64| self.sprays.contains(&code) || self.collected.contains(&code);
         let found = self.zones.as_ref().and_then(|zones| zones.areas.get(&area));
         let mut places: IndexMap<(i64, i64), &Record> = IndexMap::new();
         if let Some(found) = found {
@@ -2170,8 +2174,21 @@ impl SunFieldReader {
             }
         }
         let mut out: Vec<Interactable> = Vec::new();
-        if places.is_empty() {
+        let Some(found) = found.filter(|_| !places.is_empty()) else {
             return Ok(out);
+        };
+        let mut things: IndexMap<(i64, i64), &Record> = IndexMap::new();
+        for (models, part) in found.models.iter().zip(&found.things) {
+            for record in models {
+                if !self.collected.contains(&record.code) {
+                    continue;
+                }
+                for thing in part {
+                    if thing.number == record.number && sm_zones::COLLECTED.contains(&thing.code) {
+                        things.insert(cell_of((record.x, record.z))?, thing);
+                    }
+                }
+            }
         }
         let statics = self.tracked.borrow().statics.clone();
         self.fetch(&statics, STATIC_HEAD)?;
@@ -2214,7 +2231,7 @@ impl SunFieldReader {
                 f32(head, ACTOR_Y)?,
                 f32(head, ACTOR_Z)?,
             );
-            let home = places[&cell].zone;
+            let (home, thing) = (places[&cell].zone, things.get(&cell).copied());
             let (first, size) = turned_box(cell, (1, 1), self.turn.get());
             let (category, kind) = if self.sprays.contains(&code) {
                 ("signs", SPRAY)
@@ -2228,9 +2245,40 @@ impl SunFieldReader {
                 size,
                 source: place_of(FURNITURE_SOURCE, x, z)?,
                 home: Some(home.unwrap_or(zone)),
-                height: Some(y),
+                height: match thing {
+                    None => Some(y),
+                    Some(thing) => thing.height,
+                },
+                talked_from: match thing {
+                    None => Vec::new(),
+                    Some(thing) => self.taken_from(thing, first)?,
+                },
                 ..Interactable::new(category, kind, first)
             });
+        }
+        Ok(out)
+    }
+
+    /// The cells a thing's record reaches, as the pad walks them, each with the way to face
+    /// from it to what is drawn `at` a cell.
+    fn taken_from(
+        &self,
+        thing: &Record,
+        at: (i64, i64),
+    ) -> Result<Vec<((i64, i64), Option<&'static str>)>> {
+        let (first, size) = reach(cell_of((thing.x, thing.z))?, Some(thing))?;
+        let ((x, z), (wide, deep)) = turned_box(first, size, self.turn.get());
+        let mut out = Vec::new();
+        for cell in (0..wide).flat_map(|i| (0..deep).map(move |j| (x + i, z + j))) {
+            let towards = |(dx, dz): (i64, i64)| dx * (at.0 - cell.0) + dz * (at.1 - cell.1);
+            // `max` keeps the first of equal bests.
+            let mut best = pathfind::STEPS[0];
+            for step in pathfind::STEPS {
+                if towards(step.1) > towards(best.1) {
+                    best = step;
+                }
+            }
+            out.push((cell, (cell != at).then_some(best.0)));
         }
         Ok(out)
     }
@@ -2819,7 +2867,7 @@ fn dropped(x: f64, z: f64, zone: i64, height: f64) -> Result<Interactable> {
 /// What an actor, or a record without one, of the class `name` is, in the world's cells: an
 /// exit, a thing or an item ball, as wide as its record's shape, keyed by its
 /// cell. A hidden item only where `hidden` asks for them, None otherwise, and None for a thing
-/// that runs no case or is Zygarde's (`zones.NO_CASE`, `zones.ZYGARDE`). `height` is the
+/// that runs no case or is collected (`zones.NO_CASE`, `zones.COLLECTED`). `height` is the
 /// actor's y, and None for a record alone.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn made(
@@ -2930,7 +2978,7 @@ pub(crate) fn made(
     // A thing facing which runs nothing is not worth walking to, and a Zygarde Cell's or Core's
     // is listed by its model, only while the game shows it (`SunFieldReader._shown_list`).
     if let Some(record) = record
-        && (record.code == sm_zones::NO_CASE || sm_zones::ZYGARDE.contains(&record.code))
+        && (record.code == sm_zones::NO_CASE || sm_zones::COLLECTED.contains(&record.code))
     {
         return Ok(None);
     }

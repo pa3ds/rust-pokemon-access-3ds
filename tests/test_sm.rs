@@ -677,6 +677,14 @@ fn test_the_language_choice_is_this_reader_s_screen_before_it_shows_which_screen
     assert!(!choosing.reader.showing());
 }
 
+/// Compared file by file: 43 holds "Back", the step is between 52 and 53, and 76 names the
+/// Pelago's Raft Hut.
+#[test]
+fn test_ultra_sun_s_text_files_are_four_on_and_from_53_five() {
+    let found = [25, 26, 43, 52, 53, 76, 121].map(|file| ULTRA_LAYOUT.system(file));
+    assert_eq!(found, [25, 30, 47, 56, 58, 81, 126]);
+}
+
 #[test]
 fn test_ultra_sun_s_language_choice_keeps_its_language_four_bytes_on() {
     let mut choosing = Choosing::laid_out(ULTRA_LAYOUT);
