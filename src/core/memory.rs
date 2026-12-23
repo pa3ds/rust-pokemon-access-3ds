@@ -66,6 +66,11 @@ pub trait Cache: Memory {
     fn cached(&self, _address: i64) -> Option<Vec<u8>> {
         None
     }
+    /// The pages under every read the phases made the last time each ran, for the snapshot of a
+    /// reader's failure (`PageCache.recent`, `ExactCache.recent`).
+    fn recent(&self) -> Vec<i64> {
+        Vec::new()
+    }
 }
 
 /// `with cache.phase(name): body`. A phase that fails to begin runs no body and is not ended,
@@ -188,17 +193,6 @@ impl PageCache {
         }
     }
 
-    /// Every page the phases read the last time each ran: what the readers were looking at.
-    ///
-    /// A snapshot of these is the cheapest honest picture of a moment the readers failed on
-    /// (ADR-0019), and it is already scrubbed — it holds the pages a reader touched and nothing
-    /// else.
-    pub fn recent(&self) -> Vec<i64> {
-        let state = self.state.borrow();
-        let all: BTreeSet<i64> = state.used.values().flatten().copied().collect();
-        all.into_iter().collect()
-    }
-
     /// Fetch these pages in one pipelined batch. `strict` raises for any left unanswered.
     fn fetch(&self, bases: &[i64], strict: bool) -> Result<()> {
         if bases.is_empty() {
@@ -292,6 +286,17 @@ impl Memory for PageCache {
 }
 
 impl Cache for PageCache {
+    /// Every page the phases read the last time each ran: what the readers were looking at.
+    ///
+    /// A snapshot of these is the cheapest honest picture of a moment the readers failed on
+    /// (ADR-0019), and it is already scrubbed — it holds the pages a reader touched and nothing
+    /// else.
+    fn recent(&self) -> Vec<i64> {
+        let state = self.state.borrow();
+        let all: BTreeSet<i64> = state.used.values().flatten().copied().collect();
+        all.into_iter().collect()
+    }
+
     fn begin(&self, name: &str) -> Result<()> {
         // Python's `with self._lock:` round the whole phase: taken here, let go at its `end`.
         self.lock.acquire();
@@ -439,6 +444,21 @@ impl Memory for ExactCache {
 }
 
 impl Cache for ExactCache {
+    /// The pages under every read the phases made the last time each ran (`PageCache.recent`),
+    /// for the snapshot of a reader's failure: read whole, which Azahar 2127.0 survives in Sun
+    /// (ADR-0035, amended 2026-11-29). Until 2026-12-22 Sun had none, and its failures left no
+    /// snapshot.
+    fn recent(&self) -> Vec<i64> {
+        let state = self.state.borrow();
+        let all: BTreeSet<i64> = state
+            .used
+            .values()
+            .flatten()
+            .flat_map(|&(at, size)| (at - at % PAGE..at + size).step_by(PAGE as usize))
+            .collect();
+        all.into_iter().collect()
+    }
+
     fn begin(&self, name: &str) -> Result<()> {
         let reads = self
             .state

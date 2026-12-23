@@ -688,6 +688,10 @@ fn test_a_reader_that_raises_is_logged_and_said_once() {
     assert_eq!(backend.spoken(), ["Reader error"]);
     assert!(logged.borrow().join("\n").contains("ValueError: a reader"));
     assert!(logged.borrow().join("\n").contains("raised at"));
+    // Beside the snapshot, for a player who plays without a log.
+    let beside = tmp.path().join("20260923-000000_reader-error.txt");
+    let beside = std::fs::read_to_string(beside).unwrap();
+    assert!(beside.contains("ValueError: a reader"));
     // The same line failing the next poll, and every poll after: already said, and already logged.
     assert_eq!(faults.caught(&failure, 100.02), None);
     assert_eq!(faults.caught(&failure, 130.0), None);
@@ -737,6 +741,8 @@ fn test_each_bug_is_said_for_itself() {
 /// said; a run left going overnight on a broken screen must not fill the disk with them.
 #[test]
 fn test_a_snapshot_of_the_failure_is_written_and_then_capped() {
+    let tmp = TmpDir::new();
+    let folder = tmp.path().to_path_buf();
     let (log, logged) = logger();
     let taken = Rc::new(Cell::new(0));
     let counter = taken.clone();
@@ -745,10 +751,7 @@ fn test_a_snapshot_of_the_failure_is_written_and_then_capped() {
         log,
         Some(Box::new(move || {
             counter.set(counter.get() + 1);
-            Ok(Some(PathBuf::from(format!(
-                "capture-{}.idx",
-                counter.get()
-            ))))
+            Ok(Some(folder.join(format!("capture-{}.idx", counter.get()))))
         })),
         0.0,
         2,
@@ -763,11 +766,11 @@ fn test_a_snapshot_of_the_failure_is_written_and_then_capped() {
         .filter(|line| line.starts_with("snapshot"))
         .collect();
     assert_eq!(
-        snapshots,
-        [
-            "snapshot of the failure: capture-1.idx",
-            "snapshot of the failure: capture-2.idx"
-        ]
+        snapshots.into_iter().cloned().collect::<Vec<_>>(),
+        [1, 2].map(|n| {
+            let written = tmp.path().join(format!("capture-{n}.idx"));
+            format!("snapshot of the failure: {}", written.display())
+        })
     );
     assert!(
         logged
@@ -1521,7 +1524,7 @@ fn test_each_engine_puts_its_own_game_together() {
     .unwrap();
     assert!(gen6.pages.is_some() && gen6.walk.is_none());
     assert!(gen6.classes.iter().any(|class| class == msgwin::CLASSES[0]));
-    assert!(sun.pages.is_none() && sun.walk.is_some());
+    assert!(sun.pages.is_some() && sun.walk.is_some());
     // A NO_PROCESS emulator is the one that has been asked for nothing yet.
     assert_eq!(emu.selected(), NO_PROCESS);
 }

@@ -228,6 +228,28 @@ fn test_an_exact_phase_fetches_the_reads_it_made_last_time_and_no_byte_more() {
     assert_eq!(cache.read(0x08001010, 4).unwrap(), [0xAA; 4]);
 }
 
+/// Sun's reader errors left no snapshot until it had pages to give (ADR-0019).
+#[test]
+fn test_an_exact_cache_names_the_pages_under_its_reads_for_a_failures_snapshot() {
+    let emu = FakeEmulator::new(HashMap::from([(0x08001000, vec![0; M])]));
+    let cache = ExactCache::new(connect(&emu));
+    assert!(cache.recent().is_empty());
+    phase(&cache, "screen", || {
+        cache.read(0x08001010, 4)?;
+        cache.read(0x08001000 + 3 * MAX_READ - 2, 4)?; // across a page's end
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(
+        cache.recent(),
+        [
+            0x08001000,
+            0x08001000 + 2 * MAX_READ,
+            0x08001000 + 3 * MAX_READ
+        ]
+    );
+}
+
 /// Words that look torn are read again in the phase that tore them: answered from its batch,
 /// the options' "Normal" read "Norm" both times (us_options).
 #[test]

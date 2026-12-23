@@ -313,6 +313,6 @@ pub fn start(
         walk: Some(walk),
         language: Rc::new(move || save.language()),
         bases: Vec::new(),
-        pages: None,
+        pages: Some(exact),
     })
 }

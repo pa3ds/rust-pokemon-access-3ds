@@ -18,7 +18,7 @@ use crate::core::clips::Clips;
 use crate::core::config::Tables;
 use crate::core::discovery::{Found, Walk};
 use crate::core::heaps::{Block, Heaps};
-use crate::core::memory::{Cache, PageCache};
+use crate::core::memory::Cache;
 use crate::core::rom::Rom;
 use crate::core::rpc::Process;
 use crate::core::tones::Tones;
@@ -96,9 +96,9 @@ pub struct Session {
     pub walk: Option<Walk>,
     /// Classes of `classes` found with every class built on them (`Discovery`).
     pub bases: Vec<String>,
-    /// The page cache the readers read through, whose pages are saved when a reader fails
+    /// The cache the readers read through, whose pages are saved when a reader fails
     /// (ADR-0019); None where they read to the byte.
-    pub pages: Option<Arc<PageCache>>,
+    pub pages: Option<Arc<dyn Cache>>,
     /// The language the save says the game is in, as the last whole sweep read it, or None where
     /// it is not known: before the sweep or the save. Sun reads it down the game's own pointers
     /// (`sm.savedata`). The runtime reads the game again in it where it is not the session's.

@@ -444,14 +444,16 @@ impl Faults {
             "a reader failed, carrying on:\n{}",
             failure.detail
         ));
-        self.snapshot();
+        self.snapshot(&failure.detail);
         self.speech
             .say(&own("app-reader-error", &[]), Category::System);
         Some(failure.fault.clone())
     }
 
-    /// Capture what the readers were reading, for a test to replay the failure through.
-    fn snapshot(&self) {
+    /// Capture what the readers were reading, for a test to replay the failure through, and
+    /// the traceback beside it, `.txt` for `.idx`: a player plays without a log, and the pages
+    /// alone do not say which reader failed.
+    fn snapshot(&self, report: &str) {
         let Some(capture) = &self.capture else { return };
         if self.left.get() <= 0 {
             (self.log)("no snapshot: this run has written all it will");
@@ -462,7 +464,11 @@ impl Faults {
         let taken = panic::catch_unwind(AssertUnwindSafe(capture));
         match taken {
             Ok(Ok(Some(written))) => {
-                (self.log)(&format!("snapshot of the failure: {}", written.display()))
+                (self.log)(&format!("snapshot of the failure: {}", written.display()));
+                let beside = written.with_extension("txt");
+                if let Err(failed) = std::fs::write(beside, format!("{report}\n")) {
+                    (self.log)(&format!("no traceback beside the snapshot: {failed:?}"));
+                }
             }
             Ok(Ok(None)) => (self.log)("no snapshot of the failure: nothing had been read yet"),
             Ok(Err(failed)) => (self.log)(&format!("no snapshot of the failure: {failed:?}")),
