@@ -120,10 +120,11 @@ pub const MENU: &str = "App::FieldMenu::MenuBase";
 pub const MENU_ICONS: &str = "App::FieldMenu::MenuDraw";
 /// The views touch mode offers the buttons of, by how their class starts: the Rotom Dex under the
 /// field, the X menu, whose icons are dragged, the Ride Pager's list (`screens.ride`), the Festival
-/// Plaza's bottom screen with its lists and profiles, Poké Pelago, and Pokémon Refresh with its
-/// choice of Pokémon. But for the X menu and the Ride Pager none has a cursor, and most of their
-/// buttons no key: B leaves neither Poké Pelago nor that choice.
-pub const OFFERED: [&str; 9] = [
+/// Plaza's bottom screen with its lists and profiles, Poké Pelago, Pokémon Refresh with its choice
+/// of Pokémon, and the bottom screen of a battle won, whose one button, Care, opens Refresh after
+/// it. But for the X menu and the Ride Pager none has a cursor, and most of their buttons no key: B
+/// leaves neither Poké Pelago nor that choice.
+pub const OFFERED: [&str; 10] = [
     MENU,
     MENU_ICONS,
     ride::VIEW,
@@ -133,6 +134,7 @@ pub const OFFERED: [&str; 9] = [
     "App::Resort::",
     "App::Kawaigari::",
     "App::PokeParure::",
+    "btl::app::BattleUIBGLowerDraw",
 ];
 /// The window over one of those that tells of it a page at a time, its first time or from its
 /// help: the buttons close it and turn its pages, as B, L and R do.

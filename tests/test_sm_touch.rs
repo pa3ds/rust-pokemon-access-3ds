@@ -384,6 +384,26 @@ fn test_nothing_is_offered_of_a_view_no_rule_names_or_one_taking_no_input() {
     assert!(screen.names().is_empty());
 }
 
+/// The button is there all through the battle, above the screen (sun_battle_and_z_moves).
+#[test]
+fn test_care_is_offered_once_a_won_battle_brings_it_onto_the_screen() {
+    for (up, offered) in [(156.0, &[][..]), (92.0, &["Care"][..])] {
+        let screen = Screen::new();
+        let manager = screen.manager_of(screen.view("N3btl3app19BattleUIBGLowerDrawE"));
+        screen.button_of(
+            manager,
+            "Btn_Care",
+            (0.0, up),
+            (128.0, 64.0),
+            ButtonOf {
+                words: "Care",
+                ..ButtonOf::default()
+            },
+        );
+        assert_eq!(screen.names(), offered);
+    }
+}
+
 #[test]
 fn test_a_modal_view_that_kept_the_input_takes_a_tap_but_not_under_another() {
     let screen = Screen::new();
