@@ -36,7 +36,7 @@ use indexmap::{IndexMap, IndexSet};
 
 use crate::core::SyncRefCell;
 use crate::core::binary::{s16, u16, u32};
-use crate::core::config::{HIDDEN_ALL, HIDDEN_UNDERWATER};
+use crate::core::config::{Extras, HIDDEN_ALL, HIDDEN_UNDERWATER};
 use crate::core::discovery::{Found, HEAP_SPAN, within};
 use crate::core::lock;
 use crate::core::memory::Memory;
@@ -257,8 +257,8 @@ impl FieldReader {
     /// ROM, or `NO_TEXT` without one, and `image` the executable, where ORAS lists its Secret
     /// Bases' spots and its hidden items. `tiles` and `furniture` are what the shipped table says
     /// each kind of use tile is, and each piece of furniture by the shared script it runs
-    /// (`Names.words`). `hidden_items` is `[pa3ds.extras] hidden_items`, Python's default
-    /// `HIDDEN_OFF`.
+    /// (`Names.words`). `extras` is `[pa3ds.extras]`, Python's default `NO_EXTRAS`, as it ships,
+    /// every one off.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         memory: Arc<dyn Memory>,
@@ -268,7 +268,7 @@ impl FieldReader {
         clock: Rc<dyn Fn() -> f64>,
         tiles: Option<&IndexMap<i64, String>>,
         furniture: Option<&IndexMap<i64, String>>,
-        hidden_items: &str,
+        extras: &Extras,
     ) -> Rc<FieldReader> {
         let chunks: Option<Arc<dyn ChunkSource>> = text.map_chunks.clone();
         let streets: Option<rail::Streets> =
@@ -310,7 +310,7 @@ impl FieldReader {
         let made: Vec<Rc<dyn Feature>> = game
             .features
             .iter()
-            .map(|make| make(memory.clone(), image, text))
+            .map(|make| make(memory.clone(), image, text, extras))
             .collect();
         let watched: Vec<Rc<dyn Watched>> = made
             .iter()
@@ -332,8 +332,8 @@ impl FieldReader {
             .values()
             .filter_map(|watch| watch.clone().speaking())
             .collect();
-        let listing = hidden_items == HIDDEN_UNDERWATER || hidden_items == HIDDEN_ALL;
-        let underwater = hidden_items == HIDDEN_UNDERWATER;
+        let listing = [HIDDEN_UNDERWATER, HIDDEN_ALL].contains(&extras.hidden_items.as_str());
+        let underwater = extras.hidden_items == HIDDEN_UNDERWATER;
         let hidden_memory = memory.clone();
         let works = Rc::new(Works::new(memory.clone()));
         let hidden_works = works.clone();

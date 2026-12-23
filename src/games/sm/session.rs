@@ -254,6 +254,7 @@ pub fn start(
             game_text,
             layout: Some(game.layout),
             hidden_items: Some(setup.tables.extras.hidden_items.clone()),
+            puzzle_aid: setup.tables.extras.puzzle_aid,
             tones: setup.tones.clone(),
             types,
             game_manager: exports.get(savedata::INSTANCE).copied(),

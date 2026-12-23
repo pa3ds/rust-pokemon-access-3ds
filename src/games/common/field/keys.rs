@@ -184,6 +184,9 @@ pub const SURF_SCORE: &str = "surf score";
 /// high the wave is, the bold moves on the bottom screen, the score, and how much of the ride is
 /// done (`sm.surf.SurfReader.press`).
 pub const SURF_PROGRESS: &str = "surf progress";
+/// The Roller's key in Sophocles's trial: say where its Charjabug are, its orange panels and
+/// what a button does (`sm.roller.Roller.asked`).
+pub const ROLLER_BOARD: &str = "roller board";
 /// Amie's stylus moved a step over the Pokémon, which way across and down the screen each goes
 /// (`petting.StylusKeys`).
 pub const STYLUS_MOVES: [(&str, (i64, i64)); 4] = [
@@ -201,7 +204,7 @@ pub const STYLUS_JUMPS: [(&str, (i64, i64)); 4] = [
     ("stylus jump right", (1, 0)),
 ];
 
-pub const EXPLAINED: [(&str, &str); 31] = [
+pub const EXPLAINED: [(&str, &str); 32] = [
     (
         ENEMY_SIDE,
         "The enemy's Pokémon are said in the order the battle places them. In a horde of five that \
@@ -337,6 +340,11 @@ pub const EXPLAINED: [(&str, &str); 31] = [
     (
         SURF_PROGRESS,
         "In Mantine Surf, says how much of the ride is done.",
+    ),
+    (
+        ROLLER_BOARD,
+        "In Sophocles's trial in the Ultra games, says which of the Roller's panels the Charjabug \
+         are on and which are orange.",
     ),
     (
         PELAGO_BEANS,
@@ -510,6 +518,9 @@ pub const PELAGO: &str = "pelago";
 /// Mantine Surf while the ride is on, in the Ultra games: `[pa3ds.mantine_surf]` in the keys
 /// file.
 pub const MANTINE_SURF: &str = "mantine_surf";
+/// The Roller of Sophocles's trial while a round is played, in the Ultra games:
+/// `[pa3ds.roller]` in the keys file.
+pub const ROLLER: &str = "roller";
 
 /// Context -> key -> action: keys that mean something only while one screen runs, in every mode,
 /// and are taken from the emulator only then, so a key that is a button of Azahar's elsewhere stays
@@ -640,6 +651,10 @@ pub static DEFAULT_CONTEXTS: LazyLock<Contexts> = LazyLock::new(|| {
                 ("r".to_string(), SURF_SCORE.to_string()),
                 ("c".to_string(), SURF_PROGRESS.to_string()),
             ]),
+        ),
+        (
+            ROLLER.to_string(),
+            IndexMap::from([("r".to_string(), ROLLER_BOARD.to_string())]),
         ),
     ])
 });

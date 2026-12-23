@@ -12,7 +12,7 @@ use indexmap::{IndexMap, IndexSet};
 
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use super::test_rail;
-use crate::core::config::{HIDDEN_ALL, HIDDEN_OFF, HIDDEN_UNDERWATER};
+use crate::core::config::{Extras, HIDDEN_ALL, HIDDEN_OFF, HIDDEN_UNDERWATER};
 use crate::core::discovery::{ALLOCATION, Found};
 use crate::core::memory::Memory;
 use crate::core::pathfind;
@@ -166,13 +166,18 @@ thread_local! {
 /// factory is a plain `fn`, so the reader waits in a thread-local for the field reader to ask.
 fn given_feature(reader: Rc<dyn Feature>) -> FeatureFactory {
     GIVEN_FEATURE.with(|given| *given.borrow_mut() = Some(reader));
-    |_memory, _image, _text| {
+    |_memory, _image, _text, _extras| {
         GIVEN_FEATURE.with(|given| given.borrow().clone().expect("a test's reader"))
     }
 }
 
 /// ORAS's DexNav, as its `Game.features` builds it.
-pub(crate) fn dexnav(memory: Arc<dyn Memory>, _image: &[u8], _text: &GameText) -> Rc<dyn Feature> {
+pub(crate) fn dexnav(
+    memory: Arc<dyn Memory>,
+    _image: &[u8],
+    _text: &GameText,
+    _extras: &Extras,
+) -> Rc<dyn Feature> {
     Rc::new(DexNav::new(memory))
 }
 
@@ -282,7 +287,10 @@ pub(crate) fn field_reader(memory: Arc<FakeMemory>, given: Given, game: Game) ->
         clock.unwrap_or_else(|| Rc::new(py::time::monotonic)),
         tiles.as_ref(),
         furniture_words.as_ref(),
-        extras_hidden_items.unwrap_or(HIDDEN_OFF),
+        &Extras {
+            hidden_items: extras_hidden_items.unwrap_or(HIDDEN_OFF).to_string(),
+            ..Extras::default()
+        },
     )
 }
 
@@ -4961,7 +4969,7 @@ fn test_orass_gyms_are_swept_for_after_the_saves_works_the_doors_first() {
         Rc::new(py::time::monotonic),
         None,
         None,
-        HIDDEN_OFF,
+        &Extras::default(),
     );
     let classes = reader.classes();
     assert_eq!(
@@ -8492,7 +8500,7 @@ fn test_a_secret_bases_decorations_are_swept_for_last_and_its_spots_before_the_d
         Rc::new(py::time::monotonic),
         None,
         None,
-        HIDDEN_OFF,
+        &Extras::default(),
     )
     .classes();
     let mut inside = vec![secret_base::MAPPER_CLASS, secret_base::CURSOR_CLASS];

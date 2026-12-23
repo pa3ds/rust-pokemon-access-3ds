@@ -538,6 +538,7 @@ pub struct Extras {
     pub base_stats: bool,
     pub hidden_items: String,
     pub trainer_names: bool,
+    pub puzzle_aid: bool,
 }
 
 impl Default for Extras {
@@ -547,6 +548,7 @@ impl Default for Extras {
             base_stats: false,
             hidden_items: HIDDEN_OFF.to_string(),
             trainer_names: false,
+            puzzle_aid: false,
         }
     }
 }
@@ -558,6 +560,7 @@ impl Table for Extras {
             ("base_stats", Value::Bool(self.base_stats)),
             ("hidden_items", Value::Str(self.hidden_items.clone())),
             ("trainer_names", Value::Bool(self.trainer_names)),
+            ("puzzle_aid", Value::Bool(self.puzzle_aid)),
         ]
     }
 
@@ -567,6 +570,7 @@ impl Table for Extras {
             ("base_stats", Value::Bool(value)) => self.base_stats = value,
             ("hidden_items", Value::Str(value)) => self.hidden_items = value,
             ("trainer_names", Value::Bool(value)) => self.trainer_names = value,
+            ("puzzle_aid", Value::Bool(value)) => self.puzzle_aid = value,
             _ => {}
         }
     }

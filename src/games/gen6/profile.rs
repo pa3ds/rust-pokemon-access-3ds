@@ -609,7 +609,7 @@ impl Gen6Profile {
             Rc::new(py::time::monotonic),
             Some(&named.words(TILES)),
             Some(&named.words(FURNITURE)),
-            &tables.extras.hidden_items,
+            &tables.extras,
         );
         let announcements = Rc::new(RefCell::new(Announcements::with(
             speech.clone(),

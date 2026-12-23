@@ -131,7 +131,7 @@ fn text() -> GameText {
 #[test]
 fn test_the_spots_and_the_step_are_listed_while_the_chase_is_on() {
     let memory = FakeMemory::new();
-    let chase = FurfrouChase::new(memory.clone(), &text());
+    let chase = FurfrouChase::new(memory.clone(), &text(), true);
 
     let works = |story: i64, shauna: i64, furfrou: i64| -> Vec<(String, Cell)> {
         for (work, value) in [(STORY, story), (SHAUNA_AT, shauna), (FURFROU_AT, furfrou)] {
@@ -155,13 +155,12 @@ fn test_the_spots_and_the_step_are_listed_while_the_chase_is_on() {
     };
 
     assert_eq!(works(CHASING, FOLLOWING, EAST), pairs(&[]));
-    chase
-        .track(&Found {
-            pages: IndexMap::new(),
-            heap: IndexMap::from([(EVENT, EVENT_CLASS.to_string())]),
-            partial: false,
-        })
-        .unwrap();
+    let found = Found {
+        pages: IndexMap::new(),
+        heap: IndexMap::from([(EVENT, EVENT_CLASS.to_string())]),
+        partial: false,
+    };
+    chase.track(&found).unwrap();
     assert_eq!(
         works(CHASING, FOLLOWING, EAST),
         pairs(&[
@@ -180,6 +179,18 @@ fn test_the_spots_and_the_step_are_listed_while_the_chase_is_on() {
             ("next step, walk here and Furfrou runs", (45, 42)),
             ("keep off, Furfrou gets away from here", (47, 39)),
         ])
+    );
+    // ADR-0017: the steps are an Extra; without it the spots alone.
+    let unaided = FurfrouChase::new(memory.clone(), &text(), false);
+    unaided.track(&found).unwrap();
+    assert_eq!(
+        unaided
+            .listed(GARDEN, &|_cell| Ok(None))
+            .unwrap()
+            .into_iter()
+            .map(|item| item.kind)
+            .collect::<Vec<_>>(),
+        SPOTS.map(|(_, (_cell, kind))| kind)
     );
     assert_eq!(works(1, SOUTH, 0), pairs(&[]));
     assert_eq!(

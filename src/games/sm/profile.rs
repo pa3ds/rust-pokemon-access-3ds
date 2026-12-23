@@ -49,7 +49,8 @@ use crate::games::common::dialogue::DialogueReader;
 use crate::games::common::field::ground::{GALLOP, Ground, JET, ROCK_SMASH, STRENGTH, SURF};
 use crate::games::common::field::guide::FieldSource;
 use crate::games::common::field::keys::{
-    Bindings, Contexts, DEFAULT_CONTEXTS, FINDER, MANTINE_SURF, PELAGO as PELAGO_KEYS, PELAGO_BEANS,
+    Bindings, Contexts, DEFAULT_CONTEXTS, FINDER, MANTINE_SURF, PELAGO as PELAGO_KEYS,
+    PELAGO_BEANS, ROLLER,
 };
 use crate::games::common::field::navigate::{self, Navigator};
 use crate::games::common::field::pad::{ARRIVAL_QUIET, facing_tone};
@@ -72,6 +73,7 @@ use crate::games::sm::finder::{self, Beeper, FinderReader};
 use crate::games::sm::heaps::InMemory;
 use crate::games::sm::images::Images;
 use crate::games::sm::pelago::{PROCESS as PELAGO, Pelago};
+use crate::games::sm::roller::{CHARJABUG, Roller};
 use crate::games::sm::rom::clothes::Clothes;
 use crate::games::sm::rom::gametext::{
     FORM_NAMES, LAPRAS_PADDLE, MACHAMP_SHOVE, MUDSDALE_GALLOP, SHARPEDO_JET, SPECIES, SunGameText,
@@ -164,6 +166,8 @@ pub struct Options {
     pub layout: Option<VersionLayout>,
     /// `[pa3ds.extras] hidden_items`; None is `HIDDEN_OFF`.
     pub hidden_items: Option<String>,
+    /// `[pa3ds.extras] puzzle_aid`.
+    pub puzzle_aid: bool,
     pub tones: Option<Rc<Tones>>,
     pub types: Option<summary::Types>,
     pub game_manager: Option<i64>,
@@ -270,6 +274,7 @@ pub struct SunProfile {
     pub eyes: Option<Rc<RotomEyes>>,
     marks: Rc<MenuMarks>,
     pub surf: RefCell<SurfReader>,
+    pub roller: RefCell<Roller>,
     /// The bottom screen's buttons, where a screen needs a touch, and Poké Pelago's beans and
     /// Pokémon, walked and tapped on the player's keys as in gen 6 (ADR-0009): Python's
     /// `self.touch` is the navigator's `touch`, which it owns here.
@@ -382,10 +387,10 @@ impl SunProfile {
     /// they are not logged (`app.Settings.ways`). `contexts` are the keys of a screen with
     /// keys of its own, the Poké Finder's alone in Sun (`keys.FINDER`), and `poke_finder` how the
     /// Finder is heard (`[pa3ds.finder]`), `mantine_surf` how Mantine Surf is
-    /// (`[pa3ds.mantine_surf]`). `credits` is what of the credits the player wants
-    /// unsaid (`[pa3ds.ui]`). `touch` is how touch mode's keys walk (`[pa3ds.touch]`),
-    /// `touch_screen` what it taps on, None in a replay, and `census` logs its targets as they
-    /// change (`census`).
+    /// (`[pa3ds.mantine_surf]`), and `puzzle_aid` is `[pa3ds.extras]`'s. `credits` is what of the
+    /// credits the player wants unsaid (`[pa3ds.ui]`). `touch` is how touch mode's keys walk
+    /// (`[pa3ds.touch]`), `touch_screen` what it taps on, None in a replay, and `census` logs its
+    /// targets as they change (`census`).
     pub fn with(
         memory: Arc<dyn Memory>,
         names: Arc<ClassNames>,
@@ -408,6 +413,7 @@ impl SunProfile {
             game_text,
             layout,
             hidden_items,
+            puzzle_aid,
             tones,
             types,
             game_manager,
@@ -774,7 +780,15 @@ impl SunProfile {
             },
             tones.clone().map(|tones| tones as Rc<dyn Sounder>),
             &mantine_surf.unwrap_or_default().feedback,
-            works.unwrap_or_else(|| Rc::new(|_flag| Ok(None))),
+            works.clone().unwrap_or_else(|| Rc::new(|_flag| Ok(None))),
+        );
+        let roller = Roller::new(
+            layout.unwrap_or(SUN_LAYOUT).roller,
+            works,
+            game_text
+                .as_ref()
+                .and_then(|game_text| game_text.species_name(CHARJABUG)),
+            puzzle_aid,
         );
         // The game's own words for its people, signs, things and doors, behind the player's names
         // and ahead of the shipped (spike 291, ADR-0023).
@@ -983,6 +997,7 @@ impl SunProfile {
             eyes,
             marks,
             surf: RefCell::new(surf),
+            roller: RefCell::new(roller),
             pelago,
             census: RefCell::new(census.then(Vec::new)),
             navigator: RefCell::new(navigator),
@@ -1847,9 +1862,15 @@ impl Profile for SunProfile {
         let listing = self.phase("field", || {
             let Some(at) = self.field.poll()? else {
                 self.facing.set(None);
+                self.roller.borrow_mut().poll(None)?;
                 return Ok(None);
             };
             self._arrive(at.zone)?;
+            let board = self.roller.borrow_mut().poll(Some(at.zone))?;
+            if let Some(board) = board.filter(|board| !board.is_empty()) {
+                (self.log)(&format!("roller: {board}"));
+                self.speech.say(&board, Category::Screen);
+            }
             self.face(at.zone, at.bearing)?;
             // The chase after Kukui's call ends on the field, which its last beats wait for.
             if self.zone.get() != Some(at.zone) {
@@ -1957,6 +1978,8 @@ impl Profile for SunProfile {
                 self._of_pelago(&action)?
             } else if context == Some(MANTINE_SURF) {
                 self.surf.borrow_mut().press(&action)?
+            } else if context == Some(ROLLER) {
+                self.roller.borrow().asked()
             } else {
                 self.finder.borrow_mut().press(&action)?
             };
@@ -1969,13 +1992,16 @@ impl Profile for SunProfile {
     }
 
     /// The screen up that has keys of its own: the Poké Finder, while its camera is up, Mantine
-    /// Surf or Poké Pelago.
+    /// Surf, the Roller or Poké Pelago.
     fn context(&self) -> Result<Option<&'static str>> {
         if self.finder.borrow().open() {
             return Ok(Some(FINDER));
         }
         if self.surf.borrow().open() {
             return Ok(Some(MANTINE_SURF));
+        }
+        if self.roller.borrow().open() {
+            return Ok(Some(ROLLER));
         }
         let pelago = self.pelago.is_some() && self.app.borrow().as_deref() == Some(PELAGO);
         Ok(pelago.then_some(PELAGO_KEYS))

@@ -1,6 +1,6 @@
 //! Parfum Palace's garden, zone 0x12e, where the player and Shauna corner a Furfrou in the hedge
-//! maze (spike 292): the four spots the two stand at, and what to do next, listed while the chase
-//! is on.
+//! maze (spike 292): the four spots the two stand at, listed while the chase is on, and with
+//! `[pa3ds.extras] puzzle_aid` what to do next.
 //!
 //! The zone's script keeps the chase in three of the save's works, and moves both by them alone:
 //!
@@ -18,12 +18,16 @@
 //! a table of the script's: from east or west to the north one only while Shauna waits at the south
 //! one, and from the north one, whose only other way is a dead end, into that dead end and caught
 //! where Shauna waits at the spot it would run to. So she waits south first and east or west after.
+//!
+//! Bound by:
+//! - ADR-0017: the way to solve it is an Extra, off unless asked for.
 
 use std::rc::Rc;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
 
+use crate::core::config::Extras;
 use crate::core::discovery::Found;
 use crate::core::memory::Memory;
 use crate::core::pathfind::Cell;
@@ -128,19 +132,21 @@ pub fn step(story: i64, shauna: i64, furfrou: i64) -> Result<Option<(&'static st
     Ok(spot(wanted[0]).map(|(cell, _kind)| ("furfrou-wait", cell)))
 }
 
-/// The garden's spots and the next step of the chase, for the field to list
+/// The garden's spots and, with `aid`, the next step of the chase, for the field to list
 /// (`gen6.field.Feature`).
 pub struct FurfrouChase {
+    aid: bool,
     works: Works,
     pub classes: Vec<&'static str>,
     names: IndexMap<&'static str, Option<String>>,
 }
 
 impl FurfrouChase {
-    pub fn new(memory: Arc<dyn Memory>, text: &GameText) -> Self {
+    pub fn new(memory: Arc<dyn Memory>, text: &GameText, aid: bool) -> Self {
         let works = Works::new(memory);
         let classes = works.classes.clone();
         FurfrouChase {
+            aid,
             works,
             classes,
             names: IndexMap::from([
@@ -150,10 +156,15 @@ impl FurfrouChase {
         }
     }
 
-    /// `lambda memory, _image, text: FurfrouChase(memory, text)`, the factory `Game.features`
-    /// holds.
-    pub fn of(memory: Arc<dyn Memory>, _image: &[u8], text: &GameText) -> Rc<dyn Feature> {
-        Rc::new(FurfrouChase::new(memory, text))
+    /// `lambda memory, _image, text, extras: FurfrouChase(memory, text, extras.puzzle_aid)`, the
+    /// factory `Game.features` holds.
+    pub fn of(
+        memory: Arc<dyn Memory>,
+        _image: &[u8],
+        text: &GameText,
+        extras: &Extras,
+    ) -> Rc<dyn Feature> {
+        Rc::new(FurfrouChase::new(memory, text, extras.puzzle_aid))
     }
 
     pub fn track(&self, found: &Found) -> Result<()> {
@@ -183,6 +194,7 @@ impl FurfrouChase {
             .values()
             .all(|name| name.as_deref().is_some_and(|name| !name.is_empty()));
         if let Some((message, cell)) = found
+            && self.aid
             && named
         {
             let names: Vec<(&str, &dyn IntoValue)> = self

@@ -13,6 +13,7 @@ use std::sync::{Arc, OnceLock};
 
 use indexmap::IndexMap;
 
+use crate::core::config::Extras;
 use crate::core::folders::data_path;
 use crate::core::memory::Memory;
 use crate::core::pathfind::SOUTH;
@@ -934,18 +935,34 @@ pub fn furniture() -> &'static IndexMap<(i64, i64), FurnitureKind> {
     })
 }
 
-/// `lambda memory, _image, _text: DexNav(memory)`, as a factory `Game.features` holds.
-fn dex_nav(memory: Arc<dyn Memory>, _image: &[u8], _text: &GameText) -> Rc<dyn Feature> {
+/// `lambda memory, _image, _text, _extras: DexNav(memory)`, as a factory `Game.features` holds.
+fn dex_nav(
+    memory: Arc<dyn Memory>,
+    _image: &[u8],
+    _text: &GameText,
+    _extras: &Extras,
+) -> Rc<dyn Feature> {
     Rc::new(DexNav::new(memory))
 }
 
-/// `SecretBases`, as a factory `Game.features` holds.
-fn secret_bases(memory: Arc<dyn Memory>, image: &[u8], text: &GameText) -> Rc<dyn Feature> {
+/// `lambda memory, image, text, _extras: SecretBases(memory, image, text)`, as a factory
+/// `Game.features` holds.
+fn secret_bases(
+    memory: Arc<dyn Memory>,
+    image: &[u8],
+    text: &GameText,
+    _extras: &Extras,
+) -> Rc<dyn Feature> {
     Rc::new(SecretBases::new(memory, image, text))
 }
 
-/// `lambda memory, _image, _text: AshPiles(memory)`, as a factory `Game.features` holds.
-fn ash_piles(memory: Arc<dyn Memory>, _image: &[u8], _text: &GameText) -> Rc<dyn Feature> {
+/// `lambda memory, _image, _text, _extras: AshPiles(memory)`, as a factory `Game.features` holds.
+fn ash_piles(
+    memory: Arc<dyn Memory>,
+    _image: &[u8],
+    _text: &GameText,
+    _extras: &Extras,
+) -> Rc<dyn Feature> {
     Rc::new(AshPiles::new(memory))
 }
 

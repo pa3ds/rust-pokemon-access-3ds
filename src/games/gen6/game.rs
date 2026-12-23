@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 
+use crate::core::config::Extras;
 use crate::core::memory::Memory;
 use crate::games::common::credits::Source;
 use crate::games::gen6::anchors::Chain;
@@ -65,9 +66,9 @@ pub enum FurnitureKind {
 /// made as the module loads; a `Game` lives in a `static`, so here it is the function making it.
 pub type Data = fn() -> PathBuf;
 
-/// `Callable[[Memory, bytes, GameText], Feature]`: a plain `fn`, since a `Game` is built once
-/// and kept in a `static`, where an `Rc<dyn Fn>` cannot be.
-pub type FeatureFactory = fn(Arc<dyn Memory>, &[u8], &GameText) -> Rc<dyn Feature>;
+/// `Callable[[Memory, bytes, GameText, Extras], Feature]`: a plain `fn`, since a `Game` is built
+/// once and kept in a `static`, where an `Rc<dyn Fn>` cannot be.
+pub type FeatureFactory = fn(Arc<dyn Memory>, &[u8], &GameText, &Extras) -> Rc<dyn Feature>;
 /// `Callable[[Kit], Own]`.
 pub type OwnFactory = fn(&Kit) -> Rc<dyn Own>;
 
@@ -127,8 +128,8 @@ pub struct Game {
     /// and soaring (`oras.own`), X's opening (`xy.own`); nothing, in a game with none of them.
     pub own: OwnFactory,
     /// The readers of what else it has on its field to list, each in its own words, given the
-    /// executable's image where its table is, and the game's words: ORAS's berry spots, Route
-    /// 113's ash piles, its Secret Bases' spots and the DexNav's find
+    /// executable's image where its table is, the game's words and the player's Extras: ORAS's
+    /// berry spots, Route 113's ash piles, its Secret Bases' spots and the DexNav's find
     /// (`games.oras.field.berries`, `games.oras.field.ash`, `games.oras.field.secret_base`,
     /// `games.oras.field.hidden`). One that shows and goes between sweeps is read at every poll
     /// (`features.Watched`).

@@ -119,6 +119,7 @@ fn test_the_first_run_writes_every_default_and_reads_them_back() {
                 toml::Value::String("off".to_string())
             ),
             ("trainer_names".to_string(), toml::Value::Boolean(false)),
+            ("puzzle_aid".to_string(), toml::Value::Boolean(false)),
         ]))
     );
     let shipped: toml::Table = config::azahar()

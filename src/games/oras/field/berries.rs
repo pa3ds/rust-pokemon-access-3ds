@@ -35,6 +35,7 @@ use std::sync::Arc;
 use indexmap::IndexMap;
 
 use crate::core::binary::u16;
+use crate::core::config::Extras;
 use crate::core::discovery::Found;
 use crate::core::memory::Memory;
 use crate::core::pathfind::Cell;
@@ -96,7 +97,12 @@ impl BerrySpots {
     }
 
     /// The factory `Game.features` holds.
-    pub fn of(memory: Arc<dyn Memory>, _image: &[u8], text: &GameText) -> Rc<dyn Feature> {
+    pub fn of(
+        memory: Arc<dyn Memory>,
+        _image: &[u8],
+        text: &GameText,
+        _extras: &Extras,
+    ) -> Rc<dyn Feature> {
         Rc::new(BerrySpots::new(
             memory,
             text.berries.clone(),
