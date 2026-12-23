@@ -275,6 +275,8 @@ pub struct ScreenTextReader {
     reworded: Option<Reworded>,
     pictures: Option<Pictures>,
     pictured: Pictured,
+    /// Python's `alone` keyword (`set_alone`).
+    alone: HashSet<String>,
     /// A label's words -> what a mark in its group says, or "" (`GameText.labels`).
     labels: IndexMap<String, String>,
     /// Words a screen draws as no label (`GameText.plain`).
@@ -318,6 +320,8 @@ pub struct ScreenTextReader {
     away: HashSet<i64>,
     /// TextBox -> its words, for TextBoxes drawn outside their screen at the last poll.
     outside: IndexMap<i64, String>,
+    /// Those of them past its top or bottom edge.
+    beyond: HashSet<i64>,
     /// TextBox -> its words, for TextBoxes that moved onto their screen and are not reported
     /// yet: words are reported a poll after they arrive, when they are no longer outside.
     scrolled: IndexMap<i64, String>,
@@ -370,9 +374,10 @@ impl ScreenTextReader {
     /// `windows` are the game's message window classes, whose lines this leaves out.
     /// `level_mark` is the game's own words for the level mark Sun draws as a glyph
     /// (`LEVEL_GLYPH`), which are said in its place. `pictures` says what the game calls what a
-    /// picture draws now, by its image (`gen6.rom.textures`), or None. `labels` are the words the
-    /// game's text draws as labels, each with what a mark in its group says, and `plain` its
-    /// titles and buttons (`GameText.labels`, `GameText.plain`). `reworded` gives words on the
+    /// picture draws now, by its image (`gen6.rom.textures`), or None; `alone` are the panes'
+    /// names of pictures said in a layout with no words on screen too (`set_alone`). `labels` are
+    /// the words the game's text draws as labels, each with what a mark in its group says, and
+    /// `plain` its titles and buttons (`GameText.labels`, `GameText.plain`). `reworded` gives words on the
     /// screen what pictures beside them show, where a screen's reader has any to give: the
     /// Pokémon-Amie Switch screen's rows of hearts, puffs and notes (`set_reworded`).
     #[allow(clippy::too_many_arguments)]
@@ -392,6 +397,7 @@ impl ScreenTextReader {
             reworded: None,
             pictures,
             pictured,
+            alone: HashSet::new(),
             labels,
             plain,
             memory,
@@ -415,6 +421,7 @@ impl ScreenTextReader {
             hidden: HashSet::new(),
             away: HashSet::new(),
             outside: IndexMap::new(),
+            beyond: HashSet::new(),
             scrolled: IndexMap::new(),
             frames: IndexMap::new(),
         }
@@ -424,6 +431,11 @@ impl ScreenTextReader {
     /// lambda reaches its subscreens, made after its screen reader.
     pub fn set_reworded(&mut self, reworded: Reworded) {
         self.reworded = Some(reworded);
+    }
+
+    /// Python's `alone` keyword, which only Sun gives.
+    pub fn set_alone(&mut self, alone: HashSet<String>) {
+        self.alone = alone;
     }
 
     /// Every piece on screen at the last poll, reported or not, the top screen first: what touch
@@ -474,6 +486,7 @@ impl ScreenTextReader {
         self.away.clear();
         self.frames.clear();
         let outside = std::mem::take(&mut self.outside);
+        let beyond = std::mem::take(&mut self.beyond);
         let mut found: IndexMap<i64, ScreenText> = IndexMap::new();
         let mut designed: IndexMap<i64, ScreenText> = IndexMap::new();
         // A layout's own tree finds its TextBoxes as soon as its work is known, where a sweep of
@@ -499,8 +512,20 @@ impl ScreenTextReader {
         for (r#box, piece) in separators(&designed, &found) {
             found.insert(r#box, piece);
         }
-        // `{p.root for p in (*found.values(), *designed.values())}`, a set iterated in its order.
-        let roots: Vec<i64> = PySet::of(found.values().chain(designed.values()).map(|p| p.root))
+        let alone = if self.alone.is_empty() {
+            PySet::new()
+        } else {
+            PySet::of(self.layouts.roots().into_iter().filter(|&root| {
+                let names = self.layouts.pane_names(root);
+                names.iter().any(|name| self.alone.contains(name))
+            }))
+        };
+        // `alone | {p.root for p in (*found.values(), *designed.values())}`, a set iterated in its
+        // order.
+        let roots: Vec<i64> = alone
+            .union(&PySet::of(
+                found.values().chain(designed.values()).map(|p| p.root),
+            ))
             .iter()
             .collect();
         // `{p.parent for p in found.values()}`, a set only tested.
@@ -606,12 +631,28 @@ impl ScreenTextReader {
             .iter()
             .map(|(&r#box, piece)| (r#box, (piece.text.clone(), piece.left, piece.row)))
             .collect();
+        // A row scrolled up or down onto its screen waits for the last of its words: the credits'
+        // "LEAD :", smaller than the name beside it, comes over the edge up to a poll after it, and
+        // was said between that name and the next (sun_champion's_chamber). Not one slid in from
+        // the side, whose words come one after another: a page of Mantine Surf's lessons waited
+        // until it was turned, unsaid (us_mantine_surf).
+        let arriving: Vec<&ScreenText> = self
+            .scrolled
+            .keys()
+            .filter(|&r#box| hold && beyond.contains(r#box) && !self.seen.contains_key(r#box))
+            .map(|r#box| &found[r#box])
+            .collect();
         let ready: IndexMap<i64, &ScreenText> = found
             .iter()
             .filter(|(r#box, piece)| {
                 self.said.get(*r#box) != Some(&piece.text)
                     && (!hold
                         || self.seen.get(*r#box).map_or("", |seen| seen.0.as_str()) == piece.text)
+                    && !(self.scrolled.contains_key(*r#box)
+                        && arriving.iter().any(|other| {
+                            other.root == piece.root
+                                && (other.row - piece.row).abs() < piece.glyph / 2.0
+                        }))
             })
             .map(|(&r#box, piece)| (r#box, piece))
             .collect();
@@ -761,6 +802,9 @@ impl ScreenTextReader {
         let root = self.layouts.pane(placement.root)?;
         if off_screen(&piece, f32(&root, shape.x)?, f32(&root, shape.y)?) {
             self.outside.insert(r#box, text);
+            if (piece.row - f32(&root, shape.y)?).abs() > SCREEN_HALF_HEIGHT {
+                self.beyond.insert(r#box);
+            }
             return Ok((None, false));
         }
         if piece.parent == piece.root && piece.glyph > 0.0 {
@@ -770,9 +814,9 @@ impl ScreenTextReader {
     }
 
     /// Picture -> what the game calls what it draws, as a piece where the picture is, for the
-    /// pictures shown in layouts with words on screen: the Pokédex entry's type, drawn as an icon
-    /// beside the word TYPE (spike 147), "Male TYPE Fire". `holders` are the panes words hang
-    /// from (`_side_by_side`).
+    /// pictures shown in `roots`, the layouts with words on screen and those with pictures said
+    /// alone: the Pokédex entry's type, drawn as an icon beside the word TYPE (spike 147), "Male
+    /// TYPE Fire". `holders` are the panes words hang from (`_side_by_side`).
     fn named_pictures(
         &mut self,
         roots: &[i64],

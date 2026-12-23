@@ -503,6 +503,12 @@ impl SunProfile {
                 .collect(),
             },
         );
+        screen.set_alone(
+            summary::BANNERS
+                .iter()
+                .map(|name| String::from_utf8_lossy(name).into_owned())
+                .collect(),
+        );
         screen.set_reworded({
             let (pictures, layouts, images) = (pictures.clone(), layouts.clone(), images.clone());
             let (app, later) = (app.clone(), later.clone());
@@ -1316,6 +1322,7 @@ impl SunProfile {
                 &Heard {
                     lead: back,
                     quiet,
+                    own_clocks: app.as_deref() == Some(PELAGO),
                     ..Heard::new(texts, on_screen)
                 },
                 Some(&roots),

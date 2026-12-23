@@ -1750,6 +1750,47 @@ fn test_words_moving_onto_their_screen_unchanged_have_scrolled_in() {
     assert_eq!((piece.text.as_str(), piece.scrolled), ("Japanese", true));
 }
 
+/// What is heard each poll of the credits' "LEAD :" and the name 60 left of it, moved through
+/// these places.
+fn heard_scrolling(places: &[(f64, f64)]) -> Vec<Vec<String>> {
+    let mut game = Game::new();
+    let (_work, group) = game.screen(BOTTOM);
+    let lead = game.text_box(BOTTOM + 0x1000, group, "LEAD :");
+    let name = game.text_box(BOTTOM + 0x1200, group, "Nozomu Saito");
+    game.sweep();
+    let mut out = Vec::new();
+    for &(across, row) in places {
+        game.place(lead, (across, row), 50.0, 5.0);
+        game.place(name, (across - 60.0, row), 50.0, 10.0);
+        out.push(game.heard().into_iter().map(|(text, _)| text).collect());
+    }
+    out
+}
+
+/// The credits' "LEAD :", smaller than the name beside it, came over the screen's edge a poll
+/// after it and was said after it, as if the next name's (sun_champion's_chamber). A page sliding
+/// in from the side does not wait, its words coming one after another: one of Mantine Surf's went
+/// unsaid (us_mantine_surf).
+#[test]
+fn test_a_row_scrolling_up_waits_for_the_last_of_its_words() {
+    let nothing = Vec::<String>::new;
+    let names = |texts: &[&str]| -> Vec<String> { texts.iter().map(|t| t.to_string()).collect() };
+    assert_eq!(
+        heard_scrolling(&[-160.0, -128.0, -116.0, -104.0, -92.0].map(|row| (0.0, row))),
+        [
+            nothing(),
+            nothing(),
+            nothing(),
+            names(&["LEAD :", "Nozomu Saito"]),
+            nothing()
+        ]
+    );
+    assert_eq!(
+        heard_scrolling(&[300.0, 180.0, 160.0].map(|across| (across, 0.0))),
+        [nothing(), nothing(), names(&["Nozomu Saito"])]
+    );
+}
+
 #[test]
 fn test_words_shown_where_they_are_have_not_scrolled_in() {
     let (mut game, _work, _group, value) = settled();
@@ -2029,6 +2070,43 @@ fn test_a_picture_the_game_names_by_its_image_is_heard_where_it_is() {
     game.sweep();
     game.heard();
     assert_eq!(game.heard(), words(&[("TYPE", false), ("Fire", false)]));
+}
+
+/// A trial's "Trial Start" is one picture in a layout with no TextBox (us_kiawe's_trial), and
+/// pictures are named only beside words but for those: a mark left alone on its layout is not.
+#[test]
+fn test_a_picture_said_alone_needs_no_words_in_its_layout() {
+    for (alone, said) in [
+        (HashSet::from(["TextL_00".to_string()]), &["Trial Start"][..]),
+        (HashSet::new(), &[]),
+    ] {
+        let mut game = Game::new();
+        let picture =
+            FakeClasses::starting(game.memory.clone(), CODE.0 + 0x8000).add(lyt::PICTURE_CLASS);
+        let (_work, group) = game.top_screen(TOP);
+        let banner = TOP + 0x1000;
+        game.fake.pane_with_vtable(banner, group, Some(picture));
+        game.memory.write(banner + lyt::NAME, b"TextL_00");
+        write_floats(
+            &game.memory,
+            banner,
+            &[
+                (lyt::WIDTH, 250.0),
+                (lyt::HEIGHT, 80.0),
+                (lyt::SCALE_X, 1.0),
+                (lyt::SCALE_Y, 1.0),
+            ],
+        );
+        game.reader = reader_with(
+            &game,
+            Rc::new(move |pane| Ok((pane == banner).then(|| "Trial Start".to_string()))),
+        );
+        game.reader.set_alone(alone);
+        game.sweep();
+        game.heard();
+        let said: Vec<(&str, bool)> = said.iter().map(|&text| (text, false)).collect();
+        assert_eq!(game.heard(), words(&said));
+    }
 }
 
 /// Surskit's entry read "Type BugWater", its two type icons joined as drawn:

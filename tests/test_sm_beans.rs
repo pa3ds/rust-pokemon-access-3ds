@@ -458,15 +458,20 @@ fn test_a_crate_s_time_come_where_none_stood_is_left_unsaid() {
     let name = text_on_top(0x26, "Isle Abeens", 0x12, 5);
     let none = text_on_top(0x27, "None", 0x12, 5);
     let filled = [name.clone(), text_on_top(0x25, "06:40", 0x12, 5)];
-    beans.poll(&[name, none.clone()]).unwrap();
+    for _ in 0..5 {
+        beans.poll(&[name.clone(), none.clone()]).unwrap();
+    }
     // The two stand together a poll.
-    let both = [filled.to_vec(), vec![none]].concat();
+    let both = [filled.to_vec(), vec![none.clone()]].concat();
     assert_eq!(beans.poll(&both).unwrap().unsaid, boxes(&[0x25]));
     for _ in 0..2 {
         assert_eq!(beans.poll(&filled).unwrap().unsaid, boxes(&[0x25]));
     }
-    // An isle come to with its time running says both.
+    // An isle come to with its time running says both, "None" written first or not.
     let mut beans = Beans::new(panes());
+    assert!(beans.poll(&filled).unwrap().unsaid.is_empty());
+    let mut beans = Beans::new(panes());
+    beans.poll(&[name, none]).unwrap();
     assert!(beans.poll(&filled).unwrap().unsaid.is_empty());
 }
 

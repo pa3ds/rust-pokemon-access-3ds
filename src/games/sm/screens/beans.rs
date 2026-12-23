@@ -39,6 +39,7 @@ use regex::Regex;
 
 use crate::core::words::own;
 use crate::games::common::battle::{FEMALE, MALE};
+use crate::games::common::clocks::SETTLE_POLLS;
 use crate::games::common::layout::Layouts;
 use crate::games::common::screen::ScreenText;
 use crate::games::common::screen_announce::one_line;
@@ -188,9 +189,9 @@ pub struct Beans {
     /// The counts that changed at the last poll, and that have since they came on screen.
     just: HashSet<i64>,
     moved: HashSet<i64>,
-    /// The top screen's words at the last poll, and the layouts saying `NONE`.
+    /// The top screen's words at the last poll, and the polls each layout has said `NONE`.
     top: IndexMap<i64, String>,
-    none: HashSet<i64>,
+    none: HashMap<i64, i64>,
     /// Its clocks that have counted down since their layout was last written.
     ticked: HashSet<i64>,
 }
@@ -209,7 +210,7 @@ impl Beans {
             just: HashSet::new(),
             moved: HashSet::new(),
             top: IndexMap::new(),
-            none: HashSet::new(),
+            none: HashMap::new(),
             ticked: HashSet::new(),
         }
     }
@@ -533,7 +534,8 @@ impl Beans {
 
     /// The top screen's clocks that count down, or come where "None" stood as the crate is filled,
     /// where nothing else of their layout has changed: "06:39" was said as each minute went, and
-    /// "06:40" again after the beans chosen had said it.
+    /// "06:40" again after the beans chosen had said it. A "None" up for less than a second is the
+    /// screen still being written, as it is on coming to the Pelago.
     fn ticking(&mut self, on_screen: &[ScreenText], panes: &Panes) -> HashSet<i64> {
         let top: IndexMap<i64, String> = on_screen
             .iter()
@@ -545,6 +547,10 @@ impl Beans {
             .iter()
             .filter(|piece| panes[&piece.r#box] == NONE)
             .map(|piece| piece.root)
+            .collect();
+        let now = now
+            .into_iter()
+            .map(|root| (root, self.none.get(&root).copied().unwrap_or(0) + 1))
             .collect();
         let none = std::mem::replace(&mut self.none, now);
         let clocks: HashSet<i64> = on_screen
@@ -566,7 +572,7 @@ impl Beans {
             .filter(|piece| clocks.contains(&piece.r#box))
             .filter(|piece| match before.get(&piece.r#box) {
                 Some(was) => *was != piece.text,
-                None => none.contains(&piece.root),
+                None => none.get(&piece.root).copied().unwrap_or(0) >= SETTLE_POLLS.end,
             })
             .map(|piece| piece.r#box)
             .collect();

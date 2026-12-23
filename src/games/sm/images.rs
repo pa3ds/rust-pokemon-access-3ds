@@ -255,6 +255,10 @@ impl ImageNames for Images {
 
 /// What the summary's pictures ask of them.
 impl Drawn for Images {
+    fn name(&self, picture: i64) -> Result<Option<String>> {
+        Images::name(self, picture)
+    }
+
     fn keep(&self, roots: &IndexSet<i64>) {
         Images::keep(self, roots);
     }

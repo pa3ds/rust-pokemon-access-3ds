@@ -116,6 +116,17 @@ pub const Z_CATEGORY: &str = "Palam_00";
 pub const Z_NAME: &str = "TextBox_05";
 /// The description in a Z-Move's details, whose `Desc_01` is the "Z-Power Effect:" line.
 pub const Z_DESCRIPTION: &str = "Desc_00";
+/// The words across the top screen as a trial starts, and as its Z-Crystal is held up, each one
+/// picture of a layout of its own, `Shiren_Start_Up_000` and `Shiren_NormalClear_Up_000`
+/// (us_kiawe's_trial), and as a grand trial ends, two of `Shiren_Clear_Up_000`'s.
+pub const BANNERS: [&[u8]; 3] = [b"TextL_00", b"Text_T", b"Text_B"];
+/// The image it draws -> the line of system text that says the same.
+pub const BANNER_WORDS: [(&str, (i64, i64)); 4] = [
+    ("Shiren_Text_00a.bflim", (28, 132)),
+    ("Shiren_Text_03.bflim", (28, 88)),
+    ("Shiren_Text_01a.bflim", (28, 89)),
+    ("Shiren_Text_01b.bflim", (28, 90)),
+];
 /// The tick on a boutique's or a fitting room's row of what is worn, in the row's `Null_Passive`
 /// (`App::Kisekae::View::LowerItemSelectView::SelectItem`'s +0x20, in Sun's decompile).
 pub const WORN: &[u8] = b"CheckMark";
@@ -534,11 +545,15 @@ fn rstrip_nul(name: &[u8]) -> &[u8] {
 /// screen poll there, its cursor waiting 100 ms five times a second (us_pc).
 pub fn pictured(name: &str) -> bool {
     let at = name.as_bytes();
-    [ICON, CATEGORY_ICON, TAG, WORN].contains(&at) || at.starts_with(STAT_PANE)
+    [ICON, CATEGORY_ICON, TAG, WORN].contains(&at)
+        || BANNERS.contains(&at)
+        || at.starts_with(STAT_PANE)
 }
 
 /// What `Pictures` asks of `sm.images.Images`, which Python's tests stand in for.
 pub trait Drawn {
+    /// `Images.name`.
+    fn name(&self, picture: i64) -> Result<Option<String>>;
     /// `Images.keep`.
     fn keep(&self, roots: &IndexSet<i64>);
     /// `Images.words`.
@@ -736,6 +751,16 @@ impl Pictures {
         }
         if name == TAG {
             return self.images.words(pane);
+        }
+        if BANNERS.contains(&name) {
+            let image = self.images.name(pane)?.unwrap_or_default();
+            let line = BANNER_WORDS.iter().find(|(drawn, _)| *drawn == image);
+            let words = match (line, &self.text) {
+                (Some(&(_, (file, line))), Some(text)) => text.line(file, line),
+                _ => None,
+            };
+            // The Japanese line is written twice, its reading under it.
+            return Ok(words.map(|words| words.split('\n').next().unwrap_or("").to_string()));
         }
         if name == WORN {
             let bought = parent != 0 && self.beside(parent)?.contains_key(BOUGHT);

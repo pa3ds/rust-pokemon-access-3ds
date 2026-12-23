@@ -152,6 +152,10 @@ pub struct Heard {
     /// today: 0" every 3.4 s, and each turn was read (or_pss_singleplayer_2). Not everywhere: the
     /// summary turned back to a Pokémon at a player's steady pace would go unsaid.
     pub turns: bool,
+    /// The screen's reader leaves out its clocks' ticks itself, so a clock alone coming in its
+    /// layout's first second is news: Poké Pelago writes "None" and then how long the beans last,
+    /// and said "Poké Bean Effects Last For:" with no time (us_isle_evelup).
+    pub own_clocks: bool,
 }
 
 impl Heard {
@@ -749,7 +753,13 @@ impl ScreenAnnouncer {
         // words come on screen, and taken as said.
         let unsaid = self
             .clocks
-            .unsaid(&heard, texts, &self.on_screen_since, words.turns)?;
+            .unsaid(
+                &heard,
+                texts,
+                &self.on_screen_since,
+                words.turns,
+                words.own_clocks,
+            )?;
         let mut changed: Vec<ScreenText> = heard
             .iter()
             .filter(|p| p.changed && !unsaid.contains(&p.r#box))

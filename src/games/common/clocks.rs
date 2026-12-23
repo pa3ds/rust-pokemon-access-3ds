@@ -87,6 +87,7 @@ pub trait Clocked {
         texts: &[ScreenText],
         opened_at: &IndexMap<i64, i64>,
         turns: bool,
+        own: bool,
     ) -> Result<HashSet<i64>>;
 }
 
@@ -101,8 +102,9 @@ impl Clocked for Clocks {
         texts: &[ScreenText],
         opened_at: &IndexMap<i64, i64>,
         turns: bool,
+        own: bool,
     ) -> Result<HashSet<i64>> {
-        Clocks::unsaid(self, heard, texts, opened_at, turns)
+        Clocks::unsaid(self, heard, texts, opened_at, turns, own)
     }
 }
 
@@ -196,15 +198,17 @@ impl Clocks {
     /// The boxes of one poll's words left unsaid as ticking, turning, played or scored:
     /// `heard` is what screen text would say of them, `texts` every word that came on screen or
     /// changed, `opened_at` the poll each layout's words came on screen at, polls counted as
-    /// this is asked, once a poll, and `turns` whether the screen turns rows by itself
-    /// (`Heard.turns`). Each is asked of the words the one before leaves, in the order the
-    /// module's docstring writes, and logged as it is left.
+    /// this is asked, once a poll, `turns` whether the screen turns rows by itself
+    /// (`Heard.turns`), and `own` whether its reader knows its clocks (`Heard.own_clocks`). Each
+    /// is asked of the words the one before leaves, in the order the module's docstring writes,
+    /// and logged as it is left.
     pub fn unsaid(
         &mut self,
         heard: &[ScreenText],
         texts: &[ScreenText],
         opened_at: &IndexMap<i64, i64>,
         turns: bool,
+        own: bool,
     ) -> Result<HashSet<i64>> {
         self.polls += 1;
         let timed = self.timed();
@@ -254,7 +258,7 @@ impl Clocks {
         // And comes back with a page the screen turns to by itself: the Active panel hides its
         // times with its battle powers and shows them again with its field powers, its rows
         // turned unsaid and "02:24" said alone (or_pss_o_power).
-        let settled: HashSet<i64> = if timed {
+        let settled: HashSet<i64> = if timed || own {
             HashSet::new()
         } else {
             heard

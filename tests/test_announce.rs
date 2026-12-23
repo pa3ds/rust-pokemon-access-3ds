@@ -1746,6 +1746,7 @@ impl Clocked for Asked {
         texts: &[ScreenText],
         opened_at: &IndexMap<i64, i64>,
         turns: bool,
+        _own: bool,
     ) -> Result<HashSet<i64>> {
         self.asked.borrow_mut().push((
             heard.iter().map(|p| p.text.clone()).collect(),

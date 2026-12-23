@@ -943,6 +943,7 @@ fn test_a_scene_of_suns_is_said_over_the_demo_it_plays_as() -> Result<()> {
                 ("text", 106, 28) => "Team Skull",
                 ("text", 106, 73) => "Aether Foundation",
                 ("text", 36, 4) => "Poké Ball",
+                ("text", 28, 88) => "Trial Complete!",
                 ("text", 36, 857) => "Sun Flute",
                 ("text", 36, 858) => "Moon Flute",
                 ("text", 67, 92) => "Ruins of Life",
@@ -1166,34 +1167,52 @@ fn test_what_kukuis_call_shows_follows_his_line_of_suns_system_text() -> Result<
     Ok(())
 }
 
-/// Kiawe's trial (sun_kiawe's_trial): each round's first dance ends under "Watch carefully
-/// and memorize this dance.", the same words in story files 149, 150 and 152, so each round's
-/// beats follow it only after the round's own first line. "Show me again!" says it again in the
-/// same round. The dancers are what the player's game calls species 105, and the Ultra games'
-/// trial is another, hearing none of Sun's.
+/// Kiawe's trial (sun_kiawe's_trial, us_kiawe's_trial): each round's first dance ends under
+/// "Watch carefully and memorize this dance.", the same words in every round's story file, so
+/// each round's beats follow it only after the round's own first line. "Show me again!" says it
+/// again in the same round. The dancers are what the player's game calls species 105. The Ultra
+/// games' trial has files and a zone of its own, its first round Sun's and the others not.
 #[test]
 fn test_kiawes_dances_are_told_apart_by_each_rounds_first_line() -> Result<()> {
     use_words(ENGLISH, &field::names())?;
-    let words = Rc::new(Described::new(
-        Rc::new(|_: &str, _: i64, _: i64| Ok(None)),
-        Rc::new(|kind: &str, number: i64| {
-            (kind == "pokemon" && number == 105).then(|| "Marowak".to_string())
-        }),
-        None,
-    )?);
     let shown = "Watch carefully and memorize this dance.";
-    let lined = |archive: &str, file: i64, number: i64| {
-        let said = match (archive, file, number) {
-            ("story", 149, 0) => "Begin!",
-            ("story", 150, 0) => "Onward to the second dance!",
-            ("story", 152, 0) => "Onward...to the final dance!",
-            ("story", 149 | 150 | 152, 1) => shown,
-            ("story", 149 | 150 | 152, 2) => "What was different from the previous dance?",
-            _ => return Ok(None),
+    let asked = "What was different from the previous dance?";
+    let openings = [
+        "Begin!",
+        "Onward to the second dance!",
+        "Onward...to the final dance!",
+    ];
+    for (title, zone, files, second) in [
+        (
+            0x0004000000164800,
+            0x57,
+            [149, 150, 152],
+            "The three Marowak dance, twirling and swinging their burning bones, and after",
+        ),
+        (
+            0x00040000001B5000,
+            0x65,
+            [176, 177, 179],
+            "The three Marowak dance, twirling and swinging their burning bones, one",
+        ),
+    ] {
+        let lined = move |archive: &str, file: i64, number: i64| {
+            let round = files.iter().position(|&held| held == file);
+            let said = match (archive, round, number) {
+                ("story", Some(round), 0) => openings[round],
+                ("story", Some(_), 1) => shown,
+                ("story", Some(_), 2) => asked,
+                _ => return Ok(None),
+            };
+            Ok(Some(line(&[Part::Text(said)])))
         };
-        Ok(Some(line(&[Part::Text(said)])))
-    };
-    for (title, heard) in [(0x0004000000164800, true), (0x00040000001B5000, false)] {
+        let words = Rc::new(Described::new(
+            Rc::new(lined),
+            Rc::new(|kind: &str, number: i64| {
+                (kind == "pokemon" && number == 105).then(|| "Marowak".to_string())
+            }),
+            None,
+        )?);
         let scenes = load(
             shipped(&field::names()),
             &lined,
@@ -1203,20 +1222,31 @@ fn test_kiawes_dances_are_told_apart_by_each_rounds_first_line() -> Result<()> {
         )?;
         let said: RefCell<Vec<String>> = RefCell::new(Vec::new());
         let mut reader = Scenes::new(scenes, said_of(&words), Rc::new(|| Ok(0.0)));
-        let mut say = |text: &str| said.borrow_mut().push(text.chars().take(30).collect());
-        for text in ["Begin!", shown, shown, "Onward to the second dance!", shown] {
-            reader.heard(0, text, Some(0x57), &mut say)?;
+        let mut say = |text: &str| said.borrow_mut().push(text.to_string());
+        for text in [
+            openings[0],
+            shown,
+            shown,
+            asked,
+            openings[1],
+            shown,
+            openings[2],
+            shown,
+        ] {
+            reader.heard(0, text, Some(zone), &mut say)?;
         }
-        let wanted: &[&str] = if heard {
-            &[
-                "Three Marowak stand in a row, ",
-                "Three Marowak stand in a row, ",
-                "The three Marowak dance, twirl",
-            ]
-        } else {
-            &[]
-        };
-        assert_eq!(*said.borrow(), wanted);
+        let wants = [
+            "Three Marowak stand in a row, ",
+            "Three Marowak stand in a row, ",
+            "They dance again, holding up",
+            second,
+            "The three Marowak dance, and after",
+        ];
+        let said = said.borrow();
+        assert_eq!(said.len(), wants.len(), "{said:?}");
+        for (beat, want) in said.iter().zip(wants) {
+            assert!(beat.starts_with(want), "{said:?}");
+        }
     }
     Ok(())
 }

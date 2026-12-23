@@ -284,6 +284,10 @@ impl Panes {
 struct Image(Option<&'static str>);
 
 impl Drawn for Image {
+    fn name(&self, _picture: i64) -> Result<Option<String>> {
+        Ok(self.0.map(str::to_string))
+    }
+
     fn keep(&self, _roots: &IndexSet<i64>) {}
 
     fn words(&self, _picture: i64) -> Result<Option<String>> {
@@ -587,6 +591,36 @@ fn test_a_z_moves_type_is_the_type_of_the_move_of_its_number() {
     assert_eq!(move_name(15), Some(panes.at[&13]));
     assert_eq!(move_name(25), Some(panes.at[&13]));
     assert_eq!(move_name(35), None);
+}
+
+/// The banner has no words of its own (us_kiawe's_trial), a grand trial's end is two pictures,
+/// one over the other, and Japanese writes its line twice.
+#[test]
+fn test_a_trial_s_banner_is_said_by_the_line_its_picture_draws() {
+    let panes = Panes::new(&[(1, (0, "RootPane")), (2, (1, "TextL_00"))]);
+    assert!(["TextL_00", "Text_T", "Text_B"].map(summary::pictured) == [true; 3]);
+    let mut lines = vec![String::new(); 133];
+    lines[132] = "試練開始\nしれんかいし".to_string();
+    lines[89] = "大試練".to_string();
+    lines[90] = "達成\nだいしれんたっせい".to_string();
+    let text = Rc::new(SunText::new(IndexMap::from([(28, lines)])));
+    for (image, said) in [
+        ("Shiren_Text_00a.bflim", Some("試練開始")),
+        ("Other.bflim", None),
+        ("Shiren_Text_01a.bflim", Some("大試練")),
+        ("Shiren_Text_01b.bflim", Some("達成")),
+    ] {
+        let pictures = Pictures::new(
+            panes.fake.layouts.clone(),
+            Rc::new(|r#box: i64| Ok(r#box.to_string())),
+            Some(text.clone()),
+            None,
+            panes.types(),
+            Rc::new(Image(Some(image))),
+            Rc::new(|| None),
+        );
+        assert_eq!(pictures.name(panes.at[&2]).unwrap().as_deref(), said);
+    }
 }
 
 #[test]

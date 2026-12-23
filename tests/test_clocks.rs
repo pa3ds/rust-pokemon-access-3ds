@@ -1,6 +1,7 @@
 //! The clocks' tests: what of a screen's words ticks, turns or scores, and is left unsaid.
 
 use std::cell::Cell;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use indexmap::IndexMap;
@@ -88,7 +89,7 @@ impl Polls {
         self.polls += 1;
         let unsaid = self
             .clocks
-            .unsaid(texts, texts, &self.opened_at, turns)
+            .unsaid(texts, texts, &self.opened_at, turns, false)
             .unwrap();
         let mut opened_at: IndexMap<i64, i64> = IndexMap::new();
         for p in on_screen {
@@ -401,7 +402,20 @@ fn test_a_clock_alone_outside_a_game_is_said_only_as_its_layout_comes() {
         jumped.clone(),
         back.clone(),
     ];
-    assert_eq!(polls.on(&[jumped, back], &on_screen), Vec::<String>::new());
+    assert_eq!(
+        polls.on(&[jumped, back.clone()], &on_screen),
+        Vec::<String>::new()
+    );
+    // But one a screen's reader knows is news as it comes: Poké Pelago's (us_isle_evelup).
+    let back = [back];
+    for (own, left) in [(false, HashSet::from([4])), (true, HashSet::new())] {
+        let opened_at = IndexMap::from([(back[0].root, 0)]);
+        let unsaid = clocks(false)
+            .clocks
+            .unsaid(&back, &back, &opened_at, false, own)
+            .unwrap();
+        assert_eq!(unsaid, left);
+    }
 }
 
 /// A row of O-Power's Active panel coming later in its first second ticked first two polls on,
