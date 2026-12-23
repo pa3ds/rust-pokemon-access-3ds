@@ -20,6 +20,9 @@
 //! tone, and those were hard to hear; a triangle is brighter without a square's or a sawtooth's
 //! harshness. A cursor's tones, touch mode's and the map's, stay sines.
 //!
+//! **A whistle** (`whistle`) is two octaves over all of those, so it is heard over a tone that goes
+//! on (`Tones.beside`): Mantine Surf's lip, trough and spins done.
+//!
 //! **A pulse** beeps on its own beat until it is told to stop or is not told again, at a place each
 //! poll moves (`pulse`): the Poké Finder's aim, where a Pokémon is from the crosshair, faster on it.
 //! The voice keeps its beat, so a beep a tenth of a second apart is kept to between polls a fifth
@@ -71,6 +74,11 @@ pub fn sine(phase: f64) -> f64 {
 /// A tone marking a moment: brighter than a sine, without a square's harshness.
 pub fn triangle(phase: f64) -> f64 {
     2.0 / std::f64::consts::PI * phase.sin().asin()
+}
+
+/// A triangle two octaves over where it is played: told from a tone going on under it.
+pub fn whistle(phase: f64) -> f64 {
+    triangle(4.0 * phase)
 }
 
 /// `round(RATE * seconds)` of one of the constants above, which is never a NaN.
@@ -137,13 +145,15 @@ impl Voice {
 
     /// A slide to `end`, from where the tone is if it is still sounding, else from `start`.
     /// It ends a pulse.
-    pub fn glide(&mut self, start: (f64, f64), end: (f64, f64)) {
+    ///
+    /// Python's `wave` defaults to `sine`.
+    pub fn glide(&mut self, start: (f64, f64), end: (f64, f64), wave: Wave) {
         self.from = if self.sounding() { self.at() } else { start };
         self.to = end;
         self.done = 0;
         self.slide = frames(GLIDE);
         self.left = frames(GLIDE + HOLD);
-        self.wave = sine;
+        self.wave = wave;
         self.pulsing = 0;
     }
 
@@ -360,6 +370,11 @@ impl Tones {
         }
     }
 
+    /// Another, as loud, to sound over this one rather than in its place.
+    pub fn beside(&self) -> Tones {
+        Tones::new(self.shared.loudness.clone(), self.shared.level)
+    }
+
     /// A tone where the cursor is, or a moment's (`triangle`) at a place of its own.
     ///
     /// Python's `wave` defaults to `sine`.
@@ -369,8 +384,10 @@ impl Tones {
     }
 
     /// A tone sliding from where the cursor was to where it is.
-    pub fn glide(&self, start: (f64, f64), end: (f64, f64)) -> Result<()> {
-        locked(&self.shared.voice).glide(start, end);
+    ///
+    /// Python's `wave` defaults to `sine`.
+    pub fn glide(&self, start: (f64, f64), end: (f64, f64), wave: Wave) -> Result<()> {
+        locked(&self.shared.voice).glide(start, end, wave);
         self.sound()
     }
 

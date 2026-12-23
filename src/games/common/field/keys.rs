@@ -174,6 +174,16 @@ pub const PELAGO_BEANS: &str = "pelago beans";
 /// Poké Pelago's keys: say the beans the player has, and what the top screen says of the isle with
 /// the beans in its crate (`sm.screens.beans.yours`, `isle`).
 pub const PELAGO_ISLE: &str = "pelago isle";
+pub const SURF_PREVIOUS: &str = "surf previous";
+pub const SURF_NEXT: &str = "surf next";
+pub const SURF_PLACE: &str = "surf place";
+pub const SURF_WAVE: &str = "surf wave";
+pub const SURF_MOVES: &str = "surf moves";
+pub const SURF_SCORE: &str = "surf score";
+/// Mantine Surf's keys: what is in the water ahead, one by one, where Mantine is and how fast, how
+/// high the wave is, the bold moves on the bottom screen, the score, and how much of the ride is
+/// done (`sm.surf.SurfReader.press`).
+pub const SURF_PROGRESS: &str = "surf progress";
 /// Amie's stylus moved a step over the Pokémon, which way across and down the screen each goes
 /// (`petting.StylusKeys`).
 pub const STYLUS_MOVES: [(&str, (i64, i64)); 4] = [
@@ -191,7 +201,7 @@ pub const STYLUS_JUMPS: [(&str, (i64, i64)); 4] = [
     ("stylus jump right", (1, 0)),
 ];
 
-pub const EXPLAINED: [(&str, &str); 26] = [
+pub const EXPLAINED: [(&str, &str); 31] = [
     (
         ENEMY_SIDE,
         "The enemy's Pokémon are said in the order the battle places them. In a horde of five that \
@@ -305,6 +315,28 @@ pub const EXPLAINED: [(&str, &str); 26] = [
         FINDER_FACING,
         "In the Poké Finder, says the camera's compass bearing in degrees, and how far it looks \
          up or down.",
+    ),
+    (
+        SURF_NEXT,
+        "In Mantine Surf, says the next thing in the water ahead, how many seconds away it is and \
+         where on the wave.",
+    ),
+    (
+        SURF_PLACE,
+        "In Mantine Surf, says where on the wave Mantine is, whether it climbs or goes down, and \
+         its speed, 0 to 100.",
+    ),
+    (
+        SURF_WAVE,
+        "In Mantine Surf, says how high the waves are, or which way they are going.",
+    ),
+    (
+        SURF_MOVES,
+        "In Mantine Surf, says the bold moves and which way to push the Circle Pad for each.",
+    ),
+    (
+        SURF_PROGRESS,
+        "In Mantine Surf, says how much of the ride is done.",
     ),
     (
         PELAGO_BEANS,
@@ -475,6 +507,9 @@ pub const TILE_PUZZLE: &str = "amie.tile_puzzle";
 pub const FINDER: &str = "finder";
 /// Poké Pelago while it runs: `[pa3ds.pelago]` in the keys file.
 pub const PELAGO: &str = "pelago";
+/// Mantine Surf while the ride is on, in the Ultra games: `[pa3ds.mantine_surf]` in the keys
+/// file.
+pub const MANTINE_SURF: &str = "mantine_surf";
 
 /// Context -> key -> action: keys that mean something only while one screen runs, in every mode,
 /// and are taken from the emulator only then, so a key that is a button of Azahar's elsewhere stays
@@ -500,7 +535,8 @@ pub type Contexts = IndexMap<String, IndexMap<String, String>>;
 /// clock, and C there says which way its camera looks, the map's "where" too; J, K and L are the
 /// list's, over its Pokémon, and P and Alt and P the guide's, its beeps leading to the one chosen. In
 /// Poké Pelago R says the player's beans, and C the isle's clock, the time its beans have left, with
-/// the rest of what the top screen says of it.
+/// the rest of what the top screen says of it. In Mantine Surf J and L are the list's, over what is
+/// in the water ahead, K says where Mantine is, R the score and C how much of the ride is done.
 pub static DEFAULT_CONTEXTS: LazyLock<Contexts> = LazyLock::new(|| {
     let mut keys: IndexMap<String, String> = BERRIES
         .iter()
@@ -591,6 +627,18 @@ pub static DEFAULT_CONTEXTS: LazyLock<Contexts> = LazyLock::new(|| {
             IndexMap::from([
                 ("r".to_string(), PELAGO_BEANS.to_string()),
                 ("c".to_string(), PELAGO_ISLE.to_string()),
+            ]),
+        ),
+        (
+            MANTINE_SURF.to_string(),
+            IndexMap::from([
+                ("j".to_string(), SURF_PREVIOUS.to_string()),
+                ("l".to_string(), SURF_NEXT.to_string()),
+                ("k".to_string(), SURF_PLACE.to_string()),
+                ("i".to_string(), SURF_MOVES.to_string()),
+                ("o".to_string(), SURF_WAVE.to_string()),
+                ("r".to_string(), SURF_SCORE.to_string()),
+                ("c".to_string(), SURF_PROGRESS.to_string()),
             ]),
         ),
     ])

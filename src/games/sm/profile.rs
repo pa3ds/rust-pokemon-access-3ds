@@ -26,7 +26,9 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 
-use crate::core::config::{HIDDEN_OFF, Navigation, PARTY_BEEPS, PARTY_OFF, PokeFinder, Touch, Ui};
+use crate::core::config::{
+    HIDDEN_OFF, MantineSurf, Navigation, PARTY_BEEPS, PARTY_OFF, PokeFinder, Touch, Ui,
+};
 use crate::core::discovery::Found;
 use crate::core::heaps::ReadEach;
 use crate::core::keys::shifted;
@@ -47,7 +49,7 @@ use crate::games::common::dialogue::DialogueReader;
 use crate::games::common::field::ground::{GALLOP, Ground, JET, ROCK_SMASH, STRENGTH, SURF};
 use crate::games::common::field::guide::FieldSource;
 use crate::games::common::field::keys::{
-    Bindings, Contexts, DEFAULT_CONTEXTS, FINDER, PELAGO as PELAGO_KEYS, PELAGO_BEANS,
+    Bindings, Contexts, DEFAULT_CONTEXTS, FINDER, MANTINE_SURF, PELAGO as PELAGO_KEYS, PELAGO_BEANS,
 };
 use crate::games::common::field::navigate::{self, Navigator};
 use crate::games::common::field::pad::{ARRIVAL_QUIET, facing_tone};
@@ -89,6 +91,7 @@ use crate::games::sm::screens::sources::CursorSources;
 use crate::games::sm::screens::summary;
 use crate::games::sm::screens::xmenu::MenuMarks;
 use crate::games::sm::screens::{lists, party};
+use crate::games::sm::surf::{self, Sounder, SurfReader};
 use crate::games::sm::talk::{self, Speakers};
 use crate::games::sm::touch_targets::SunTouchTargets;
 use crate::games::sm::{SUN_LAYOUT, VersionLayout, lyt, msgwin};
@@ -175,6 +178,8 @@ pub struct Options {
     pub contexts: Option<Contexts>,
     /// `[pa3ds.finder]`; None is its default.
     pub poke_finder: Option<PokeFinder>,
+    /// `[pa3ds.mantine_surf]`; None is its default.
+    pub mantine_surf: Option<MantineSurf>,
     pub credits: Option<Credits>,
     /// None is `default_touch`.
     pub touch: Option<Touch>,
@@ -264,6 +269,7 @@ pub struct SunProfile {
     pub finder: RefCell<FinderReader>,
     pub eyes: Option<Rc<RotomEyes>>,
     marks: Rc<MenuMarks>,
+    pub surf: RefCell<SurfReader>,
     /// The bottom screen's buttons, where a screen needs a touch, and Poké Pelago's beans and
     /// Pokémon, walked and tapped on the player's keys as in gen 6 (ADR-0009): Python's
     /// `self.touch` is the navigator's `touch`, which it owns here.
@@ -375,7 +381,8 @@ impl SunProfile {
     /// is still wet. `ways` is what P's ways at each listing are read inside, or None where
     /// they are not logged (`app.Settings.ways`). `contexts` are the keys of a screen with
     /// keys of its own, the Poké Finder's alone in Sun (`keys.FINDER`), and `poke_finder` how the
-    /// Finder is heard (`[pa3ds.finder]`). `credits` is what of the credits the player wants
+    /// Finder is heard (`[pa3ds.finder]`), `mantine_surf` how Mantine Surf is
+    /// (`[pa3ds.mantine_surf]`). `credits` is what of the credits the player wants
     /// unsaid (`[pa3ds.ui]`). `touch` is how touch mode's keys walk (`[pa3ds.touch]`),
     /// `touch_screen` what it taps on, None in a replay, and `census` logs its targets as they
     /// change (`census`).
@@ -412,6 +419,7 @@ impl SunProfile {
             played,
             contexts,
             poke_finder,
+            mantine_surf,
             credits,
             touch,
             touch_screen,
@@ -722,7 +730,7 @@ impl SunProfile {
                 Rc::new(move || anchors.borrow().holding.get()) as field::Holding
             }),
             cameras,
-            works,
+            works.clone(),
             {
                 let polled_at = polled_at.clone();
                 Rc::new(move || polled_at.get())
@@ -745,6 +753,28 @@ impl SunProfile {
             tones.clone().map(|tones| tones as Rc<dyn Beeper>),
             &heard.feedback,
             &heard.directions,
+        );
+        let surf = SurfReader::new(
+            memory.clone(),
+            {
+                let game_text = game_text.clone();
+                Rc::new(move |number| game_text.as_ref()?.species_name(number))
+            },
+            {
+                let game_text = game_text.clone();
+                Rc::new(move |line| {
+                    match game_text
+                        .as_ref()
+                        .and_then(|game_text| game_text.text.as_ref())
+                    {
+                        None => Ok(None),
+                        Some(text) => text.line(surf::MOVES_FILE, Some(line)),
+                    }
+                })
+            },
+            tones.clone().map(|tones| tones as Rc<dyn Sounder>),
+            &mantine_surf.unwrap_or_default().feedback,
+            works.unwrap_or_else(|| Rc::new(|_flag| Ok(None))),
         );
         // The game's own words for its people, signs, things and doors, behind the player's names
         // and ahead of the shipped (spike 291, ADR-0023).
@@ -952,6 +982,7 @@ impl SunProfile {
             finder: RefCell::new(finder),
             eyes,
             marks,
+            surf: RefCell::new(surf),
             pelago,
             census: RefCell::new(census.then(Vec::new)),
             navigator: RefCell::new(navigator),
@@ -1092,6 +1123,26 @@ impl SunProfile {
                     &mut self.narrate(),
                 )?;
             }
+        }
+        Ok(())
+    }
+
+    /// Every tick: follow Mantine Surf while it runs, whose tone moves with Mantine.
+    fn poll_surf(&self) -> Result<()> {
+        let process = if self.app.borrow().as_deref() == Some(surf::PROCESS) {
+            self.apps.borrow().process()
+        } else {
+            None
+        };
+        let Some(process) = process else {
+            return self.surf.borrow_mut().close();
+        };
+        let said = self.phase("surf", || {
+            self.surf.borrow_mut().poll(process, py::time::monotonic())
+        })?;
+        for (line, category) in said {
+            (self.log)(&format!("surf: {line}"));
+            self.speech.say(&line, category);
         }
         Ok(())
     }
@@ -1739,6 +1790,7 @@ impl Profile for SunProfile {
     /// the screen polled now and each tick until its item is said, at most `moved.CHASE` ticks.
     /// Returns whether it said anything or polled the screen.
     fn poll_menus(&self) -> Result<bool> {
+        self.poll_surf()?;
         let said = self.phase("menus", || {
             let said = self.own_menus()?;
             if self.sources.borrow_mut().moved()? {
@@ -1903,6 +1955,8 @@ impl Profile for SunProfile {
             };
             let said = if context == Some(PELAGO_KEYS) {
                 self._of_pelago(&action)?
+            } else if context == Some(MANTINE_SURF) {
+                self.surf.borrow_mut().press(&action)?
             } else {
                 self.finder.borrow_mut().press(&action)?
             };
@@ -1914,11 +1968,14 @@ impl Profile for SunProfile {
         })
     }
 
-    /// The screen up that has keys of its own: the Poké Finder, while its camera is up, or
-    /// Poké Pelago.
+    /// The screen up that has keys of its own: the Poké Finder, while its camera is up, Mantine
+    /// Surf or Poké Pelago.
     fn context(&self) -> Result<Option<&'static str>> {
         if self.finder.borrow().open() {
             return Ok(Some(FINDER));
+        }
+        if self.surf.borrow().open() {
+            return Ok(Some(MANTINE_SURF));
         }
         let pelago = self.pelago.is_some() && self.app.borrow().as_deref() == Some(PELAGO);
         Ok(pelago.then_some(PELAGO_KEYS))

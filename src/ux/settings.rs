@@ -48,7 +48,7 @@ use crate::ux::dialog::{
 };
 
 /// Each page's message and the table of the file it shows, in the tabs' order.
-pub const PAGES: [(&str, &str); 9] = [
+pub const PAGES: [(&str, &str); 10] = [
     ("settings-page-general", "pa3ds"),
     ("settings-page-speech", "pa3ds.ui"),
     ("settings-page-audio", "pa3ds.audio"),
@@ -57,6 +57,7 @@ pub const PAGES: [(&str, &str); 9] = [
     ("settings-page-amie", "pa3ds.amie"),
     ("settings-page-training", "pa3ds.training"),
     ("settings-page-finder", "pa3ds.finder"),
+    ("settings-page-mantine-surf", "pa3ds.mantine_surf"),
     ("settings-page-extras", "pa3ds.extras"),
 ];
 
@@ -68,7 +69,7 @@ pub const SECONDS: &str = "seconds";
 pub const FOLDER: &str = "folder";
 /// Each setting that is not on or off, by its control: one left out is a checkbox. The last ones
 /// are Python's `**dict.fromkeys(config.CHOICES, CHOICE)`, a const array having no spread.
-pub const KINDS: [(&str, &str); 19] = [
+pub const KINDS: [(&str, &str); 20] = [
     ("pa3ds.ui.language", CHOICE),
     ("pa3ds.azahar_folder", FOLDER),
     ("pa3ds.poll_rate", NUMBER),
@@ -88,6 +89,7 @@ pub const KINDS: [(&str, &str); 19] = [
     (config::CHOICES[7].0, CHOICE),
     (config::CHOICES[8].0, CHOICE),
     (config::CHOICES[9].0, CHOICE),
+    (config::CHOICES[10].0, CHOICE),
 ];
 /// What a number's arrows step between: reads a second, and a loudness in percent, ten times as
 /// loud as the game the most anyone will want.
@@ -210,6 +212,7 @@ pub fn values(settings: &Config) -> IndexMap<String, Value> {
                 "amie" => settings.tables.amie.fields(),
                 "training" => settings.tables.training.fields(),
                 "finder" => settings.tables.finder.fields(),
+                "mantine_surf" => settings.tables.mantine_surf.fields(),
                 _ => settings.tables.extras.fields(),
             };
             (*table, held)

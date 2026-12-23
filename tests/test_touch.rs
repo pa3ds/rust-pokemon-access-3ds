@@ -377,7 +377,7 @@ fn test_a_tone_is_higher_up_the_screen_and_louder_on_its_side() {
 #[test]
 fn test_a_glide_slides_from_its_start_to_its_end() {
     let mut voice = tones::Voice::new();
-    voice.glide((0.5, 0.0), (0.5, 1.0));
+    voice.glide((0.5, 0.0), (0.5, 1.0), tones::sine);
     let data = voice
         .render(
             crate::py::round(tones::RATE as f64 * tones::GLIDE).unwrap(),
@@ -402,7 +402,11 @@ fn test_slides_a_poll_apart_sound_without_a_break() {
     let poll = crate::py::round(tones::RATE as f64 * 0.25).unwrap();
     let mut data: Vec<u8> = Vec::new();
     for i in 0..4 {
-        voice.glide((0.1 * i as f64, 0.5), (0.1 * (i + 1) as f64, 0.5));
+        voice.glide(
+            (0.1 * i as f64, 0.5),
+            (0.1 * (i + 1) as f64, 0.5),
+            tones::sine,
+        );
         data.extend(voice.render(poll, 1.0).unwrap());
     }
     let lefts = lefts(&data);

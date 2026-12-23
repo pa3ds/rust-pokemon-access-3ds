@@ -64,6 +64,7 @@ fn test_every_setting_is_one_control_on_its_tables_page() {
             ("pa3ds.training.block_cue", "choice"),
             ("pa3ds.finder.feedback", "choice"),
             ("pa3ds.finder.directions", "choice"),
+            ("pa3ds.mantine_surf.feedback", "choice"),
             ("pa3ds.training.block_lead", SECONDS),
         ])
     );

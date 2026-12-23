@@ -1077,7 +1077,7 @@ impl Gen6Profile {
             tones.clone().map(|tones| {
                 Rc::new(move |start: (f64, f64), end: (f64, f64)| {
                     // The sound thread not starting, raised to the screen's poll in Python.
-                    let _ = tones.glide(start, end);
+                    let _ = tones.glide(start, end, sine);
                 }) as crate::games::gen6::screens::mapcursor::Tone
             }),
         );

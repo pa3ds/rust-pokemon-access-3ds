@@ -501,6 +501,35 @@ impl Table for PokeFinder {
     }
 }
 
+/// `[pa3ds.mantine_surf]`: how the Ultra games' Mantine Surf is heard.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MantineSurf {
+    /// What a ride says and sounds unasked: a tone where Mantine is, its points, speed, the wave
+    /// and what is in the way said, both, or nothing; its keys answer, and its results are said, in
+    /// every one.
+    pub feedback: String,
+}
+
+impl Default for MantineSurf {
+    fn default() -> Self {
+        MantineSurf {
+            feedback: "both".to_string(),
+        }
+    }
+}
+
+impl Table for MantineSurf {
+    fn fields(&self) -> Vec<(&'static str, Value)> {
+        vec![("feedback", Value::Str(self.feedback.clone()))]
+    }
+
+    fn set(&mut self, setting: &str, value: Value) {
+        if let ("feedback", Value::Str(value)) = (setting, value) {
+            self.feedback = value;
+        }
+    }
+}
+
 /// `[pa3ds.extras]`: what the game shows in a way pa3ds cannot read, said from the game's own
 /// numbers, each off unless asked for (ADR-0017).
 #[derive(Debug, Clone, PartialEq)]
@@ -557,6 +586,7 @@ pub struct Tables {
     pub extras: Extras,
     pub training: Training,
     pub finder: PokeFinder,
+    pub mantine_surf: MantineSurf,
 }
 
 pub const HIDDEN_OFF: &str = "off";
@@ -584,8 +614,8 @@ pub const FINDER_BOTH: &str = "both";
 pub const FINDER_SPEECH: &str = "speech";
 pub const FINDER_TONES: &str = "tones";
 pub const FINDER_OFF: &str = "off";
-/// The Poké Finder's feedbacks that say its view, and that beep its first Pokémon (`FINDER_BEEPS`).
-/// Each a `frozenset` in Python, only ever tested for membership.
+/// The feedbacks of the Poké Finder and of Mantine Surf that speak, and that sound
+/// (`FINDER_BEEPS`). Each a `frozenset` in Python, only ever tested for membership.
 pub const FINDER_SPEAKS: [&str; 2] = [FINDER_BOTH, FINDER_SPEECH];
 pub const FINDER_BEEPS: [&str; 2] = [FINDER_BOTH, FINDER_TONES];
 pub const DEGREES: &str = "degrees";
@@ -595,7 +625,7 @@ pub const COMPASS: &str = "compass";
 /// cannot be used and a sighted player is taken to see them, or all; a word it
 /// does not have lists none. `[pa3ds.touch] drag` holds a touch mode drag while its key is held,
 /// or picks up with one press and lets go with the next, for a player who cannot hold a key.
-pub const CHOICES: [(&str, &[&str]); 10] = [
+pub const CHOICES: [(&str, &[&str]); 11] = [
     (
         "pa3ds.ui.trainer_party",
         &[PARTY_TEXT, PARTY_BEEPS, PARTY_OFF],
@@ -614,6 +644,10 @@ pub const CHOICES: [(&str, &[&str]); 10] = [
         &[FINDER_BOTH, FINDER_SPEECH, FINDER_TONES, FINDER_OFF],
     ),
     ("pa3ds.finder.directions", &[DEGREES, COMPASS]),
+    (
+        "pa3ds.mantine_surf.feedback",
+        &[FINDER_BOTH, FINDER_SPEECH, FINDER_TONES, FINDER_OFF],
+    ),
     (
         "pa3ds.extras.hidden_items",
         &[HIDDEN_OFF, HIDDEN_UNDERWATER, HIDDEN_ALL],
@@ -634,7 +668,7 @@ pub const CHOICES: [(&str, &[&str]); 10] = [
 ///
 /// The class is no value a Rust array holds: `defaults` gives what `kind()` holds by the
 /// table's name, and `prepare` reads each into its own type.
-pub const TABLES: [(&str, &str); 9] = [
+pub const TABLES: [(&str, &str); 10] = [
     ("pa3ds", "general"),
     ("pa3ds.ui", "ui"),
     ("pa3ds.audio", "audio"),
@@ -643,6 +677,7 @@ pub const TABLES: [(&str, &str); 9] = [
     ("pa3ds.amie", "amie"),
     ("pa3ds.training", "training"),
     ("pa3ds.finder", "finder"),
+    ("pa3ds.mantine_surf", "mantine_surf"),
     ("pa3ds.extras", "extras"),
 ];
 
@@ -689,6 +724,7 @@ pub(crate) fn defaults(name: &str) -> Vec<(&'static str, Value)> {
         "pa3ds.amie" => Amie::default().fields(),
         "pa3ds.training" => Training::default().fields(),
         "pa3ds.finder" => PokeFinder::default().fields(),
+        "pa3ds.mantine_surf" => MantineSurf::default().fields(),
         "pa3ds.extras" => Extras::default().fields(),
         _ => Vec::new(),
     }
@@ -1337,6 +1373,7 @@ pub fn prepare(
     let extras: Extras = placed(&loaded, "extras", &path, &mut notes);
     let training: Training = placed(&loaded, "training", &path, &mut notes);
     let finder: PokeFinder = placed(&loaded, "finder", &path, &mut notes);
+    let mantine_surf: MantineSurf = placed(&loaded, "mantine_surf", &path, &mut notes);
 
     let mut wanted: IndexMap<String, Value> = IndexMap::new();
     for (name, value) in toml::table(loaded.get(EMULATOR_SECTION)) {
@@ -1425,6 +1462,7 @@ pub fn prepare(
             extras,
             training,
             finder,
+            mantine_surf,
         },
         notes,
         said,

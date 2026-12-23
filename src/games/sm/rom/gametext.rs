@@ -400,6 +400,11 @@ impl StoryText {
             _ => None,
         })
     }
+
+    pub fn line(&self, number: i64, index: Option<i64>) -> Result<Option<String>> {
+        let raw = self.raw(number, index)?;
+        Ok(raw.map(|raw| plain(&raw)).filter(|said| !said.is_empty()))
+    }
 }
 
 /// The story text, or the system text, its files read as they are asked for.
@@ -424,8 +429,7 @@ impl<'a> Story<'a> {
     }
 
     fn line(&mut self, number: i64, index: Option<i64>) -> Result<Option<String>> {
-        let raw = self.raw(number, index)?;
-        Ok(raw.map(|raw| plain(&raw)).filter(|said| !said.is_empty()))
+        self.text.line(number, index)
     }
 
     /// A line of a zone's own story file, or None where it holds a value the game fills in,

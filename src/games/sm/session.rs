@@ -268,6 +268,7 @@ pub fn start(
             played: setup.played,
             contexts: Some(setup.contexts.clone()),
             poke_finder: Some(setup.tables.finder.clone()),
+            mantine_surf: Some(setup.tables.mantine_surf.clone()),
             touch: Some(setup.tables.touch.clone()),
             touch_screen: setup.touch_screen.clone(),
             census: setup.census,

@@ -53,9 +53,10 @@ pub const FIRST_WORK: i64 = 0x4000;
 pub const WORK_COUNT: i64 = 1000;
 pub const WORKS_FROM: i64 = 4;
 pub const FLAGS_FROM: i64 = WORKS_FROM + WORK_COUNT * 2;
-/// The event flags after the works, a bit each from flag 0: Sun has this many and Ultra Sun 0x1340,
-/// which none the ROM's warps wait on reaches (`zones.WARP_HIDDEN`).
-pub const FLAG_COUNT: i64 = 0xF80;
+/// The event flags after the works, a bit each from flag 0: Ultra Sun has this many and Sun 0xF80.
+/// Only Mantine Surf's moves are asked for past those (`surf.BOLD`), and none the ROM's warps wait on
+/// (`zones.WARP_HIDDEN`).
+pub const FLAG_COUNT: i64 = 0x1340;
 pub const GAME_DATA: i64 = 0x24;
 pub const SAVE: i64 = 0x04;
 /// `ldrb r0, [r0, #imm12]`, the getter's first instruction, with its offset in the low 12 bits.
