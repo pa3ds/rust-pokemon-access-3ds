@@ -804,7 +804,14 @@ impl SunProfile {
                 Rc::new(move || polled_at.get())
             },
         );
-        let reader = Rc::new(reader.with_plaza(text.clone(), clothes));
+        let script = anchors.as_ref().map(|anchors| {
+            let anchors = anchors.clone();
+            Rc::new(move || anchors.borrow().script()) as field::Script
+        });
+        let reader = reader
+            .with_castle(script, puzzle_aid)
+            .with_plaza(text.clone(), clothes);
+        let reader = Rc::new(reader);
         // The Poké Finder's view, its compass turned as the field's is (spike 347).
         let heard = poke_finder.unwrap_or_default();
         let finder = FinderReader::new(
@@ -2048,6 +2055,11 @@ impl Profile for SunProfile {
             if let Some(board) = board.filter(|board| !board.is_empty()) {
                 (self.log)(&format!("roller: {board}"));
                 self.speech.say(&board, Category::Screen);
+            }
+            let lights = self.field.lights(at.zone)?;
+            if let Some(lights) = lights.filter(|lights| !lights.is_empty()) {
+                (self.log)(&format!("lights: {lights}"));
+                self.speech.say(&lights, Category::Screen);
             }
             self.face(at.zone, at.bearing)?;
             // The chase after Kukui's call ends on the field, which its last beats wait for.

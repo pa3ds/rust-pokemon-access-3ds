@@ -78,9 +78,9 @@
 //!             +0x28 the offset of their list, +0x24 u32 its holes and +0x2c the offset of
 //!             theirs, an entry three u32s, the square's column and row first (spike 339);
 //!             +0x30 the offset of its squares, a u32 each, row by row (spike 351)
-//! shape      u32 1, u32 kind: 0 a box, its centre and f32 width (x) and depth (z); 1 a
-//!             circle, its centre, a quaternion and f32 radius; 2 a line, two ends and f32 a
-//!             height
+//! shape      u32 1, u32 kind: 0 a cylinder, its centre and f32 radius and height; 1 a box,
+//!             its centre, a quaternion and f32 half its width, height and depth; 2 a line, two
+//!             ends and f32 a height
 //! ```
 //!
 //! The bedroom's door, 0x12d in zone 0x1a, comes out at 0x12f in zone 0x1b, the living room, and
@@ -104,10 +104,11 @@ use indexmap::IndexMap;
 use crate::core::binary::{self, f32, u16, u32};
 use crate::core::rom::{Rom, lz11, pack, unpacked};
 use crate::games::common::garc::{garc_files, garc_spans};
+use crate::games::sm::field::castle::Castle;
 use crate::games::sm::field::parts::{self, AreaParts};
 use crate::games::sm::rom::script::{self, ZoneScript};
 use crate::games::sm::rom::text::SunText;
-use crate::games::sm::{MOON, ULTRA_MOON, VERSIONS, layout_of};
+use crate::games::sm::{MOON, ULTRA_MOON, ULTRA_SUN, VERSIONS, layout_of};
 use crate::py::{self, Error, Kind, Result};
 
 pub const ZONE_TABLE: &str = "a/0/7/7";
@@ -597,6 +598,8 @@ pub struct SunZones {
     /// The areas of more than one zone, by number, their zones laid on the ground
     /// (`sm.field.parts`).
     pub parts: IndexMap<i64, AreaParts>,
+    /// Team Rocket's Castle's tables, empty but in the Ultra games (`sm.field.castle`).
+    pub castle: Castle,
 }
 
 impl SunZones {
@@ -684,6 +687,11 @@ impl SunZones {
             areas,
             plaza: layout_of(rom.title_id).plaza.iter().copied().collect(),
             parts: parts::of(&shaped),
+            castle: if [ULTRA_SUN, ULTRA_MOON].contains(&rom.title_id) {
+                castle(rom)?
+            } else {
+                Castle::default()
+            },
         })
     }
 
@@ -1262,6 +1270,27 @@ fn action(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
     })
 }
 
+/// Team Rocket's Castle's tables, or none where they are not where they were measured: an
+/// edited game's other scripts cost it the castle alone, not the map.
+fn castle(rom: &Rom) -> Result<Castle> {
+    match Castle::load(rom) {
+        Err(error)
+            if [
+                Kind::RomError,
+                Kind::StructError,
+                Kind::IndexError,
+                Kind::KeyError,
+                Kind::ValueError,
+            ]
+            .iter()
+            .any(|&kind| error.is(kind)) =>
+        {
+            Ok(Castle::default())
+        }
+        found => found,
+    }
+}
+
 fn step(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
     let (x, z) = place(part, at)?;
     let at_shape = u32(part, at + STEP_SHAPE)?;
@@ -1273,6 +1302,16 @@ fn step(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
             north: z - reach,
             east: x + reach,
             south: z + reach,
+        });
+    } else if let Some(wide) = &shape
+        && u32(part, at_shape + 4)? == BOX
+    {
+        // As deep as it is, not as it is wide: a statue's sight is 15 by 160 (`castle`).
+        let (middle, deep) = (f32(part, at_shape + 0x10)?, f32(part, at_shape + 0x2C)?);
+        shape = Some(Shape {
+            north: middle - deep,
+            south: middle + deep,
+            ..wide.clone()
         });
     }
     Ok(Record {

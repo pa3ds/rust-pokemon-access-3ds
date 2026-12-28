@@ -267,6 +267,10 @@ impl Props {
     /// taken as solid, they walled the player in at their own door and sent them round Route 1
     /// to get home (sun_6.ctm, 2026-09-26). Until 2026-12-03 the bodies' group was learnt from
     /// a cylinder where a drawn person stood, and until someone was drawn no prop was solid.
+    ///
+    /// A shape of no size is solid to nobody, in the bodies' group though it is: the panels and
+    /// the spin tiles of Team Rocket's Castle have one at their middle, where a panel puts the
+    /// player down and leaves them standing (us_episode_rr_part1).
     pub fn closed(&self, standing: Cell, rocks: &[&Record], shapes: &[Shape]) -> Result<Closed> {
         let mut closed: IndexSet<Cell> = IndexSet::new();
         let mut bodies: Vec<(Body, Cell)> = Vec::new();
@@ -280,10 +284,13 @@ impl Props {
             if cells.len() as i64 > PROP_CELLS {
                 continue;
             }
+            let body = shape.body()?;
+            if body.reach() == 0.0 {
+                continue;
+            }
             if !cells.contains(&standing) {
                 closed.extend(cells);
             }
-            let body = shape.body()?;
             let at = cell_of((body.x, body.z))?;
             bodies.push((body, at));
         }

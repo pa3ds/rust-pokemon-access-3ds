@@ -2616,6 +2616,44 @@ fn test_a_way_left_while_the_game_holds_the_player_is_found_again_once_it_lets_g
     assert_eq!(said(&rig.backend), ["5 east, 2 north", "8 east, 2 north"]);
 }
 
+/// A spin tile of Team Rocket's Castle takes the player at its rim, before the way's cell on
+/// it, over floor the way walks later and past the thing itself, which was said as reached; the
+/// leg after is said once, though the camera is not read as it lets them go.
+#[test]
+fn test_a_push_made_as_one_event_is_said_as_it_begins_and_nothing_until_it_ends() {
+    let mut rig = navigator(Want {
+        blocked: house_front(),
+        ..on(street())
+    });
+    rig.press(PATHFIND);
+    let way = guidance(&rig).expect("a way");
+    {
+        let mut way = way.borrow_mut();
+        way.path.truncate(6);
+        way.path.extend([(99, 171), (100, 171), (101, 171)]);
+        way.legs = vec![
+            Leg::new(pathfind::EAST, 5, 5),
+            Leg {
+                pushed: Some((4, -4)),
+                ..Leg::new("", 1, 6)
+            },
+            Leg::new(pathfind::EAST, 2, 8),
+        ];
+        way.floors = vec![0; way.path.len()];
+        way.camera = Some(0.0);
+    }
+    rig.field.holding.set(true);
+    step(
+        &mut rig,
+        &[(94, 175), (97, 173), (100, 171), (101, 171), (98, 171)],
+    );
+    assert_eq!(from(&rig.backend, 1), ["arrow pushes 4 east 4 north"]);
+    rig.field.holding.set(false);
+    step(&mut rig, &[(99, 171)]);
+    assert_eq!(from(&rig.backend, 2), ["2 east"]);
+    assert_eq!(way.borrow().camera, Some(0.0));
+}
+
 /// North first where the path went east first heard the whole way again at every step
 /// (poke_center_pc.ctm, 2026-09-24): going on the way the player walks is taken quietly.
 #[test]

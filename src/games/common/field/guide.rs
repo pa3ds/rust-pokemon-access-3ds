@@ -2665,6 +2665,37 @@ impl Guide {
             }
             guidance.borrow_mut().visit = visit;
         }
+        let push = {
+            let guidance = guidance.borrow();
+            (guidance.leg..(guidance.leg + 2).min(guidance.legs.len() as i64))
+                .find(|&i| guidance.legs[i as usize].pushed.is_some())
+        };
+        if let Some(push) = push
+            && self.field.held()?
+        {
+            // Over floor the way may walk later: a leg to come was said there, and the thing itself
+            // as if reached. A tile catches the player at its rim, before the way's cell on it.
+            let (caught, text) = {
+                let guidance = guidance.borrow();
+                let at = if push != 0 {
+                    guidance.legs[push as usize - 1].end
+                } else {
+                    0
+                };
+                (
+                    guidance.path[at as usize],
+                    guidance.legs[push as usize].to_string(),
+                )
+            };
+            let off = (caught.0 - r#where.cell.0)
+                .abs()
+                .max((caught.1 - r#where.cell.1).abs());
+            if push != guidance.borrow().leg && off <= 1 {
+                guidance.borrow_mut().leg = push;
+                (self.tell)(&text);
+            }
+            return Ok(());
+        }
         let was = std::mem::replace(&mut guidance.borrow_mut().cell, r#where.cell);
         {
             let mut guidance = guidance.borrow_mut();
@@ -2788,7 +2819,8 @@ impl Guide {
             let (now, first, rest) = {
                 let mut guidance = guidance.borrow_mut();
                 guidance.leg = leg;
-                guidance.camera = r#where.bearing;
+                // Unread for a moment as a push lets the player go, it is no turn once read again.
+                guidance.camera = r#where.bearing.or(guidance.camera);
                 let now = guidance.legs[leg as usize].clone();
                 let first = self::rest(&guidance.legs, leg as usize, at)?;
                 let rest: Vec<Leg> = if carried(&now.how).is_some() {

@@ -180,6 +180,9 @@ pub const OBSTACLES: &str = "obstacles";
 /// teleporter is by where it comes out.
 pub const CURRENTS_CATEGORY: &str = "currents";
 
+/// What an arrow tile is called, with the way it pushes the player, "arrow east": the game draws
+/// it and never names it (spike 265).
+pub const ARROW: &str = "arrow";
 /// The arrow tiles that push the player, a category of their own, each by the way it pushes and
 /// where its push sets the player down, as a current is by where it lets them go: Lysandre Labs'
 /// floor is full of them (spike 265).
@@ -283,7 +286,9 @@ pub struct Interactable {
     /// For a warp walked into one way, that way: it is reached from its cells on the side it is
     /// walked in from, and from no other. Ever Grande City's way into Victory Road's lower floor
     /// is a cave mouth over the water, walked into north, and P took the player to the ground over
-    /// it, 45 higher, "passage, 1 south" (movie45, spike 213). None for anything else.
+    /// it, 45 higher, "passage, 1 south" (movie45, spike 213). And for somebody talked to from
+    /// behind alone, the way they look, a Meowth statue's in Team Rocket's Castle
+    /// (`sm.field.castle`). None for anything else.
     pub way_in: Option<&'static str>,
     /// The cells it covers where they are not the whole of its box: a warp across a diagonal
     /// street, a row of cells the box round it holds a square of, and a way to it ended a step to

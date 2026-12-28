@@ -35,7 +35,7 @@ use indexmap::IndexMap;
 use crate::core::words::{own, said};
 use crate::games::common::field::climb::Held;
 use crate::games::common::field::ride::DISMOUNT;
-use crate::games::common::field::things::{TELEPORTER, kind_said};
+use crate::games::common::field::things::{TELEPORTER, bearing, kind_said};
 use crate::py::{self, Error, Kind, Result};
 
 pub type Cell = (i64, i64);
@@ -186,6 +186,17 @@ pub struct Leg {
     /// `faced`: whether the leg before it walks the way to face it (`cross`). None for any other
     /// leg: Python's `isinstance(leg, Crossed)` is `crossed.is_some()`.
     pub crossed: Option<bool>,
+    /// Where it is the arrows' subclass `Pushed` (`arrow`), its `drift`: a push the game makes as
+    /// one event, from the tile to where it lets the player go, as a spin tile of Team Rocket's
+    /// Castle's (`sm.field.castle`): "arrow pushes 5 west 3 north". Nothing is said while it
+    /// carries them. None for any other leg: Python's `isinstance(leg, Pushed)` is
+    /// `pushed.is_some()`.
+    pub pushed: Option<Cell>,
+    /// Whether it is the teleporters' subclass `Returned` (`teleport`): Python's `isinstance(leg,
+    /// Returned)`. Out of the room by a teleporter and back by the one it leads to, which leaves
+    /// the player standing on it: "through the teleporter and back, 4 west". The warp leaves the
+    /// way, and P gives the rest of it again from there.
+    pub returned: bool,
 }
 
 impl Leg {
@@ -203,6 +214,8 @@ impl Leg {
             afoot: false,
             teleported: false,
             crossed: None,
+            pushed: None,
+            returned: false,
         }
     }
 
@@ -214,6 +227,8 @@ impl Leg {
             && !self.afoot
             && !self.teleported
             && self.crossed.is_none()
+            && self.pushed.is_none()
+            && !self.returned
     }
 
     /// Where it is a `traversal.Leap`, a leg a traversal carries the player across in one move,
@@ -266,6 +281,15 @@ impl fmt::Display for Leg {
         if self.teleported {
             // `Teleported.__str__`.
             return write!(f, "{}", kind_said(TELEPORTER));
+        }
+        if let Some(drift) = self.pushed {
+            // `Pushed.__str__`.
+            let bearing = bearing((0, 0), drift).map_err(|_error| fmt::Error)?;
+            return write!(f, "{}", own("p-arrow", &[("bearing", &bearing)]));
+        }
+        if self.returned {
+            // `Returned.__str__`.
+            return write!(f, "{}", own("p-out-and-back", &[]));
         }
         if let Some(faced) = self.crossed {
             // `Crossed.__str__`.
@@ -1646,31 +1670,13 @@ pub fn legs_with(
         match out.last_mut() {
             Some(last) if last.direction == direction && last.how == walked => {
                 *last = Leg {
-                    direction,
-                    steps: last.steps + 1,
-                    end: i as i64,
                     how: walked,
-                    lean: None,
-                    held: None,
-                    vined: false,
-                    got_off: false,
-                    afoot: false,
-                    teleported: false,
-                    crossed: None,
+                    ..Leg::new(direction, last.steps + 1, i as i64)
                 };
             }
             _ => out.push(Leg {
-                direction,
-                steps: 1,
-                end: i as i64,
                 how: walked,
-                lean: None,
-                held: None,
-                vined: false,
-                got_off: false,
-                afoot: false,
-                teleported: false,
-                crossed: None,
+                ..Leg::new(direction, 1, i as i64)
             }),
         }
     }

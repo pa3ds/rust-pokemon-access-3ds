@@ -9,8 +9,9 @@ use indexmap::{IndexMap, IndexSet};
 use crate::core::pathfind::{self, Box, Cell, EAST, Leg, NORTH};
 use crate::games::common::field::cross::{Crossings, Hops};
 use crate::games::common::field::ground::{Ground, ROCK_SMASH};
-use crate::games::common::field::things::{Interactable, OBSTACLES};
+use crate::games::common::field::things::{Interactable, OBSTACLES, TELEPORTER};
 use crate::games::common::field::traversal::Traversal;
+use crate::games::sm::field::castle::{PANEL, Pad};
 use crate::games::sm::field::lattice::{self, Body, Lattice, Move, Search};
 use crate::games::sm::field::walls::{self, Level, Point, RADIUS, Side, Walls};
 use crate::py::{self, Result};
@@ -89,6 +90,35 @@ fn goals(goals: &[(Cell, Option<&'static str>)]) -> IndexMap<Cell, Option<&'stat
     goals.iter().copied().collect()
 }
 
+fn walled(west: f64, north: f64, east: f64, south: f64) -> [Side; 4] {
+    [
+        wall(west, north, east, north),
+        wall(west, south, east, south),
+        wall(west, north, west, south),
+        wall(east, north, east, south),
+    ]
+}
+
+/// The way from the start to `goals` by a search keeping round `pads`, its legs said.
+fn led(over: Lattice, pads: Vec<Pad>, stepped: &[Cell], goal: Cell) -> Option<Vec<String>> {
+    let found = plain(over).with_pads(pads);
+    let steps = found
+        .find(
+            &cells(&[]),
+            &cells(stepped),
+            OPEN,
+            (0, 0),
+            &goals(&[(goal, None)]),
+            false,
+            &Hops::new(),
+            None,
+            false,
+        )
+        .unwrap()?;
+    let legs = found.legs(&steps, &[]).unwrap().unwrap_or_default();
+    Some(legs.iter().map(Leg::to_string).collect())
+}
+
 fn move_of(r#move: pathfind::Moved) -> Move {
     Move::of(r#move)
 }
@@ -159,6 +189,168 @@ fn test_a_way_that_falls_short_ends_nearest_one_goal_and_not_the_box_round_them_
     let (x, z) = way[way.len() - 1].cell;
     // Up to a wall, the body's radius off it.
     assert!(x == -7 || z == -4, "({x}, {z})");
+}
+
+/// The coloured tiles and the way on in Team Rocket's Castle; and never into a statue's sight,
+/// though one of a thing's places lies in it: P led from beside one statue through its sight to
+/// a place the next is talked to from.
+#[test]
+fn test_a_way_goes_round_floor_that_does_something_but_to_it() {
+    let sight = Pad::new(25.0, -225.0, 50.0, 50.0);
+    let tile = Pad {
+        round: true,
+        ..sight
+    };
+    for (pad, places, crosses) in [
+        (tile, vec![(0, -10)], false),
+        (tile, vec![(0, -5)], true),
+        (sight, vec![(0, -10)], false),
+        (sight, vec![(0, -5), (0, -10)], false),
+    ] {
+        let over = laid_at(&walled(-400.0, -600.0, 400.0, 200.0));
+        let found = plain(over).with_pads(vec![pad]);
+        let way = found
+            .find(
+                &cells(&[]),
+                &cells(&[]),
+                OPEN,
+                (0, 0),
+                &places.into_iter().map(|cell| (cell, None)).collect(),
+                false,
+                &Hops::new(),
+                None,
+                false,
+            )
+            .unwrap()
+            .expect("a way");
+        assert_eq!(way.iter().any(|step| step.cell == (0, -5)), crosses);
+    }
+}
+
+/// The last teleporter of the last room of statues: walked onto beside the sight across its
+/// middle, the player was seen all the same.
+#[test]
+fn test_a_panel_a_statue_looks_across_is_not_led_to_by_its_rim() {
+    let panel = Pad {
+        round: true,
+        ..Pad::new(25.0, -225.0, PANEL, PANEL)
+    };
+    for (middle, led_to) in [(25.0, false), (125.0, true)] {
+        let over = laid_at(&walled(-400.0, -600.0, 400.0, 200.0));
+        let pads = vec![panel, Pad::new(middle, -225.0, 15.0, 200.0)];
+        let way = led(over, pads, &[(0, -5)], (0, -5));
+        assert_eq!(way.is_some(), led_to);
+    }
+}
+
+/// A tile across a passage carries the way to where it lets the player go, and past it nothing
+/// is reached, not even a goal its rim is beside.
+#[test]
+fn test_a_spin_tile_is_a_push_of_the_way_and_never_crossed_or_ended_on() {
+    let spin = Pad {
+        lands: Some((300.0, 1000.0)),
+        pushes: true,
+        ..Pad::new(300.0, 0.0, 50.0, 50.0)
+    };
+    let sides = [
+        walled(-200.0, -60.0, 800.0, 60.0),
+        walled(100.0, 800.0, 900.0, 1200.0),
+    ]
+    .concat();
+    let way = |goal: Cell| led(laid_at(&sides), vec![spin], &[], goal);
+
+    let pushed = way((12, 20)).expect("a way");
+    let pushes: Vec<bool> = pushed
+        .iter()
+        .map(|leg| leg.starts_with("arrow pushes"))
+        .collect();
+    assert_eq!(pushes, [false, true, false]);
+    assert!(pushed[1].ends_with("south") && pushed[2].ends_with("east"));
+    assert_eq!(way((9, 0)), None);
+}
+
+/// Beside a statue's sight a way 13 off is one, where there is none further off. Beside a tile
+/// it is not: between two of them P led the player onto one, and they were pushed out of the
+/// room.
+#[test]
+fn test_no_way_is_squeezed_past_a_spin_tile() {
+    for (pushes, led_past) in [(false, true), (true, false)] {
+        let over = laid_at(&walled(-200.0, -60.0, 800.0, 100.0));
+        let pad = Pad {
+            lands: pushes.then_some((300.0, 1000.0)),
+            pushes,
+            ..Pad::new(300.0, 0.0, 50.0, 50.0)
+        };
+        let way = led(over, vec![pad], &[], (12, 0));
+        assert_eq!(way.is_some(), led_past);
+    }
+}
+
+/// The ball of the castle's last room of spin tiles: every way to it ends in the push onto the
+/// panel to the next room, whose panel there leads back onto it. Not where that panel leads
+/// nowhere back, nor to the panel itself, nor where a way needs it not.
+#[test]
+fn test_a_way_goes_out_of_the_room_by_a_panel_and_back_where_nothing_else_does() {
+    let place = (300.0, 1000.0);
+    let spin = Pad {
+        lands: Some(place),
+        pushes: true,
+        ..Pad::new(300.0, 0.0, 50.0, 50.0)
+    };
+    let way = |over: Lattice, goal: Cell, back: bool, pads: &[Pad]| {
+        let panel = Pad {
+            round: true,
+            back,
+            ..Pad::new(place.0, place.1, PANEL, PANEL)
+        };
+        led(over, [&[panel], pads].concat(), &[(6, 20)], goal)
+    };
+
+    let out = "through the teleporter and back";
+    let outs = |way: &[String]| -> Vec<bool> { way.iter().map(|leg| leg == out).collect() };
+    let sides = [
+        walled(-200.0, -60.0, 800.0, 60.0),
+        walled(200.0, 700.0, 900.0, 1100.0),
+    ]
+    .concat();
+    let pushed = way(laid_at(&sides), (12, 20), true, &[spin]).expect("a way");
+    assert_eq!(outs(&pushed), [false, false, true, false]);
+    assert_eq!(way(laid_at(&sides), (12, 20), false, &[spin]), None);
+    let onto = way(laid_at(&sides), (6, 20), true, &[spin]).expect("a way");
+    assert_eq!(outs(&onto), [false, false]);
+
+    let over = laid(&walled(-200.0, 940.0, 800.0, 1060.0), (0.0, 1000.0), 0.0);
+    let walked = way(over, (12, 20), true, &[]).expect("a way");
+    assert_eq!(outs(&walked), [false, true, false]);
+    let over = laid(&walled(-200.0, 700.0, 800.0, 1060.0), (0.0, 1000.0), 0.0);
+    let round_it = way(over, (12, 20), true, &[]).expect("a way");
+    assert!(!round_it.iter().any(|leg| leg == out));
+}
+
+/// The largest room of the castle: a panel fills the passage, and the way past it is out by it
+/// and in again, off the other panel and back onto it.
+#[test]
+fn test_a_warp_panel_carries_the_way_and_one_put_down_on_is_walked_off() {
+    let (first, second) = ((300.0, 0.0), (300.0, 1000.0));
+    let panel = |at: Point, lands: Point| Pad {
+        round: true,
+        lands: Some(lands),
+        ..Pad::new(at.0, at.1, PANEL, PANEL)
+    };
+    let pads = [panel(first, second), panel(second, first)];
+    let sides = [
+        walled(-200.0, -100.0, 800.0, 100.0),
+        walled(100.0, 800.0, 500.0, 1200.0),
+    ]
+    .concat();
+    let way =
+        |goal: Cell| led(laid_at(&sides), pads.to_vec(), &[(6, 0), (6, 20)], goal).expect("a way");
+
+    let (beside, past) = (way((8, 22)), way((12, 0)));
+    assert_eq!(beside[1], TELEPORTER);
+    assert!(!beside[2..].iter().any(|leg| leg == TELEPORTER));
+    assert_eq!(past.iter().filter(|leg| *leg == TELEPORTER).count(), 2);
+    assert!(past.last().unwrap().ends_with("east"));
 }
 
 fn passage(start: Point) -> Lattice {

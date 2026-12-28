@@ -37,7 +37,7 @@ use crate::games::common::field::ground::{Ground, STRENGTH, StepWords, WATERFALL
 use crate::games::common::field::guide::{BELT, BUNNY_HOP, CURRENT as CURRENT_WORD, HOP, SLIDE};
 use crate::games::common::field::pasture::dismounts;
 use crate::games::common::field::things::{
-    ARROW_SOURCE, ARROWS, BIKE, BIKE_SOURCE, CLIMB_SOURCE, CLIMBING, CURRENT_SOURCE,
+    ARROW, ARROW_SOURCE, ARROWS, BIKE, BIKE_SOURCE, CLIMB_SOURCE, CLIMBING, CURRENT_SOURCE,
     CURRENTS_CATEGORY, DIVE_SOURCE, FALLS_SOURCE, Field, Interactable, OBSTACLES, RIDE_SOURCE,
     RIDING, TILE_SOURCE, VINE_SOURCE, WATER_SOURCE, place_source,
 };
@@ -94,10 +94,6 @@ pub fn surfed(kind: i64) -> bool {
 /// What a patch of the flat ground a ridden Pokémon is got on and off on is called, listed at its
 /// cell nearest the player: the game never names it (spike 238).
 pub const FLAT_GROUND: &str = "flat ground";
-
-/// What an arrow tile is called, with the way it pushes the player, "arrow east": the game draws
-/// it and never names it (spike 265).
-pub const ARROW: &str = "arrow";
 
 /// What a run of the blue spots a climbing wall is climbed from is called, and one on a ledge at
 /// its side, where it is got off: the Gym's guide says "start from one of those blue spots", and the

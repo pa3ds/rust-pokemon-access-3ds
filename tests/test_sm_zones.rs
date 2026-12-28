@@ -274,6 +274,7 @@ fn route_1() -> SunZones {
         areas: IndexMap::from([(AREA, area)]),
         plaza: Default::default(),
         parts: IndexMap::new(),
+        castle: Default::default(),
     }
 }
 
@@ -473,6 +474,7 @@ fn test_the_flag_the_ultra_games_set_beside_a_zone_s_kind_is_not_its_kind() {
         areas: IndexMap::new(),
         plaza: Default::default(),
         parts: IndexMap::new(),
+        castle: Default::default(),
     };
     assert!(rom.outdoors(1).unwrap());
 }
@@ -545,6 +547,7 @@ fn test_a_photo_spot_is_read_in_its_part_s_zone() {
         areas: IndexMap::from([(AREA, area)]),
         plaza: Default::default(),
         parts: IndexMap::new(),
+        castle: Default::default(),
     }
     .record(AREA, zones::SPOTS, 15845.8, 18274.4)
     .unwrap();
@@ -584,6 +587,7 @@ fn test_a_fishing_spot_is_read_in_its_part_s_zone() {
         areas: IndexMap::from([(AREA, area)]),
         plaza: Default::default(),
         parts: IndexMap::new(),
+        castle: Default::default(),
     }
     .record(AREA, zones::FISHING, 8926.3, 3333.5)
     .unwrap();
@@ -637,6 +641,7 @@ fn test_an_area_keeps_every_model_and_finds_one_by_its_place() {
         areas: IndexMap::from([(AREA, area)]),
         plaza: Default::default(),
         parts: IndexMap::new(),
+        castle: Default::default(),
     }
     .record(AREA, zones::MODELS, 2940.0, 5190.0)
     .unwrap();
@@ -929,6 +934,7 @@ fn test_an_area_built_with_its_warps_and_things_alone_has_no_people() {
         )]),
         plaza: Default::default(),
         parts: IndexMap::new(),
+        castle: Default::default(),
     };
     assert_eq!(
         rom.record(AREA, zones::PEOPLE, 22197.0, 15793.0).unwrap(),
@@ -1087,6 +1093,7 @@ fn test_a_zone_s_part_is_the_line_after_its_place_s() {
         areas: IndexMap::new(),
         plaza: HashSet::new(),
         parts: IndexMap::new(),
+        castle: Default::default(),
     };
     assert_eq!(
         (
@@ -1122,6 +1129,7 @@ fn test_festival_plaza_is_named_by_the_x_menu_s_line_not_its_centre_s_place() {
         areas: IndexMap::new(),
         plaza: HashSet::from([0x119]),
         parts: IndexMap::new(),
+        castle: Default::default(),
     };
     assert_eq!(
         (rom.place(0x41).unwrap(), rom.place(0x119).unwrap()),

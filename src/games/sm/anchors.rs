@@ -501,6 +501,22 @@ impl SunAnchors {
         Ok(manager != 0 && self.word(self.word(manager + EVENTS)?)? != 0)
     }
 
+    /// The number of the script the event holding the player runs, a case of the global
+    /// scripts for a thing used; 0 where none does.
+    pub fn script(&self) -> Result<i64> {
+        let manager = self.manager()?;
+        let event = if manager != 0 {
+            self.word(self.word(manager + EVENTS)?)?
+        } else {
+            0
+        };
+        if self.class(event)?.as_deref() == Some(talk::EVENT) {
+            self.word(event + talk::EVENT_SCRIPT)
+        } else {
+            Ok(0)
+        }
+    }
+
     /// The layouts the last frame or two drew.
     fn _drawn(&self, manager: i64) -> Result<Vec<Led>> {
         let mut out: Vec<Led> = Vec::new();

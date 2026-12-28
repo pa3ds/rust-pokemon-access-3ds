@@ -129,13 +129,14 @@ pub const NO_OPERAND: [i64; 62] = [
 pub const TWO_OPERANDS: [i64; 8] = [125, 127, 135, 154, 155, 156, 157, 159];
 
 /// A Pawn program's instructions, by the cell each starts at, in order, each its opcode and its
-/// operands, signed; its entry point, in bytes from the code's start; and its natives' names'
-/// hashes, by number.
+/// operands, signed; its entry point, in bytes from the code's start; its natives' names'
+/// hashes, by number; and its data's cells, signed, the tables its code reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Program {
     pub instructions: IndexMap<i64, (i64, Vec<i64>)>,
     pub entry: i64,
     pub natives: Vec<i64>,
+    pub data: Vec<i64>,
 }
 
 /// The program a script's image holds, or None for one that is not a program read here.
@@ -190,12 +191,12 @@ pub fn read(blob: &[u8]) -> Option<Program> {
             .map(|cell| i64::from(i32::from_le_bytes(*cell)))
             .collect()
     };
+    let split = py::floordiv(data - code, 4);
     Some(Program {
-        instructions: decode(py::slice(&cells, 0, py::floordiv(data - code, 4)))
-            .into_iter()
-            .collect(),
+        instructions: decode(py::slice(&cells, 0, split)).into_iter().collect(),
         entry,
         natives: names,
+        data: py::slice_from(&cells, split).to_vec(),
     })
 }
 

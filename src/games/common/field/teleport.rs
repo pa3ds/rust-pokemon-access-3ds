@@ -158,17 +158,9 @@ impl Traversal for Teleporters {
             .map(|leg| {
                 if leg.how == TELEPORTER {
                     Leg {
-                        direction: leg.direction,
-                        steps: leg.steps,
-                        end: leg.end,
                         how: leg.how,
-                        lean: None,
-                        held: None,
-                        vined: false,
-                        got_off: false,
-                        afoot: false,
                         teleported: true,
-                        crossed: None,
+                        ..Leg::new(leg.direction, leg.steps, leg.end)
                     }
                 } else {
                     leg

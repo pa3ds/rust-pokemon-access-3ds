@@ -26,12 +26,13 @@ use crate::core::words::{self, ENGLISH, Words};
 use crate::games::common::field::ground::{Ground, Of, ROCK_SMASH, STRENGTH};
 use crate::games::common::field::pad;
 use crate::games::common::field::things::{
-    FURNITURE_SOURCE, Field, Interactable, OBSTACLES, WARP_SOURCE, own_name,
+    FURNITURE_SOURCE, Field, Interactable, OBSTACLES, TELEPORTER, WARP_SOURCE, own_name,
 };
 use crate::games::common::scenes::{Beat, Scene};
 use crate::games::common::session::Profile;
 use crate::games::sm::field::camera;
 use crate::games::sm::field::camera_regions::{CameraSource, Circle, FOLLOW, Regions, View};
+use crate::games::sm::field::castle::{self, Castle, Pad, Spin, StatueRoom};
 use crate::games::sm::field::lattice;
 use crate::games::sm::field::parts::{self, AreaParts};
 use crate::games::sm::field::props;
@@ -44,7 +45,7 @@ use crate::games::sm::profile::{Options, SunProfile};
 use crate::games::sm::rom::gametext::SunGameText;
 use crate::games::sm::rom::text::SunText;
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout};
-use crate::py::{self, PySet, Result};
+use crate::py::{self, Kind, PySet, Result};
 
 const C: f64 = field::CELL;
 const BEDROOM: i64 = 0x1A;
@@ -264,6 +265,7 @@ fn rom_placing(people: Vec<Record>) -> SunZones {
         )]),
         plaza: Default::default(),
         parts: IndexMap::new(),
+        castle: Default::default(),
     }
 }
 
@@ -832,6 +834,7 @@ fn test_an_area_s_warps_and_things_are_read_from_its_event_data() {
         areas: IndexMap::from([(AREA, area)]),
         plaza: Default::default(),
         parts: IndexMap::new(),
+        castle: Default::default(),
     };
     let door = rom
         .record(AREA, zones::WARPS, 2075.0, 2565.0)
@@ -2226,6 +2229,549 @@ fn test_a_teleporter_s_panel_is_an_exit_while_its_step_is_armed_and_walked_round
     assert_eq!(exits(Some(2)), [door.clone(), panel.clone()]);
     assert_eq!(exits(None), [door.clone(), panel]);
     assert_eq!(exits(Some(3)), [door]);
+}
+
+/// The castle's list of panels by number, each on or off.
+fn switch(bedroom: &Bedroom, panels: &[(i64, bool)]) {
+    let (lists, entries) = (0x30374000, 0x30374100);
+    bedroom.memory.u32(FIELDMAP + castle::LIST, &[lists]);
+    bedroom
+        .memory
+        .u32(lists + castle::ENTRIES, &[entries, panels.len() as i64]);
+    for (at, &(number, on)) in (0..).zip(panels) {
+        let entry = entries + at * castle::ENTRY;
+        bedroom.memory.write(entry + castle::USED, &[1]);
+        bedroom.memory.write(entry + castle::ON, &[u8::from(on)]);
+        bedroom.memory.u32(entry + castle::NUMBER, &[number]);
+    }
+}
+
+/// `words.use(words.Words(game=data_path() / "sm"))`.
+fn use_sm_words() {
+    words::r#use(Some(Rc::new(
+        Words::new(
+            ENGLISH,
+            Some(&data_path().unwrap().join("sm")),
+            IndexMap::new(),
+            Rc::new(|_line: &str| {}),
+        )
+        .unwrap(),
+    )));
+}
+
+/// The bedroom's reader over `emu`, with the castle's list read of the field.
+fn castle_reader(
+    bedroom: &Bedroom,
+    emu: &FakeEmulator,
+    ground: SunZones,
+    walls: Option<Rc<dyn Walls>>,
+    models: IndexMap<i64, String>,
+    works: Option<field::Works>,
+) -> SunFieldReader {
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(emu)));
+    SunFieldReader::with_furniture(
+        memory.clone(),
+        names(&memory),
+        Some(Arc::new(ground)),
+        walls,
+        None,
+        bedroom.layout,
+        "off",
+        IndexMap::new(),
+        models,
+        Some(Rc::new(|| Ok(FIELDMAP))),
+        None,
+        None,
+        None,
+        works,
+        Rc::new(py::time::monotonic),
+    )
+}
+
+/// The bedroom's zones with the castle's tables and `edit` made to its area.
+fn castled(base: SunZones, castle: Castle, edit: impl FnOnce(Area) -> Area) -> SunZones {
+    let area = edit(base.areas[&AREA].clone());
+    SunZones {
+        areas: IndexMap::from([(AREA, area)]),
+        castle,
+        ..base
+    }
+}
+
+/// Team Rocket's Castle: a panel switched on is a teleporter, one leading within the room with
+/// where it comes out, and one switched off is in no list; one out of the room is known to lead
+/// back where the panel there leads to it; a coloured tile is a sign always, but walked round only
+/// while on; and a spin tile, a story step, is an arrow by the way it points, with where it lets
+/// the player go.
+#[test]
+fn test_the_castle_s_panels_and_tiles_are_listed_and_walked_round_while_switched_on() {
+    let bedroom = Bedroom::laid_out(ULTRA_LAYOUT);
+    let (panel, tile) = (castle::WARP_PANELS[0], castle::TILES[0].0);
+    let placed = [
+        (50.5, 601, panel, true),
+        (60.5, 602, panel, true),
+        (55.5, 603, panel, false),
+        (45.5, 604, tile, false),
+        (65.5, 605, panel, true),
+        (70.5, 606, panel, true),
+    ];
+    switch(
+        &bedroom,
+        &placed.map(|(_x, number, _code, on)| (number, on)),
+    );
+    let models = placed.map(|(x, number, code, _on)| Record {
+        zone: Some(BEDROOM),
+        code,
+        number,
+        ..record(x * C, 70.5 * C, None)
+    });
+    let spin = Record {
+        number: castle::SPIN_STEPS.start,
+        zone: Some(BEDROOM),
+        ..record(
+            40.5 * C,
+            70.5 * C,
+            Some(Shape {
+                west: 39.5 * C,
+                north: 69.5 * C,
+                east: 41.5 * C,
+                south: 71.5 * C,
+            }),
+        )
+    };
+    let rooms = Castle {
+        warps: IndexMap::from([
+            ((BEDROOM, 601), (BEDROOM, Some(602))),
+            ((BEDROOM, 602), (BEDROOM, Some(601))),
+            ((BEDROOM, 603), (OUTSIDE, None)),
+            ((BEDROOM, 605), (OUTSIDE, Some(601))),
+            ((OUTSIDE, 601), (BEDROOM, Some(605))),
+            ((BEDROOM, 606), (OUTSIDE, None)),
+        ]),
+        spins: IndexMap::from([(
+            castle::SPIN_STEPS.start,
+            Spin {
+                way: "west",
+                lands: (35.5 * C, 60.5 * C),
+            },
+        )]),
+        ..Castle::default()
+    };
+    let ground = castled(rom(), rooms, |area| Area {
+        models: vec![models.to_vec()],
+        steps: vec![vec![spin]],
+        ..area
+    });
+    let emu = FakeEmulator::new(served(&bedroom.memory));
+    let named = IndexMap::from([(tile, "red tile".to_string())]);
+    let reader = castle_reader(&bedroom, &emu, ground, None, named, None);
+    reader.track(&bedroom.found);
+    let r#where = reader.poll().unwrap().expect("the player placed");
+    let listed = reader.interactables(&r#where).unwrap();
+    let pads = reader.pads(AREA, BEDROOM).unwrap();
+    let exits: Vec<_> = listed
+        .of("exits")
+        .iter()
+        .filter(|item| item.kind == TELEPORTER)
+        .map(|item| (item.cell, item.arrival))
+        .collect();
+    assert_eq!(
+        exits,
+        [
+            ((50, 70), Some((60, 70))),
+            ((60, 70), Some((50, 70))),
+            ((65, 70), None),
+            ((70, 70), None)
+        ]
+    );
+    let tiles: Vec<_> = listed
+        .of("signs")
+        .iter()
+        .filter(|item| item.kind == "red tile")
+        .map(|item| item.cell)
+        .collect();
+    assert_eq!(tiles, [(45, 70)]);
+    let arrows: Vec<_> = listed
+        .of("arrows")
+        .iter()
+        .map(|item| (item.kind.clone(), item.cell, item.arrival))
+        .collect();
+    assert_eq!(
+        arrows,
+        [("arrow west".to_string(), (40, 70), Some((35, 60)))]
+    );
+    let pads: Vec<_> = pads
+        .iter()
+        .map(|pad| (pad.x / C, pad.round, pad.lands, pad.pushes, pad.back))
+        .collect();
+    assert_eq!(
+        pads,
+        [
+            (40.5, false, Some((35.5 * C, 60.5 * C)), true, false),
+            (50.5, true, Some((60.5 * C, 70.5 * C)), false, false),
+            (60.5, true, Some((50.5 * C, 70.5 * C)), false, false),
+            (65.5, true, None, false, true),
+            (70.5, true, None, false, false)
+        ]
+    );
+}
+
+/// The castle's table gives each tile the next, or a place: by the first run's way, and where
+/// the last ends, a panel's too. A run that is not straight, or never ends, is no such table.
+#[test]
+fn test_a_spin_tile_is_followed_from_tile_to_tile_to_where_it_lets_the_player_go() {
+    let row = |x: f32, z: f32, to: i64, lands: (f32, f32)| -> Vec<i64> {
+        let bits = |float: f32| i64::from(float.to_bits());
+        vec![bits(x), bits(z), to, bits(lands.0), bits(lands.1)]
+    };
+    let spin = |rows: &[Vec<i64>], at: usize| {
+        let rows: Vec<&[i64]> = rows.iter().map(Vec::as_slice).collect();
+        castle::spin(&rows, at, 0x171)
+    };
+    let rows = [
+        row(900.0, 400.0, 1, (0.0, 0.0)),
+        row(200.0, 400.0, 2, (0.0, 0.0)),
+        row(200.0, 800.0, 602, (600.0, 800.0)),
+    ];
+    for (at, way) in ["west", "south", "east"].into_iter().enumerate() {
+        let lands = (600.0, 800.0);
+        assert_eq!(spin(&rows, at).unwrap(), Spin { way, lands });
+    }
+    for wrong in [
+        vec![row(900.0, 400.0, -1, (200.0, 800.0))],
+        vec![
+            row(900.0, 400.0, 1, (0.0, 0.0)),
+            row(200.0, 400.0, 0, (0.0, 0.0)),
+        ],
+    ] {
+        assert!(spin(&wrong, 0).unwrap_err().is(Kind::RomError));
+    }
+}
+
+/// The castle's memory puzzle lights its tiles in turn while its monitor's script runs, and the
+/// order is said as that ends with them on: again when shown again, though it be the same one, and
+/// not for tiles a field just up has on, nor for a monitor that showed nothing.
+#[test]
+fn test_a_memory_room_s_order_is_said_once_as_its_tiles_come_on() {
+    use_sm_words();
+    let bedroom = Bedroom::laid_out(ULTRA_LAYOUT);
+    let codes = castle::TILES.map(|(code, _colour)| code);
+    let named = codes
+        .into_iter()
+        .zip(["red", "blue", "green", "yellow"].map(str::to_string))
+        .collect();
+    let models: Vec<Record> = (0..)
+        .zip(codes)
+        .map(|(at, code)| Record {
+            zone: Some(BEDROOM),
+            code,
+            number: 604 + at,
+            ..record((40.5 + at as f64) * C, 70.5 * C, None)
+        })
+        .collect();
+    let rooms = Castle {
+        warps: IndexMap::from([((BEDROOM, 602), (OUTSIDE, None))]),
+        orders: IndexMap::from([(
+            BEDROOM,
+            vec![vec![604, 605], vec![607, 604, 604, 606], vec![605, 604]],
+        )]),
+        ..Castle::default()
+    };
+    let ground = castled(rom(), rooms, |area| Area {
+        models: vec![models],
+        ..area
+    });
+    let held = Rc::new(Cell::new(0));
+    let running = Rc::new(Cell::new(0));
+    let emu = FakeEmulator::new(served(&bedroom.memory));
+    let works: field::Works = {
+        let held = held.clone();
+        Rc::new(move |work| Ok((work == castle::ORDER_WORK).then(|| held.get())))
+    };
+    let script: field::Script = {
+        let running = running.clone();
+        Rc::new(move || Ok(running.get()))
+    };
+    let reader = castle_reader(&bedroom, &emu, ground, None, named, Some(works))
+        .with_castle(Some(script), false);
+    reader.track(&bedroom.found);
+    assert!(reader.poll().unwrap().is_some());
+    let monitor = castle::MONITORS.start;
+    let mut said: Vec<Option<String>> = Vec::new();
+    for (script, on, order) in [
+        (0, true, 1),
+        (monitor, false, 0),
+        (0, true, 1),
+        (0, true, 1),
+        (monitor, true, 1),
+        (0, true, 1),
+        (0x111, true, 1),
+        (0, true, 1),
+        (monitor, true, 1),
+        (0, true, 7),
+        (monitor, false, 0),
+        (0, false, 0),
+        (monitor, false, 0),
+        (0, true, 0),
+    ] {
+        running.set(script);
+        switch(&bedroom, &[604, 605, 606, 607].map(|number| (number, on)));
+        held.set(order);
+        update(&emu, &bedroom.memory);
+        said.push(reader.lights(BEDROOM).unwrap());
+    }
+    let (yellow, red) = ("Lights yellow, red, red, green", "Lights red, blue");
+    let mut wanted = vec![None, None, Some(yellow), None, None, Some(yellow)];
+    wanted.extend([None; 7]);
+    wanted.push(Some(red));
+    let said: Vec<Option<&str>> = said.iter().map(Option::as_deref).collect();
+    assert_eq!(said, wanted);
+}
+
+/// A Meowth statue is a person's record, turned by talking to it, and listed under signs: its
+/// work says which of two ways it looks, and one whose work is not read says neither.
+#[test]
+fn test_a_castle_statue_says_the_way_it_looks_now_and_the_way_it_turns() {
+    use_sm_words();
+    let bedroom = Bedroom::laid_out(ULTRA_LAYOUT);
+    bedroom
+        .memory
+        .u32(MEOWTH + field::MODEL_CODE, &[castle::STATUE]);
+    let statue = Record {
+        zone: Some(BEDROOM),
+        code: castle::STATUE,
+        number: 0x66,
+        ..record(46.5 * C, 60.5 * C, None)
+    };
+    let ground = SunZones {
+        castle: Castle {
+            statues: IndexMap::from([((BEDROOM, 0x66), (17239, ("south", "east")))]),
+            ..Castle::default()
+        },
+        ..rom_placing(vec![statue])
+    };
+    let mut seen: Vec<(Option<&'static str>, Option<(String, String)>)> = Vec::new();
+    for held in [Some(0), Some(1), None] {
+        let r#where = bedroom
+            .listed_with(
+                Some(ground.clone()),
+                None,
+                "off",
+                IndexMap::new(),
+                Some(Rc::new(move |_work| Ok(held))),
+            )
+            .unwrap();
+        assert!(r#where.of("people").is_empty());
+        seen.extend(
+            r#where
+                .of("signs")
+                .iter()
+                .filter(|item| item.code == castle::STATUE)
+                .map(|item| (item.way_in, item.about.clone())),
+        );
+    }
+    let looks = |about: &str| Some(("statue-looks".to_string(), about.to_string()));
+    assert_eq!(
+        seen,
+        [
+            (Some("south"), looks("south, turns east")),
+            (Some("east"), looks("east, turns south")),
+            (None, None)
+        ]
+    );
+}
+
+/// A passage from west to east, its way on past two sights: the first statue opens the one,
+/// the second the other, but shuts the way back to the ball at the west end. The ball is first
+/// while it lies there, a statue turned too soon is turned back for it, and with no order of turns
+/// left the statue whose sight can be walked into is what starts the room over. The way on is not
+/// walked onto by its rim while a statue looks across its middle.
+#[test]
+fn test_a_room_of_statues_is_solved_a_step_at_a_time() {
+    let (ball, first, second, out) = (
+        (100.0, 100.0),
+        (300.0, 300.0),
+        (800.0, 300.0),
+        (1500.0, 100.0),
+    );
+    let across = |x: f64| Pad::new(x, 100.0, 50.0, 200.0);
+    let clear = |point: (f64, f64)| {
+        Ok((0.0..=2000.0).contains(&point.0) && (0.0..=200.0).contains(&point.1))
+    };
+
+    let (west, east) = ((200.0, 100.0), (900.0, 100.0));
+    let room = StatueRoom::new(
+        vec![(first, ("south", "east")), (second, ("south", "west"))],
+        vec![17239, 17240],
+        IndexMap::from([
+            ((0, 0), across(600.0)),
+            ((0, 1), across(3000.0)),
+            ((1, 0), across(1200.0)),
+            ((1, 1), across(500.0)),
+        ]),
+        &[out],
+        &clear,
+        west,
+    )
+    .unwrap();
+    let step = |looks: &[i64], at, balls: &[(f64, f64)]| room.step(looks, at, balls, out).unwrap();
+    assert_eq!(step(&[0, 0], west, &[ball]), Some(ball));
+    assert_eq!(step(&[0, 0], west, &[]), Some(first));
+    assert_eq!(step(&[1, 0], west, &[]), Some(second));
+    assert_eq!(step(&[1, 1], east, &[]), Some(out));
+    assert_eq!(step(&[1, 0], east, &[ball]), Some(ball));
+
+    let one = |sight: f64| {
+        StatueRoom::new(
+            vec![(second, ("south", "west"))],
+            vec![17240],
+            IndexMap::from([((0, 0), across(sight)), ((0, 1), across(3000.0))]),
+            &[out],
+            &clear,
+            west,
+        )
+        .unwrap()
+    };
+    let shut = one(600.0);
+    assert_eq!(shut.step(&[0], west, &[], out).unwrap(), None);
+    assert_eq!(shut.seen_by(&[0], west).unwrap(), Some(second));
+
+    let lit = one(1520.0);
+    assert_eq!(lit.step(&[0], west, &[], out).unwrap(), Some(second));
+    assert_eq!(lit.step(&[1], west, &[], out).unwrap(), Some(out));
+}
+
+/// `puzzle_aid`: the statue to turn next says so in the list, then the panel once its sight is
+/// off the way, and a statue that shuts the panel both ways is to be seen by. Off, as it ships,
+/// each says only what it is. For a player come back by the panel on, though the room is listed
+/// before they are on it, it is the other one.
+#[test]
+fn test_the_next_step_in_a_room_of_statues_is_named_in_the_list_when_asked_for() {
+    use_sm_words();
+    let statue = Record {
+        zone: Some(BEDROOM),
+        code: castle::STATUE,
+        number: 0x66,
+        ..record(46.5 * C, 60.5 * C, None)
+    };
+    let panel = |x: f64, number: i64| Record {
+        zone: Some(BEDROOM),
+        code: castle::WARP_PANELS[0],
+        number,
+        ..record(x * C, 70.5 * C, None)
+    };
+
+    // Python's `shut` and `back` default to False.
+    let told = |held: i64, puzzle_aid: bool, shut: bool, back: bool| -> Vec<(String, String)> {
+        let bedroom = Bedroom::laid_out(ULTRA_LAYOUT);
+        bedroom
+            .memory
+            .u32(MEOWTH + field::MODEL_CODE, &[castle::STATUE]);
+        prop(
+            &bedroom,
+            BODY,
+            BODY_SHAPE,
+            BODIES,
+            (46.5, 60.5),
+            &[40.0, 150.0],
+        );
+        switch(&bedroom, &[(601, back), (602, true)]);
+        let sights = [(0, 60.5), (1, if shut { 60.5 } else { 20.5 })].map(|(number, x)| Record {
+            number,
+            armed: Some((17239, number)),
+            ..record(
+                x * C,
+                70.5 * C,
+                Some(Shape {
+                    west: (x - 4.0) * C,
+                    north: 66.0 * C,
+                    east: (x + 4.0) * C,
+                    south: 75.0 * C,
+                }),
+            )
+        });
+        let rooms = Castle {
+            warps: IndexMap::from([((BEDROOM, 602), (OUTSIDE, None))]),
+            statues: IndexMap::from([((BEDROOM, 0x66), (17239, ("east", "south")))]),
+            ..Castle::default()
+        };
+        let ground = castled(rom_placing(vec![statue.clone()]), rooms, |area| Area {
+            models: vec![vec![panel(40.5, 601), panel(60.5, 602)]],
+            steps: vec![sights.to_vec()],
+            ..area
+        });
+        let found = with_heap(&bedroom, &[(BODY, props::PROP)]);
+        let emu = FakeEmulator::new(served(&bedroom.memory));
+        let reader = castle_reader(
+            &bedroom,
+            &emu,
+            ground,
+            Some(TestWalls::walls()),
+            IndexMap::new(),
+            Some(Rc::new(move |_work| Ok(Some(held)))),
+        )
+        .with_castle(None, puzzle_aid);
+        reader.track(&found);
+        let mut listed: Vec<Interactable> = Vec::new();
+        let walked = [(50.5, 60.5), (60.5, 70.5), (50.5, 60.5)];
+        for &(x, z) in if back { &walked[..] } else { &walked[..1] } {
+            floats(
+                &bedroom.memory,
+                PLAYER + bedroom.layout.model_place,
+                &[x * C, 5.0, z * C],
+            );
+            update(&emu, &bedroom.memory);
+            let r#where = reader.poll().unwrap().expect("the player placed");
+            if x != 60.5 {
+                listed = reader.interactables(&r#where).unwrap().interactables;
+            }
+        }
+        let next: Vec<i64> = listed
+            .iter()
+            .filter(|item| item.about == Some(("step-next".to_string(), String::new())))
+            .map(|item| item.cell.0)
+            .collect();
+        assert!(next.is_empty() || next == [if back { 40 } else { 60 }]);
+        listed.into_iter().filter_map(|item| item.about).collect()
+    };
+
+    let about = |message: &str, about: &str| (message.to_string(), about.to_string());
+    assert_eq!(
+        told(0, false, false, false),
+        [about("statue-looks", "east, turns south")]
+    );
+    assert_eq!(
+        told(0, true, false, false),
+        [about("statue-next", "east, turns south")]
+    );
+    assert_eq!(
+        told(1, true, false, false),
+        [
+            about("statue-looks", "south, turns east"),
+            about("step-next", "")
+        ]
+    );
+    assert_eq!(
+        told(0, true, true, false),
+        [about("statue-over", "east, turns south")]
+    );
+    assert_eq!(
+        told(1, true, false, true),
+        [
+            about("statue-looks", "south, turns east"),
+            about("step-next", "")
+        ]
+    );
+    assert_eq!(
+        words::own(
+            "statue-next",
+            &[
+                ("person", &"Meowth statue"),
+                ("about", &"east, turns south")
+            ]
+        ),
+        "next step, Meowth statue facing east, turns south"
+    );
 }
 
 /// What `pick` takes of the bedroom's listing with `steps` its area's, every work holding
@@ -4722,6 +5268,7 @@ fn test_indoors_only_the_player_s_own_zone_is_listed() {
         areas: rom().areas,
         plaza: Default::default(),
         parts: IndexMap::new(),
+        castle: Default::default(),
     };
     let found = found_of(
         &bedroom.found.pages,
@@ -4836,6 +5383,7 @@ fn test_walking_between_two_zones_of_one_name_says_it_once() {
         areas: rom().areas,
         plaza: Default::default(),
         parts: IndexMap::new(),
+        castle: Default::default(),
     };
     let emu = FakeEmulator::new(served(&bedroom.memory));
     let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));

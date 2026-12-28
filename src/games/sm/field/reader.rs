@@ -76,14 +76,17 @@ use crate::core::heaps::ReadEach;
 use crate::core::memory::Memory;
 use crate::core::pathfind;
 use crate::core::rtti::ClassNames;
+use crate::core::words::own;
 use crate::games::common::field::ground::{Ground, JET, NearFloor, Of, ROCK_SMASH, STRENGTH};
 use crate::games::common::field::pad::{self, quarter};
 use crate::games::common::field::things::{
-    CameraSettling, Circling, EDGE_SOURCE, FURNITURE_SOURCE, Field, Interactable, LeanAt, LeanHere,
-    LeanRead, OBSTACLES, TELEPORTER, WARP_SOURCE, WATER_SOURCE, place_source,
+    ARROW, ARROW_SOURCE, ARROWS, CameraSettling, Circling, EDGE_SOURCE, FURNITURE_SOURCE, Field,
+    Interactable, LeanAt, LeanHere, LeanRead, OBSTACLES, TELEPORTER, WARP_SOURCE, WATER_SOURCE,
+    place_source,
 };
 use crate::games::sm::field::camera::{self, turned, turned_box, unturned};
 use crate::games::sm::field::camera_regions::{CameraSource, circling, remainder};
+use crate::games::sm::field::castle::{self, Pad, StatueRoom};
 use crate::games::sm::field::lattice::{self, cell_of, centre};
 use crate::games::sm::field::navmesh::Navmesh;
 use crate::games::sm::field::plaza::Plaza;
@@ -389,6 +392,9 @@ type Standing = (Vec<u8>, (f64, f64));
 /// `fieldmap: Callable[[], int]`: the field as the GameManager holds it, 0 while there is none.
 pub type Fieldmap = Rc<dyn Fn() -> Result<i64>>;
 
+/// `script: Callable[[], int]`: the script the event holding the player runs, 0 for none.
+pub type Script = Rc<dyn Fn() -> Result<i64>>;
+
 /// `held: Callable[[], bool]`: whether an event of the game's holds the player.
 pub type Held = Rc<dyn Fn() -> Result<bool>>;
 
@@ -445,6 +451,7 @@ pub struct SunFieldReader {
     memory: Arc<dyn Memory>,
     names: Arc<ClassNames>,
     fieldmap: Option<Fieldmap>,
+    script: Option<Script>,
     held: Option<Held>,
     /// In a cell so a test can stand one in, as Python's monkeypatches it.
     pub holding: RefCell<Option<Holding>>,
@@ -510,6 +517,16 @@ pub struct SunFieldReader {
     furniture: IndexMap<i64, String>,
     /// What the shipped table calls a rock by the model it is drawn as (`_rocks`).
     models: IndexMap<i64, String>,
+    puzzle_aid: bool,
+    /// The castle's room of statues last listed, by its zone and the bodies in it
+    /// (`_next_step`).
+    #[allow(clippy::type_complexity)]
+    statues: RefCell<Option<((i64, Vec<lattice::Body>), Rc<StatueRoom>)>>,
+    /// The room of statues the player is in, whether they came in by its panel on, and whether
+    /// an item ball has been seen lying there (`_next_step`).
+    entered: Cell<Option<(i64, bool, bool)>>,
+    /// Whether a memory room's tiles were on at the last poll (`lights`).
+    showing: Cell<bool>,
     /// The props' shapes as the last listing's people read them (`_people`).
     shaped: RefCell<Vec<props::Shape>>,
     shown: i64,
@@ -618,6 +635,10 @@ impl SunFieldReader {
             hidden: hidden_items == HIDDEN_ALL,
             furniture,
             models,
+            puzzle_aid: false,
+            statues: RefCell::new(None),
+            entered: Cell::new(None),
+            showing: Cell::new(false),
             shaped: RefCell::new(Vec::new()),
             shown,
             place,
@@ -647,6 +668,7 @@ impl SunFieldReader {
             memory,
             names,
             fieldmap,
+            script: None,
             held,
             holding: RefCell::new(holding),
             camera_regions: cameras,
@@ -679,8 +701,19 @@ impl SunFieldReader {
         }
     }
 
-    /// Python's last two arguments, None each by default: `text` and `clothes` are what the
-    /// Festival Plaza's people are told apart by (`plaza`).
+    /// What Team Rocket's Castle's puzzles ask of Python's arguments: `script`, None by default,
+    /// the script an event of the game's runs (`anchors.SunAnchors.script`), and `puzzle_aid`,
+    /// False, the setting `[pa3ds.extras] puzzle_aid`.
+    pub fn with_castle(self, script: Option<Script>, puzzle_aid: bool) -> Self {
+        SunFieldReader {
+            script,
+            puzzle_aid,
+            ..self
+        }
+    }
+
+    /// Python's `text` and `clothes`, None each by default: what the Festival Plaza's people are
+    /// told apart by (`plaza`).
     pub fn with_plaza(self, text: Option<Rc<SunText>>, clothes: Option<Rc<Clothes>>) -> Self {
         let (Some(fieldmap), Some(text), Some(clothes)) = (self.fieldmap.clone(), text, clothes)
         else {
@@ -811,6 +844,9 @@ impl SunFieldReader {
         if self.stood_at.get() != Some((x, z)) {
             self.stood_at.set(Some((x, z)));
             self.moved_at.set(now);
+            if self.puzzle_aid {
+                self.note_way_in(area, zone, (x, z));
+            }
         }
         let walking = now - self.moved_at.get() < WALKING;
         let turning = now - self.turned_at.get() < STILL;
@@ -1172,6 +1208,7 @@ impl SunFieldReader {
             props.into_iter().collect(),
             spots,
             &puzzles,
+            self.pads(found.1, r#where.zone)?,
         )?;
         Ok(match search {
             None => ground,
@@ -1228,8 +1265,9 @@ impl SunFieldReader {
     /// The way-finding of Sun's own over `walls`, from the player's `place` on the floor nearest
     /// `height`, along the pad's ways as the camera turns them now (`sm.field.lattice`): round
     /// `bodies`, each with its cell turned, and not round the cells closed for them, `shaped`; to a
-    /// door at the place before it, by its cell turned, facing the door (`spots`); and past the
-    /// boulders of `puzzles`, on Machamp once one is pushed.
+    /// door at the place before it, by its cell turned, facing the door (`spots`); past the
+    /// boulders of `puzzles`, on Machamp once one is pushed; and round `pads`, which the mesh knows
+    /// nothing of.
     /// None where no floor is known under the player. For a player on a ride, with the same
     /// lattice over walls that keep its body off them (`RIDES`, `lattice.Search`): on Mudsdale
     /// every wall but rough ground's edge, which it rides over (`AreaWalls.galloped`).
@@ -1240,7 +1278,7 @@ impl SunFieldReader {
     /// cells' took 14 s each time nothing reached the thing, 29 s to say the way to the
     /// shuttered Shopping Mall and 41 s to a boy in a yard (spike 336).
     ///
-    /// Python's `spots` defaults to none and `puzzles` to `pushing.NONE`.
+    /// Python's `spots` and `pads` default to none and `puzzles` to `pushing.NONE`.
     #[allow(clippy::too_many_arguments)]
     fn search(
         &self,
@@ -1252,6 +1290,7 @@ impl SunFieldReader {
         shaped: HashSet<(i64, i64)>,
         spots: IndexMap<(i64, i64), (Point, Point)>,
         puzzles: &Pushing,
+        pads: Vec<Pad>,
     ) -> Result<Option<lattice::Search>> {
         let laid = self.laid(walls, place, height, turn)?;
         let navmesh = self.sided.borrow().as_ref().map(|sided| sided.mesh.clone());
@@ -1303,12 +1342,13 @@ impl SunFieldReader {
                 turn,
                 self.lean.get(),
                 ledges,
-                Some(navmesh),
+                pads.is_empty().then_some(navmesh as _),
                 spots,
                 rider,
                 boards,
             )
-            .with_rocks(rocks, middles, shover),
+            .with_rocks(rocks, middles, shover)
+            .with_pads(pads),
         ))
     }
 
@@ -1599,8 +1639,10 @@ impl SunFieldReader {
         items.extend(self.rocks(area, r#where.zone)?);
         items.extend(self.shown_list(area, r#where.zone)?);
         items.extend(self.teleporters(area, r#where.zone)?);
+        items.extend(self.castle_floor(area, r#where.zone)?);
         items.extend(self.platforms(area, r#where.zone)?);
         items.extend(self.fitting_rooms(area, r#where.zone)?);
+        let mut items = self.next_step(items, area, r#where, at)?;
         if let Some(zones) = &self.zones
             && zones
                 .zone_kind(r#where.zone)?
@@ -2087,22 +2129,74 @@ impl SunFieldReader {
                 record.code == code && record.zone.is_some() && record.number == number
             });
             let height = f32(&head, self.place + 4)?;
+            let looks = if code == castle::STATUE {
+                self.looks(zone, number)?
+            } else {
+                None
+            };
             let at = turned(cell_of((x, z))?, self.turn.get());
+            let category = if code == castle::STATUE {
+                "signs"
+            } else {
+                "people"
+            };
             out.push(Interactable {
                 code,
                 source: model,
                 move_model: true,
+                way_in: looks.map(|looks| looks.0),
                 height: height.is_finite().then_some(height),
                 record: record.and_then(|record| record.zone.map(|zone| (zone, record.number))),
-                talked_from: self
-                    .props
-                    .borrow()
-                    .talked_from(x, z, &shapes, self.turn.get())?,
-                about: known.get(&model).or_else(|| known.get(&number)).cloned(),
-                ..Interactable::new("people", "person", at)
+                // A statue's button is on its back alone.
+                talked_from: if looks.is_none() {
+                    self.props
+                        .borrow()
+                        .talked_from(x, z, &shapes, self.turn.get())?
+                } else {
+                    Vec::new()
+                },
+                about: match looks {
+                    None => known.get(&model).or_else(|| known.get(&number)).cloned(),
+                    Some((now, other)) => Some((
+                        "statue-looks".to_string(),
+                        own(
+                            "statue-ways",
+                            &[
+                                ("way", &pathfind::way(now)),
+                                ("other", &pathfind::way(other)),
+                            ],
+                        ),
+                    )),
+                },
+                ..Interactable::new(category, "person", at)
             });
         }
         Ok(out)
+    }
+
+    /// The way the Meowth statue on a person's record looks now and the way its button turns it
+    /// to, as the pad walks them, or None where its work is not read.
+    fn looks(&self, zone: i64, person: i64) -> Result<Option<(&'static str, &'static str)>> {
+        let (Some(zones), Some(works)) = (&self.zones, &self.works) else {
+            return Ok(None);
+        };
+        let Some(&(work, _looks)) = zones.castle.statues.get(&(zone, person)) else {
+            return Ok(None);
+        };
+        let ways = zones.castle.looks(zone, person, works(work)?);
+        Ok(match ways {
+            None => None,
+            Some((now, other)) => Some((self.way(now)?, self.way(other)?)),
+        })
+    }
+
+    /// A way of the world, as the pad walks it.
+    fn way(&self, way: &str) -> Result<&'static str> {
+        let turn = self.turn.get();
+        Ok(pathfind::towards(
+            turned((0, 0), turn),
+            turned(pathfind::step_of(way)?, turn),
+        ))
     }
 
     /// What a thing drawn as the model `code` is listed as (`models`).
@@ -2385,6 +2479,331 @@ impl SunFieldReader {
             }
         }
         Ok(out)
+    }
+
+    /// Every panel and coloured tile of a room of Team Rocket's Castle by its number, with
+    /// whether the game has it switched on now (`castle.LIST`). Read only in the castle.
+    fn switched(&self, zone: i64) -> Result<IndexMap<i64, bool>> {
+        let (Some(zones), Some(fieldmap)) = (&self.zones, &self.fieldmap) else {
+            return Ok(IndexMap::new());
+        };
+        if !zones.castle.holds(zone) {
+            return Ok(IndexMap::new());
+        }
+        let field = self.read(fieldmap()? + castle::LIST, 4)?;
+        let head = match field {
+            None => None,
+            Some(field) => self.read(u32(&field, 0)?, castle::COUNT + 4)?,
+        };
+        let Some(head) = head else {
+            return Ok(IndexMap::new());
+        };
+        if u32(&head, castle::COUNT)? > castle::MOST {
+            return Ok(IndexMap::new());
+        }
+        let entries = self.read(u32(&head, castle::ENTRIES)?, castle::MOST * castle::ENTRY)?;
+        match entries {
+            None => Ok(IndexMap::new()),
+            Some(entries) => castle::switched(&entries),
+        }
+    }
+
+    /// The panels of a room of Team Rocket's Castle that are switched on, under exits as
+    /// teleporters, one leading within the room with where it comes out; a memory room's
+    /// coloured tiles, under signs and so walked onto; and the spin tiles, under arrows, each by
+    /// the way it points with where its push ends. Each at its middle, and P keeps off all its
+    /// reach (`_pads`).
+    fn castle_floor(&self, area: i64, zone: i64) -> Result<Vec<Interactable>> {
+        let on = self.switched(zone)?;
+        let held = self.castle_models(area, zone);
+        let mut out: Vec<Interactable> = Vec::new();
+        let Some(zones) = self.zones.as_ref().filter(|_zones| !held.is_empty()) else {
+            return Ok(out);
+        };
+        let turn = self.turn.get();
+        for step in each(&zones.areas[&area].steps) {
+            let Some(spin) = zones.castle.spins.get(&step.number) else {
+                continue;
+            };
+            if step.zone.is_some_and(|home| home != zone) {
+                continue;
+            }
+            let (first, size) = turned_box(cell_of((step.x, step.z))?, (1, 1), turn);
+            out.push(Interactable {
+                size,
+                source: place_of(ARROW_SOURCE, step.x, step.z)?,
+                home: Some(zone),
+                arrival: Some(turned(cell_of(spin.lands)?, turn)),
+                ..Interactable::new(ARROWS, &format!("{ARROW} {}", self.way(spin.way)?), first)
+            });
+        }
+        for (number, model) in &held {
+            let (first, size) = turned_box(cell_of((model.x, model.z))?, (1, 1), turn);
+            if castle::tile(model.code).is_some() {
+                out.push(Interactable {
+                    size,
+                    source: place_of(FURNITURE_SOURCE, model.x, model.z)?,
+                    home: Some(zone),
+                    ..Interactable::new("signs", self.model(model.code), first)
+                });
+            } else if castle::WARP_PANELS.contains(&model.code) && on.get(number) == Some(&true) {
+                let to = held.get(&zones.castle.lands(zone, *number).unwrap_or(0));
+                out.push(Interactable {
+                    size,
+                    source: place_of(WARP_SOURCE, model.x, model.z)?,
+                    home: Some(zone),
+                    arrival: match to {
+                        None => None,
+                        Some(to) => Some(turned(cell_of((to.x, to.z))?, turn)),
+                    },
+                    ..Interactable::new("exits", TELEPORTER, first)
+                });
+            }
+        }
+        Ok(out)
+    }
+
+    /// The order the coloured tiles of a memory room have just lit in, by their colours, once
+    /// each time the game has shown it: as the monitor's script ends with all four switched on to
+    /// be stepped on, its order in its work (`castle.ORDER_WORK`). The tiles alone do not tell: a
+    /// repeat leaves them on and may draw the same order again, and a field just up, as after a
+    /// battle, has them all on until the room's own script switches them off.
+    pub fn lights(&self, zone: i64) -> Result<Option<String>> {
+        let orders = (self.zones.as_ref()).and_then(|zones| zones.castle.orders.get(&zone));
+        let (Some(orders), Some((_player, area)), Some(works), Some(script)) =
+            (orders, self.visit.get(), &self.works, &self.script)
+        else {
+            self.showing.set(false);
+            return Ok(None);
+        };
+        let was = self.showing.replace(castle::MONITORS.contains(&script()?));
+        if self.showing.get() || !was {
+            return Ok(None);
+        }
+        let on = self.switched(zone)?;
+        let tiles: IndexMap<i64, &'static str> = self
+            .castle_models(area, zone)
+            .into_iter()
+            .filter_map(|(number, model)| Some((number, castle::tile(model.code)?)))
+            .collect();
+        let order = works(castle::ORDER_WORK)?;
+        if tiles.is_empty() || !tiles.keys().all(|number| on.get(number) == Some(&true)) {
+            return Ok(None);
+        }
+        let Some(order) = order.and_then(|order| orders.get(order as usize)) else {
+            return Ok(None);
+        };
+        let mut lit: Vec<String> = Vec::new();
+        for number in order {
+            let colour = tiles
+                .get(number)
+                .ok_or_else(|| py::Error::key(number.to_string()))?;
+            lit.push(own(&format!("castle-{colour}"), &[]));
+        }
+        Ok(Some(own("castle-order", &[("tiles", &lit.join(", "))])))
+    }
+
+    /// What stands still in a room of the castle, by number; nothing anywhere else.
+    fn castle_models(&self, area: i64, zone: i64) -> IndexMap<i64, &Record> {
+        let found = match &self.zones {
+            Some(zones) if zones.castle.holds(zone) => zones.areas.get(&area),
+            _ => None,
+        };
+        found
+            .iter()
+            .flat_map(|found| each(&found.models))
+            .filter(|record| record.zone.is_none_or(|home| home == zone))
+            .map(|record| (record.number, record))
+            .collect()
+    }
+
+    /// The floor of a room of the castle that does something walked onto now: its spin tiles,
+    /// the panels and coloured tiles switched on, and where each statue sees.
+    pub(crate) fn pads(&self, area: i64, zone: i64) -> Result<Vec<Pad>> {
+        let held = self.castle_models(area, zone);
+        let mut pads: Vec<Pad> = Vec::new();
+        let Some(zones) = self.zones.as_ref().filter(|_zones| !held.is_empty()) else {
+            return Ok(pads);
+        };
+        let (rooms, on) = (&zones.castle, self.switched(zone)?);
+        let works: HashSet<i64> = rooms.statues.values().map(|&(work, _looks)| work).collect();
+        for step in each(&zones.areas[&area].steps) {
+            let Some(shape) = &step.shape else {
+                continue;
+            };
+            if step.zone.is_some_and(|home| home != zone) {
+                continue;
+            }
+            let spin = rooms.spins.get(&step.number);
+            if spin.is_some()
+                || (step
+                    .armed
+                    .is_some_and(|(work, _value)| works.contains(&work))
+                    && self.armed(step)?)
+            {
+                pads.push(Pad::of(shape, spin.map(|spin| spin.lands), spin.is_some()));
+            }
+        }
+        for (number, model) in &held {
+            if (castle::tile(model.code).is_some() || castle::WARP_PANELS.contains(&model.code))
+                && on.get(number) == Some(&true)
+            {
+                let out = held.get(&rooms.lands(zone, *number).unwrap_or(0));
+                pads.push(Pad {
+                    round: true,
+                    lands: out.map(|out| (out.x, out.z)),
+                    back: rooms.back(zone, *number),
+                    ..Pad::new(model.x, model.z, castle::PANEL, castle::PANEL)
+                });
+            }
+        }
+        Ok(pads)
+    }
+
+    fn warp_panels(&self, area: i64, zone: i64) -> IndexMap<i64, Point> {
+        self.castle_models(area, zone)
+            .into_iter()
+            .filter(|(_number, model)| castle::WARP_PANELS.contains(&model.code))
+            .map(|(number, model)| (number, (model.x, model.z)))
+            .collect()
+    }
+
+    /// Notes a player on a castle room's panel on, as one come back by it is. The room is listed
+    /// once before the game has put them there.
+    fn note_way_in(&self, area: i64, zone: i64, at: Point) {
+        let panels = self.warp_panels(area, zone);
+        if let Some(on) = panels.keys().max()
+            && lattice::dist(at, panels[on]) < castle::PANEL
+        {
+            let held_ball = self.entered.get() == Some((zone, true, true));
+            self.entered.set(Some((zone, true, held_ball)));
+        }
+    }
+
+    /// `items` with the one to go to next marked so, in a room of Team Rocket's Castle's
+    /// statues with `[pa3ds.extras] puzzle_aid`: the statue to turn, the item ball or the panel on
+    /// (`castle.StatueRoom`). For a player come back by the panel on, it is the one they first came
+    /// by once nothing is left lying there. Where they have shut themselves in, the statue to be
+    /// seen by, to start over. Nothing is marked until every statue's body and work are read.
+    fn next_step(
+        &self,
+        items: Vec<Interactable>,
+        area: i64,
+        r#where: &Field,
+        at: Point,
+    ) -> Result<Vec<Interactable>> {
+        let zone = r#where.zone;
+        let (true, Some(zones), Some(works), Some(walls)) =
+            (self.puzzle_aid, &self.zones, &self.works, &self.walls)
+        else {
+            *self.statues.borrow_mut() = None;
+            self.entered.set(None);
+            return Ok(items);
+        };
+        let rooms = &zones.castle;
+        if !rooms.statues.keys().any(|&(room, _one)| room == zone) {
+            *self.statues.borrow_mut() = None;
+            self.entered.set(None);
+            return Ok(items);
+        }
+        let (record, walls) = (&zones.areas[&area], walls.area(area, None)?);
+        let panels = self.warp_panels(area, zone);
+        let turn = self.turn.get();
+        let (_closed, bodies, _broken) =
+            self.props
+                .borrow()
+                .closed(unturned(r#where.cell, turn), &[], &self.shaped.borrow())?;
+        let bodies: Vec<lattice::Body> = bodies.into_iter().map(|(body, _cell)| body).collect();
+        let (Some(walls), Some(&back), Some(&on)) = (
+            walls,
+            panels.keys().min().map(|first| &panels[first]),
+            panels.keys().max().map(|last| &panels[last]),
+        ) else {
+            return Ok(items);
+        };
+        let kept = match &*self.statues.borrow() {
+            Some(((of, among), room)) if *of == zone && *among == bodies => Some(room.clone()),
+            _ => None,
+        };
+        let room = match kept {
+            Some(room) => room,
+            None => {
+                let panels: Vec<Point> = panels.values().copied().collect();
+                let made = rooms.room(zone, record, &panels, at, &|point| {
+                    Ok(walls.open(cell_of(point)?) == Some(true)
+                        && bodies
+                            .iter()
+                            .all(|body| body.apart(point, point) >= RADIUS + castle::SLACK))
+                })?;
+                let Some(made) = made else {
+                    return Ok(items);
+                };
+                let made = Rc::new(made);
+                *self.statues.borrow_mut() = Some(((zone, bodies.clone()), made.clone()));
+                made
+            }
+        };
+        let mut turned_so: Vec<i64> = Vec::new();
+        for &work in &room.works {
+            turned_so.extend(works(work)?.filter(|look| [0, 1].contains(look)));
+        }
+        if turned_so.len() != room.works.len()
+            || !room
+                .statues
+                .iter()
+                .all(|&(place, _ways)| bodies.iter().any(|body| body.apart(place, place) == 0.0))
+        {
+            return Ok(items);
+        }
+        let lying: HashSet<i64> = items
+            .iter()
+            .filter(|item| item.category == "items")
+            .map(|item| item.source)
+            .collect();
+        let mut balls: Vec<Point> = Vec::new();
+        for ball in each(&record.items) {
+            if lying.contains(&place_of(ITEM_SOURCE, ball.x, ball.z)?) {
+                balls.push((ball.x, ball.z));
+            }
+        }
+        let (back_in, held_ball) = match self.entered.get() {
+            Some((of, back_in, held_ball)) if of == zone => (back_in, held_ball),
+            _ => (false, false),
+        };
+        let held_ball = held_ball || !balls.is_empty();
+        self.entered.set(Some((zone, back_in, held_ball)));
+        let out = if back_in && !held_ball { back } else { on };
+        let step = room.step(&turned_so, at, &balls, out)?;
+        let over = step.is_none();
+        let step = match step {
+            None => room.seen_by(&turned_so, at)?,
+            step => step,
+        };
+        let cell = match step {
+            None => None,
+            Some(step) => Some(turned(cell_of(step)?, turn)),
+        };
+        Ok(items
+            .into_iter()
+            .map(|item| {
+                if Some(item.cell) != cell
+                    || !["signs", "items", "exits"].contains(&item.category.as_str())
+                {
+                    return item;
+                }
+                let about = match &item.about {
+                    None => ("step-next".to_string(), String::new()),
+                    Some((_message, about)) => {
+                        let message = if over { "statue-over" } else { "statue-next" };
+                        (message.to_string(), about.clone())
+                    }
+                };
+                Interactable {
+                    about: Some(about),
+                    ..item
+                }
+            })
+            .collect())
     }
 
     /// The platform the story waits for the player on (`PLATFORM`), while its step is armed:

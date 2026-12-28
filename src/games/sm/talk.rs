@@ -68,6 +68,7 @@ pub const SPEAKER: i64 = 0xA8;
 pub const UTIL_CLASS: &str = "N3app4util7G2DUtilE";
 pub const UTIL_WINDOW: i64 = 0x34;
 pub const EVENT: &str = "N5Field15EventScriptCallE";
+pub const EVENT_SCRIPT: i64 = 0x1C;
 pub const EVENT_MODEL: i64 = 0x28;
 pub const MENU_CLASS: &str = "N3App9FieldMenu8MenuBaseE";
 pub const MENU_UTIL: i64 = 0x60;

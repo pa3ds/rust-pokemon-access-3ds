@@ -346,6 +346,7 @@ fn test_a_zone_s_default_is_its_row_s_index_into_the_table() {
         areas: IndexMap::new(),
         plaza: Default::default(),
         parts: IndexMap::new(),
+        castle: Default::default(),
     };
     let defaults = camera_regions::views(&table(&[follow(0.0), follow(5.0)], &[])).unwrap();
 

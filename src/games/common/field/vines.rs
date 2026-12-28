@@ -330,17 +330,9 @@ impl Traversal for Vines {
                 Some(grab) if leg.how == RIDE => {
                     let faces = self.vines[(mine[grab.end as usize][0] - 1) as usize].faces;
                     *grab = Leg {
-                        direction: faces,
-                        steps: grab.steps + leg.steps,
-                        end: leg.end,
                         how: grab.how.clone(),
-                        lean: None,
-                        held: None,
                         vined: true,
-                        got_off: false,
-                        afoot: false,
-                        teleported: false,
-                        crossed: None,
+                        ..Leg::new(faces, grab.steps + leg.steps, leg.end)
                     };
                 }
                 _ => out.push(leg),
