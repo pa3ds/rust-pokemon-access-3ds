@@ -164,6 +164,10 @@ pub struct Beat {
     /// Wait for this app to start, by its class: the field back after a battle,
     /// `Field::FieldProc`, in the zone it left, which is no arrival.
     pub app: Option<String>,
+    /// The most seconds the wait for a zone may take: the second of the two switches in Team
+    /// Rocket's Castle shows its hall 5 s after its line, and after the first the player walks into
+    /// the same hall, 10 s after it or later.
+    pub within: Option<f64>,
 }
 
 /// A description and the lines it follows, any one of them: the last page of each line's message,
@@ -459,6 +463,16 @@ fn tables(value: Option<&Value>) -> Vec<IndexMap<String, Value>> {
     }
 }
 
+/// `float(value)` where `isinstance(value, int | float)`, or None.
+fn float_of(value: &Value) -> Option<f64> {
+    match value {
+        Value::Integer(number) => Some(*number as f64),
+        Value::Float(number) => Some(*number),
+        Value::Boolean(truth) => Some(*truth as i64 as f64),
+        _ => None,
+    }
+}
+
 /// A beat of the file, or None where it is not one.
 fn beat(table: &IndexMap<String, Value>) -> Option<Beat> {
     let Some(Value::String(message)) = table.get("id") else {
@@ -466,10 +480,7 @@ fn beat(table: &IndexMap<String, Value>) -> Option<Beat> {
     };
     let at = match table.get("at") {
         None => 0.0,
-        Some(Value::Integer(number)) => *number as f64,
-        Some(Value::Float(number)) => *number,
-        Some(Value::Boolean(truth)) => *truth as i64 as f64,
-        Some(_) => return None,
+        Some(at) => float_of(at)?,
     };
     Some(Beat {
         message: message.clone(),
@@ -484,6 +495,7 @@ fn beat(table: &IndexMap<String, Value>) -> Option<Beat> {
             Some(Value::String(app)) => Some(app.clone()),
             _ => None,
         },
+        within: table.get("within").and_then(float_of),
     })
 }
 
@@ -898,7 +910,12 @@ impl Scenes {
         if let Some(beat) = self.waiting()
             && (!beat.zones.is_empty() || beat.demo || beat.app.is_some())
         {
-            if beat.zones.contains(&zone) {
+            if beat.zones.contains(&zone)
+                && match beat.within {
+                    None => true,
+                    Some(within) => (self.clock)()? <= self.since + within,
+                }
+            {
                 return self.came(say);
             }
             self.scene = None;

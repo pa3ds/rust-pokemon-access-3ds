@@ -327,6 +327,43 @@ id = "room-1"
     Ok(())
 }
 
+/// The switch pushed second in Team Rocket's Castle shows its hall, where the bars open; after the
+/// first the player walks there, and nothing opens.
+#[test]
+fn test_a_beat_that_waits_for_a_zone_so_long_is_let_go_by_a_later_arrival() -> Result<()> {
+    let tmp_path = TmpDir::new();
+    let (scenes, words) = described(
+        tmp_path.path(),
+        r#"
+[[scene]]
+after = "story:440:17"
+zone = 0x15a
+[[scene.beat]]
+zone = 0x152
+within = 9
+id = "gates-1"
+"#,
+        "gates-1 = The bars slide up.\n",
+        &[(("story", 440, 17), line(&[Part::Text("Push it!")]))],
+        &[],
+        None,
+        &quiet(),
+        None,
+    )?;
+    let said: RefCell<Vec<String>> = RefCell::new(Vec::new());
+    let now = Rc::new(Cell::new(100.0));
+    let clock = now.clone();
+    let mut reader = Scenes::new(scenes, said_of(&words), Rc::new(move || Ok(clock.get())));
+    let mut say = |text: &str| said.borrow_mut().push(text.to_string());
+    for wait in [5.0, 10.0] {
+        reader.heard(0, "Push it!", Some(0x15A), &mut say)?;
+        now.set(now.get() + wait);
+        reader.arrived(0x152, &mut say)?;
+    }
+    assert_eq!(*said.borrow(), ["The bars slide up."]);
+    Ok(())
+}
+
 /// After "Oh no! The Pokémon spotted you!" a battle starts, and the field comes back in the zone
 /// it left, which is no arrival (sun_acerola's_trial): the beat waits for the field, comes as it
 /// starts and not as the battle does, and is let go where the player arrives elsewhere first.
