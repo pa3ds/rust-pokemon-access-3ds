@@ -94,8 +94,10 @@ pub fn shipped(data: &Path) -> &'static str {
         _ => "",
     }
 }
-/// The one control sequence inside a page that inserts no words (`games.common.text`).
-pub const COLOUR: i64 = 0xFF00;
+/// The control sequences inside a page that insert no words: a colour (`games.common.text`), and
+/// the number of who is speaking, for their name plate, that ends a line of gen 7's. Taken as an
+/// insert, it let "Mother!" match "Mother! Are you OK?!" too (us_episode_rr_vs_giovani).
+pub const WORDLESS: [i64; 2] = [0xFF00, 0x0114];
 /// The controls choosing between two forms of the words after them, by the player's gender ("boy"
 /// or "girl", "May" or "Brendan") or by a number (`garc.NUMBER_FORM`): the words after one are both
 /// forms back to back, the first's letters counted in its second argument's low byte and the
@@ -234,7 +236,9 @@ pub fn last_page(line: &[u8]) -> Result<Option<(i64, Regex)>> {
             {
                 choice = Some((control.args[1] & 0xFF, control.args[1] >> 8));
             }
-            Token::Control(control) if control.code != COLOUR => pieces.push(String::new()),
+            Token::Control(control) if !WORDLESS.contains(&control.code) => {
+                pieces.push(String::new());
+            }
             Token::Control(_) => {}
         }
     }

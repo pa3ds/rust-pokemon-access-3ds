@@ -73,6 +73,16 @@ fn test_a_line_is_matched_by_its_last_page_with_anything_where_an_insert_was() -
     Ok(())
 }
 
+/// Lillie's "Mother!" ends in her number, for the name plate, and her next line starts with the same
+/// word (story 449:0 and 449:9, us_episode_rr_vs_giovani).
+#[test]
+fn test_who_is_speaking_is_no_words_of_the_line() -> Result<()> {
+    let (_, words) = page(&line(&[Part::Text("Mother!"), Part::Control(&[0x0114, 6])]))?;
+    assert!(words.is_match("Mother!"));
+    assert!(!words.is_match("Mother! Are you OK?!"));
+    Ok(())
+}
+
 /// The player's gender choosing the words after it: "boy", 3 letters, or "girl", 4 after them.
 const GENDER: &[i64] = &[0x1100, 255, 0x0403];
 
