@@ -8,7 +8,7 @@ use indexmap::IndexMap;
 use super::fake_emulator::FakeEmulator;
 use crate::core::SyncCell;
 use crate::core::memory::{Cache, ExactCache, Memory, PageCache, RpcMemory, phase};
-use crate::core::rpc::{MAX_READ, Process, Rpc, UdpRpc};
+use crate::core::rpc::{LONGEST, MAX_READ, Process, Rpc, UdpRpc};
 use crate::games::sm::heaps::InMemory;
 use crate::py::{Error, Kind, Result};
 
@@ -228,24 +228,27 @@ fn test_an_exact_phase_fetches_the_reads_it_made_last_time_and_no_byte_more() {
     assert_eq!(cache.read(0x08001010, 4).unwrap(), [0xAA; 4]);
 }
 
-/// The port's own: the reads are fetched in a Python set's order, whose last at an address is held.
-/// In the order they were made, the 4 bytes were held and the 16 read alone at every poll.
+/// One reply an address is held. Where a packet filled up between the two sizes, the shorter's
+/// came last and was the one held, and the longer was read alone at every poll.
 #[test]
-fn an_exact_phase_holds_the_size_a_python_set_gives_last() {
-    let emu = FakeEmulator::new(HashMap::from([(0x08001000, counting())]));
+fn test_an_address_read_at_two_sizes_is_held_at_the_longer() {
+    let pages = (0..33).map(|at| (0x08001000 + at * MAX_READ, vec![0; M]));
+    let last = 0x08001000 + LONGEST - 100;
+    let emu = FakeEmulator::new(pages.collect());
     let cache = ExactCache::new(connect(&emu));
-    let look = || {
-        cache.read(0x08001010, 16)?;
-        cache.read(0x08001010, 4)
-    };
-    phase(&cache, "heaps", || look().map(drop)).unwrap();
-    phase(&cache, "heaps", || {
-        let before = emu.reads();
-        look()?;
-        assert_eq!(emu.reads(), before);
-        Ok(())
-    })
-    .unwrap();
+    for look in 0..2 {
+        phase(&cache, "screen", || {
+            let before = emu.reads();
+            for at in (0x08001000..last).step_by(M) {
+                cache.read(at, 4)?;
+            }
+            cache.read(last, 4)?;
+            assert_eq!(cache.read(last, 164)?, [0; 164]);
+            assert!(look == 0 || emu.reads() == before);
+            Ok(())
+        })
+        .unwrap();
+    }
 }
 
 /// Sun's reader errors left no snapshot until it had pages to give (ADR-0019).

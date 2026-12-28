@@ -186,8 +186,9 @@ pub trait Rpc: Send + Sync {
         self.read_each(&reads)
     }
 
-    /// Read each (address, size), pipelined, keyed by address. One past the end of the address
-    /// space is left out, as one that went unanswered is.
+    /// Read each (address, size), pipelined, keyed by address, the longer reply where one is
+    /// asked for at two sizes. One past the end of the address space is left out, as one that
+    /// went unanswered is.
     fn read_each(&self, reads: &[(i64, i64)]) -> Result<IndexMap<i64, Vec<u8>>>;
 
     /// Put the finger down on the touch screen at this pixel of it, or with None lift it: all
@@ -489,7 +490,7 @@ impl Rpc for UdpRpc {
             .collect();
         let mut todo = runs(&reads, LONGEST, NEAR);
         let (began, count) = (time::perf_counter(), todo.len());
-        let mut out = IndexMap::new();
+        let mut out: IndexMap<i64, Vec<u8>> = IndexMap::new();
         let mut in_flight: IndexMap<u32, Run> = IndexMap::new();
         let (mut stalls, mut resets) = (0, 0);
         while !todo.is_empty() || !in_flight.is_empty() {
@@ -540,7 +541,10 @@ impl Rpc for UdpRpc {
             if let Some(run) = in_flight.shift_remove(&request_id) {
                 for &(at, size) in &run.reads {
                     let from = at - run.start;
-                    out.insert(at, crate::py::slice(&data, from, from + size).to_vec());
+                    let reply = crate::py::slice(&data, from, from + size);
+                    if reply.len() >= out.get(&at).map_or(0, Vec::len) {
+                        out.insert(at, reply.to_vec());
+                    }
                 }
             }
         }

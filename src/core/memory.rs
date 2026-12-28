@@ -398,8 +398,8 @@ struct ExactState {
     held: IndexMap<i64, Vec<u8>>,
     /// The reads the phase in progress has made, or None outside one.
     reads: Option<PySet<(i64, i64)>>,
-    /// Phase name -> the reads it made the last time it ran. In a set's own order, which says
-    /// which of two sizes read at one address is held for the phase, and which is read alone.
+    /// Phase name -> the reads it made the last time it ran. In a set's own order, which a tape
+    /// that never recorded their batch answers them in, the last of two sizes at one address held.
     used: IndexMap<String, PySet<(i64, i64)>>,
 }
 
