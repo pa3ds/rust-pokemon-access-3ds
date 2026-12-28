@@ -2927,6 +2927,59 @@ fn test_a_boutique_s_fitting_room_is_a_sign_walked_onto() {
     assert_eq!(listed, [("fitting room".to_string(), (57, 59), (1, 1))]);
 }
 
+/// The errand for Mimikium Z leads round the store of the trial before it, whose belt, cart and
+/// dolls are drawn there still, with no record: only the photo spot and the way out were listed,
+/// nothing to find one's way by (us_mimikium_z_sidequest). A thing of another kind is not.
+#[test]
+fn test_a_room_drawn_as_another_lists_the_other_s_things_still_in_it() {
+    let things = [(57.5, 0x40), (62.5, 1)].map(|(x, kind)| Record {
+        zone: Some(0xDC),
+        kind,
+        code: 36461,
+        ..record(
+            x * C,
+            59.5 * C,
+            Some(Shape {
+                west: (x - 0.5) * C,
+                north: 59.0 * C,
+                east: (x + 0.5) * C,
+                south: 60.0 * C,
+            }),
+        )
+    });
+    let base = rom();
+    let mut areas = base.areas.clone();
+    let mut trial = areas[&AREA].clone();
+    (trial.warps, trial.people, trial.items) = Default::default();
+    trial.things = vec![things.to_vec()];
+    areas.insert(AREA + 1, trial);
+    let zones = Arc::new(SunZones { areas, ..base });
+    let bedroom = Bedroom::new();
+    let emu = FakeEmulator::new(served(&bedroom.memory));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
+    let reader = SunFieldReader::with(
+        memory.clone(),
+        names(&memory),
+        Some(zones),
+        Some(TestWalls::walls()),
+        None,
+        VersionLayout {
+            scenery: &[(BEDROOM, (0xDC, &[0x40]))],
+            ..bedroom.layout
+        },
+    );
+    reader.track(&bedroom.found);
+    let r#where = reader.poll().unwrap().expect("the player placed");
+    let found = reader.interactables(&r#where).unwrap();
+    let listed: Vec<_> = found
+        .of("signs")
+        .iter()
+        .filter(|item| [57, 62].contains(&item.cell.0))
+        .map(|item| (item.cell, item.home))
+        .collect();
+    assert_eq!(listed, [((57, 59), Some(BEDROOM))]);
+}
+
 /// The platform behind each of the Elite Four, which takes the player back to the hall once
 /// they are beaten, was in no list (sun_elite4_hala). Its step is number 2 of its zone, waiting
 /// for work 0x4001 to hold 1; another step waiting on the same work is not one.

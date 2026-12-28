@@ -1673,6 +1673,7 @@ impl SunFieldReader {
         items.extend(self.castle_floor(area, r#where.zone)?);
         items.extend(self.platforms(area, r#where.zone)?);
         items.extend(self.fitting_rooms(area, r#where.zone)?);
+        items.extend(self.scenery(r#where.zone)?);
         let mut items = self.next_step(items, area, r#where, at)?;
         if let Some(zones) = &self.zones
             && zones
@@ -2893,6 +2894,50 @@ impl SunFieldReader {
                     home: Some(step.zone.unwrap_or(zone)),
                     ..Interactable::new("signs", kind, first)
                 });
+            }
+        }
+        Ok(out)
+    }
+
+    /// The things of another zone laid out as this one that are drawn here too, with no record
+    /// here (`VersionLayout.scenery`): where the Ultra games' errand for Mimikium Z leads round the
+    /// Thrifty Megamart, the checkouts' belt, the cart and the dolls stand where the trial has them,
+    /// and the player had nothing to find their way by but a photo spot and the way out
+    /// (us_mimikium_z_sidequest). Pressed A at, they do nothing.
+    fn scenery(&self, zone: i64) -> Result<Vec<Interactable>> {
+        let mut out: Vec<Interactable> = Vec::new();
+        let drawn = self.layout.scenery.iter().find(|(here, _)| *here == zone);
+        let (Some(zones), Some(&(_, (other, kinds)))) = (&self.zones, drawn) else {
+            return Ok(out);
+        };
+        for area in zones.areas.values() {
+            for record in area.things.iter().flatten() {
+                if record.zone != Some(other) || !kinds.contains(&record.kind) {
+                    continue;
+                }
+                let here = Record {
+                    zone: Some(zone),
+                    ..record.clone()
+                };
+                let item = made(
+                    THING,
+                    record.x,
+                    record.z,
+                    Some(&here),
+                    zone,
+                    false,
+                    None,
+                    &self.furniture,
+                    &self.models,
+                )?;
+                if let Some(item) = item {
+                    let (first, size) = turned_box(item.cell, item.size, self.turn.get());
+                    out.push(Interactable {
+                        cell: first,
+                        size,
+                        ..item
+                    });
+                }
             }
         }
         Ok(out)
