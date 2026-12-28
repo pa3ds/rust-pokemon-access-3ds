@@ -214,7 +214,9 @@ pub struct Options {
 /// the profile.
 pub struct SunProfile {
     contexts: Contexts,
-    credits: Option<RefCell<Credits>>,
+    pub(crate) credits: Option<RefCell<Credits>>,
+    /// What the credits were last told runs (`follow_credits`).
+    credited: RefCell<Option<String>>,
     memory: Arc<dyn Memory>,
     /// What P's ways at each listing are read inside, or None where they are not logged
     /// (`app.Settings.ways`).
@@ -1046,6 +1048,7 @@ impl SunProfile {
         SunProfile {
             contexts: contexts.unwrap_or_else(|| DEFAULT_CONTEXTS.clone()),
             credits: credits.map(RefCell::new),
+            credited: RefCell::new(None),
             memory,
             ways,
             phase: phases,
@@ -1140,8 +1143,30 @@ impl SunProfile {
         let anchored = self.phase("anchors", || {
             anchors.borrow_mut().poll_running(app.as_deref())
         })?;
+        self.follow_credits()?;
         self.sources.borrow_mut().followed();
         self.take_in(anchored)
+    }
+
+    /// Tell the credits which app runs, once each: their own, or the field with the Ultra
+    /// games' staff roll over it, whose names are the credits' too.
+    fn follow_credits(&self) -> Result<()> {
+        let rolling = self
+            .anchors
+            .as_ref()
+            .is_some_and(|anchors| anchors.borrow().staff_view.get() != 0);
+        let running = if rolling {
+            Some(apps::CREDITS.to_string())
+        } else {
+            self.app.borrow().clone()
+        };
+        if let Some(credits) = &self.credits
+            && running != *self.credited.borrow()
+        {
+            credits.borrow_mut().started(running.as_deref())?;
+        }
+        *self.credited.borrow_mut() = running;
+        Ok(())
     }
 
     /// Hand the readers what the GameManager's chains led to that is new.
@@ -1188,19 +1213,12 @@ impl SunProfile {
                 scenes.borrow_mut().demo(Some(demo), &mut self.narrate())?;
             }
         }
-        if let Some(credits) = &self.credits
-            && (late.is_some() || started.is_some())
-        {
-            let running = match &started {
-                None => late.as_deref(),
-                Some((_, name)) => name.as_deref(),
-            };
-            credits.borrow_mut().started(running)?;
-        }
         let Some((pointer, name)) = started else {
+            self.follow_credits()?;
             return Ok(false);
         };
         *self.app.borrow_mut() = name.clone();
+        self.follow_credits()?;
         let what = match &name {
             None => format!("the manager pointing at {pointer:#010x}"),
             Some(name) => demangle(name),

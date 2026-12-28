@@ -220,6 +220,9 @@ pub struct SunAnchors {
     pub ride_view: Cell<i64>,
     /// The X menu's icons, as the views were last followed, or 0 (`screens.xmenu`).
     pub icons_view: Cell<i64>,
+    /// The staff roll over the Ultra games' festival, as the views were last followed, or 0
+    /// (`apps.STAFF_VIEW`).
+    pub staff_view: Cell<i64>,
     /// The views that say which button their cursor is on, with their classes, as the views
     /// were last followed (`chosen`).
     pub choosing: RefCell<Vec<(i64, String)>>,
@@ -272,6 +275,7 @@ impl SunAnchors {
             menu_view: Cell::new(0),
             ride_view: Cell::new(0),
             icons_view: Cell::new(0),
+            staff_view: Cell::new(0),
             choosing: RefCell::default(),
             over_action: Cell::new(false),
             stats_works: RefCell::new(HashSet::new()),
@@ -374,6 +378,7 @@ impl SunAnchors {
         self.menu_view.set(0);
         self.ride_view.set(0);
         self.icons_view.set(0);
+        self.staff_view.set(0);
         self.over_action.set(false);
         self.choosing.borrow_mut().clear();
         let (item_confirm, under_action) = (item_confirm(), under_action());
@@ -396,6 +401,9 @@ impl SunAnchors {
             }
             if name.as_deref() == Some(icons.as_str()) {
                 self.icons_view.set(view);
+            }
+            if name.as_deref() == Some(apps::STAFF_VIEW) {
+                self.staff_view.set(view);
             }
             if name.as_deref() == Some(battle::ACT_SELECT) {
                 self.act_view.set(view);

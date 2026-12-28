@@ -61,6 +61,10 @@ pub const BATTLE: &str = "N3btl10BattleProcE";
 pub const CAPTURE_TUTORIAL: &str = "N3app7capture19CaptureTutorialProcE";
 /// The credits, the Ultra games' under the same name.
 pub const CREDITS: &str = "N3App9Staffroll13StaffrollProcE";
+/// The Ultra games' staff roll over their festival, a view of the field's from a module of its own
+/// (`StaffList.cro`): the first of the credits' names, before the credits' own app
+/// (us_champion's_chamber).
+pub const STAFF_VIEW: &str = "N3App9StaffList18FieldStaffListViewE";
 /// The options, which retype a setting's description at each turn of its value.
 pub const OPTIONS: &str = "N3app6config10ConfigProcE";
 

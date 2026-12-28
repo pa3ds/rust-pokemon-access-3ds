@@ -1,7 +1,7 @@
 //! Sun and Moon tests: the heaps pa3ds may sweep, and dialogue read and said with its speaker, in a
 //! fake laid out as spike 111 read the game.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -14,6 +14,7 @@ use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use super::fake_speech::Recorder;
 use super::test_sm_summary::Panes;
 use crate::core::SyncRefCell;
+use crate::core::config::Ui;
 use crate::core::discovery::Found;
 use crate::core::heaps::{AHEAD, Block};
 use crate::core::memory::{Memory, RpcMemory};
@@ -22,6 +23,7 @@ use crate::core::rtti::ClassNames;
 use crate::core::speech::Speech;
 use crate::core::words::{self, ENGLISH, Words};
 use crate::games::common::announce::{Focus, SPEAKER_POLLS};
+use crate::games::common::credits::{self, Credits, Source};
 use crate::games::common::cursors::shared::cursors_off;
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll};
 use crate::games::common::msgwin as common_msgwin;
@@ -517,6 +519,79 @@ fn test_a_layout_the_bag_draws_and_not_known_is_looked_for_at_once() {
     memory.u32(list, &lytwks);
     profile.poll_screen().unwrap();
     assert!(profile.layouts.works().contains_key(&unbuilt));
+}
+
+/// The Ultra games' festival has the staff's names over the field, whose app goes on running: the
+/// credits are told their own runs while that view is on the list, and the field once it is not
+/// (us_champion's_chamber).
+///
+/// The Python stands in for the credits and the anchors; here they are the real ones, the game with
+/// no GameManager to follow. The credits ask for their words once as their own runs, and leave a
+/// name out of the screen until another does.
+#[test]
+fn test_the_festival_s_staff_roll_is_the_credits_while_it_is_up() {
+    let memory: Arc<dyn Memory> = FakeMemory::new();
+    let asked = Rc::new(Cell::new(0));
+    let load = {
+        let asked = asked.clone();
+        move |_read: credits::Read, _missing: &str| {
+            asked.set(asked.get() + 1);
+            Ok(Some(credits::Words {
+                own: "en".to_string(),
+                names: vec!["Ann Example".to_string()],
+                songs: IndexMap::new(),
+            }))
+        }
+    };
+    let source = Source {
+        app: apps::CREDITS,
+        archives: IndexMap::new(),
+        names: 0,
+        song: None,
+    };
+    let ui = Ui {
+        credits_names: false,
+        ..Ui::default()
+    };
+    let profile = SunProfile::with(
+        memory.clone(),
+        Arc::new(ClassNames::new(memory, CODE)),
+        Rc::new(Speech::plain(Recorder::new())),
+        Rc::new(|_line: &str| {}),
+        Options {
+            game_manager: Some(0x0067206C),
+            credits: Some(Credits::new(
+                source,
+                &ui,
+                Rc::new(load),
+                None,
+                Rc::new(|_line: &str| {}),
+            )),
+            ..Options::default()
+        },
+    );
+    let rolling = |view: i64| {
+        let anchors = profile.anchors.as_ref().unwrap().borrow();
+        anchors.staff_view.set(view);
+    };
+    let said = || {
+        let shown = ScreenPoll {
+            texts: vec![ScreenText::new(1, "Ann Example", false)],
+            ..ScreenPoll::default()
+        };
+        let credits = profile.credits.as_ref().unwrap().borrow();
+        credits.heard(shown).texts.len()
+    };
+    profile.poll_app().unwrap();
+    assert_eq!((asked.get(), said()), (0, 1));
+    rolling(0x30010000);
+    profile.poll_app().unwrap();
+    assert_eq!((asked.get(), said()), (1, 0));
+    profile.poll_app().unwrap();
+    assert_eq!((asked.get(), said()), (1, 0));
+    rolling(0);
+    profile.poll_app().unwrap();
+    assert_eq!((asked.get(), said()), (1, 1));
 }
 
 /// A script event, its block's header `OBJECT` and a header before it.

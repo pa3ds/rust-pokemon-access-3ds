@@ -207,6 +207,21 @@ fn test_the_screens_a_battle_s_action_menu_stays_under_are_known_by_their_views(
     }
 }
 
+/// The Ultra games' festival's staff roll, over the field (us_champion's_chamber).
+#[test]
+fn test_the_staff_roll_is_known_while_on_the_view_list() {
+    let (memory, _vtables) = game(ULTRA_LAYOUT);
+    let classes = FakeClasses::starting(memory.clone(), CODE.0 + 0x8000);
+    let mut anchors = SunAnchors::with(memory.clone(), names(&memory), INSTANCE, ULTRA_LAYOUT);
+    memory.u32(0x34019000, &[classes.add(apps::STAFF_VIEW)]);
+    memory.u32(VIEWS + 8, &[0x34019000]);
+    anchors.poll().unwrap();
+    assert_eq!(anchors.staff_view.get(), 0x34019000);
+    memory.u32(VIEWS + 8, &[0]);
+    anchors.poll().unwrap();
+    assert_eq!(anchors.staff_view.get(), 0);
+}
+
 /// A list's view and a battle's move list, each while on the list (us_bag, us_battle_bag).
 #[test]
 fn test_the_views_that_say_their_button_are_those_on_the_view_list() {
