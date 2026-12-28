@@ -34,7 +34,7 @@ use crate::core::discovery::Found;
 use crate::core::heaps::ReadEach;
 use crate::core::keys::shifted;
 use crate::core::memory::{self, Cache, Memory};
-use crate::core::names::{FURNITURE, MODELS, Names};
+use crate::core::names::{FURNITURE, GamePlace, MODELS, Names, PERSONS};
 use crate::core::pathfind::EIGHTHS;
 use crate::core::rtti::{ClassNames, demangle};
 use crate::core::speech::{Category, Speech};
@@ -56,7 +56,9 @@ use crate::games::common::field::keys::{
 };
 use crate::games::common::field::navigate::{self, Navigator};
 use crate::games::common::field::pad::{ARRIVAL_QUIET, facing_tone};
-use crate::games::common::field::things::{Field, Interactable, Naming};
+use crate::games::common::field::things::{
+    Field, Interactable, MODEL_SOURCE, Naming, place_source,
+};
 use crate::games::common::forms::form_names;
 use crate::games::common::layout::Layouts;
 use crate::games::common::lyt as common_lyt;
@@ -341,6 +343,33 @@ fn of_sources<R>(later: &Later, ask: impl FnOnce(&CursorSources) -> R) -> R {
         .expect("the profile holds its sources");
     let sources = sources.borrow();
     ask(&sources)
+}
+
+/// `SunProfile._place_named`: what a slot on a map is called behind the player's names: the game's
+/// own word, then the shipped name of the one person whose record the slot is, by the shared script
+/// they run (`names.PERSONS`), ahead of the name of everyone drawn as they are.
+fn place_named(named: &Names, zones: Option<&SunZones>, game_text: Arc<SunGameText>) -> GamePlace {
+    let cases = named.words(PERSONS);
+    let mut persons: IndexMap<(i64, i64), String> = IndexMap::new();
+    for record in zones
+        .iter()
+        .flat_map(|zones| zones.areas.values())
+        .flat_map(|area| area.people.iter().flatten())
+    {
+        if let Some(zone) = record.zone
+            && let Some(said) = cases.get(&record.script)
+        {
+            let source =
+                place_source(MODEL_SOURCE, record.number).expect("a record's number is a u16");
+            persons.insert((zone, source), said.clone());
+        }
+    }
+    Arc::new(move |zone, slot| {
+        game_text
+            .place(zone, slot)
+            .filter(|said| !said.is_empty())
+            .or_else(|| persons.get(&(zone, slot)).cloned())
+    })
 }
 
 /// `SunProfile._spoken_to`: what the field's listing calls the person on this move model, or
@@ -830,10 +859,7 @@ impl SunProfile {
                     let game_text = game_text.clone();
                     Arc::new(move |model| game_text.sprite(model))
                 }),
-                Some({
-                    let game_text = game_text.clone();
-                    Arc::new(move |zone, slot| game_text.place(zone, slot))
-                }),
+                Some(place_named(&named, zones.as_deref(), game_text.clone())),
             );
         }
         // The bottom screen's buttons, where a screen needs a touch, and Poké Pelago's beans and

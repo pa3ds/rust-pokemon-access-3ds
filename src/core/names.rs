@@ -72,15 +72,19 @@ pub const FURNITURE: &str = "furniture";
 /// The shipped table's words for a thing that stands still, by the model the game draws it as
 /// (`words`): Sun's rocks.
 pub const MODELS: &str = "models";
-pub const WORDS: [&str; 3] = [TILES, FURNITURE, MODELS];
+/// The shipped table's names for somebody drawn as a crowd is, by the game's shared script they run
+/// when talked to (`words`): a Pokémon Center's café owner, whose look is any old man's.
+pub const PERSONS: &str = "persons";
+pub const WORDS: [&str; 4] = [TILES, FURNITURE, MODELS, PERSONS];
 /// How each table's messages begin in a game's `sprites.ftl`: `sprite-0x118`, and a slot's
 /// `place-0xaa-furniture-0`, its key with dashes where the player's file has colons.
-pub const SHIPPED: [(&str, &str); 5] = [
+pub const SHIPPED: [(&str, &str); 6] = [
     (SPRITES, "sprite-"),
     (PLACES, "place-"),
     (TILES, "tile-"),
     (FURNITURE, "furniture-"),
     (MODELS, "model-"),
+    (PERSONS, "person-"),
 ];
 
 /// `SHIPPED[section]`.

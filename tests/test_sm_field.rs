@@ -11,12 +11,14 @@ use indexmap::IndexMap;
 
 use super::fake_emulator::FakeEmulator;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
+use super::fake_rom::TmpDir;
 use super::fake_speech::Recorder;
 use crate::core::SyncRefCell;
 use crate::core::config::Ui;
 use crate::core::discovery::Found;
 use crate::core::folders::data_path;
 use crate::core::memory::{self, Cache, ExactCache, Memory, RpcMemory};
+use crate::core::names::Names;
 use crate::core::rpc::{MAX_READ, Process, Rpc, UdpRpc};
 use crate::core::rtti::ClassNames;
 use crate::core::speech::Speech;
@@ -454,6 +456,19 @@ impl Bedroom {
         zones_rom: Option<SunZones>,
         game_text: Option<SunGameText>,
     ) -> Vec<String> {
+        self.keys_named(keys, walls, found, zones_rom, game_text, None)
+    }
+
+    /// `keys(..., named=named)`.
+    fn keys_named(
+        &self,
+        keys: &[&str],
+        walls: Option<Rc<dyn Walls>>,
+        found: Option<&Found>,
+        zones_rom: Option<SunZones>,
+        game_text: Option<SunGameText>,
+        named: Option<Arc<Names>>,
+    ) -> Vec<String> {
         let emu = FakeEmulator::new(served(&self.memory));
         let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
         let profile = SunProfile::with(
@@ -465,6 +480,7 @@ impl Bedroom {
                 zones: Some(Arc::new(zones_rom.unwrap_or_else(rom))),
                 walls,
                 game_text: game_text.map(Arc::new),
+                named,
                 ..Options::default()
             },
         );
@@ -980,6 +996,50 @@ fn test_a_townsperson_is_their_own_record_so_one_can_be_named_alone() {
         .map(|item| item.own().unwrap())
         .collect();
     assert_eq!(own, [Some(own_name(BEDROOM, 0x66).unwrap())]);
+}
+
+/// ADR-0023: a Pokémon Center's café owner is drawn as every old man is, so the shipped table names
+/// them by the shared script they run, ahead of the look's name; the player's own name for that one
+/// still comes first.
+#[test]
+fn test_a_cafe_owner_is_named_apart_from_the_old_men_drawn_alike() {
+    let tmp_path = TmpDir::new();
+    let person = Record {
+        zone: Some(BEDROOM),
+        code: 0x77,
+        number: 0x66,
+        script: 5290,
+        ..record(40.5 * C, 63.5 * C, None)
+    };
+    let zones_rom = rom_placing(vec![person]);
+    let words = Words::new(
+        ENGLISH,
+        Some(&field::names()),
+        IndexMap::new(),
+        Rc::new(|_line: &str| {}),
+    )
+    .unwrap();
+    let named =
+        Arc::new(Names::load("niji_loc", Some(tmp_path.path()), "", Some(&words), None).unwrap());
+
+    let owner = || {
+        Bedroom::new()
+            .keys_named(
+                &["k", "l", "l"],
+                None,
+                None,
+                Some(zones_rom.clone()),
+                Some(SunGameText::default()),
+                Some(named.clone()),
+            )
+            .last()
+            .cloned()
+            .unwrap()
+    };
+    assert_eq!(owner(), "Café owner, 3 of 3, 4 west");
+    let (_, zone, slot) = own_name(BEDROOM, 0x66).unwrap();
+    named.name_place(zone, slot, "Grandpa").unwrap();
+    assert_eq!(owner(), "Grandpa, 3 of 3, 4 west");
 }
 
 /// An item actor is a ball still on the ground; a thing of a signpost's kind is a sign; Iki
