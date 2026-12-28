@@ -66,9 +66,10 @@ Jet 10 west", as Sharpedo swims where Lapras does: call Sharpedo at the shore an
 the rock. An item a broken rock drops is listed under items as "dropped item", where the rock
 stood, until you pick it up. Once you have the Zygarde Cube, the Zygarde Cells and Cores the
 game shows are listed under items too, "Zygarde Cell" and "Zygarde Core", each until you collect
-it. A sparkle the game shows on the ground with nothing to say when faced is listed under signs,
-"sparkle", while it shows: the four in the corners of the Trainers' School's hallway in the Ultra
-games, which the bulletin board's mystery has you walk onto in turn, are some. The boulders
+it. A sparkle the game shows on the ground is listed under interactables, "sparkle", while it shows: what
+an errand asks you to pick up often is one, as in Hau'oli City's Shopping Mall, and so are the
+four in the corners of the Trainers' School's hallway in the Ultra games, which the bulletin
+board's mystery has you walk onto in turn. The boulders
 Machamp Shove pushes are obstacles too, each a "big
 heavy-looking boulder", and so is each "hole" they drop into: `P` past one says "requires Machamp
 Shove", and `Shift+P` says which to push and how far, "Machamp Shove 6 north". So is each patch of water Lapras Paddle rides over, "water" at the edge nearest
@@ -114,7 +115,7 @@ end of Lusamine's room as "teleporter" while the story has it take you on to her
 the panel there that brings you back. Walk onto it to go through. `P` leads you onto it, and
 round it on the way to anything else in the room.
 
-At the altar on Poni Island, in Sun and Moon and the Ultra games, the signs list the stone
+At the altar on Poni Island, in Sun and Moon and the Ultra games, the interactables list the stone
 platform you are asked to stand on as "platform", from when the story sends you there until you
 have played the flute. Walk onto it. `P` leads you to its middle.
 
@@ -125,6 +126,39 @@ that takes you on, as "platform", once it lights up: the one in a chamber once y
 which takes you back to the hall, and the one in the middle of the hall once you have won all
 four, which takes you up to the Champion's chamber. Walk onto it. `P` leads you onto it, and round
 it on the way to anything else.
+
+In Team Rocket's Castle, after the story of the Ultra games, each of the four wings is a puzzle of
+its own:
+
+- **Warp tiles** are in the exits as "teleporter", with where you come out if that is in the same
+  room. One that is not switched on yet is not in the list. `P` leads you through them, and round
+  them on the way to anything else.
+- **The rooms with coloured tiles** have a "button" in the middle and a red, a blue, a green and a
+  yellow tile round it, all in the interactables. Interact with the button and the tiles light up
+  one after another; then pa3ds says the order, "Lights red, green, blue, yellow". Step on the tiles in that
+  order: choose each in the list, and `P` leads you onto it and round the others. Where a colour
+  comes twice running, step off its tile and back on. Interact with the button again for another
+  look, which may be another order. Once you have it right, the teleporter to the next room is in the
+  exits.
+- **Spin tiles** are in the arrows by the way they point, "arrow west", with where they leave you.
+  `P` uses them: "8 north, 5 west, arrow pushes 8 northwest 5 west, 2 north, 7 east". Let the push
+  carry you: the next step is said once it lets you go. Where nothing in the room gets you to a
+  thing but the teleporter to the next one, `P` says so, "arrow pushes 3 west 3 north, through the
+  teleporter and back, 4 west": in the next room, step off the teleporter you came by and onto it
+  again, then press `P` once more for the rest.
+- **Meowth statues** are in the interactables, by the way each faces now and the way its button turns
+  it: "Meowth statue facing east, turns south". Cross the line one looks along, however far off, and you
+  are sent back to the way into the room, and every statue turns back. `P` never leads through one's
+  sight, nor to a teleporter a statue looks across. It leads to the back of a statue, where the button
+  is: interact there to turn it. Where `P` can't continue, a statue has to be turned first.
+
+  Which one, and in what order, is the puzzle. With the [`puzzle_aid`](settings.md#extras) Extra on,
+  one thing in the room's lists is marked "next step": "next step, Meowth statue facing east, turns
+  south" in the interactables, "next step, item ball" in the items, or "next step, teleporter" in
+  the exits. Press `P` on it, walk there and interact, and look for the next one. The steps take you by the item
+  in the room before the way out. Turn a statue it did not name, and it works out the way from there.
+  Should the room be turned so that no order gets you out, the next step is "start over, walk in
+  front of" a statue: being seen by it puts the room back as it was.
 
 ## Modes
 
@@ -143,8 +177,8 @@ The battle's keys work throughout.
 | `Alt+P` | Stop guiding. |
 | `Ctrl+P` | Leave out of the list everything `Shift+P` finds no way to from where you stand, or put it back. Everything is listed each time pa3ds starts. |
 | `,` and `.` (comma and period) | Previous and next way to the chosen thing, where there is more than one, such as which way to push a big boulder. |
-| `R` | Say what is yours. Your side of the battle again, with the form the game draws your Pokémon in, "Alola Form Raichu L30 120/120", "East Sea Shellos L20 50/60". In Poké Pelago, your beans. In a contest, your place. In Pokémon-Amie, your Pokémon's numbers, and in Head It, the score. On Super Training's page, your Pokémon's base stats and the kind of shot it fires, and in a regimen, the score and how full the energy meter is. On the PSS's O-Power screens, the energy left, on the O-Power list its regen rate, which goes up with the steps your 3DS counted that day, and each O-Power running with its time left. In a trade with another player, the Pokémon you have offered. |
-| `Shift+R` | Say what is the other side's. The enemy's side of the battle again, with its form, "Pom-Pom Style Oricorio L20 75%", "Mega Metagross L60 100%". In a contest, everyone else's place. In a trade with another player, the Pokémon they have offered, and choosing your team before a battle with one, the team they chose: each Pokémon's name and level. |
+| `R` | Say what is yours. Your side of the battle again, with the form the game draws your Pokémon in, "Alola Form Raichu L30 120/120", "East Sea Shellos L20 50/60", and whether it is shiny, "Shiny Metagross L69 204/204". In Poké Pelago, your beans. In a contest, your place. In Pokémon-Amie, your Pokémon's numbers, and in Head It, the score. On Super Training's page, your Pokémon's base stats and the kind of shot it fires, and in a regimen, the score and how full the energy meter is. On the PSS's O-Power screens, the energy left, on the O-Power list its regen rate, which goes up with the steps your 3DS counted that day, and each O-Power running with its time left. In a trade with another player, the Pokémon you have offered. |
+| `Shift+R` | Say what is the other side's. The enemy's side of the battle again, with its form, "Pom-Pom Style Oricorio L20 75%", "Mega Metagross L60 100%", and whether it is shiny, "Shiny Exeggcute L55 100%". In a contest, everyone else's place. In a trade with another player, the Pokémon they have offered, and choosing your team before a battle with one, the team they chose: each Pokémon's name and level. |
 | `Shift+K` | Give the chosen thing a name of your own. |
 | `Shift+J` | Give whoever spoke last a name of your own. |
 | `C` | Say the square you are standing on, as x and z: x grows going east, z going south. On a screen with a clock, the clock: in Pokémon-Amie's games and a Super Training regimen, the time; choosing your team before a battle with another player, the time left to choose; in a battle, the seconds you have left to choose, the "Command Time" a battle with another player shows. "No timer" where there is none. In Poké Pelago, the isle: see [Poké Pelago](#poké-pelago). |
@@ -445,7 +479,7 @@ Touch mode reaches everything on an isle ([Touch mode](#touch-mode)).
 | Key | What it does |
 |---|---|
 | `R` | The beans you have, by their kind: "Plain Beans 162, Patterned Beans 7, Rainbow Beans 1". In the Raft Hut, the Pokémon you have too. |
-| `C` | What the top screen says of the isle, such as who is visiting and how long its beans last, "Wild Pokémon Currently Visiting: Spearow ♀: Modest. Scyther ♀: Hardy, Poké Bean Effects Last For: 06:40", then how many beans are in its crate, "Poké Bean Crate: 20". That number is how many you put in: the game keeps it until their time is up, when the crate is empty, and only the time counts down. |
+| `C` | What the top screen says of the isle, such as who is visiting and how long its beans last, "Wild Pokémon Currently Visiting: Spearow ♀: Modest. Scyther ♀: Hardy, Poké Bean Effects Last For: 06:40", then how many beans are in its crate, "Poké Bean Crate: 20". On Isle Aplenny each field is said with its Berries and how many plants are of each, "Field 1: Oran Berry 4, Pecha Berry 2", and on Isles Evelup and Avue each group with its Pokémon and their levels, "Group 1: Diglett Lv.21, Tyrunt Lv.15". The crate's number is how many you put in: the game keeps it until their time is up, when the crate is empty, and only the time counts down. |
 
 ## Finding the way
 
@@ -646,6 +680,9 @@ entered the same way and is a "gap" in the list; so is a ladder, "stairs up" at 
 stairs on each landing to the top. `P` says each stretch of it as one step of the way, "8 west,
 up the ramp 22 east": hold that key and the ramp carries you round its curve to the next
 landing. The way to someone on the ground goes back down it first, "down the ramp 16 west".
+In Ultra Sun and Ultra Moon, Megalo Tower's ramp winds up round the tower too, and there the
+camera turns with you all the way: hold up from the elevator to the top, and down to come back.
+`P` says it as one step of the way, "237 north".
 
 **Big boulders** say which ways you can push them, from the sides you can get to, or "immoveable".
 Hold the way for a moment to push one a square. Push one into a hole and both leave the list.

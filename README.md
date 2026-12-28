@@ -34,12 +34,9 @@ the Game Boy games. Nothing here is taken from its code.
   boutiques, the PC Box, and the map's doors, signs, people and items, with pathfinding.
   Trainers, signs, the things you can check and many buildings' doors are called by the game's
   own words.
-- **Ultra Sun and Ultra Moon**: read as Sun and Moon are, and checked so far in the opening, up
-  to your first Pokémon on Route 1 and its Pokémon Center: dialogue with who is speaking,
-  choices, menus, the Bag and the Pokémon you choose there to give or use an item, the party, the
-  PC Box, a wild battle and its Bag, catching a Pokémon and its
-  Pokédex entry, a Poké Mart, and the map's doors, things and people, with
-  pathfinding.
+- **Ultra Sun and Ultra Moon**: read as Sun and Moon are, and played so far through the story to the
+  credits and through Episode RR after them. The warp tiles, coloured tiles, spin tiles and Meowth
+  statues of its castle are listed and led through ([the list](manual/keys.md#the-maps-list)).
 
 ## What it says
 
@@ -55,8 +52,8 @@ the Game Boy games. Nothing here is taken from its code.
   description on the move info screen, where the four moves are said by number, and when a move
   is to be forgotten. In Sun and Moon, how well a move works on the Pokémon facing yours, once
   the game shows it on the move's button: "Super effective". In the Bag, a pocket's page as you
-  turn to it, then the item. Choosing a move's target in a horde, a shiny Pokémon is said so:
-  "Shiny Zigzagoon".
+  turn to it, then the item. Choosing a move's target, a shiny Pokémon is said so: "Shiny
+  Zigzagoon".
 - **The PC Box, the party, the Bag and the Pokédex**, the habitat map included. A Pokémon's
   summary says each page as you turn to it, then the button under it if it has one, and as you
   switch Pokémon its name, level and item and only the page you are on. In Check Moves each move
@@ -150,7 +147,7 @@ the Game Boy games. Nothing here is taken from its code.
   waking you, the Z-Ring, the island challenge amulet, the visit to Aether Paradise, the Pikachu
   that runs off after each battle of Acerola's trial, the story at Aether Paradise from Lusamine's
   room to the Master Ball Gladion gives you, the altar on Poni Island and all that follows there,
-  and the Pokémon League, the festival after it and the photos behind the credits. Pokémon-Amie's
+  and the Pokémon League, the festival after it and the pictures behind the credits. Pokémon-Amie's
   Tile Puzzle says which of your Pokémon stand where in each picture it draws, and where the
   picture is set.
 - **Footsteps** where Omega Ruby, Alpha Sapphire, X and Y play none, as on streets, floors and in

@@ -176,9 +176,9 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   no word for them, so pa3ds chose one from their clothes and what they say, and one can be
   wrong. A few people, about 15 in the whole game, are still "person".
 - **With the `trainer_names` Extra on, some trainers still have no name of their own**, only
-  the kind they look like: in Sun and Moon a trainer who asks whether you want to battle, and a
-  place's last trainer, who waits until you have beaten everyone else there; in X, Y, Omega Ruby
-  and Alpha Sapphire those you battle by talking to them, as in X and Y's restaurants.
+  the kind they look like: in X, Y, Omega Ruby and Alpha Sapphire those you battle by talking to
+  them, as in X and Y's restaurants; in Sun and Moon the two preschoolers who battle together at
+  Brooklet Hill and in Konikoni City, who look alike, and the Pokémon Breeder at Paniola Ranch.
 - **Who is speaking** is said only where the game shows a name over the message, for someone you
   talked to with A, for a trainer who walks up to battle you, and for Rotom in the Rotom Dex. A
   line in a scene with no name over it says nobody. Rotom's tip already showing as the game
@@ -217,8 +217,7 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **For the first few seconds after a save loads**, `P` can lead through things that stand in
   the way, a rock among them: pa3ds learns of them a moment after the ground. Press `P` again.
 - **`P` can say "no path" to a thing past a passage about as wide as you are**, though you can
-  walk there: on Route 12, the Trainer Tips sign from beside Rising Star Leilani. Go towards it
-  by the list's bearing and press `P` again nearer it.
+  walk there. Go towards it by the list's bearing and press `P` again nearer it.
 - **In the Ultra games' Trainers' School, `P` says "no path" to the sparkle in the hallway's
   top left corner**, though you can walk onto it: it stands against two walls at once. Walk to
   the bottom left one, which `P` leads to, then north along the wall as the list says.
@@ -228,14 +227,15 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **A ladder is listed twice**, as in Professor Kukui's lab: "stairs up" is its foot and
   "stairs down" its top. `P` leads you to the end on your own floor, and says "no path" to the
   other.
-- **Most things are "object"**: the game names only its signs and boards, so books, diaries
+- **Most things are "object"**: the game names only its signs and boards, so diaries, shelves
   and the like are "object" until you face them and read what the game says, or name them
   yourself. A PC is "PC", every bed "bed", every vending machine "vending machine", every
-  house's TV "TV", the piles of
-  Berries under trees "Berry tree", the places where R opens the Poké Finder "photo spot", and
-  the piles of rocks in the water where you cast a rod "fishing spot", among the signs. Whether a
+  house's TV "TV", and what the game has more than one of is mostly called what it says it is when
+  you face it, "elevator", "pedestal", "trash can", "ranking board". The piles of
+  Berries under trees are "Berry tree", the places where R opens the Poké Finder "photo spot", and
+  the piles of rocks in the water where you cast a rod "fishing spot", among the interactables. Whether a
   fishing spot is bubbling is not said. The sprays of water in Lana's trial are "spray", among
-  the signs too, while the game shows them: ride into one to start its scene, no button needed.
+  the interactables too, while the game shows them: ride into one to start its scene, no button needed.
 - **The compass turns with the camera**: where the camera swings as you walk a bend, the list's
   ways turn with it an eighth at a time, and a thing said a few steps before can be said another
   way. `P` says each leg in the keys you will walk it with.
@@ -280,15 +280,16 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 
 ## Ultra Sun and Ultra Moon
 
-- **Checked only in the opening**: the language choice, your house and Route 1 up to your
-  first Pokémon, a wild battle and Hau's, and Route 1's Pokémon Center: dialogue, choices, the
-  map and pathfinding, the menu, the Options screen, the Bag, the party, the summary, battles,
-  a battle's Bag, its party list and switching, catching a Pokémon, the PC Box, the nurse and
-  the Poké Mart, buying and selling. The other menus are read as in Sun and Moon but not yet
-  checked.
+- **Played to the credits, and through Episode RR after them.** What comes later, and the menus
+  nobody has opened by then, are read as in Sun and Moon but not yet checked.
 - **Ultra Moon** has not been played: it is read as Ultra Sun.
-- **What happens between the lines of a talk is not described**, but for a moment at the old
-  bridge and Kiawe's trial. The story's cutscenes that play by themselves are, in both games, from
-  pictures of each one played on its own: none has been heard in play yet, so one may come a
-  little early or late.
+- **What happens between the lines of a talk is described only in places**: at the old bridge, in
+  Kiawe's and Acerola's trials, at Aether Paradise and from there to Ultra Megalopolis and back, and
+  from the Pokémon League to the credits, and from the first bosses of Team Rocket's Castle to the end
+  of Episode RR.
+  In Ultra Moon some of these are told from Ultra Sun's pictures, and may not fit it everywhere.
+- **The Ultra Warp Ride** says nothing of the wormholes ahead or of how you are steering, which is
+  done by tilting. The ride cannot be failed: leave it alone and it ends in some world. In the story
+  you may land in the wrong one: interact with its warp hole to go back, and ask to set off again.
+  One player who never steered reached Ultra Megalopolis on the third try.
 - Everything listed for Sun and Moon above applies too.

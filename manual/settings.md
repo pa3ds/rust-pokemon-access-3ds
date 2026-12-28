@@ -45,7 +45,7 @@ pa3ds now for them to take effect; otherwise they take effect the next time pa3d
 | **`[pa3ds.touch]`** | | Touch mode. These were `touch_wrap`, `touch_next_row` and `drag` under `[pa3ds.navigation]`, and pa3ds carries your values over. |
 | `wrap` | `true` | Go from the last button back to the first, and from the bottom row back to the top. `false` stops at the ends, so pressing `O` a few times always ends on the bottom row. |
 | `next_row` | `true` | `J` and `L` go on into the next row at a row's end. `false` keeps them in their row, so pressing `L` a few times always ends at its right. |
-| `drag` | `"hold"` | How to drag: `"hold"` holds Shift, or a key you bind to drag, while you choose where to and lets go as it comes up; `"toggle"` picks up with one press and lets go with the next. Only Pokémon-Amie and Pokémon Refresh drag. |
+| `drag` | `"hold"` | How to drag: `"hold"` holds Shift, or a key you bind to drag, while you choose where to and lets go as it comes up; `"toggle"` picks up with one press and lets go with the next. Pokémon-Amie, Pokémon Refresh and the X menu of Sun, Moon, Ultra Sun and Ultra Moon drag. |
 | **`[pa3ds.amie]`** | | Pokémon-Amie and its games, and Pokémon Refresh ([Pokémon-Amie and Pokémon Refresh](amie.md)). `berry_picker_style` and `head_it_style` were one `feedback_style` for both games, and pa3ds carries your choice to each. |
 | `descriptions` | `false` | Say what your Pokémon is seen doing in Pokémon-Amie or Pokémon Refresh as it starts and stops, "Pikachu is looking around", and each of its animations as it plays, in a sentence of that Pokémon's own. It says when your Pokémon holds up its hand for a high five and when one lands, and what a pet shows: "3 hearts", or "Pikachu didn't like that...". See [Pokémon-Amie](amie.md). |
 | `fidgets` | `false` | With `descriptions` on, also say the small movements your Pokémon makes by itself every few seconds. |
@@ -95,9 +95,11 @@ in a way pa3ds cannot otherwise put into words. Each is off until you turn it on
   trainer is their class and name, "Youngster Jimmy". Some trainers stay unnamed even then: see
   [Known issues](known-issues.md).
 - **`puzzle_aid`**: some puzzles are left to you to work out. With this on, pa3ds says how to
-  solve two of them: [Sophocles's trial](keys.md#sophocless-trial) in Ultra Sun and Ultra Moon,
-  where `R` ends with the buttons left to press, and the Furfrou in Parfum Palace's garden in X
-  and Y, where the map's list has the [next step](keys.md#finding-the-way).
+  solve three of them: [Sophocles's trial](keys.md#sophocless-trial) in Ultra Sun and Ultra Moon,
+  where `R` ends with the buttons left to press; the rooms of
+  [Meowth statues](keys.md#finding-the-way) in Team Rocket's Castle in the same games, where the
+  map's list has the next step; and the Furfrou in Parfum Palace's garden in X and Y, where it has
+  the [next step](keys.md#finding-the-way) too.
 
 ## Command-line options
 
