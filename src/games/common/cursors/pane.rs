@@ -53,6 +53,10 @@ pub struct CursorPanes {
     /// Cursor pane on screen -> where it was at the last poll and the pane it was fitted to,
     /// an anchor of 0 where none was and the words inside it were its item.
     fits: IndexMap<i64, Spot>,
+    /// Cursor pane on screen -> its item's first words, where they stood as it was fitted.
+    first: IndexMap<i64, ScreenText>,
+    /// Cursor pane on screen -> where those words stood as it was last fitted again.
+    sought: IndexMap<i64, (f64, f64)>,
 }
 
 impl CursorPanes {
@@ -62,6 +66,8 @@ impl CursorPanes {
             panes,
             said,
             fits: IndexMap::new(),
+            first: IndexMap::new(),
+            sought: IndexMap::new(),
         }
     }
 
@@ -91,6 +97,8 @@ impl CursorPanes {
             .collect();
         for pane in gone {
             self.fits.shift_remove(&pane);
+            self.first.shift_remove(&pane);
+            self.sought.shift_remove(&pane);
             self.said.forget(pane);
         }
         for (&pane, &top) in &panes {
@@ -104,7 +112,11 @@ impl CursorPanes {
                 });
                 continue;
             }
-            let spot = self.fitted(pane, top, chosen)?;
+            let spot = self.fitted(pane, top, chosen, on_screen)?;
+            if self.fits.get(&pane) != Some(&spot) {
+                self.first.shift_remove(&pane);
+                self.sought.shift_remove(&pane);
+            }
             self.fits.insert(pane, spot);
             if spot.anchor != 0 {
                 let mut item = pictures.item(&spot, top, on_screen)?;
@@ -143,6 +155,14 @@ impl CursorPanes {
                         parent: group,
                         ..ScreenText::new(group, named, false)
                     }];
+                }
+                if let Some(piece) = item.first()
+                    && self
+                        .first
+                        .get(&pane)
+                        .is_none_or(|first| first.text != piece.text)
+                {
+                    self.first.insert(pane, piece.clone());
                 }
                 self.said
                     .report(pane, item, items, Where::Pane(spot.anchor), false);
@@ -244,11 +264,41 @@ impl CursorPanes {
         Ok(found)
     }
 
+    /// Have the words the cursor was on gone from under it, further than a glyph, and moved
+    /// since it was last fitted again? The summary's moves trade places by their rows, gliding
+    /// for a few polls, the cursor left where it was over another's: the move put there was never
+    /// said as its item, and the whole page was (us_party). The title's card, chosen, swells and
+    /// its words move by 3 (us_bag).
+    fn slid(&mut self, cursor: i64, on_screen: &[ScreenText]) -> bool {
+        let Some(first) = self.first.get(&cursor) else {
+            return false;
+        };
+        let now = on_screen
+            .iter()
+            .find(|piece| piece.r#box == first.r#box && piece.text == first.text);
+        let Some(now) = now else {
+            return false;
+        };
+        if self.sought.get(&cursor) == Some(&(now.left, now.row))
+            || max_of((now.left - first.left).abs(), (now.row - first.row).abs()) <= now.glyph
+        {
+            return false;
+        }
+        self.sought.insert(cursor, (now.left, now.row));
+        true
+    }
+
     /// Where the cursor pane is, and the button its screen says it is on, `chosen`, where that
     /// is shown; or the plain pane shown in another layout on the same screen with its place and
-    /// size, or an anchor of 0 for none. Searched again only when the cursor has moved: a
-    /// screen's every pane is read in the search.
-    fn fitted(&self, cursor: i64, top: bool, chosen: Option<i64>) -> Result<Spot> {
+    /// size, or an anchor of 0 for none. Searched again only when the cursor has moved, or its
+    /// item from under it: a screen's every pane is read in the search.
+    fn fitted(
+        &mut self,
+        cursor: i64,
+        top: bool,
+        chosen: Option<i64>,
+        on_screen: &[ScreenText],
+    ) -> Result<Spot> {
         let (x, y) = self.panes.place(cursor)?;
         if let Some(chosen) = chosen.filter(|&chosen| chosen != 0)
             && let Some(placed) = self.layouts.placement(chosen)?
@@ -263,11 +313,15 @@ impl CursorPanes {
                 button: chosen,
             });
         }
-        if let Some(last) = self.fits.get(&cursor)
-            && near(last.x, x)
-            && near(last.y, y)
+        let still = self
+            .fits
+            .get(&cursor)
+            .copied()
+            .filter(|last| near(last.x, x) && near(last.y, y));
+        if let Some(still) = still
+            && !self.slid(cursor, on_screen)
         {
-            return Ok(*last);
+            return Ok(still);
         }
         let (width, height) = self.panes.size(cursor)?;
         if width <= 0.0 || height <= 0.0 {
@@ -319,11 +373,11 @@ impl CursorPanes {
             }
         }
         let Some(&first) = fits.first() else {
-            return Ok(Spot {
+            return Ok(still.unwrap_or(Spot {
                 x,
                 y,
                 ..Spot::default()
-            });
+            }));
         };
         // `min(fits, key=...)`: the first of the least.
         let mut best = first;

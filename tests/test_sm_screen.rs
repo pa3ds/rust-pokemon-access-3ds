@@ -300,6 +300,24 @@ fn test_moving_the_cursor_pane_says_the_next_button() {
     assert_eq!(title.heard(), said(&[(&["Mystery Gift"], false)]));
 }
 
+/// Two moves trading places in the summary, by their rows and not their words (us_party).
+#[test]
+fn test_a_button_moved_under_a_still_cursor_is_its_item() {
+    let mut title = Title::new();
+    title.heard();
+    for (button, boxes, size, y) in [
+        (title.continue_, 2, (304.0, 20.0), -69.0),
+        (title.gift, 1, (312.0, 20.0), 32.0),
+    ] {
+        title.set(button + 0x200, (if y < 0.0 { 1.0 } else { 5.0 }, y), size);
+        for index in 0..boxes {
+            title.set(button + 0x400 + index * 0x200, (0.0, y), (260.0, 20.0));
+        }
+    }
+    assert_eq!(title.heard(), said(&[(&["Mystery Gift"], false)]));
+    assert_eq!(title.heard(), said(&[]));
+}
+
 /// Before the cursor has moved there, and not between two, as a list slides (ADR-0043).
 #[test]
 fn test_a_cursor_is_on_the_button_its_screen_says() {
