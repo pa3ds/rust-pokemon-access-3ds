@@ -1,5 +1,72 @@
 # Changelog
 
+## [1.0.0] - 2026-12-29
+
+At least one game of each pair has now been played with pa3ds from the beginning to past the
+credits: Omega Ruby through the Delta Episode and the Battle Maison, X and Y as far as Looker's
+story, Sun, and Ultra Sun through Episode RR. There is plenty still to come, such as the whole of
+the Pokédex in every game, the town map in Sun, Moon, Ultra Sun and Ultra Moon, the Ultra Warp Ride,
+and more of Super Training.
+
+### Added
+
+- The puzzles of Team Rocket's Castle in Ultra Sun and Ultra Moon can be played. The warp tiles,
+  the coloured tiles and their button, the spin tiles and the Meowth statues are on the map's list.
+  pa3ds says the order the coloured tiles light in, which way each statue faces and which way its
+  button turns it. `P` leads through the warp and spin tiles, and keeps you out of a statue's sight.
+  The manual's Keys page explains each kind of room.
+- The `puzzle_aid` Extra covers the rooms of Meowth statues too: the next thing to do is marked
+  "next step" on the map's list.
+- With `descriptions` on, much more of Ultra Sun and Ultra Moon is described: Acerola's trial, the
+  story from Aether Paradise to Ultra Megalopolis and back, the Pokémon League, the festival and the
+  staff roll, and Team Rocket's Castle up to the end of Episode RR.
+- With `descriptions` on, the tale Zinnia tells in the Sky Pillar is described in Alpha Sapphire as
+  well as Omega Ruby, and the story of AZ in Y as well as X.
+- A shiny Pokémon is said so in every battle: on `R`, on `Shift+R` and when you choose a move's
+  target, "Shiny Metagross".
+- In Poké Pelago, `C` says the Berries in each field of Isle Aplenny, "Field 1: Oran Berry 4, Pecha
+  Berry 2", and the Pokémon in each group on Isles Evelup and Avue, "Group 1: Diglett Lv.21".
+- In Sun, Moon and the Ultra games, many things on the map that were "object" have names: elevators,
+  pedestals, trash cans, ranking boards, shelves, statues, nectar, the signs and boards that show
+  only a name, your own house's sign, and what an errand asks you to look at.
+- In Ultra Sun and Ultra Moon, the warp holes and the people you meet around them are called by
+  name.
+- With the `trainer_names` Extra on, trainers in Sun, Moon and the Ultra games who ask whether you
+  want to battle, and the last trainer of a place, are said by name too.
+- The errand for Mimikium Z in the Ultra games' Thrifty Megamart can be followed: the things there
+  are on the map's list, and what happens without a word is described.
+
+### Changed
+
+- Up the ramp of Megalo Tower, `P` says one step of the way, "237 north", as one key held walks all
+  of it.
+- Sparkles are listed under interactables in Sun, Moon and the Ultra games. What an errand asks you
+  to pick up is one of them, and is listed only while it is there.
+
+### Fixed
+
+- In Moon, what happens at the altar on Poni Island and after it is described, as in Sun.
+- In Sun, Moon and the Ultra games, `R` and `Shift+R` say the form a Pokémon has changed to in the
+  middle of a battle, as by Mega Evolution. The button that Ultra Bursts Necrozma is called "Ultra
+  Burst" instead of "UB".
+- In Sun, Moon and the Ultra games, `P` ends where you can reach an item ball or a Totem Sticker,
+  where it could stop on the wrong side of a table or a floor above. It also finds things up on a
+  slope that it said "no path" to, and says "no path" sooner where there is none.
+- The three boulders of Mount Lanakila in Ultra Sun and Ultra Moon are no longer said to be
+  "immoveable" when you can push them.
+- People and things the story keeps out of sight are no longer on the map's list in Sun, Moon and
+  the Ultra games. A few might still have been missed, however; the game conceals them from sight
+  but leaves them in the room, and nothing says whether something is supposed to be visible
+  otherwise.
+- In Sun, Moon and the Ultra games, the last message of a battle is no longer said twice.
+- In the summary in Sun, Moon and the Ultra games, a move you have just moved is said by itself.
+- A description no longer comes twice where two lines begin alike.
+- The person who hands out Mystery Gifts in Sun, Moon and the Ultra games is no longer called "Café
+  owner", and is now properly called "Delivery person". Café owners and Samson Oak are now called
+  what they are instead of "old man" and "man in sunglasses".
+- With `credits_names` off, the staff's names shown during the festival at the end of the Ultra
+  games are left out too.
+
 ## [0.20.0] - 2026-12-24
 
 ### Added
