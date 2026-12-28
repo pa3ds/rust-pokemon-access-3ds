@@ -16,8 +16,10 @@
 //! with no zone is said before the player has arrived anywhere: the opening's. A scene of one of a
 //! zone's triggers is said as the player first steps onto the trigger's cells after arriving: each
 //! of the Pokémon League's corridors plays its scene as the player walks across the trigger halfway
-//! along it, with no line before or after. A scene of an app is said as the
-//! app starts, Omega Ruby's intro before the title screen as `app::field_demo::Proc` and then
+//! along it, with no line before or after. A scene of one of the save's event works is said as the
+//! work comes to a value while the player is in its zone: the errand in the Thrifty Megamart moves
+//! on with no line where something watches the player, and after a choice the player takes their
+//! time over. A scene of an app is said as the app starts, Omega Ruby's intro before the title screen as `app::field_demo::Proc` and then
 //! `movie::MovieProc`, and let go as any other app starts: A skips the intro straight to the title
 //! screen, and what it skipped is left unsaid (spike 236).
 //!
@@ -67,7 +69,7 @@
 //!   follow; off unless asked for.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::rc::{Rc, Weak};
 
@@ -79,7 +81,7 @@ use crate::core::toml;
 use crate::core::words::{Function, Words, current};
 use crate::games::common::pictures;
 use crate::games::common::text::{PAGE_BREAKS, Token, tokens};
-use crate::py::{self, Kind, Log, Result};
+use crate::py::{self, Kind, Log, PySet, Result};
 
 /// A game's scenes and when each beat of them is said, every language's (`data/<game>/`).
 pub const FILE: &str = "scenes.toml";
@@ -190,6 +192,9 @@ pub struct Scene {
     /// The last page of a line that must be the last of the zone's `since` lines heard before
     /// one of `lines`, where another scene of the zone follows the same words.
     pub since: Option<(i64, Regex)>,
+    /// An event work of the save's and the value that starts it, the work coming to it while the
+    /// player is in the zone: Sun's profile alone reads them (`Scenes.works`).
+    pub work: Option<(i64, i64)>,
 }
 
 /// The index of a message's last page, and a pattern its text matches as the dialogue reader
@@ -283,8 +288,9 @@ pub type Word = Rc<dyn Fn(&str, i64) -> Option<String>>;
 /// each round of Kiawe's trial says "Watch carefully and memorize this dance." in the same zone,
 /// and its first line tells them apart. A scene with no
 /// line is said on arriving in its zone, as the player steps onto one of its triggers,
-/// `trigger = 0`, or as its demo starts, `demo = 6`, where the game numbers them, or as the app
-/// that plays it starts, `app = "movie::MovieProc"`. A scene whose lines or names the ROM does not
+/// `trigger = 0`, as an event work comes to a value there, `work = [0x4315, 2]`, or as its demo
+/// starts, `demo = 6`, where the game numbers them, or as the app that plays it starts,
+/// `app = "movie::MovieProc"`. A scene whose lines or names the ROM does not
 /// have is left out, and logged. A scene with a `title` is the running `title`'s alone: one
 /// version's, said at a line in a zone the other version shares; a list of titles is those
 /// versions', Sun's and Moon's intro beside the Ultra games' own.
@@ -342,6 +348,12 @@ pub fn load(
             Some(Value::String(app)) => Some(app.clone()),
             _ => None,
         };
+        let work = match table.get("work") {
+            Some(Value::Array(both)) if both.len() == 2 => {
+                int_of(both.first()).zip(int_of(both.get(1)))
+            }
+            _ => None,
+        };
         let pages: Vec<Option<(i64, Regex)>> = afters
             .iter()
             .map(|one| followed(one, line))
@@ -364,7 +376,14 @@ pub fn load(
             || kept.is_empty()
             || kept.len() < beats.len()
         {
-            log_left_out(log, &afters.join(" or "), demo, trigger, app.as_deref());
+            log_left_out(
+                log,
+                &afters.join(" or "),
+                demo,
+                trigger,
+                app.as_deref(),
+                work,
+            );
             continue;
         }
         scenes.push(Scene {
@@ -375,6 +394,7 @@ pub fn load(
             trigger,
             app,
             since: mark,
+            work,
         });
     }
     Ok(scenes)
@@ -386,11 +406,13 @@ fn log_left_out(
     demo: Option<i64>,
     trigger: Option<i64>,
     app: Option<&str>,
+    work: Option<(i64, i64)>,
 ) {
     let what = match demo {
         _ if !after.is_empty() => after.to_string(),
         _ if let Some(trigger) = trigger => format!("trigger {trigger}"),
         _ if let Some(app) = app => format!("app {app}"),
+        _ if let Some((work, _)) = work => format!("work {work:#x}"),
         None => "arriving".to_string(),
         Some(demo) => format!("demo {demo}"),
     };
@@ -770,6 +792,8 @@ pub struct Scenes {
     /// corridor's trigger is armed only until its scene has played, and walking back over it
     /// plays nothing.
     stepped_on: HashSet<i64>,
+    /// What each work a scene of the zone waits for held when last read there.
+    held: HashMap<i64, i64>,
     /// The last scene's `since` line heard (`Scene.since`).
     mark: Option<(i64, Regex)>,
 }
@@ -785,6 +809,7 @@ impl Scenes {
             since: 0.0,
             met: false,
             stepped_on: HashSet::new(),
+            held: HashMap::new(),
             mark: None,
         }
     }
@@ -815,6 +840,33 @@ impl Scenes {
             .scenes
             .iter()
             .position(|scene| scene.zone == Some(zone) && scene.trigger == Some(trigger));
+        if let Some(found) = found {
+            self.start(found, say)?;
+        }
+        Ok(())
+    }
+
+    /// The event works that start a scene of a zone: where none does, none is read.
+    pub fn works(&self, zone: i64) -> PySet {
+        PySet::of(
+            self.scenes
+                .iter()
+                .filter(|scene| scene.zone == Some(zone))
+                .filter_map(|scene| scene.work.map(|(work, _)| work)),
+        )
+    }
+
+    /// What a work holds now, the player in the zone: the scene of the value it has just come to
+    /// starts, and none for what it held as the player arrived.
+    pub fn held(&mut self, zone: i64, work: i64, value: i64, say: Say) -> Result<()> {
+        let before = self.held.insert(work, value);
+        if before.is_none_or(|before| before == value) {
+            return Ok(());
+        }
+        let found = self
+            .scenes
+            .iter()
+            .position(|scene| scene.zone == Some(zone) && scene.work == Some((work, value)));
         if let Some(found) = found {
             self.start(found, say)?;
         }
@@ -911,6 +963,7 @@ impl Scenes {
     /// for an app, is let go, and a scene said on arriving there starts.
     pub fn arrived(&mut self, zone: i64, say: Say) -> Result<()> {
         self.stepped_on.clear();
+        self.held.clear();
         if let Some(beat) = self.waiting()
             && (!beat.zones.is_empty() || beat.demo || beat.app.is_some())
         {
@@ -929,6 +982,7 @@ impl Scenes {
                 && scene.demo.is_none()
                 && scene.app.is_none()
                 && scene.trigger.is_none()
+                && scene.work.is_none()
                 && scene.zone == Some(zone)
         });
         if let Some(found) = found {

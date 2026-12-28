@@ -51,6 +51,9 @@ pub struct VersionLayout {
     /// Festival Plaza's zones, which the zone table gives the place of a Pokémon Center: named by
     /// the X menu's own line instead (`zones.PLAZA`). A `frozenset` only looked in.
     pub plaza: &'static [i64],
+    /// A zone laid out as another is, with the other's things drawn in it still and no record of
+    /// them: the other zone and those things' kinds (`field.reader.SunFieldReader._scenery`).
+    pub scenery: &'static [(i64, (i64, &'static [i64]))],
     /// Where the save keeps its trainer record, `Savedata::MyStatus` (`savedata`): 0xea0 in Sun
     /// and 0xee8 in Ultra Sun, as 68 and 73 of their functions reach it.
     pub my_status: i64,
@@ -217,6 +220,7 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     collected: &[0x22, 0x23],
     sparkles: &[0x20],
     panels: &[0xE7],
+    scenery: &[],
     roto_loto: false,
     roller: None,
     plaza_guest: 0x170,
@@ -282,6 +286,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     collected: &[0x27, 0x10027],
     sparkles: &[0x20],
     panels: &[0xE9],
+    scenery: &[(0xDE, (0xDC, &[0x40, 0x2B, 0x29]))],
     roto_loto: true,
     roller: Some(0xF5),
     plaza_guest: 0x1A4,

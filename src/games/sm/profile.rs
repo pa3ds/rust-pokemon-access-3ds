@@ -289,6 +289,7 @@ pub struct SunProfile {
     pub eyes: Option<Rc<RotomEyes>>,
     marks: Rc<MenuMarks>,
     pub surf: RefCell<SurfReader>,
+    works: Option<field::Works>,
     pub roller: RefCell<Roller>,
     /// The game's own sounds beside Rotom's eyes, touch mode's drags and the stylus's edges.
     sounds: Rc<FeedbackSounds>,
@@ -845,7 +846,7 @@ impl SunProfile {
         );
         let roller = Roller::new(
             layout.unwrap_or(SUN_LAYOUT).roller,
-            works,
+            works.clone(),
             game_text
                 .as_ref()
                 .and_then(|game_text| game_text.species_name(CHARJABUG)),
@@ -1119,6 +1120,7 @@ impl SunProfile {
             eyes,
             marks,
             surf: RefCell::new(surf),
+            works,
             roller: RefCell::new(roller),
             sounds,
             pelago,
@@ -2053,6 +2055,16 @@ impl Profile for SunProfile {
                 self.zone.set(Some(at.zone));
                 if let Some(scenes) = &self.scenes {
                     scenes.borrow_mut().arrived(at.zone, &mut self.narrate())?;
+                }
+            }
+            if let (Some(scenes), Some(works)) = (&self.scenes, &self.works) {
+                let waited = scenes.borrow().works(at.zone);
+                for work in waited.iter() {
+                    if let Some(value) = works(work)? {
+                        scenes
+                            .borrow_mut()
+                            .held(at.zone, work, value, &mut self.narrate())?;
+                    }
                 }
             }
             if !self.relist.get() && self.navigator.borrow().listed_zone() == Some(at.zone) {

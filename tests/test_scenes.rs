@@ -734,6 +734,52 @@ id = "doors-2"
     Ok(())
 }
 
+/// The errand in the Thrifty Megamart moves on with no line, its work a number up a stage
+/// (us_mimikium_z_sidequest): said as the work comes to the scene's value, and not for what it
+/// held as the player arrived.
+#[test]
+fn test_a_scene_of_a_work_is_said_as_it_comes_to_the_value_in_its_zone() -> Result<()> {
+    let tmp_path = TmpDir::new();
+    let (scenes, words) = described(
+        tmp_path.path(),
+        r#"
+[[scene]]
+zone = 0xde
+work = [0x4315, 2]
+[[scene.beat]]
+id = "watched-1"
+[[scene]]
+zone = 0xde
+work = [0x4315, 3]
+[[scene.beat]]
+id = "watched-2"
+"#,
+        "watched-1 = Something watches you.\nwatched-2 = It darts off.\n",
+        &[],
+        &[],
+        None,
+        &quiet(),
+        None,
+    )?;
+    let said: RefCell<Vec<String>> = RefCell::new(Vec::new());
+    let mut reader = Scenes::with_monotonic(scenes, said_of(&words));
+    let mut say = |text: &str| said.borrow_mut().push(text.to_string());
+    let works = |reader: &Scenes, zone| reader.works(zone).iter().collect::<Vec<i64>>();
+    reader.arrived(0xDE, &mut say)?;
+    assert!(said.borrow().is_empty());
+    assert_eq!(works(&reader, 0xDE), [0x4315]);
+    assert!(works(&reader, 0xA9).is_empty());
+    for value in [1, 1, 2, 2, 3, 3] {
+        reader.held(0xDE, 0x4315, value, &mut say)?;
+    }
+    assert_eq!(*said.borrow(), ["Something watches you.", "It darts off."]);
+    reader.arrived(0xA9, &mut say)?;
+    reader.arrived(0xDE, &mut say)?;
+    reader.held(0xDE, 0x4315, 3, &mut say)?;
+    assert_eq!(said.borrow().len(), 2);
+    Ok(())
+}
+
 /// `recall(kind, number)` out of a table, as the tests' lambdas over a dict are.
 fn recalling(recorded: Vec<((&'static str, i64), &'static str)>) -> Recall {
     let recorded: IndexMap<(String, i64), String> = recorded
