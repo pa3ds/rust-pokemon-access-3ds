@@ -578,6 +578,19 @@ pub(crate) fn drawn(
         words.sort_by_key(|word| Reverse(word.1));
         words.truncate(2);
         let who: HashSet<&str> = of_model.iter().map(|&number| at(names, number)).collect();
+        // Mina in the Ultra games: one person under two titles, whose trainers have no name.
+        if who == HashSet::from([""])
+            && classes
+                .iter()
+                .zip(models)
+                .filter(|&(_word, &drawn)| drawn == model)
+                .map(|(word, _drawn)| word)
+                .collect::<HashSet<_>>()
+                .len()
+                > 1
+        {
+            continue;
+        }
         let name = if who.len() == 1 && of_model.len() >= 2 {
             *who.iter().next().expect("one name")
         } else {

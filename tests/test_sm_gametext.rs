@@ -804,12 +804,15 @@ fn test_a_model_is_what_every_trainer_of_the_classes_drawn_as_it_is() {
         "Beauty",
         "Janitor",
         "Flareon User",
+        "Pokémon Trainer",
+        "Captain",
     ]
     .iter()
     .map(|class| class.to_string())
     .collect();
     let models = [
         0x02, 0x43, 0x04, 0x1B, 0x1B, 0x6B, 0x127, 0x127, 0x0B, 0x13, 0x50, 0x50, 0x62, 0x62,
+        0x1A, 0x1A,
     ];
     let people = [
         ("", 0),
@@ -836,6 +839,8 @@ fn test_a_model_is_what_every_trainer_of_the_classes_drawn_as_it_is() {
         ("Melvin", 12),
         ("Shawn", 12),
         ("Chad", 13),
+        ("", 15),
+        ("", 15),
     ];
     let names: Vec<String> = people.iter().map(|(name, _)| name.to_string()).collect();
     let trainers: Vec<i64> = people.iter().map(|&(_, kind)| kind).collect();
