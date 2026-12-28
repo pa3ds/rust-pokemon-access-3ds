@@ -1,6 +1,7 @@
 //! Sun's pushing puzzles as their boulders stand now (`sm.field.pushing`), and the ways through them
 //! (`sm.field.lattice.Search.push`), in the Ruins of Hope's as the ROM has it (spike 351).
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -41,6 +42,13 @@ fn hope() -> Arc<Puzzle> {
         side: 300,
         squares: squares.map(|row| row.to_vec()).to_vec(),
     })
+}
+
+/// Whether the player can stand at a place of the Ruins of Hope's room, its walls rock.
+fn walled(point: Point) -> Result<bool> {
+    let hope = hope();
+    let square = hope.square(point.0, point.1)?;
+    Ok(square.is_some_and(|square| hope.kind(square) != Some(WALL_SQUARE)))
 }
 
 /// The puzzle with a boulder at each of `places`, and one in the hole at `dropped`.
@@ -110,7 +118,9 @@ fn test_a_boulder_s_number_says_where_it_starts_on_through_the_area_s_puzzles() 
 fn test_a_boulder_is_pushed_only_where_its_next_square_and_the_one_behind_it_are_free() {
     let pushes = |puzzles: &Pushing| -> Vec<Vec<(&'static str, bool)>> {
         let standing = puzzles.standing.iter();
-        standing.map(|one| puzzles.pushes(one, 0)).collect()
+        standing
+            .map(|one| puzzles.pushes(one, 0, &walled).unwrap())
+            .collect()
     };
     // The northwest one, the middle and the southwest.
     assert_eq!(
@@ -124,6 +134,29 @@ fn test_a_boulder_is_pushed_only_where_its_next_square_and_the_one_behind_it_are
     // Under the hole, the one push north drops it in; against another, none moves it that way.
     let under = standing(&[(1150.0, 950.0), (1750.0, 1250.0), (1150.0, 1250.0)], None);
     assert_eq!(pushes(&under), [vec![], vec![("north", true)], vec![]]);
+}
+
+/// Mount Lanakila's in Ultra Sun: a wall square is where no boulder goes, and behind each of its
+/// boulders one is open ground. They were said to be "immoveable" where P led the player to push
+/// them (us_mount_lanakila_boulder_glitch). The player stands 275 behind a boulder's middle.
+#[test]
+fn test_a_boulder_is_pushed_from_a_wall_square_the_player_can_stand_in() {
+    let puzzle = [Arc::new(Puzzle {
+        squares: vec![vec![1, 3, 0, 1]],
+        ..(*hope()).clone()
+    })];
+    let one = boulder(&puzzle, BOULDER, (1450.0, 0.0, 350.0))
+        .unwrap()
+        .unwrap();
+    let asked: RefCell<Vec<Point>> = RefCell::new(Vec::new());
+    let open = |point: Point| {
+        asked.borrow_mut().push(point);
+        Ok(true)
+    };
+    let puzzles = Pushing::of(&puzzle, vec![one.clone()]);
+    assert_eq!(puzzles.pushes(&one, 0, &open).unwrap(), [("east", false)]);
+    assert_eq!(*asked.borrow(), [(1175.0, 350.0)]);
+    assert_eq!(puzzles.pushes(&one, 0, &|_point| Ok(false)).unwrap(), []);
 }
 
 #[test]

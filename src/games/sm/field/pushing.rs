@@ -137,8 +137,18 @@ impl Pushing {
 
     /// The ways `one` moves when pushed, as the pad walks them, each with whether that push
     /// drops it into a hole (`Interactable.pushes`): where the next square is the puzzle's and no
-    /// wall, and no boulder stands in it, and the player can stand in the square behind.
-    pub fn pushes(&self, one: &Boulder, turn: i64) -> Vec<(&'static str, bool)> {
+    /// wall, and no boulder stands in it, and the player can stand behind it, `BEHIND` its face:
+    /// `stands` says whether the ground there is open, and no boulder or open hole is.
+    ///
+    /// The puzzle does not say where the player can stand: a wall square stops a boulder alone.
+    /// Mount Lanakila's in Ultra Sun have wall squares behind them that are open ground, and were
+    /// "immoveable" where P led the player to push them (us_mount_lanakila_boulder_glitch).
+    pub fn pushes(
+        &self,
+        one: &Boulder,
+        turn: i64,
+        stands: &dyn Fn(Point) -> Result<bool>,
+    ) -> Result<Vec<(&'static str, bool)>> {
         let taken: HashSet<(*const Puzzle, Square)> = self
             .standing
             .iter()
@@ -150,15 +160,17 @@ impl Pushing {
             .map(|(puzzle, square)| id(puzzle, *square))
             .collect();
         let (column, row) = one.square;
+        let (x, z) = one.puzzle.middle(one.square);
+        let back = one.puzzle.side as f64 / 2.0 + BEHIND;
         let mut out: Vec<(&'static str, bool)> = Vec::new();
         for (_way, (dx, dz)) in pathfind::STEPS {
             let (ahead, behind) = ((column + dx, row + dz), (column - dx, row - dz));
             let (to, from) = (id(&one.puzzle, ahead), id(&one.puzzle, behind));
             if matches!(one.puzzle.kind(ahead), None | Some(WALL_SQUARE))
                 || taken.contains(&to)
-                || one.puzzle.kind(behind) == Some(WALL_SQUARE)
                 || taken.contains(&from)
                 || holes.contains(&from)
+                || !stands((x - dx as f64 * back, z - dz as f64 * back))?
             {
                 continue;
             }
@@ -166,7 +178,7 @@ impl Pushing {
             out.push((way, holes.contains(&to)));
         }
         out.sort_by_key(|push| pathfind::STEPS.iter().position(|(way, _by)| *way == push.0));
-        out
+        Ok(out)
     }
 
     /// The boulders, the holes and the squares as a way is planned over them, in the field's

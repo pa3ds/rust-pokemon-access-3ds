@@ -2013,6 +2013,17 @@ impl SunFieldReader {
         let drawn = self.drawn(player, area, zone)?;
         let (shapes, puzzles) = self.shapes(player, found, &drawn)?;
         *self.shaped.borrow_mut() = shapes.clone();
+        // No read of its own, as `water_list` has them; ground no block holds is open.
+        let walls = match &self.walls {
+            Some(walls) if !puzzles.standing.is_empty() => walls.area(area, None)?,
+            _ => None,
+        };
+        let stands = |point: Point| -> Result<bool> {
+            Ok(match &walls {
+                None => true,
+                Some(walls) => walls.open(cell_of(point)?) != Some(false),
+            })
+        };
         let known = match &self.plaza {
             Some(plaza) if self.layout.plaza.contains(&zone) => plaza.people()?,
             _ => IndexMap::new(),
@@ -2048,12 +2059,14 @@ impl SunFieldReader {
                     }
                 };
                 let item = self.obstacle(self.model(code), &cells, source, zone, code);
-                out.extend(item.map(|item| Interactable {
-                    move_model: true,
-                    pushes: Some(puzzles.pushes(&one, self.turn.get())),
-                    start,
-                    ..item
-                }));
+                if let Some(item) = item {
+                    out.push(Interactable {
+                        move_model: true,
+                        pushes: Some(puzzles.pushes(&one, self.turn.get(), &stands)?),
+                        start,
+                        ..item
+                    });
+                }
                 continue;
             }
             let record = kept.iter().find(|record| {
