@@ -2655,6 +2655,39 @@ fn test_a_hidden_item_is_not_listed_though_the_field_builds_it_an_actor() {
     );
 }
 
+/// The Shady House's ball lies past a table: its shape, how far off A takes it, reached over the
+/// table's near side as a box 150 deep, and P led there and said the player had arrived.
+#[test]
+fn test_a_ball_is_where_it_lies_and_not_as_wide_as_it_is_taken_from() {
+    let record = Record {
+        kind: zones::ITEM_BALL,
+        ..record(
+            46.58 * C,
+            50.46 * C,
+            Some(Shape {
+                west: 46.0 * C,
+                north: 49.0 * C,
+                east: 47.2 * C,
+                south: 52.0 * C,
+            }),
+        )
+    };
+    let ball = field::made(
+        field::ITEM,
+        record.x,
+        record.z,
+        Some(&record),
+        BEDROOM,
+        false,
+        None,
+        &IndexMap::new(),
+        &IndexMap::new(),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!((ball.cell, ball.size, ball.faced), ((46, 50), (1, 1), true));
+}
+
 /// Jetting through a rock on Route 15 dropped a Stardust where the rock stood, and nothing
 /// listed it (sun_sharpedo_jet, spike 348): an item's actor no record of the ROM places, built in
 /// the field's list of items dropped. It is listed under items, over its one cell, as an item

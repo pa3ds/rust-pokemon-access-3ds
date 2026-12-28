@@ -297,7 +297,8 @@ pub struct Interactable {
     pub crosses: Vec<((i64, i64), f64)>,
     /// Whether it is taken from beside it, facing it, though its cell can be stood in: a hidden
     /// item, which A finds from the cell before it (spike 145), and water, which Surf is used on
-    /// from beside it, where Shift and P surfed onto it (or_water_pathfinding_weirdness).
+    /// from beside it, where Shift and P surfed onto it (or_water_pathfinding_weirdness); and Sun's
+    /// item balls, whose bodies close no cell the player stands in.
     pub faced: bool,
     /// For someone the game says can be talked to from a range of its own, each cell beside the
     /// range and the way to face from it, into the range, and the range's own cells, facing any

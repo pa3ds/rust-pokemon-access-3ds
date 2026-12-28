@@ -300,6 +300,9 @@ pub type ZoneOf = Arc<dyn Fn(Cell) -> Option<i64> + Send + Sync>;
 /// (`Ground.ground_height`).
 pub type GroundHeight = Arc<dyn Fn(Cell) -> Result<Option<f64>> + Send + Sync>;
 
+/// `Callable[[Cell, float], bool | None]`: `Ground.near_floor`.
+pub type NearFloor = Arc<dyn Fn(Cell, f64) -> Option<bool> + Send + Sync>;
+
 /// Where the player can walk, as far as the map loaded now says: what pathfinding walks on.
 ///
 /// A cell cannot be walked where its chunk's blocked bit is set — a tree, a wall, a door, a sign,
@@ -470,6 +473,9 @@ pub struct Ground {
     /// thing is walked up to only from a cell within `2 * CLIMB` of its height, as on a stacked
     /// ground (`open`).
     pub ground_height: Option<GroundHeight>,
+    /// Whether a cell has a floor a thing at a height is reached from, None where it has no floor
+    /// at all, on a ground whose `search` knows the floors and these cells do not: Sun's (`goals`).
+    pub near_floor: Option<NearFloor>,
     /// How high each thing in a cell of `standing` stands, None where not known: on a stacked
     /// ground it stands on its cell's floor nearest that, and in nobody's way on the others. In
     /// Sootopolis Gym a Beauty stands in the lower floor's corridor under an invisible blocker in
@@ -623,6 +629,7 @@ impl Default for Ground {
             stacked: false,
             level: None,
             ground_height: None,
+            near_floor: None,
             heights: IndexMap::new(),
             strands: 0,
             lanes: Arc::new(IndexMap::new()),
@@ -685,6 +692,7 @@ impl fmt::Debug for Ground {
             .field("stacked", &self.stacked)
             .field("level", &self.level)
             .field("ground_height", &self.ground_height.is_some())
+            .field("near_floor", &self.near_floor.is_some())
             .field("heights", &self.heights)
             .field("strands", &self.strands)
             .field("lanes", &self.lanes)
@@ -2103,6 +2111,46 @@ impl Ground {
     /// Iki Town is on its platform, in a cell the cells close and the search walks to
     /// (sun_mahalo_trail).
     pub fn goals(&self, item: &Interactable) -> Result<IndexMap<Cell, Option<&'static str>>> {
+        // A Totem Sticker hangs on the outer wall of Hau'oli City's pier, over a quay 100 below
+        // its top. The one open cell beside it is the top's, where A does nothing, and P said the
+        // player there had come to it; its range reaches a cell of the quay. An exit's height is
+        // the middle of its box, and one on a slope is walked onto at its foot.
+        let found = self.any_goals(item)?;
+        let (Some(near), Some(height)) = (&self.near_floor, item.height) else {
+            return Ok(found);
+        };
+        if item.category == "exits" {
+            return Ok(found);
+        }
+        for cells in [&found, &item.talked_from.iter().copied().collect()] {
+            let level: IndexMap<Cell, Option<&'static str>> = cells
+                .iter()
+                .filter(|&(&cell, _way)| near(cell, height) == Some(true))
+                .map(|(&cell, &way)| (cell, way))
+                .collect();
+            if !level.is_empty() {
+                return Ok(level);
+            }
+        }
+        Ok(found)
+    }
+
+    /// The cells the game's own range for `item` reaches (`Interactable.talked_from`), but
+    /// those on another floor where any is on its own. One of no floor stays: a player at a
+    /// counter stands in one.
+    pub fn ranged(&self, item: &Interactable) -> IndexMap<Cell, Option<&'static str>> {
+        let mut cells: IndexMap<Cell, Option<&'static str>> =
+            item.talked_from.iter().copied().collect();
+        if let (Some(near), Some(height)) = (&self.near_floor, item.height)
+            && cells.keys().any(|&cell| near(cell, height) == Some(true))
+        {
+            cells.retain(|&cell, _way| near(cell, height) != Some(false));
+        }
+        cells
+    }
+
+    /// `goals`, on any floor: Python's `_goals`.
+    fn any_goals(&self, item: &Interactable) -> Result<IndexMap<Cell, Option<&'static str>>> {
         if !item.pressed_from.is_empty() {
             // ponytail: the cells' word for ground the search walks by its own floors; ask the
             // search which nodes join if a door ever stands where all nine cells are closed.
@@ -2155,6 +2203,13 @@ impl Ground {
         if !shut.is_empty() {
             return Ok(shut);
         }
+        // An item is taken from no further than beside it, and where its own body closes that cell
+        // a search of its own walks round the body by its shape: a cell further out, P ended at the
+        // edge of A's reach, and A did nothing at the ball in the Shady House.
+        let bare = (self.search.is_some() && item.category == "items").then(|| Ground {
+            standing: IndexSet::new(),
+            ..self.clone()
+        });
         let mut beside: IndexMap<Cell, Option<&'static str>> = IndexMap::new();
         for out in 1..=self.reach {
             for &cell in &cells {
@@ -2163,7 +2218,11 @@ impl Ground {
                         continue;
                     }
                     let near = (cell.0 - dx * out, cell.1 - dz * out);
-                    if !cells.contains(&near) && self.by(near, item.height)? {
+                    let ground = match &bare {
+                        Some(bare) if out == 1 => bare,
+                        _ => self,
+                    };
+                    if !cells.contains(&near) && ground.by(near, item.height)? {
                         beside.insert(near, Some(direction));
                     } else if out == 1 && self.counter(near)? {
                         let across = (near.0 - dx, near.1 - dz);
@@ -2204,8 +2263,10 @@ impl Ground {
                 }
             }
         }
-        let past = self.past_bodies(item, &cells, &beside)?;
-        beside.extend(past);
+        if bare.is_none() {
+            let past = self.past_bodies(item, &cells, &beside)?;
+            beside.extend(past);
+        }
         if item.place_kind() == Some(WATER_SOURCE) {
             for &cell in &cells {
                 if self.open_at(cell, item.height)? {

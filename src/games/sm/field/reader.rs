@@ -76,7 +76,7 @@ use crate::core::heaps::ReadEach;
 use crate::core::memory::Memory;
 use crate::core::pathfind;
 use crate::core::rtti::ClassNames;
-use crate::games::common::field::ground::{Ground, JET, Of, ROCK_SMASH, STRENGTH};
+use crate::games::common::field::ground::{Ground, JET, NearFloor, Of, ROCK_SMASH, STRENGTH};
 use crate::games::common::field::pad::{self, quarter};
 use crate::games::common::field::things::{
     CameraSettling, Circling, EDGE_SOURCE, FURNITURE_SOURCE, Field, Interactable, LeanAt, LeanHere,
@@ -1081,11 +1081,24 @@ impl SunFieldReader {
             .filter(|&cell| cell != standing)
             .map(|cell| turned(cell, turn))
             .collect();
-        // ponytail: no cell's height is given the ground, so where a thing's own floor cannot
-        // be walked to the way ends on the nearest floor beside it, whatever its height. A
-        // thing's height is not its floor's here (a person not yet placed is at 0, an exit at
-        // the middle of its box, a shelf 108 over its floor), and checked against the floor's
-        // it took real ways away (spike 334); compare the floors beside a thing if one misleads.
+        // A thing is walked up to on its own floor where one it is reached from is near its height,
+        // and else on any (`Ground.goals`): its height is not always its floor's (a person not yet
+        // placed is at 0, an exit at the middle of its box, a shelf 108 over its floor), and held
+        // to it with no other, real ways were lost (spike 334).
+        // ponytail: a cell with a floor near the thing's height and another over or under it may
+        // be come to on the other; hand the search the height if one is ever found so.
+        let near_floor: NearFloor = {
+            let walls = walls.clone();
+            Arc::new(move |cell, height| {
+                let floors = walls.floors(unturned(cell, turn));
+                (!floors.is_empty()).then(|| {
+                    floors.iter().any(|&(low, high)| {
+                        ((low - 2 * WALK_UP) as f64) < height
+                            && height < (high + 2 * WALK_UP) as f64
+                    })
+                })
+            })
+        };
         let mut closed = ground.standing.clone();
         closed.extend(props.iter().copied());
         closed.extend(held);
@@ -1111,6 +1124,7 @@ impl SunFieldReader {
         let mut ground = Ground {
             standing: closed,
             reach: REACH,
+            near_floor: Some(near_floor),
             stands_off: match self.ride.get() {
                 None => 0,
                 Some(ride) => py::ceil((ride - RADIUS) / CELL)?,
@@ -2947,9 +2961,13 @@ pub(crate) fn made(
     // with a place it puts the player is walked into, all of its box (`zones._through`).
     // A door is where it stands too: walking into it does nothing, and A opens it from before
     // it, faced; and so every other warp A takes the player through (spike 337), and the
-    // League's doors (`zones.CHAMBER_DOOR`).
+    // League's doors (`zones.CHAMBER_DOOR`). An item is where it lies: its shape is how far off
+    // A takes it, 60 round and 150 tall, and taken as a box a way to it ended beside the box, past
+    // where A works, at a third of the balls of both games. The Shady House's lies past a table,
+    // and P led to the near side of it.
     let front = record.and_then(|record| record.front);
-    let (first, size) = if front.is_some() || (!crosses.is_empty() && name != WARP) {
+    let (first, size) = if front.is_some() || name == ITEM || (!crosses.is_empty() && name != WARP)
+    {
         (at, (1, 1))
     } else {
         reach(at, record)?
@@ -2999,8 +3017,10 @@ pub(crate) fn made(
                 ..Interactable::new("items", HIDDEN_ITEM, first)
             }));
         }
+        // Solid: stood beside, its body no longer closes its own cell, and P went on "1 west".
         return Ok(Some(Interactable {
             size,
+            faced: true,
             code: record.map_or(0, |record| record.code),
             source: place_of(ITEM_SOURCE, x, z)?,
             home: Some(home),

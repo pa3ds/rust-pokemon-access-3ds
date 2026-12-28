@@ -11,7 +11,7 @@ use std::sync::Arc;
 use indexmap::{IndexMap, IndexSet};
 
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
-use super::test_rail;
+use super::{test_navigate, test_rail};
 use crate::core::config::{Extras, HIDDEN_ALL, HIDDEN_OFF, HIDDEN_UNDERWATER};
 use crate::core::discovery::{ALLOCATION, Found};
 use crate::core::memory::Memory;
@@ -3989,6 +3989,123 @@ fn test_a_stair_is_where_the_ground_meets_a_floor_over_it() {
         ..Chunk::new((40, 0), lower.words)
     };
     assert_eq!(mapblock::joins(&chunk), IndexMap::from([((43, 6), 189.0)]));
+}
+
+/// A Totem Sticker on the outer wall of Hau'oli City's pier hangs over a quay 100 below the
+/// pier's top. P led to the top, where A does nothing. A quay's cell beside it is the one end,
+/// as it is of the cells its range reaches, and those are the ends where none beside it is on the
+/// quay; a thing no floor beside it is near, a shelf 108 over its own, is walked up to from any.
+#[test]
+fn test_a_thing_is_walked_up_to_on_its_own_floor_where_one_beside_it_is_near() {
+    let (east, west) = (Some(pathfind::EAST), Some(pathfind::WEST));
+    let ground = Ground {
+        near_floor: Some(Arc::new(|cell, height: f64| {
+            let floor = if [(3, 0), (3, 1)].contains(&cell) {
+                -1200.0
+            } else {
+                -1100.0
+            };
+            Some((height - floor).abs() < 100.0)
+        })),
+        ..Ground::default()
+    };
+    let sticker = Interactable {
+        height: Some(-1200.0),
+        talked_from: vec![((1, 1), east), ((3, 1), west)],
+        ..Interactable::new("items", "Totem Sticker", (2, 1))
+    };
+    assert_eq!(
+        ground.goals(&sticker).unwrap(),
+        IndexMap::from([((3, 1), west)])
+    );
+    assert_eq!(ground.ranged(&sticker), IndexMap::from([((3, 1), west)]));
+    let exit = Interactable {
+        category: "exits".to_string(),
+        ..sticker.clone()
+    };
+    assert_eq!(
+        ground.goals(&exit).unwrap(),
+        IndexMap::from([((2, 1), None)])
+    );
+    let counter = Ground {
+        near_floor: Some(Arc::new(|cell, _height| match cell {
+            (1, 1) => Some(false),
+            (3, 1) => Some(true),
+            _ => None,
+        })),
+        ..ground.clone()
+    };
+    let across = Interactable {
+        talked_from: vec![((1, 1), east), ((3, 1), west), ((2, 2), None)],
+        ..sticker.clone()
+    };
+    assert_eq!(
+        counter.ranged(&across),
+        IndexMap::from([((3, 1), west), ((2, 2), None)])
+    );
+    let walled = Ground {
+        standing: IndexSet::from([(3, 1)]),
+        ..ground.clone()
+    };
+    let reaching = Interactable {
+        talked_from: vec![((1, 1), east), ((3, 0), None)],
+        ..sticker.clone()
+    };
+    assert_eq!(
+        walled.goals(&reaching).unwrap(),
+        IndexMap::from([((3, 0), None)])
+    );
+    let shelf = Interactable {
+        height: Some(-900.0),
+        ..sticker.clone()
+    };
+    let any = Ground {
+        near_floor: None,
+        ..ground.clone()
+    };
+    let goals = ground.goals(&shelf).unwrap();
+    assert_eq!(goals, any.goals(&shelf).unwrap());
+    assert!(!goals.is_empty());
+    assert_eq!(
+        ground.ranged(&shelf),
+        sticker
+            .talked_from
+            .iter()
+            .copied()
+            .collect::<IndexMap<_, _>>()
+    );
+}
+
+/// The Shady House's ball closes the cell east of it with its body, and P ended in the next one,
+/// where A did nothing: a search that walks round bodies by their shape ends beside the ball. A
+/// person's is talked to across, and gen 6's cells are the whole of what is walked.
+#[test]
+fn test_an_item_s_own_body_is_walked_up_to_and_not_kept_a_cell_off() {
+    let ball = Interactable {
+        faced: true,
+        ..Interactable::new("items", "item ball", (6, 0))
+    };
+    let cells = Ground {
+        standing: IndexSet::from([(5, 0), (6, 1), (6, -1), (6, 0), (7, 0)]),
+        reach: 3,
+        ..Ground::default()
+    };
+    let lattice = Ground {
+        search: Some(Arc::new(test_navigate::Unasked)),
+        ..cells.clone()
+    };
+    let west = Some(&Some(pathfind::WEST));
+    let goals = cells.goals(&ball).unwrap();
+    assert_eq!(goals.get(&(8, 0)), west);
+    assert!(!goals.contains_key(&(7, 0)));
+    let goals = lattice.goals(&ball).unwrap();
+    assert_eq!(goals.get(&(7, 0)), west);
+    assert!(!goals.contains_key(&(8, 0)));
+    let person = Interactable {
+        category: "people".to_string(),
+        ..ball
+    };
+    assert!(lattice.goals(&person).unwrap().contains_key(&(8, 0)));
 }
 
 /// Playing x_tower_of_mastery's save (spike 248): every street of the Tower of Mastery

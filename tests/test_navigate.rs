@@ -4882,7 +4882,7 @@ fn corridor() -> Vec<Cell> {
 }
 
 /// A search of a ground's own, asked nothing: Python's test gives the ground a bare object.
-struct Unasked;
+pub(crate) struct Unasked;
 
 impl Search for Unasked {
     fn find(

@@ -2109,13 +2109,8 @@ impl Guide {
             return Ok(None);
         }
         let mut goals = aims(&ground, item, push)?;
-        // `dict(item.talked_from)`: the last way given for a cell.
-        if let Some(&(_cell, way)) = item
-            .talked_from
-            .iter()
-            .rev()
-            .find(|(cell, _way)| *cell == r#where.cell)
-        {
+        let ranged = ground.ranged(item);
+        if let Some(&way) = ranged.get(&r#where.cell) {
             // Where the game's own range for talking to them reaches, the player is there: at a
             // Pokémon Center's counter, in the nurse's range, P said "1 south" to the cell
             // straight before her (us_pokemon_center_pathfinding_glitch, us_cafe).
@@ -2123,13 +2118,11 @@ impl Guide {
         }
         let mut path = ground.find(r#where.cell, &goals, heading, Some(item), true, None)?;
         let mut short = !reached(&ground, item, &goals, &path)?;
-        if short && !item.talked_from.is_empty() {
+        if short && !ranged.is_empty() {
             // Walled in, they are talked to from where the game's own range for it reaches.
-            let talked: IndexMap<Cell, Option<&'static str>> =
-                item.talked_from.iter().copied().collect();
-            let over = ground.find(r#where.cell, &talked, heading, Some(item), true, None)?;
-            if reached(&ground, item, &talked, &over)? {
-                (goals, path, short) = (talked, over, false);
+            let over = ground.find(r#where.cell, &ranged, heading, Some(item), true, None)?;
+            if reached(&ground, item, &ranged, &over)? {
+                (goals, path, short) = (ranged, over, false);
             }
         }
         // Come through a warp, the player stands in its own cells, which are walked round: Sun's
