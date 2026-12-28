@@ -1197,8 +1197,18 @@ fn test_every_scene_of_a_version_has_its_like_in_the_other() -> Result<()> {
     let pairs = [
         ("sm", 0x0004000000164800, 0x0004000000175E00, altar),
         ("sm", 0x00040000001B5000, 0x00040000001B5100, ultra),
-        ("xy", 0x0004000000055D00, 0x0004000000055E00, IndexMap::new()),
-        ("oras", 0x000400000011C400, 0x000400000011C500, IndexMap::new()),
+        (
+            "xy",
+            0x0004000000055D00,
+            0x0004000000055E00,
+            IndexMap::new(),
+        ),
+        (
+            "oras",
+            0x000400000011C400,
+            0x000400000011C500,
+            IndexMap::new(),
+        ),
     ];
     for (game, one, other, twins) in pairs {
         let folder = field::names().with_file_name(game);
