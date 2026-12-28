@@ -137,6 +137,7 @@ p-more-teleporters = { $count ->
     [one] dann noch 1 Teleporter
    *[other] dann noch { $count } Teleporter
 }
+p-out-and-back = durch den Teleporter und zurück
 how-up-the-ramp = die Rampe hinauf
 how-down-the-ramp = die Rampe hinunter
 p-current = mit der Strömung { $bearing }
@@ -449,7 +450,7 @@ setting-pa3ds-extras-hidden_items-all = Überall
 setting-pa3ds-extras-trainer_names = Eigene Namen der Trainer
 setting-pa3ds-extras-trainer_names-about = Einen Trainer auf der Karte mit Klasse und eigenem Namen nennen, statt mit der Art Trainer, nach der er aussieht: das Spiel zeigt den Namen eines Trainers erst, wenn sein Kampf beginnt.
 setting-pa3ds-extras-puzzle_aid = Hilfe bei Rätseln
-setting-pa3ds-extras-puzzle_aid-about = Sagen, wie ein Rätsel gelöst wird, was das Spiel dem Spieler überlässt: den nächsten Schritt der Jagd nach Coiffwaff im Garten des Magnum-Opus-Palasts in X und Y, in der Liste der Karte, und welche Knöpfe in Chrys' Prüfung in Ultrasonne und Ultramond zu drücken sind, auf der Taste des Drehfelds (R).
+setting-pa3ds-extras-puzzle_aid-about = Sagen, wie ein Rätsel gelöst wird, was das Spiel dem Spieler überlässt: den nächsten Schritt der Jagd nach Coiffwaff im Garten des Magnum-Opus-Palasts in X und Y, und in Ultrasonne und Ultramond den der Räume mit den Mauzi-Statuen im Rocket-Schloss, beide in der Liste der Karte, und welche Knöpfe in Chrys' Prüfung in denselben beiden Spielen zu drücken sind, auf der Taste des Drehfelds (R).
 settings-title = Mod-Einstellungen
 settings-page-general = Allgemein
 settings-page-speech = Sprachausgabe

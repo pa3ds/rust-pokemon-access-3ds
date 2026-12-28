@@ -137,6 +137,7 @@ p-more-teleporters = { $count ->
     [one] puis encore 1 téléporteur
    *[other] puis encore { $count } téléporteurs
 }
+p-out-and-back = par le téléporteur, aller et retour
 how-up-the-ramp = monter la rampe
 how-down-the-ramp = descendre la rampe
 p-current = suivre le courant { $bearing }
@@ -449,7 +450,7 @@ setting-pa3ds-extras-hidden_items-all = Partout
 setting-pa3ds-extras-trainer_names = Noms propres des Dresseurs
 setting-pa3ds-extras-trainer_names-about = Appeler un Dresseur sur la carte par sa classe et son nom, plutôt que par le genre de Dresseur qu'il a l'air d'être : le jeu ne montre le nom d'un Dresseur qu'au début de son combat.
 setting-pa3ds-extras-puzzle_aid = Aide pour les énigmes
-setting-pa3ds-extras-puzzle_aid-about = Dire comment résoudre une énigme, ce que le jeu laisse au joueur : l'étape suivante de la poursuite de Couafarel dans le jardin du Palais Chaydeuvre dans X et Y, dans la liste de la carte, et quels boutons presser dans l'épreuve de Chrys dans Ultra-Soleil et Ultra-Lune, avec la touche du plateau tournant (R).
+setting-pa3ds-extras-puzzle_aid-about = Dire comment résoudre une énigme, ce que le jeu laisse au joueur : l'étape suivante de la poursuite de Couafarel dans le jardin du Palais Chaydeuvre dans X et Y, et, dans Ultra-Soleil et Ultra-Lune, celle des salles aux statues de Miaouss du Château Rocket, toutes deux dans la liste de la carte, et quels boutons presser dans l'épreuve de Chrys dans ces deux jeux, avec la touche du plateau tournant (R).
 settings-title = Paramètres du mod
 settings-page-general = Général
 settings-page-speech = Parole

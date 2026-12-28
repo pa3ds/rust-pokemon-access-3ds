@@ -7,6 +7,7 @@ button-Btn_Bag = バッグ
 button-Btn_Run = にげる
 button-Btn_Zenryoku = Ｚパワー
 button-Btn_Mega = メガシンカ
+button-Btn_UB = ウルトラバースト
 texture-Battle_Kouka_00 = こうかばつぐん
 texture-Battle_Kouka_01 = いまひとつ
 texture-Battle_Kouka_02 = こうかなし

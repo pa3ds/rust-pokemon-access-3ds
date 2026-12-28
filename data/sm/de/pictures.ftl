@@ -7,6 +7,7 @@ button-Btn_Bag = Beutel
 button-Btn_Run = Flucht
 button-Btn_Zenryoku = Z-Kraft
 button-Btn_Mega = Mega-Entwicklung
+button-Btn_UB = Ultra Burst
 texture-Battle_Kouka_00 = Sehr effektiv
 texture-Battle_Kouka_01 = Nicht sehr effektiv
 texture-Battle_Kouka_02 = Wirkungslos

@@ -20,6 +20,9 @@ button-Btn_Zenryoku = Z-Power
 # each language's here are those drawn in its own copy, `Battle_Megashinka_g.bflim` in archive
 # a/0/6/7 of Sun's ROM.
 button-Btn_Mega = Mega Evolution
+# The button there for Ultra Burst, its words drawn the same way: `Grpfont_battleButtonUB_00.bflim`
+# in archive a/0/6/7 of Ultra Sun's ROM.
+button-Btn_UB = Ultra Burst
 
 # How well a move works on the Pokémon facing the player's, a tag on the move's button once
 # that Pokémon has been met. The words are drawn in the pictures, and each language's here are

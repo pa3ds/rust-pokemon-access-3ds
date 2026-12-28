@@ -7,6 +7,7 @@ button-Btn_Bag = 가방
 button-Btn_Run = 도망간다
 button-Btn_Zenryoku = Z파워
 button-Btn_Mega = 메가진화
+button-Btn_UB = 울트라버스트
 texture-Battle_Kouka_00 = 효과가 굉장함
 texture-Battle_Kouka_01 = 효과가 별로
 texture-Battle_Kouka_02 = 효과 없음

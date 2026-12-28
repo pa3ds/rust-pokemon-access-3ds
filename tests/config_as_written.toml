@@ -250,8 +250,9 @@ hidden_items = "off"
 trainer_names = false
 
 # Say how to solve a puzzle, which the game leaves to the player: the next step of the Furfrou
-# chase in Parfum Palace's garden in X and Y, in the map's list, and which buttons to press in
-# Sophocles's trial in Ultra Sun and Ultra Moon, on the Roller's key (R).
+# chase in Parfum Palace's garden in X and Y and, in Ultra Sun and Ultra Moon, of the rooms of
+# Meowth statues in Team Rocket's Castle, both in the map's list, and which buttons to press in
+# Sophocles's trial in the same two games, on the Roller's key (R).
 puzzle_aid = false
 
 [azahar]

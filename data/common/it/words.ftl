@@ -137,6 +137,7 @@ p-more-teleporters = { $count ->
     [one] poi ancora 1 teletrasportatore
    *[other] poi ancora { $count } teletrasportatori
 }
+p-out-and-back = attraverso il teletrasportatore e ritorno
 how-up-the-ramp = sali la rampa
 how-down-the-ramp = scendi la rampa
 p-current = segui la corrente { $bearing }
@@ -449,7 +450,7 @@ setting-pa3ds-extras-hidden_items-all = Ovunque
 setting-pa3ds-extras-trainer_names = Nomi propri degli Allenatori
 setting-pa3ds-extras-trainer_names-about = Chiamare un Allenatore sulla mappa con la sua classe e il suo nome, invece che con il tipo di Allenatore che sembra: il gioco mostra il nome di un Allenatore solo quando inizia la sua lotta.
 setting-pa3ds-extras-puzzle_aid = Aiuto con i rompicapi
-setting-pa3ds-extras-puzzle_aid-about = Dire come si risolve un rompicapo, cosa che il gioco lascia al giocatore: il passo successivo dell'inseguimento di Furfrou nel giardino della Reggia Aurea in X e Y, nell'elenco della mappa, e quali pulsanti premere nella prova di Chrys in Ultrasole e Ultraluna, con il tasto della pedana girevole (R).
+setting-pa3ds-extras-puzzle_aid-about = Dire come si risolve un rompicapo, cosa che il gioco lascia al giocatore: il passo successivo dell'inseguimento di Furfrou nel giardino della Reggia Aurea in X e Y, e, in Ultrasole e Ultraluna, quello delle stanze con le statue di Meowth nel Castello Team Rocket, entrambi nell'elenco della mappa, e quali pulsanti premere nella prova di Chrys negli stessi due giochi, con il tasto della pedana girevole (R).
 settings-title = Impostazioni della mod
 settings-page-general = Generale
 settings-page-speech = Voce

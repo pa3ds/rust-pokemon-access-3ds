@@ -7,6 +7,7 @@ button-Btn_Bag = 背包
 button-Btn_Run = 逃走
 button-Btn_Zenryoku = Ｚ力量
 button-Btn_Mega = 超級進化
+button-Btn_UB = 究極爆發
 texture-Battle_Kouka_00 = 效果絕佳
 texture-Battle_Kouka_01 = 效果不好
 texture-Battle_Kouka_02 = 沒有效果

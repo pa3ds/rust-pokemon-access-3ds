@@ -223,3 +223,17 @@ x-menu-new = nouveau
 x-menu-requests = demandes en attente
 x-menu-waiting = quelque chose t'attend
 x-menu-other-page = { $mark } sur l'autre page
+
+# Team Rocket's Castle in the Ultra games: the order a memory room's tiles light in, and a Meowth
+# statue with the way it looks.
+castle-order = Lumières { $tiles }
+castle-red = rouge
+castle-blue = bleu
+castle-green = vert
+castle-yellow = jaune
+statue-looks = { $person } face vers { $about }
+statue-ways = { $way }, tourne vers { $other }
+# With puzzle_aid on, what to go to next in a room of the statues, and a room to start over.
+step-next = étape suivante, { $person }
+statue-next = étape suivante, { $person } face vers { $about }
+statue-over = étape suivante, recommencez, passez devant { $person } face vers { $about }

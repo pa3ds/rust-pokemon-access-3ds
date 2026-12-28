@@ -7,6 +7,7 @@ button-Btn_Bag = Borsa
 button-Btn_Run = Fuga
 button-Btn_Zenryoku = Potere Z
 button-Btn_Mega = Megaevoluzione
+button-Btn_UB = Ultraesplosione
 texture-Battle_Kouka_00 = Superefficace
 texture-Battle_Kouka_01 = Poco efficace
 texture-Battle_Kouka_02 = Nessun effetto

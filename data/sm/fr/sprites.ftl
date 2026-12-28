@@ -49,6 +49,10 @@ sprite-0x25 = Blue
 sprite-0x27 = Sina
 # Anabel: class 171, Anabel the one trainer; Routes 2, 8 and 13, beside Looker
 sprite-0x2a = Cathy
+# Zossie: model 0x15b, no class of trainers, small, an orange braid, beside Dulse in the Ultra games; "An Alola to you!" (us_aether_paradise_story); the word the game calls Dulse and Soliera by, and her name, the system text's file 58 line 55
+sprite-0x15b = Ultra-Commando Zoé
+# Phyco: model 0x15d, no class of trainers, beside Soliera in the Ultra games; "This is Captain Phyco. And I am Soliera." (us_nebby_story_finale_3); the same word, and his name, file 58 line 57
+sprite-0x15d = Ultra-Commando Cym
 # The Royal: class 92, The Royal the one trainer; the Battle Royal Dome
 sprite-0x2e = Royal Mask
 # Looks many share: the ROM's word for the class
@@ -97,8 +101,6 @@ sprite-0xc5 = Homme
 sprite-0x39 = Homme
 # Middle-aged man: "I'd love to perform my best song up on stage someday", "Welcome to Malie City!"
 sprite-0x3c = Homme d’âge mûr
-# Man in sunglasses: sunglasses, a flowered shirt and a watch
-sprite-0x23 = Homme à lunettes de soleil
 # Little boy: a red cap; "Granny! Please! You've gotta buy me a Masked Royal mask!"
 sprite-0x31 = Petit garçon
 # Little boy: 0x31's look; "I just got a Mewtwo through Wonder Trade!!!"
@@ -116,10 +118,33 @@ sprite-0xb9 = Petit garçon
 sprite-0xa = Vicky
 # Looker: a trench coat; Routes 2, 8 and 13, Seafolk Village, Aether Paradise, beside Anabel; "Mr. Looker?" (the story text's name in each language)
 sprite-0x26 = Beladonis
-# Café owner: a striped shirt and an apron, one in every Pokémon Center: "Welcome to the Pokémon Center Café!"; pa3ds's own words
-sprite-0xb8 = Patron du café
+# Professor Samson Oak: model 0x23, sunglasses, a flowered shirt and a watch, everyone drawn as it in all four games; "I'm Oak—Samson Oak. I'm a Pokémon researcher" (Sun's story text 383 line 3), the story text's name in each language with its word for a professor
+sprite-0x23 = Professeur Raphaël Chen
+# Delivery person: model 0xb8, a striped shirt and an apron, in every Pokémon Center while a Mystery Gift waits, in the Shopping District and in Pikachu Valley, each handing one over; "I've got Mystery Gifts here with your name on them" (Sun's story text 372 line 0); the word X's table has
+sprite-0xb8 = Livreur
 # Poké Ball: tr1000, red and white, the three Hala carries in Iki Town and throws to send the starters out, drawn only through the throw (spike 321); the game's word for the item in this language
 sprite-0xc8 = Poké Ball
+# Meowth statue: in three rooms of Team Rocket's Castle in the Ultra games, drawn as a person's model; "The Meowth statue is looking straight ahead." (Ultra Sun's story text 446 lines 0 and 1), the game's own word in each language
+sprite-0x172 = statue de Miaouss
+
+## persons
+# Somebody whose look a crowd shares, named by the shared script they run when talked to (a/0/9/2), as furniture is.
+# Café owner: cases 5290 to 5304, behind the counter of each Pokémon Center's café in all four games and nobody else, drawn as model 0x3d, an old man; "Welcome to the Pokémon Center Café!" (Sun's story text 5 line 0); pa3ds's own words
+person-0x14aa = Patron du café
+person-0x14ab = Patron du café
+person-0x14ac = Patron du café
+person-0x14ad = Patron du café
+person-0x14ae = Patron du café
+person-0x14af = Patron du café
+person-0x14b0 = Patron du café
+person-0x14b1 = Patron du café
+person-0x14b2 = Patron du café
+person-0x14b3 = Patron du café
+person-0x14b4 = Patron du café
+person-0x14b5 = Patron du café
+person-0x14b6 = Patron du café
+person-0x14b7 = Patron du café
+person-0x14b8 = Patron du café
 
 ## furniture
 # What a thing running one of the game's shared scripts (a/0/9/2, cases from 5000) is, by the case, the same thing wherever it stands, as ORAS's furniture is named. Every other thing runs its zone's own script and is said as an object.
@@ -149,6 +174,116 @@ furniture-0x972e = bouton nord-ouest
 furniture-0x972f = bouton nord-est
 furniture-0x9730 = bouton sud-ouest
 furniture-0x9731 = bouton sud-est
+# warp hole: cases 5830, at both altars in the Ultra games, and 5833, the way back from each of the eleven worlds the Ultra Warp Ride comes out in, and nothing else in Ultra Sun, nothing in Sun; facing one, "Would you like to leap into the warp hole?" and "Would you like to go back to where you came from?" (us_nebby_story_finale_2): the word of Ultra Sun's story text 24 lines 0 and 6 and 362 line 19, the game's own in each language
+furniture-0x16c6 = portail
+furniture-0x16c9 = portail
+# elevator: cases 5310 to 5323, in Heahea City's buildings, Aether Paradise and Mount Lanakila, whose script asks "Which floor would you like to go to?" or, on the mountain, takes the player up without asking (Ultra Sun's story text 11 and its script file 17); the word of its story text 295 line 7, the game's own in each language
+furniture-0x14be = ascenseur
+furniture-0x14bf = ascenseur
+furniture-0x14c0 = ascenseur
+furniture-0x14c1 = ascenseur
+furniture-0x14c2 = ascenseur
+furniture-0x14c3 = ascenseur
+furniture-0x14c4 = ascenseur
+furniture-0x14c5 = ascenseur
+furniture-0x14c6 = ascenseur
+furniture-0x14c7 = ascenseur
+furniture-0x14c8 = ascenseur
+furniture-0x14c9 = ascenseur
+furniture-0x14ca = ascenseur
+furniture-0x14cb = ascenseur
+# pedestal: cases 35240, two on Exeggutor Island, "A flute is placed on a very old pedestal...", and 35440, one at the end of Vast Poni Canyon, "Will you take the Z-Crystal from the pedestal?" (Ultra Sun's story texts 343 line 1 and 353 line 0): the game's own in each language
+furniture-0x89a8 = piédestal
+furniture-0x8a70 = piédestal
+# stone monument: case 35382, one at the end of Vast Poni Canyon, "Faint letters can just barely be made out, carved into the ancient stone monument." (Ultra Sun's story text 350 line 0): the game's own in each language but French, whose line says the stone
+furniture-0x8a36 = stèle
+# meteor: case 5550, in Hokulani Observatory, "It's a meteor that fell from space..." (Ultra Sun's story text 7 line 8): the game's own in each language
+furniture-0x15ae = météorite
+# report: cases 34685 and 34686, two in Aether Paradise, "Aether Report: ..." (Ultra Sun's story text 301 line 10): the game's own in each language
+furniture-0x877d = rapport
+furniture-0x877e = rapport
+# book: case 36424, Malie Library's, which the story calls a very valuable book (Ultra Sun's story text 228 line 0, the game's own in each language); cases 5242 to 5248, 51261 and 52560, each a page of a book under its title, "An Alolan Picture Book", "On How to Heal Your Pokémon", all of the kind of Malie Library's shelves (0x6)
+furniture-0x147a = livre
+furniture-0x147b = livre
+furniture-0x147c = livre
+furniture-0x147d = livre
+furniture-0x147e = livre
+furniture-0x147f = livre
+furniture-0x1480 = livre
+furniture-0x8e48 = livre
+furniture-0xc83d = livre
+furniture-0xcd50 = livre
+# PC: case 5785, in Festival Plaza's castle, "This is the PC that you can use for communication." (Ultra Sun's story text 1061 line 53): the game's own in each language
+furniture-0x1699 = PC
+# cardboard boxes: case 5600, in Professor Kukui's lab, "It's full of cardboard boxes containing electrical appliances." (Ultra Sun's story text 8 line 0): the game's own in each language
+furniture-0x15e0 = cartons
+# screen: case 5932, two in Hau'oli City in the Ultra games, "The screen says..." (Ultra Sun's story text 496 line 56): the game's own in each language
+furniture-0x172c = écran
+# tree: cases 38122 to 38124 and 38162 to 38166, eight in Lush Jungle in the Ultra games, "There's a tree that looks like it might be a Sudowoodo..." and "...the sap dripping from the tree trunk" (Ultra Sun's story texts 463 and 465): the game's own in each language; which of them is which is left to the player
+furniture-0x94ea = arbre
+furniture-0x94eb = arbre
+furniture-0x94ec = arbre
+furniture-0x9512 = arbre
+furniture-0x9513 = arbre
+furniture-0x9514 = arbre
+furniture-0x9515 = arbre
+furniture-0x9516 = arbre
+# flowers: cases 38142 to 38145, four in Lush Jungle in the Ultra games, "...the flowers that are blooming here" (Ultra Sun's story text 464): the game's own in each language; how many there are is left to the player
+furniture-0x94fe = fleurs
+furniture-0x94ff = fleurs
+furniture-0x9500 = fleurs
+furniture-0x9501 = fleurs
+# door: cases 38562, in Hokulani Observatory, 52762 and 52805, in the Trainers' School, in the Ultra games, "The door is locked by the security system!", "It's locked!" and "The door is locked.", all of kind 0x1 (Ultra Sun's story text 471 line 0): the game's own in each language
+furniture-0x96a2 = porte
+furniture-0xce1a = porte
+furniture-0xce45 = porte
+# locker: case 52764, in the Trainers' School in the Ultra games (Ultra Sun's story text 687 line 8): the game's own in each language
+furniture-0xce1c = casier
+# bulletin board: case 52804, in the Trainers' School in the Ultra games, "Several pieces of paper are pinned to the bulletin board." (Ultra Sun's story text 689 line 2): the game's own in each language
+furniture-0xce44 = panneau d’affichage
+# letter in a bottle: cases 52500, 52540 and 52860, on three beaches in the Ultra games, "Do you want to read the letter in the bottle one more time?" (Ultra Sun's story text 673 line 12): the game's own in each language
+furniture-0xcd14 = message dans une bouteille
+furniture-0xcd3c = message dans une bouteille
+furniture-0xce7c = message dans une bouteille
+# trash can: case 52713, fifteen in Malie City's Kantonian Gym in the Ultra games, "The trash can is full of drinks and ice!" (Ultra Sun's story text 684 line 17): the game's own in each language but Italian, whose line names none
+furniture-0xcde9 = poubelle
+# pond: case 52280, on Royal Avenue in the Ultra games, "It's filled with cold water.", and the man who was cleaning the pond (Ultra Sun's story text 662 lines 0 and 3): the game's own in each language but German, whose line names none
+furniture-0xcc38 = bassin
+# switch: cases 39323 and 39383, in the Ultra games, "The switch has already been pressed!" (Ultra Sun's story text 440 line 18): the game's own in each language
+furniture-0x999b = interrupteur
+furniture-0x99d7 = interrupteur
+# machine: case 39443, in the Ultra games, "The machine has already been activated!" (Ultra Sun's story text 445 line 31): the game's own in each language
+furniture-0x9a13 = appareil
+# blue button: case 39503, in the Ultra games, "Do you want to press the blue button?" (Ultra Sun's story text 447 line 8): the game's own in each language
+furniture-0x9a4f = interrupteur bleu
+# red button: case 39504, in the Ultra games, "Do you want to press the red button?" (Ultra Sun's story text 447 line 10): the game's own in each language
+furniture-0x9a50 = interrupteur rouge
+# rock: case 38625, three in the lot on Mount Hokulani while Charjabug are being looked for in the Ultra games, "There's...a Pokémon buried here...?" (Ultra Sun's story text 474 line 13, which names none): part of the map, named as they look (spike 370)
+furniture-0x96e1 = rocher
+# car: case 52441, by the motel on Route 2 while a Meowth hides beneath it in the Ultra games, "Meowth is crouched beneath the car": part of the map (spike 370); the word the player's own car has
+furniture-0xccd9 = voiture
+# sign: case 5481, the board on an easel at the ultimate moves' counter in Hau'oli City's Shopping Mall, "Pokémon that can learn the ultimate moves..."; pa3ds's word for every sign
+furniture-0x1569 = panneau
+# nectar: cases 5103 to 5110 in Sun and 5106 to 5113 in Ultra Sun, two in each of the four flower meadows, each handing the player its meadow's nectar once a day (items 853 to 856, drawn as model 0x24); the last word of the items' names, the game's own in each language
+furniture-0x13ef = nectar
+furniture-0x13f0 = nectar
+furniture-0x13f1 = nectar
+furniture-0x13f2 = nectar
+furniture-0x13f3 = nectar
+furniture-0x13f4 = nectar
+furniture-0x13f5 = nectar
+furniture-0x13f6 = nectar
+furniture-0x13f7 = nectar
+furniture-0x13f8 = nectar
+furniture-0x13f9 = nectar
+# traffic cones: case 30097, on Route 1 in Ultra Sun, "No entry! This area is under construction!" (its story text 30 line 15), whose French and Spanish lines say a row of traffic cones; the game's own word in those two and pa3ds's own in the rest
+furniture-0x7591 = cônes de signalisation
+# ranking board: case 5841, one on each of Ultra Sun's four Mantine Surf beaches, which shows the beach's three best scores and which the surfer beside it calls a ranking board (its story text 494 line 36), the game's own in each language
+furniture-0x16d1 = tableau des scores
+# button: cases 39301 to 39303, the dark post with a red button on its top in the middle of each memory room of Team Rocket's Castle in the Ultra games, which the game says nothing of; the word its Meowth statues' button has (Ultra Sun's story text 446 line 1)
+furniture-0x9985 = bouton
+furniture-0x9986 = bouton
+furniture-0x9987 = bouton
 
 ## models
 # What a thing that stands still in the player's way is, by the model the game draws it as, the same thing wherever it stands.
@@ -167,9 +302,19 @@ model-0x23 = Cellule de Zygarde
 model-0x27 = Emblème des Dominants
 model-0x10027 = Emblème des Dominants
 model-0x20 = scintillement
+# red, blue, green and yellow tile: models 0x135 to 0x138, one of each in every memory room of Team Rocket's Castle in the Ultra games, grey until they light, each in its colour (spike 371); pa3ds's own words
+model-0x135 = dalle rouge
+model-0x136 = dalle bleue
+model-0x137 = dalle verte
+model-0x138 = dalle jaune
 
 ## places
 # A thing running its own zone's script, which every other thing in the game does as well, so named by its slot as the player's names file names one: zone, furniture, and its cell, x times 65536 plus z. Sun's and Ultra Sun's zones differ, and neither key names a thing in the other game.
+# your house sign: the sign outside the player's house on Route 1 (kind 0x33, case 15 in Sun and 16 in Ultra Sun), whose one line opens on the player's name, "...'s House", which pa3ds does not read; pa3ds's own words
+place-0x0-furniture-36700527 = panneau de votre maison
+# surfboard and car: outside the player's house on Route 1 in Ultra Sun (kind 0x33, cases 17 and 18): "It's your mom's beloved surfboard.", "It's your dad's car."; the game's own words in each language
+place-0x0-furniture-35520871 = planche de surf
+place-0x0-furniture-35783012 = voiture
 # fence: the Trainers' School's, crossed by facing it and pressing A, the game moving the player to the far side (kind 0x2a, cases 12 and 13; the block's mesh f0102i0108_schoolfence); Sun's zone 0x35, Ultra Sun's 0x3e; pa3ds's own words
 place-0x35-furniture-1376270 = clôture
 place-0x3e-furniture-1376270 = clôture
@@ -181,12 +326,19 @@ place-0x21-furniture-4063254 = tunnel
 # hedge: Po Town's southwest gap, crawled through by facing either end and pressing A, the game putting the player before the other, (21, 162) north of the hedge and (21, 165) south of it, in a row of clipped shrubs (seen in the rig, 2026-12-14); keyed by its north end, which the two ends listed as one keep (`sm.field.reader._ends`); Sun's zone 0x98, Ultra Sun's 0xb0; pa3ds's own words
 place-0x98-warp-1376419 = haie
 place-0xb0-warp-1376419 = haie
-# conveyor belt, shopping cart, dolls: the three things of Acerola's trial in the Thrifty Megamart that move on their own, each faced to fire up the Poké Finder at it (kinds 0x40, 0x2b and 0x29, the global script's cases 36461, 36481 and 36501); Sun's zone 0xc0, which Moon shares, Ultra Sun's trial being another; the words of Sun's story text 235 lines 0, 2 and 4, the game's own in each language
+# conveyor belt, shopping cart, dolls: the three things of Acerola's trial in the Thrifty Megamart that move on their own, each faced to fire up the Poké Finder at it (kinds 0x40, 0x2b and 0x29, the global script's cases 36461, 36481 and 36501); Sun's zone 0xc0 and Ultra Sun's 0xdc, the two trials' things at the same places; Ultra Sun's 0xde is the store after the trial, where they are drawn still and do nothing (`sm.VersionLayout.scenery`); the words of Sun's story text 235 lines 0, 2 and 4, the game's own in each language
 place-0xc0-furniture-2490434 = tapis roulant
+place-0xdc-furniture-2490434 = tapis roulant
+place-0xde-furniture-2490434 = tapis roulant
 place-0xc0-furniture-917560 = caddie
+place-0xdc-furniture-917560 = caddie
+place-0xde-furniture-917560 = caddie
 place-0xc0-furniture-3473440 = peluches
-# lock: the Megamart's door to its back room, faced: "The door is locked!" until the three are photographed, and then "You didn't do a thing, but the lock clicked open!" (story text 235 lines 10 and 11; case 34002, its record's +0x24 940); Sun's zone 0xc0; the word of line 11 in English and Japanese, whose other languages say the door, pa3ds's own in those
+place-0xdc-furniture-3473440 = peluches
+place-0xde-furniture-3473440 = peluches
+# lock: the Megamart's door to its back room, faced: "The door is locked!" until the three are photographed, and then "You didn't do a thing, but the lock clicked open!" (story text 235 lines 10 and 11; case 34002, its record's +0x24 940, and Ultra Sun's 34003 at the same place); Sun's zone 0xc0, Ultra Sun's 0xdc; the word of line 11 in English and Japanese, whose other languages say the door, pa3ds's own in those
 place-0xc0-furniture-2228249 = serrure
+place-0xdc-furniture-2228249 = serrure
 # door to Fighting, Rock, Ghost and Flying chamber: the Pokémon League's four, round blue doors alike but for the round emblem over each, the symbol of the type met behind it: a fist on orange, a cut stone, a swirl on purple and a wing on green, west, northwest, northeast and east of the hall (kind 0x3e, cases 1 to 4; sun_elite4_hala); facing a beaten one, "The door has been barred..." (Sun's story text 700 line 0, the game's word for a door in each language); the types' words are the game's own, system text 107; Sun's zone 0xdb. Ultra Sun's, in its zone 0xfb, are left a door each: one of its Elite Four is another, and nobody has seen its emblems
 place-0xdb-furniture-131106 = porte de la salle Combat
 place-0xdb-furniture-1703936 = porte de la salle Roche
@@ -197,3 +349,71 @@ place-0xe0-furniture-2752539 = trône
 place-0x100-furniture-2752539 = trône
 # Pinger: Sophocles's machine at the north of his trial's room (case 2); Ultra Sun's zone 0xf5; the name of Ultra Sun's story text 472 line 1, the game's own in each language
 place-0xf5-furniture-917510 = Appeau Master L33T
+# elevator: Megalo Tower's, double doors with a red arrow each side, faced and gone in by A, the game moving the player through the cabin to the other end (kind 0x42, model 0x105; us_nebby_story_finale_3); the Ultra games' zones 0x142 and 0x144; the word of their story text 295 line 7, the game's own in each language
+place-0x142-furniture-2752547 = ascenseur
+place-0x144-furniture-2687036 = ascenseur
+# door: a building's in Ultra Megalopolis, faced: "Behind the door, you can barely make out people hiding in fear and apprehension..." (kind 0x31, case 9); the word of that line, the game's own in each language
+place-0x142-furniture-3866707 = porte
+# sign: on each of Ultra Sun's four Mantine Surf beaches (kind 0x34), "You can Mantine Surf at special Surf Spots!"; pa3ds's word for every sign
+place-0xb-furniture-5505187 = panneau
+place-0x58-furniture-11797007 = panneau
+place-0xa6-furniture-41419377 = panneau
+place-0x10f-furniture-20644136 = panneau
+# pedestal: a Z-Crystal's, "You reached out to grab the Z-Crystal from the pedestal!", on an area's own script (kind 3, case 1): Ten Carat Hill, Haina Desert and Mount Lanakila, Sun's zones and then Ultra Sun's, and its Plains Grotto; the word of the pedestals above
+place-0x13-furniture-4587703 = piédestal
+place-0xa0-furniture-36372518 = piédestal
+place-0xb4-furniture-6488175 = piédestal
+place-0x1b-furniture-4587703 = piédestal
+place-0xb8-furniture-36372518 = piédestal
+place-0xcd-furniture-6488175 = piédestal
+place-0x123-furniture-2818080 = piédestal
+# snapshot: three in Ultra Sun, "It's the snapshot of you, Hau, and Lillie!"; the word of that line, the game's own in each language
+place-0x23-furniture-2752550 = photo
+place-0x29-furniture-25231400 = photo
+place-0x2e-furniture-2097187 = photo
+# shelves: two in Heahea City's GAME FREAK office in Ultra Sun, "There are tons of game-development documents packing the shelves!" (kind 0x31, case 3); the game's own word where the line has one, pa3ds's own in the rest
+place-0x86-furniture-2883615 = étagères
+place-0x86-furniture-3473458 = étagères
+# goods: the fifteen displays of the supermarket at Royal Avenue, six cases between them, each a list of what is for sale and its prices (kinds 0x33 and 0x35, cases 13 to 17 and 19); Sun's zone 0x79, Ultra Sun's 0x8c; pa3ds's own words
+place-0x79-furniture-1179698 = produits
+place-0x79-furniture-1310781 = produits
+place-0x79-furniture-1703973 = produits
+place-0x79-furniture-1703986 = produits
+place-0x79-furniture-2228261 = produits
+place-0x79-furniture-2228274 = produits
+place-0x79-furniture-2752549 = produits
+place-0x79-furniture-2752562 = produits
+place-0x79-furniture-2883610 = produits
+place-0x79-furniture-3276837 = produits
+place-0x79-furniture-3407898 = produits
+place-0x79-furniture-3801129 = produits
+place-0x79-furniture-3801133 = produits
+place-0x79-furniture-3801142 = produits
+place-0x79-furniture-3801146 = produits
+place-0x8c-furniture-1179698 = produits
+place-0x8c-furniture-1310781 = produits
+place-0x8c-furniture-1703973 = produits
+place-0x8c-furniture-1703986 = produits
+place-0x8c-furniture-2228261 = produits
+place-0x8c-furniture-2228274 = produits
+place-0x8c-furniture-2752549 = produits
+place-0x8c-furniture-2752562 = produits
+place-0x8c-furniture-2883610 = produits
+place-0x8c-furniture-3276837 = produits
+place-0x8c-furniture-3407898 = produits
+place-0x8c-furniture-3801129 = produits
+place-0x8c-furniture-3801133 = produits
+place-0x8c-furniture-3801142 = produits
+place-0x8c-furniture-3801146 = produits
+# statue: two pairs on Mount Lanakila, the guardian deities', "It is a statue depicting the guardian deity that protects the island." (kind 0x24, cases 2 and 6); Sun's zones 0xb0 and 0xb3, Ultra Sun's 0xc8 and 0xcb; the word of that line in each language
+place-0xb0-furniture-2555964 = statue
+place-0xb0-furniture-3014716 = statue
+place-0xc8-furniture-2555964 = statue
+place-0xc8-furniture-3014716 = statue
+place-0xb3-furniture-5439526 = statue
+place-0xb3-furniture-6488102 = statue
+place-0xcb-furniture-5439526 = statue
+place-0xcb-furniture-6488102 = statue
+# distortion: the altar's in Sun and Moon, "Beyond the distortion you can see what looks to be another world..." (case 2, zones 0xf7 and 0xf9); the word of that line, the game's own in each language
+place-0xf7-furniture-3145809 = brèche
+place-0xf9-furniture-3145809 = brèche

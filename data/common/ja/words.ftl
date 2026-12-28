@@ -135,6 +135,7 @@ p-more-vines = { $count ->
 p-more-teleporters = { $count ->
    *[other] あと{ $count }枚のワープパネル
 }
+p-out-and-back = ワープパネルで隣の部屋へ行って戻る
 how-up-the-ramp = 坂を上る
 how-down-the-ramp = 坂を下る
 p-current = 海流に乗って{ $bearing }
@@ -441,7 +442,7 @@ setting-pa3ds-extras-hidden_items-all = どこでも
 setting-pa3ds-extras-trainer_names = トレーナーの名前
 setting-pa3ds-extras-trainer_names-about = マップ上のトレーナーを、見た目のトレーナーの種類ではなく、肩書きと名前で呼ぶ。ゲームがトレーナーの名前を見せるのは、その勝負が始まるときだけ。
 setting-pa3ds-extras-puzzle_aid = パズルの手助け
-setting-pa3ds-extras-puzzle_aid-about = ゲームがプレイヤーに任せているパズルの解き方を言う。X・Yのパルファム宮殿の庭でトリミアンを追うときの次の手順をマップの一覧に加え、ウルトラサン・ウルトラムーンのマーマネの試練では押すボタンを回転パネルのキー(R)で言う。
+setting-pa3ds-extras-puzzle_aid-about = ゲームがプレイヤーに任せているパズルの解き方を言う。X・Yのパルファム宮殿の庭でトリミアンを追うときと、ウルトラサン・ウルトラムーンのロケットだんのしろのニャースの置物の部屋での次の手順をマップの一覧に加え、同じ2作のマーマネの試練では押すボタンを回転パネルのキー(R)で言う。
 settings-title = MODの設定
 settings-page-general = 全般
 settings-page-speech = 読み上げ

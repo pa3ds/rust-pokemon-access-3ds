@@ -135,6 +135,7 @@ p-more-vines = { $count ->
 p-more-teleporters = { $count ->
    *[other] 然后还有{ $count }个传送装置
 }
+p-out-and-back = 通过传送装置去隔壁房间再返回
 how-up-the-ramp = 上坡道
 how-down-the-ramp = 下坡道
 p-current = 顺着海流{ $bearing }
@@ -441,7 +442,7 @@ setting-pa3ds-extras-hidden_items-all = 所有地方
 setting-pa3ds-extras-trainer_names = 训练家的名字
 setting-pa3ds-extras-trainer_names-about = 以训练家的职业和名字称呼地图上的训练家，而不是以其外表所属的训练家种类：游戏只在对战开始时才显示训练家的名字。
 setting-pa3ds-extras-puzzle_aid = 谜题帮助
-setting-pa3ds-extras-puzzle_aid-about = 说出谜题的解法，而游戏把它留给玩家自己想：X和Y中追赶多丽米亚时的下一步，列在地图列表里；究极之日和究极之月的马玛内的考验中该按哪些按键，用转盘键（R）说出。
+setting-pa3ds-extras-puzzle_aid-about = 说出谜题的解法，而游戏把它留给玩家自己想：X和Y中追赶多丽米亚时的下一步，以及究极之日和究极之月的火箭队城堡里喵喵雕像房间的下一步，都列在地图列表里；这两个游戏的马玛内的考验中该按哪些按键，用转盘键（R）说出。
 settings-title = 模组设置
 settings-page-general = 常规
 settings-page-speech = 语音

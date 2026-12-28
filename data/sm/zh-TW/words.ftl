@@ -206,3 +206,17 @@ x-menu-new = 新
 x-menu-requests = 有待處理的請求
 x-menu-waiting = 有事待辦
 x-menu-other-page = 另一頁 { $mark }
+
+# Team Rocket's Castle in the Ultra games: the order a memory room's tiles light in, and a Meowth
+# statue with the way it looks.
+castle-order = 亮燈順序 { $tiles }
+castle-red = 紅
+castle-blue = 藍
+castle-green = 綠
+castle-yellow = 黃
+statue-looks = { $person }，{ $about }
+statue-ways = 朝{ $way }，按下後朝{ $other }
+# With puzzle_aid on, what to go to next in a room of the statues, and a room to start over.
+step-next = 下一步，{ $person }
+statue-next = 下一步，{ $person }，{ $about }
+statue-over = 下一步，從它面前走過以重新開始，{ $person }，{ $about }

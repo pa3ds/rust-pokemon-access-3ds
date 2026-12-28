@@ -137,6 +137,7 @@ p-more-teleporters = { $count ->
     [one] luego 1 teletransportador más
    *[other] luego { $count } teletransportadores más
 }
+p-out-and-back = por el teletransportador y de vuelta
 how-up-the-ramp = sube la rampa
 how-down-the-ramp = baja la rampa
 p-current = dejarse llevar por la corriente { $bearing }
@@ -449,7 +450,7 @@ setting-pa3ds-extras-hidden_items-all = En todas partes
 setting-pa3ds-extras-trainer_names = Nombres propios de los entrenadores
 setting-pa3ds-extras-trainer_names-about = Llamar a un entrenador del mapa por su clase y su nombre, en vez de por el tipo de entrenador que parece: el juego solo muestra el nombre de un entrenador cuando empieza su combate.
 setting-pa3ds-extras-puzzle_aid = Ayuda con los puzles
-setting-pa3ds-extras-puzzle_aid-about = Decir cómo se resuelve un puzle, algo que el juego deja al jugador: el siguiente paso de la persecución de Furfrou en el jardín del Palacio Cénit en X e Y, en la lista del mapa, y qué botones pulsar en la prueba de Chris en Ultrasol y Ultraluna, con la tecla del tablero giratorio (R).
+setting-pa3ds-extras-puzzle_aid-about = Decir cómo se resuelve un puzle, algo que el juego deja al jugador: el siguiente paso de la persecución de Furfrou en el jardín del Palacio Cénit en X e Y, y, en Ultrasol y Ultraluna, el de las salas de estatuas de Meowth del Castillo Team Rocket, ambos en la lista del mapa, y qué botones pulsar en la prueba de Chris en esos dos juegos, con la tecla del tablero giratorio (R).
 settings-title = Ajustes del mod
 settings-page-general = General
 settings-page-speech = Voz

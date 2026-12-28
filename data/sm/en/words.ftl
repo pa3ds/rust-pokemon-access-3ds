@@ -342,3 +342,17 @@ x-menu-requests = requests pending
 x-menu-waiting = something waiting
 # The mark drawn on the page not in front, said once: "new on the other page".
 x-menu-other-page = { $mark } on the other page
+
+# Team Rocket's Castle in the Ultra games: the order a memory room's tiles light in, and a Meowth
+# statue with the way it looks and the one its button turns it to.
+castle-order = Lights { $tiles }
+castle-red = red
+castle-blue = blue
+castle-green = green
+castle-yellow = yellow
+statue-looks = { $person } facing { $about }
+statue-ways = { $way }, turns { $other }
+# With puzzle_aid on, what to go to next in a room of the statues, and a room to start over.
+step-next = next step, { $person }
+statue-next = next step, { $person } facing { $about }
+statue-over = next step, start over, walk in front of { $person } facing { $about }

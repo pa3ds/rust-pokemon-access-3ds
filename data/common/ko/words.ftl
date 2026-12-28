@@ -136,6 +136,7 @@ p-more-vines = { $count ->
 p-more-teleporters = { $count ->
    *[other] 그다음 텔레포터 { $count }개 더
 }
+p-out-and-back = 텔레포터로 옆방에 갔다가 돌아오기
 how-up-the-ramp = 경사로 오르기
 how-down-the-ramp = 경사로 내려가기
 p-current = 해류 타기 { $bearing }
@@ -442,7 +443,7 @@ setting-pa3ds-extras-hidden_items-all = 모든 곳
 setting-pa3ds-extras-trainer_names = 트레이너의 이름
 setting-pa3ds-extras-trainer_names-about = 지도의 트레이너를 생김새에 따른 트레이너 종류 대신 직업과 이름으로 부른다. 게임은 트레이너의 이름을 그 배틀이 시작될 때에만 보여 준다.
 setting-pa3ds-extras-puzzle_aid = 퍼즐 도움
-setting-pa3ds-extras-puzzle_aid-about = 게임이 플레이어에게 맡기는 퍼즐의 푸는 방법을 말한다. X·Y의 파르팽 궁전 정원에서 트리미앙을 쫓을 때의 다음 단계를 지도 목록에 넣고, 울트라썬·울트라문의 마마네의 시련에서 누를 버튼을 회전 패널 키(R)로 말한다.
+setting-pa3ds-extras-puzzle_aid-about = 게임이 플레이어에게 맡기는 퍼즐의 푸는 방법을 말한다. X·Y의 파르팽 궁전 정원에서 트리미앙을 쫓을 때와 울트라썬·울트라문의 로켓단의 성에 있는 나옹 장식품 방에서의 다음 단계를 지도 목록에 넣고, 같은 두 게임의 마마네의 시련에서 누를 버튼을 회전 패널 키(R)로 말한다.
 settings-title = 모드 설정
 settings-page-general = 일반
 settings-page-speech = 음성

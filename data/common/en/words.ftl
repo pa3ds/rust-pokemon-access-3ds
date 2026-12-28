@@ -221,6 +221,10 @@ p-more-teleporters = { $count ->
     [one] then 1 more teleporter
    *[other] then { $count } more teleporters
 }
+# Out of the room by a teleporter and back by the one it leads to, for what the player comes to by
+# it alone, said among the steps of a way: "arrow pushes 8 north, through the teleporter and back, 4
+# west" (spike 371).
+p-out-and-back = through the teleporter and back
 # A crossing, pressed A at from the cell before it, said as a step of the way by what the list
 # calls it: "3 west, through the fence, 2 west".
 p-through = through the { $thing }
@@ -672,7 +676,7 @@ setting-pa3ds-extras-hidden_items-all = Everywhere
 setting-pa3ds-extras-trainer_names = Trainers' own names
 setting-pa3ds-extras-trainer_names-about = Call a trainer on the map by their class and own name, "Youngster Jimmy", rather than the kind of trainer they look like: the game shows a trainer's name only once their battle starts.
 setting-pa3ds-extras-puzzle_aid = Help with puzzles
-setting-pa3ds-extras-puzzle_aid-about = Say how to solve a puzzle, which the game leaves to the player: the next step of the Furfrou chase in Parfum Palace's garden in X and Y, in the map's list, and which buttons to press in Sophocles's trial in Ultra Sun and Ultra Moon, on the Roller's key (R).
+setting-pa3ds-extras-puzzle_aid-about = Say how to solve a puzzle, which the game leaves to the player: the next step of the Furfrou chase in Parfum Palace's garden in X and Y and, in Ultra Sun and Ultra Moon, of the rooms of Meowth statues in Team Rocket's Castle, both in the map's list, and which buttons to press in Sophocles's trial in the same two games, on the Roller's key (R).
 # The settings dialog: its title, its pages, and what is not a setting's.
 settings-title = Mod settings
 settings-page-general = General

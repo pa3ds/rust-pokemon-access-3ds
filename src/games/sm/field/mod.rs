@@ -14,3 +14,5 @@ pub mod pushing;
 pub mod reader;
 pub mod walls;
 pub mod zones;
+
+pub mod castle;

@@ -943,6 +943,72 @@ app = "Field::FieldProc"
 at = 0.5
 id = "megamart-run-3"
 
+# The Ultra games' trial is the same in their zone 0xdc: every wall and floor, the three things and
+# the script that runs each, the Pikachu put in the same places facing the same way (compared in
+# the ROMs, 2026-12-25; on no movie). Their story text 269.
+[[scene]]
+after = "story:269:16"
+since = "story:269:0"
+zone = 0xdc
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 0.5
+id = "megamart-run-1"
+
+[[scene]]
+after = "story:269:16"
+since = "story:269:2"
+zone = 0xdc
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 0.5
+id = "megamart-run-2"
+
+[[scene]]
+after = "story:269:16"
+since = "story:269:4"
+zone = 0xdc
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 0.5
+id = "megamart-run-3"
+
+# The Ultra games' errand for Mimikium Z, in the same store after the trial, zone 0xde, at night.
+# Something watches the player with no line said, and a Mimikyu asks and runs off once answered:
+# the save's work 0x4315 comes to the next stage's number as each ends. Picked up at the third
+# stage it runs to where the player is to follow it, after "Mimikyu nuzzled up against you...", the
+# work having come to 4 before the choice. Described from screenshots of us_mimikium_z_sidequest
+# played on, 0.25 to 0.3 s apart (2026-12-28).
+[[scene]]
+zone = 0xde
+work = [0x4315, 2]
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "megamart-errand-1"
+
+[[scene]]
+zone = 0xde
+work = [0x4315, 3]
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "megamart-errand-2"
+
+[[scene]]
+zone = 0xde
+after = "story:649:12"
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "megamart-errand-3"
+
 # Aether Paradise's story, from Lusamine's room to Gladion's Master Ball (Sun's and Moon's story
 # text 278 to 288), described from screenshots of sun_aether_paradise_story a second to a second
 # and a half apart (2026-12-15). Each beat follows the last page of the line before it, in the
@@ -3712,6 +3778,16 @@ id = "dark-4"
 at = 18
 id = "dark-5"
 
+# The field, 11 s before the first line.
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 3
+id = "dark-hole"
+
+[[scene.beat]]
+at = 7
+id = "moon-running-up"
+
 [[scene]]
 demo = 23
 title = [0x00040000001B5000]
@@ -3735,6 +3811,16 @@ id = "dark-4"
 [[scene.beat]]
 at = 18
 id = "dark-5"
+
+# The field, 11 s before the first line.
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 3
+id = "dark-hole"
+
+[[scene.beat]]
+at = 7
+id = "running-up"
 
 # Setting out into the hole, demo 25, Ultra Moon's 24: each version's other legend carries the
 # player.
@@ -3891,3 +3977,1426 @@ id = "light-6"
 [[scene.beat]]
 at = 36
 id = "light-7"
+
+# Aether Paradise in the Ultra games (us_aether_paradise_story). Where their pictures show what
+# Sun's do the beats are Sun's, after the same words in their own story text; the panels, the hall
+# before her room and the hole on the wall are their own.
+#
+# Lusamine's room, walked into after Rotom's "I-I don't know what'zzz going on...", one of four
+# lines at the door the Ultra Recon Squad stands at; her first line 16 s after the door.
+[[scene]]
+after = ["text:84:637", "text:84:638", "text:84:639", "text:84:640"]
+zone = 0x13b
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+zone = 0x13c
+at = 1.5
+id = "her-room-1"
+
+[[scene.beat]]
+at = 6
+id = "her-room-2"
+
+# The mirror, after "But if it will save the world for all of my beloved Pokémon..."; "Lillie." 7 s
+# on.
+[[scene]]
+after = "story:310:13"
+zone = 0x13c
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 2.5
+id = "mirror-1"
+
+# "You have kept it safe until now, and for that... I thank you." Lillie turns round 5 s on.
+[[scene]]
+after = "story:310:14"
+zone = 0x13c
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 2
+id = "mirror-2"
+
+# The panel behind the mirror, after Rotom's "Lusamine disappeared just like that!", one of four.
+[[scene]]
+after = ["text:84:645", "text:84:646", "text:84:647", "text:84:648"]
+zone = 0x13c
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+zone = 0x13d
+id = "panel-1"
+
+# "Wh-what is this place...?"
+[[scene]]
+after = "story:314:1"
+zone = 0x13d
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "collection-1"
+
+# "They will all be preserved for eternity here."
+[[scene]]
+after = "story:314:2"
+zone = 0x13d
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 2
+id = "collection-2"
+
+[[scene.beat]]
+at = 5
+id = "collection-3"
+
+# "...defeat it" in Ultra Sun, "...capture it" in Ultra Moon.
+[[scene]]
+after = ["story:314:4", "story:314:5"]
+zone = 0x13d
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "arrivals-1"
+
+# "Whoa! <name>!"
+[[scene]]
+after = "story:314:6"
+zone = 0x13d
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "arrivals-2"
+
+# The hole on the wall, after "I... I am Lusamine.": 34 s with no word.
+[[scene]]
+after = "story:314:22"
+zone = 0x13d
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 5
+id = "wall-hole-1"
+
+[[scene.beat]]
+at = 15
+id = "wall-hole-2"
+
+[[scene.beat]]
+at = 27
+id = "wall-hole-3"
+
+# Guzma on the panel.
+[[scene]]
+after = "story:315:7"
+zone = 0x13d
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 2
+id = "beast-2"
+
+# What Cosmog has turned into.
+[[scene]]
+after = "story:319:17"
+zone = 0x13d
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 2
+id = "changed-1"
+
+# The night in her room, and the morning, after the bed's jingle: the two system lines Sun's
+# morning follows.
+[[scene]]
+after = "story:320:38"
+zone = 0x13c
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "facing-bed"
+
+[[scene]]
+after = ["text:22:0", "text:22:18"]
+zone = 0x13c
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 2
+id = "morning-1"
+
+# Lillie's "Z-Powered form!" and Gladion's flute, on the plaza outside.
+[[scene]]
+after = "story:323:7"
+zone = 0x130
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "new-look-3"
+
+[[scene]]
+after = "story:323:9"
+zone = 0x130
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 1
+id = "flute-1"
+
+[[scene]]
+after = "story:323:9"
+zone = 0x130
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "moon-flute-1"
+
+[[scene]]
+after = "story:324:14"
+zone = 0x130
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 2
+id = "parting-1"
+
+# The altar (us_nebby_story_finale): Ultra Sun's and Ultra Moon's are zones of their own, one
+# the other's mirror, with the same lines. Ultra Moon's are on no movie.
+[[scene]]
+after = "story:355:1"
+zone = 0x118
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+id = "approach-1"
+
+[[scene]]
+after = ["story:356:2", "story:356:3"]
+zone = 0x119
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+id = "approach-2"
+
+[[scene]]
+after = ["story:356:6", "story:356:7"]
+zone = 0x119
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 5
+id = "approach-3"
+
+[[scene]]
+after = "story:356:13"
+zone = 0x119
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 2
+id = "approach-4"
+
+# The Pokémon's cry when Lillie asks it to take her to her mother. Sun's goes white after it;
+# this fades out, and the next demo is Lusamine's fall.
+[[scene]]
+after = ["story:360:9", "story:360:10"]
+zone = 0x119
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 3
+id = "leaving-altar-1"
+
+[[scene.beat]]
+at = 8
+id = "beside-nebby"
+
+# Ultra Moon's altar.
+[[scene]]
+after = "story:355:1"
+zone = 0x11a
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+id = "approach-1"
+
+[[scene]]
+after = ["story:356:2", "story:356:3"]
+zone = 0x11b
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+id = "approach-2"
+
+[[scene]]
+after = ["story:356:6", "story:356:7"]
+zone = 0x11b
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 5
+id = "approach-3"
+
+[[scene]]
+after = "story:356:13"
+zone = 0x11b
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 2
+id = "approach-4"
+
+[[scene]]
+after = ["story:360:9", "story:360:10"]
+zone = 0x11b
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "leaving-altar-1"
+
+[[scene.beat]]
+at = 8
+id = "beside-nebby"
+
+# The arrival in Ultra Megalopolis (us_nebby_story_finale_2), 23 s before the first line. It
+# follows the words that send the player off on the Ultra Warp Ride, "Lunala! Help us out!" in
+# Ultra Sun and "Solgaleo! Aid us!" in Ultra Moon: a ride that ends in any other world lets the
+# scene go, and the next try's words start it again.
+[[scene]]
+after = "story:362:35"
+zone = 0x119
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+zone = 0x142
+at = 4
+id = "megalopolis-1"
+
+[[scene.beat]]
+at = 11
+id = "megalopolis-2"
+
+[[scene.beat]]
+at = 19
+id = "megalopolis-3"
+
+[[scene]]
+after = "story:362:40"
+zone = 0x11b
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+zone = 0x142
+at = 4
+id = "megalopolis-1"
+
+[[scene.beat]]
+at = 11
+id = "megalopolis-2"
+
+[[scene.beat]]
+at = 19
+id = "megalopolis-3"
+
+# After the battle on the tower (us_nebby_story_finale_3): the two of the squad come up with
+# Poipole, 5 s between "It disappeared into another world..." and the first of them to speak.
+[[scene]]
+after = "story:364:5"
+zone = 0x145
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 3
+id = "poipole-comes"
+
+# Back at the altar, 19 s before the first line. It follows the last words before the ride:
+# "Good!", or "Come speak with me if you wish to change..." once both legends are offered.
+[[scene]]
+after = ["story:365:12", "story:365:29"]
+zone = 0x145
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+zone = 0x119
+at = 4
+id = "back-1"
+
+[[scene.beat]]
+at = 8
+id = "back-2"
+
+[[scene.beat]]
+at = 13
+id = "back-3"
+
+# The squad leaves, after "I want to become friends with Diglett!".
+[[scene]]
+after = "story:366:8"
+zone = 0x119
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 3.5
+id = "squad-leaves"
+
+[[scene]]
+after = "story:367:8"
+zone = 0x119
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 1
+id = "guzma-leaves"
+
+# "Do your best on your island challenge!"; Mina's first line 23 s on.
+[[scene]]
+after = "story:368:8"
+zone = 0x119
+title = [0x00040000001B5000]
+
+[[scene.beat]]
+at = 3
+id = "lillie-leaves"
+
+[[scene.beat]]
+at = 16
+id = "mina-comes"
+
+# The same in Ultra Moon, whose squad here is Dulse and Zossie and at the altar Phyco and
+# Soliera: its lines are beside Ultra Sun's in both games' files. On no movie.
+[[scene]]
+after = "story:364:5"
+zone = 0x145
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "moon-poipole-comes"
+
+# "Help him out, Solgaleo!", or "Got it!".
+[[scene]]
+after = ["story:365:24", "story:365:33"]
+zone = 0x145
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+zone = 0x11b
+at = 4
+id = "back-1"
+
+[[scene.beat]]
+at = 8
+id = "back-2"
+
+[[scene.beat]]
+at = 13
+id = "moon-back-3"
+
+[[scene]]
+after = "story:366:18"
+zone = 0x11b
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 3.5
+id = "moon-squad-leaves"
+
+[[scene]]
+after = "story:367:8"
+zone = 0x11b
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "guzma-leaves"
+
+[[scene]]
+after = "story:368:8"
+zone = 0x11b
+title = [0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "lillie-leaves"
+
+[[scene.beat]]
+at = 16
+id = "mina-comes"
+
+# The Pokémon League of the Ultra games, story text 396 to 402, their zones 0xfb to 0x101. Olivia's,
+# Acerola's and Kahili's rooms are Sun's to the byte in their models, walls and lines, and say its
+# words; Molayne has Hala's place, described from pictures of us_elite4_molayne half a second apart
+# (2026-12-26). The rooms and people of all of this are the same to the byte in both Ultra games.
+[[scene]]
+after = "story:396:8"
+zone = 0xfb
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 2
+id = "league-hall"
+
+[[scene]]
+zone = 0xfc
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 2
+id = "ultra-league-molayne-1"
+
+[[scene]]
+after = "story:398:0"
+zone = 0xfc
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "ultra-league-molayne-seal-1"
+
+[[scene.beat]]
+at = 5
+id = "ultra-league-molayne-seal-2"
+
+[[scene]]
+after = ["story:398:1", "story:398:3"]
+zone = 0xfc
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 7
+id = "ultra-league-molayne-2"
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 3
+id = "ultra-league-molayne-lit"
+
+[[scene.beat]]
+zone = 0xfb
+at = 2
+id = "ultra-league-molayne-bridge"
+
+[[scene]]
+zone = 0xfd
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 2
+id = "league-olivia-1"
+
+[[scene]]
+after = "story:399:0"
+zone = 0xfd
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 5
+id = "league-olivia-seal-1"
+
+[[scene.beat]]
+at = 8
+id = "league-olivia-seal-2"
+
+[[scene]]
+after = ["story:399:1", "story:399:3"]
+zone = 0xfd
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 7
+id = "league-olivia-2"
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 3
+id = "league-olivia-lit"
+
+[[scene.beat]]
+zone = 0xfb
+at = 2
+id = "league-olivia-bridge"
+
+[[scene]]
+zone = 0xfe
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 2
+id = "league-acerola-1"
+
+[[scene]]
+after = "story:400:0"
+zone = 0xfe
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 5
+id = "league-acerola-seal-1"
+
+[[scene.beat]]
+at = 9
+id = "league-acerola-seal-2"
+
+[[scene]]
+after = ["story:400:1", "story:400:3"]
+zone = 0xfe
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 8
+id = "league-acerola-2"
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 3
+id = "league-acerola-lit"
+
+[[scene.beat]]
+zone = 0xfb
+at = 2
+id = "league-acerola-bridge"
+
+[[scene]]
+zone = 0xff
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 2
+id = "league-kahili-1"
+
+[[scene]]
+after = "story:401:0"
+zone = 0xff
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 4
+id = "league-kahili-seal-1"
+
+[[scene.beat]]
+at = 8
+id = "league-kahili-seal-2"
+
+[[scene]]
+after = ["story:401:1", "story:401:3"]
+zone = 0xff
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 7
+id = "league-kahili-2"
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 3
+id = "league-kahili-lit"
+
+[[scene.beat]]
+zone = 0xfb
+at = 2
+id = "league-kahili-bridge"
+
+# The Champion's chamber, Sun's room, from pictures of us_champion's_chamber half a second apart: Kukui
+# comes up behind the player as in Sun, and then Hau, whom the player battles.
+[[scene]]
+zone = 0x100
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 2
+id = "throne-1"
+
+[[scene]]
+after = "story:402:0"
+zone = 0x100
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "throne-2"
+
+[[scene]]
+after = "story:402:3"
+zone = 0x100
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "ultra-throne-hau"
+
+[[scene]]
+after = "story:402:7"
+zone = 0x100
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 3
+id = "throne-3"
+
+# The Hall of Fame, played as Sun's.
+[[scene]]
+after = ["story:403:1", "story:403:2"]
+zone = 0x101
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+app = "App::AppDemo::AppDemoProc_Congrats"
+at = 3
+id = "fame-1"
+
+[[scene.beat]]
+at = 8
+id = "fame-2"
+
+[[scene.beat]]
+app = "app::dendou_demo::Proc"
+at = 3
+id = "fame-3"
+
+[[scene.beat]]
+at = 21
+id = "fame-4"
+
+[[scene.beat]]
+app = "Field::FieldProc"
+at = 4
+id = "ultra-fame-5"
+
+# The festival, which the Ultra games show over six minutes with two lines in it, going round Alola by
+# zone: Iki Town 0x12, the Shady House 0xd1, the Aether Base 0xf1, Resolution Cave 0x121, Aether
+# Paradise 0x134, the ferry terminal 0x45 and marina 0xf of Hau'oli City, Mahalo Trail 0x15 and the
+# Ruins of Conflict 0x19.
+[[scene]]
+after = "story:403:9"
+zone = 0x101
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+zone = 0x12
+at = 2
+id = "festival-1"
+
+[[scene.beat]]
+at = 8
+id = "ultra-festival-1"
+
+[[scene.beat]]
+at = 14
+id = "ultra-festival-2"
+
+[[scene.beat]]
+at = 23
+id = "ultra-festival-3"
+
+[[scene.beat]]
+at = 30
+id = "ultra-festival-4"
+
+[[scene.beat]]
+at = 36
+id = "ultra-festival-5"
+
+[[scene.beat]]
+at = 45
+id = "ultra-festival-6"
+
+[[scene.beat]]
+at = 52
+id = "ultra-festival-7"
+
+[[scene.beat]]
+at = 59
+id = "ultra-festival-8"
+
+[[scene]]
+after = "story:404:0"
+zone = 0x12
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 6
+id = "ultra-festival-9"
+
+[[scene.beat]]
+at = 15
+id = "festival-12"
+
+[[scene.beat]]
+at = 22
+id = "ultra-festival-10"
+
+[[scene.beat]]
+zone = 0xd1
+at = 2
+id = "ultra-skull-1"
+
+[[scene.beat]]
+at = 9
+id = "ultra-skull-2"
+
+[[scene.beat]]
+at = 23
+id = "ultra-skull-3"
+
+[[scene.beat]]
+at = 30
+id = "ultra-skull-4"
+
+[[scene.beat]]
+at = 37
+id = "ultra-skull-5"
+
+[[scene.beat]]
+zone = 0xf1
+at = 2
+id = "ultra-lab-1"
+
+[[scene.beat]]
+at = 7
+id = "ultra-lab-2"
+
+[[scene.beat]]
+zone = 0x121
+at = 4
+id = "ultra-cave-1"
+
+[[scene.beat]]
+at = 8
+id = "ultra-cave-2"
+
+[[scene.beat]]
+zone = 0x134
+at = 2
+id = "ultra-garden-1"
+
+[[scene.beat]]
+at = 7
+id = "ultra-garden-2"
+
+[[scene.beat]]
+at = 19
+id = "ultra-garden-3"
+
+[[scene.beat]]
+zone = 0x12
+at = 4
+id = "ultra-dance-1"
+
+[[scene.beat]]
+at = 16
+id = "ultra-dance-2"
+
+[[scene.beat]]
+zone = 0x45
+at = 3
+id = "ultra-ferry-1"
+
+[[scene.beat]]
+at = 9
+id = "ultra-ferry-2"
+
+[[scene.beat]]
+zone = 0xf
+at = 3
+id = "ultra-ship-1"
+
+[[scene.beat]]
+at = 8
+id = "ultra-ship-2"
+
+[[scene.beat]]
+at = 15
+id = "ultra-ship-3"
+
+[[scene.beat]]
+at = 20
+id = "ultra-ship-4"
+
+[[scene.beat]]
+at = 28
+id = "ultra-ship-5"
+
+[[scene.beat]]
+zone = 0x15
+at = 4
+id = "ultra-trail-1"
+
+[[scene.beat]]
+zone = 0x19
+at = 2
+id = "ultra-altar-hall-1"
+
+[[scene.beat]]
+at = 8
+id = "ultra-altar-hall-2"
+
+[[scene.beat]]
+at = 14
+id = "ultra-altar-hall-3"
+
+[[scene.beat]]
+at = 22
+id = "ultra-altar-hall-4"
+
+[[scene.beat]]
+at = 28
+id = "ultra-altar-hall-5"
+
+[[scene.beat]]
+at = 31
+id = "ultra-altar-hall-6"
+
+[[scene.beat]]
+zone = 0x15
+at = 2
+id = "ultra-trail-2"
+
+[[scene.beat]]
+at = 9
+id = "ultra-trail-3"
+
+[[scene.beat]]
+zone = 0x12
+at = 2
+id = "ultra-fireworks-1"
+
+[[scene.beat]]
+at = 17
+id = "ultra-fireworks-2"
+
+[[scene.beat]]
+at = 26
+id = "ultra-fireworks-3"
+
+[[scene]]
+after = "story:409:15"
+zone = 0x12
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "ultra-partners-1"
+
+[[scene.beat]]
+at = 9
+id = "ultra-partners-2"
+
+[[scene]]
+after = "story:409:16"
+zone = 0x12
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 4
+id = "ultra-partners-3"
+
+[[scene.beat]]
+app = "App::Staffroll::StaffrollProc"
+at = 3
+id = "ultra-credits-1"
+
+[[scene.beat]]
+at = 41
+id = "ultra-credits-2"
+
+[[scene.beat]]
+at = 80
+id = "ultra-credits-3"
+
+[[scene.beat]]
+at = 119
+id = "ultra-credits-4"
+
+[[scene.beat]]
+at = 158
+id = "ultra-credits-5"
+
+[[scene.beat]]
+at = 197
+id = "ultra-credits-6"
+
+[[scene.beat]]
+at = 236
+id = "ultra-credits-7"
+
+[[scene.beat]]
+at = 275
+id = "ultra-credits-8"
+
+[[scene.beat]]
+zone = 0x2
+at = 2
+id = "ultra-credits-home"
+
+# Team Rocket's Castle, story text 440 to 443, from pictures of us_episode_rr_vs_archy and
+# us_episode_rr_vs_maxy half a second apart. Maxie's room is 0x15a, Archie's 0x164, the hall 0x152.
+# The switch pushed second of the two shows the hall, 5 s after its line, and comes back; the first
+# shows only the room's teleporter, and the player walks into the hall 10 s after it or later.
+[[scene]]
+after = "story:440:0"
+zone = 0x15a
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-maxie-1"
+
+[[scene]]
+after = "story:442:0"
+zone = 0x164
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-archie-1"
+
+[[scene]]
+after = "story:440:17"
+zone = 0x15a
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+zone = 0x152
+within = 9
+at = 2
+id = "rocket-gates-1"
+
+[[scene.beat]]
+at = 8
+id = "rocket-gates-2"
+
+[[scene.beat]]
+zone = 0x15a
+at = 2
+id = "rocket-gates-3"
+
+[[scene]]
+after = "story:442:17"
+zone = 0x164
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+zone = 0x152
+within = 9
+at = 2
+id = "rocket-gates-archie-1"
+
+[[scene.beat]]
+at = 8
+id = "rocket-gates-archie-2"
+
+[[scene.beat]]
+zone = 0x164
+at = 2
+id = "rocket-gates-archie-3"
+
+[[scene]]
+after = "story:443:0"
+zone = 0x152
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-guzma-1"
+
+[[scene]]
+after = "story:443:4"
+zone = 0x152
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-bosses-1"
+
+[[scene]]
+after = "story:443:5"
+zone = 0x152
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-bosses-2"
+
+[[scene]]
+after = "story:443:6"
+zone = 0x152
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 2
+id = "rocket-bosses-3"
+
+[[scene]]
+after = "story:443:12"
+zone = 0x152
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-bosses-4"
+
+[[scene]]
+after = "story:443:14"
+zone = 0x152
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-bosses-5"
+
+[[scene]]
+after = "story:443:15"
+zone = 0x152
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-bosses-6"
+
+[[scene]]
+after = "story:443:16"
+zone = 0x152
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-bosses-7"
+
+# The castle's other bosses, story text 445, 447 and 448, from pictures of us_episode_rr_vs_lysandre,
+# us_episode_rr_vs_cyrus and us_episode_rr_vs_ghetsis half a second apart. Lysandre's room is 0x17a,
+# Cyrus's 0x174, the one with the mirror 0x153, which both show for a moment after the button pressed
+# second and the key. Ghetsis waits in it once both are done.
+[[scene]]
+after = "story:447:0"
+zone = 0x17a
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-lysandre-1"
+
+[[scene]]
+after = "story:447:4"
+zone = 0x17a
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-lysandre-2"
+
+[[scene]]
+after = ["story:447:9", "story:447:11"]
+zone = 0x17a
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+zone = 0x153
+within = 9
+at = 2
+id = "rocket-lysandre-3"
+
+[[scene.beat]]
+zone = 0x17a
+at = 2
+id = "rocket-lysandre-4"
+
+[[scene]]
+after = "story:445:0"
+zone = 0x174
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-cyrus-1"
+
+[[scene]]
+after = "story:445:11"
+zone = 0x174
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "rocket-cyrus-2"
+
+[[scene]]
+after = "story:445:15"
+zone = 0x174
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "rocket-cyrus-3"
+
+[[scene]]
+after = "story:445:17"
+zone = 0x174
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-cyrus-4"
+
+[[scene]]
+after = "story:445:18"
+zone = 0x174
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "rocket-cyrus-5"
+
+[[scene]]
+after = "story:445:27"
+zone = 0x174
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-cyrus-6"
+
+[[scene]]
+after = "story:445:30"
+zone = 0x174
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+zone = 0x153
+at = 2
+id = "rocket-cyrus-7"
+
+[[scene.beat]]
+zone = 0x174
+at = 2
+id = "rocket-cyrus-8"
+
+[[scene]]
+after = "story:448:4"
+zone = 0x153
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-ghetsis-1"
+
+[[scene]]
+after = "story:448:11"
+zone = 0x153
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-ghetsis-2"
+
+[[scene]]
+after = "story:448:21"
+zone = 0x153
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-ghetsis-3"
+
+[[scene]]
+after = "story:448:28"
+zone = 0x153
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-ghetsis-4"
+
+[[scene]]
+after = "story:448:39"
+zone = 0x153
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-ghetsis-5"
+
+[[scene]]
+after = "story:448:42"
+zone = 0x153
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-ghetsis-6"
+
+[[scene]]
+after = "story:448:50"
+zone = 0x153
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-ghetsis-7"
+
+[[scene]]
+after = "story:448:52"
+zone = 0x153
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-ghetsis-8"
+
+# Giovanni in the castle's last room, 0x17b, then the mansion as it was, 0x13d, and outside it, 0x130,
+# story text 449 to 451, from pictures of us_episode_rr_vs_giovani half a second apart. The rooftop is in
+# 0x130 too, so nothing arrives there: it waits for his line.
+[[scene]]
+after = "story:449:0"
+zone = 0x17b
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-boss-1"
+
+[[scene]]
+after = "story:449:4"
+zone = 0x17b
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-boss-2"
+
+[[scene]]
+after = "story:449:8"
+zone = 0x17b
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-boss-3"
+
+[[scene]]
+after = "story:449:19"
+zone = 0x17b
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-boss-4"
+
+[[scene]]
+after = "story:449:23"
+zone = 0x17b
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-boss-5"
+
+[[scene]]
+after = "story:449:26"
+zone = 0x17b
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "rocket-boss-6"
+
+[[scene]]
+after = "story:449:27"
+zone = 0x17b
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-boss-7"
+
+[[scene]]
+after = "story:450:0"
+zone = 0x13d
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-end-1"
+
+[[scene]]
+after = "story:450:7"
+zone = 0x13d
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-end-2"
+
+[[scene]]
+after = "story:450:8"
+zone = 0x13d
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+at = 1
+id = "rocket-end-3"
+
+[[scene]]
+after = "story:450:11"
+since = "story:450:8"
+zone = 0x13d
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-end-4"
+
+[[scene]]
+after = "story:450:16"
+zone = 0x13d
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-end-5"
+
+[[scene]]
+after = "story:450:21"
+zone = 0x13d
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-end-6"
+
+[[scene]]
+after = "story:450:24"
+zone = 0x13d
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-end-7"
+
+[[scene]]
+after = "story:450:28"
+zone = 0x13d
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-end-8"
+
+[[scene]]
+after = "story:451:0"
+zone = 0x130
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-end-9"
+
+[[scene]]
+after = "story:451:2"
+zone = 0x130
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-end-10"
+
+[[scene]]
+after = "story:451:10"
+zone = 0x130
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-end-11"
+
+[[scene]]
+after = "story:451:18"
+zone = 0x130
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-end-12"
+
+[[scene]]
+after = "story:451:22"
+zone = 0x130
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-end-13"
+
+[[scene]]
+after = "story:451:23"
+zone = 0x130
+title = [0x00040000001B5000, 0x00040000001B5100]
+
+[[scene.beat]]
+id = "rocket-end-14"
