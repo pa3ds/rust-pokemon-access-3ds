@@ -10,6 +10,7 @@ use indexmap::IndexMap;
 
 use super::fake_layouts::FakeLayouts;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
+use super::test_battle::{Made, record_with};
 use crate::core::folders::data_path;
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
@@ -42,6 +43,8 @@ fn line() -> Line {
             (43, 143) => "Back",
             (76, 9) => "Poké Bean Crate",
             (36, 149) => "Cheri Berry",
+            (36, 155) => "Oran Berry",
+            (55, 0) => "Egg",
             _ => return None,
         };
         Some(said.to_string())
@@ -941,6 +944,50 @@ fn test_the_beans_held_and_those_in_the_crate_while_their_time_lasts() {
         None,
         "an isle not yet developed has none"
     );
+}
+
+/// The top screen draws them as icons alone: Aplenny's six plants a field, and Evelup's and Avue's
+/// six Pokémon a group, an Egg in the springs with no level.
+#[test]
+fn test_each_field_s_berries_and_each_group_s_pokemon_are_the_save_s() {
+    let (memory, under) = isle(&[], (0.0, 0.0), (0.0, 0.0));
+    let none = IndexMap::new();
+    assert!(
+        under.groups(&none).unwrap().is_empty(),
+        "Isle Abeens has neither"
+    );
+    memory.u32(DATA + pelago::ISLE, &[pelago::APLENNY]);
+    let berries = [[155, 149, 155, 0, 0, 0], [149; 6], [0; 6]].concat();
+    for (i, berry) in berries.into_iter().enumerate() {
+        memory.u16(SAVE + pelago::BERRIES + 2 * i as i64, berry);
+    }
+    assert_eq!(
+        under.groups(&none).unwrap(),
+        ["Oran Berry 2, Cheri Berry 1", "Cheri Berry 6", ""]
+    );
+    let pikachu = |egg: bool| {
+        let made = Made {
+            species: 25,
+            egg,
+            ..Made::default()
+        };
+        record_with("", 0, made)
+    };
+    for (number, at) in [(pelago::EVELUP, 0x34A6), (pelago::AVUE, 0x453E)] {
+        memory.u32(DATA + pelago::ISLE, &[number]);
+        memory.write(
+            SAVE + at,
+            &vec![0; (pelago::STAY * pelago::MOST_PLANTS) as usize],
+        );
+        memory.write(SAVE + at + pelago::STAY, &pikachu(false));
+        memory.write(SAVE + at + 7 * pelago::STAY, &pikachu(true));
+        assert_eq!(
+            under
+                .groups(&IndexMap::from([(1, "Lv.15".to_string())]))
+                .unwrap(),
+            ["Pikachu Lv.15", "Egg", ""]
+        );
+    }
 }
 
 #[test]

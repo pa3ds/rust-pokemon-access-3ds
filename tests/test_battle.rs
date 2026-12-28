@@ -54,22 +54,60 @@ pub fn record_of(nickname: &str, gender: i64, species: i64) -> Vec<u8> {
 
 /// `record(nickname, gender, species, item)`.
 pub fn record_holding(nickname: &str, gender: i64, species: i64, item: i64) -> Vec<u8> {
-    record_with(nickname, gender, species, item, 0)
+    let made = Made {
+        species,
+        item,
+        ..Made::default()
+    };
+    record_with(nickname, gender, made)
 }
 
 /// `record(nickname, gender, species=species, form=form)`.
 pub fn record_formed(nickname: &str, gender: i64, species: i64, form: i64) -> Vec<u8> {
-    record_with(nickname, gender, species, 0, form)
+    let made = Made {
+        species,
+        form,
+        ..Made::default()
+    };
+    record_with(nickname, gender, made)
 }
 
-/// `record(nickname, gender, species, item, form)`.
-fn record_with(nickname: &str, gender: i64, species: i64, item: i64, form: i64) -> Vec<u8> {
+/// `record`'s arguments past the nickname and the gender, with the Python's defaults.
+pub struct Made {
+    pub species: i64,
+    pub item: i64,
+    pub form: i64,
+    pub egg: bool,
+}
+
+impl Default for Made {
+    fn default() -> Self {
+        Made {
+            species: 255,
+            item: 0,
+            form: 0,
+            egg: false,
+        }
+    }
+}
+
+/// `record(nickname, gender, ...)`.
+pub fn record_with(nickname: &str, gender: i64, made: Made) -> Vec<u8> {
+    let Made {
+        species,
+        item,
+        form,
+        egg,
+    } = made;
     let mut plain = vec![0u8; pokemon::RECORD_SIZE as usize];
     let constant: i64 = 0x00000101;
     plain[0..4].copy_from_slice(&(constant as u32).to_le_bytes());
     plain[8..10].copy_from_slice(&(species as u16).to_le_bytes());
     plain[10..12].copy_from_slice(&(item as u16).to_le_bytes());
     plain[pokemon::GENDER as usize] = (gender << 1 | form << 3) as u8;
+    let at = pokemon::FLAGS as usize;
+    let flags = if egg { pokemon::EGG } else { 0 };
+    plain[at..at + 4].copy_from_slice(&(flags as u32).to_le_bytes());
     let name = utf16le(nickname);
     let at = pokemon::NICKNAME as usize;
     plain[at..at + name.len()].copy_from_slice(&name);

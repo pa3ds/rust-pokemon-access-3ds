@@ -25,7 +25,9 @@
 //!          ground is (`KINDS_OF`)    +0x565f u8 each isle's level
 //!          +0x5664 u8 the beans put in each isle's crate, never counted down: their time is
 //!          (`CRATE_TIMES`)    +0x5689 u8 each bean's kind    +0x569d u8 a plant with berries
-//!          to pick
+//!          to pick    +0x34a6, +0x453e 18 Pokémon at play on Evelup and as many in Avue's
+//!          springs, 0xec each, a record as the Boxes keep one and a word, six a group
+//!          (`GetGimPokemon`, `GetHotSpaPokemon`, alike in Sun and Ultra Sun)
 //! model    +0x04 -> its node, whose +0x20 is where, three f32
 //! camera   +0x68 u8 how it is aimed, 0 turned    +0x70 where    +0x94 its turn, a quaternion
 //!          +0xac f32 its height in radians    +0xb0 f32 its width over its height
@@ -50,7 +52,9 @@ use crate::core::clips::sum;
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::core::words::own;
+use crate::games::common::pokemon;
 use crate::games::common::touch::{HEIGHT, Target, WIDTH, in_order};
+use crate::games::sm::SPECIES_MAX;
 use crate::py::{self, Error, Kind, Result};
 
 pub const PROCESS: &str = "N3App6Resort10ResortProcE";
@@ -79,6 +83,12 @@ pub const KINDS: i64 = 0x5689;
 pub const RIPE: i64 = 0x569D;
 pub const HAVE: i64 = 0x5650;
 pub const IN_CRATES: i64 = 0x5664;
+/// Where the save keeps the Pokémon in the groups of an isle, by the isle's number.
+pub const STAYING: [(i64, i64); 2] = [(3, 0x34A6), (4, 0x453E)];
+/// A staying Pokémon's bytes, and how many of them, or of the berry plants, a group is.
+pub const STAY: i64 = 0xEC;
+/// A staying Pokémon's bytes, and how many of them, or of the berry plants, a group is.
+pub const IN_GROUP: i64 = 6;
 /// Where the save keeps how long each isle's crate has left, by the isle's number: seconds,
 /// minutes and hours, a byte each, all 0xff or all 0 with none (`Resort` +0x15bec).
 pub const CRATE_TIMES: [i64; 5] = [0x5680, 0x56E5, 0x56EC, 0x56EF, 0x5701];
@@ -129,6 +139,8 @@ pub const FINDS_NAME: i64 = 66;
 pub const CHOICE_NAMES: [(i64, i64); 2] = [(APHUN, 93), (EVELUP, 94)];
 pub const GROUP_NAMES: [(i64, i64); 3] = [(APLENNY, 44), (EVELUP, 69), (AVUE, 76)];
 pub const ITEMS: i64 = 36;
+/// The system text file of the species' names, an Egg's first.
+pub const SPECIES_NAMES: i64 = 55;
 // How high up the beanstalk the game tests for a touch.
 pub const STALK_FROM: f64 = 30.0;
 pub const STALK_STEP: f64 = 50.0;
@@ -422,6 +434,74 @@ impl Pelago {
             "pelago-crate",
             &[("crate", &name), ("count", &count)],
         )))
+    }
+
+    /// What the top screen draws under each of the isle's three fields or groups, in pictures
+    /// alone: a field's Berries, each with how many plants are of it, "Oran Berry 4, Pecha Berry
+    /// 2", and a group's Pokémon, each with its level, the screen's own words of it by its place
+    /// among the 18, "Diglett Lv.21". An Egg has none. Empty for an isle with neither.
+    pub fn groups(&self, levels: &IndexMap<i64, String>) -> Result<Vec<String>> {
+        let data = self.data()?;
+        if data == 0 {
+            return Ok(Vec::new());
+        }
+        let (isle, save) = (self.word(data + ISLE)?, self.word(data + SAVE)?);
+        let named: Vec<Vec<String>> = if isle == APLENNY {
+            let read = self.memory.read(save + BERRIES, 2 * MOST_PLANTS)?;
+            let planted = (0..MOST_PLANTS)
+                .map(|i| u16(&read, 2 * i))
+                .collect::<Result<Vec<_>>>()?;
+            planted
+                .chunks(IN_GROUP as usize)
+                .map(|field| {
+                    // `Counter(...).items()`: in the order first met.
+                    let mut counted: IndexMap<i64, i64> = IndexMap::new();
+                    for &berry in field {
+                        *counted.entry(berry).or_default() += 1;
+                    }
+                    counted
+                        .into_iter()
+                        .filter(|&(berry, _count)| berry != 0)
+                        .filter_map(|(berry, count)| {
+                            let name = (self.line)(ITEMS, berry).filter(|name| !name.is_empty())?;
+                            Some(own("pelago-beans", &[("beans", &name), ("count", &count)]))
+                        })
+                        .collect()
+                })
+                .collect()
+        } else if let Some(&(_, first)) = STAYING.iter().find(|(of, _)| *of == isle) {
+            let staying = (0..MOST_PLANTS)
+                .map(|i| {
+                    let level = levels.get(&i).map_or("", String::as_str);
+                    self.staying(save + first + STAY * i, level)
+                })
+                .collect::<Result<Vec<_>>>()?;
+            staying
+                .chunks(IN_GROUP as usize)
+                .map(|group| {
+                    group
+                        .iter()
+                        .filter(|one| !one.is_empty())
+                        .cloned()
+                        .collect()
+                })
+                .collect()
+        } else {
+            return Ok(Vec::new());
+        };
+        Ok(named.iter().map(|group| group.join(", ")).collect())
+    }
+
+    /// One of a group's Pokémon, or "" for an empty place.
+    fn staying(&self, record: i64, level: &str) -> Result<String> {
+        let Some(one) = pokemon::stored(&*self.memory, record, SPECIES_MAX)? else {
+            return Ok(String::new());
+        };
+        if one.egg {
+            return Ok((self.line)(SPECIES_NAMES, 0).unwrap_or_default());
+        }
+        let name = (self.species)(one.species).unwrap_or_default();
+        Ok(py::strip(&format!("{name} {level}")).to_string())
     }
 
     /// The isle's data, or 0 while no isle is drawn.

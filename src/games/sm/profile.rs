@@ -1667,7 +1667,14 @@ impl SunProfile {
             return beans::yours(&self.layouts, &on_screen, &pelago.beans()?, self.pauses)
                 .map(Some);
         }
-        beans::isle(&self.layouts, &on_screen, pelago.crate_()?, self.pauses).map(Some)
+        beans::isle(
+            &self.layouts,
+            &on_screen,
+            pelago.crate_()?,
+            &|levels| pelago.groups(levels),
+            self.pauses,
+        )
+        .map(Some)
     }
 
     /// A tone as the way up walks turns an eighth, as X's for a quarter: the player cannot see

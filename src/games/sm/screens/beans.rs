@@ -24,6 +24,10 @@
 //!                     draws one image or the other, hidden for one with none. Two times stand
 //!                     side by side, each under what it is of: `_L_` and `TextArart_..._00`
 //!                     left, `_R_` and `_01` right
+//! Text_H2_K_00 to _02 Aplenny's fields, _U_ Evelup's groups and _O_ Avue's, each over six
+//!                     pictures nothing names
+//! Text999_00 to _35   the level of each Pokémon in a group, right of its `TextLv_`: Avue's 18,
+//!                     then Evelup's
 //! ```
 //!
 //! Bound by:
@@ -87,6 +91,10 @@ pub const GENDERS: [(&str, &str); 2] = [
     ("Icon_Gender_F.bflim", FEMALE),
 ];
 static RIGHT: LazyLock<Regex> = LazyLock::new(|| whole(r"Text_F\d_R_[KTU]|TextArart_[KTU]_01"));
+static GROUP: LazyLock<Regex> = LazyLock::new(|| whole(r"Text_H2_[KOU]_0([0-2])"));
+static STAYING: LazyLock<Regex> = LazyLock::new(|| whole(r"Text(?:Lv|999)_(\d\d)"));
+/// How many Pokémon an isle's groups hold in all.
+pub const STAY: i64 = 18;
 /// How far down an isle's right-hand time is put, past all of the left: the two rows read across
 /// were "Explorers Return In: Poké Bean Effects Last For: 17:51, 00:16".
 pub const BELOW: f64 = 100.0;
@@ -134,11 +142,15 @@ pub fn yours(
 }
 
 /// What C says: the top screen's words as it was said opening, its clock where it stands now, and
-/// the beans in the isle's `crate`. The raft hut's is of no isle, and its counts are R's.
+/// the beans in the isle's `crate`. The raft hut's is of no isle, and its counts are R's. Each
+/// field or group is said with what `groups` says of it, given the levels on the screen by their
+/// places: "Group 1: Diglett Lv.21, Pikachu Lv.15", where the words alone were "Group 1, Lv.21,
+/// Lv.15".
 pub fn isle(
     layouts: &Layouts,
     on_screen: &[ScreenText],
     crate_: Option<String>,
+    groups: &dyn Fn(&IndexMap<i64, String>) -> Result<Vec<String>>,
     pauses: bool,
 ) -> Result<String> {
     let mut top = Vec::new();
@@ -153,12 +165,47 @@ pub fn isle(
             words.push(piece.clone());
         }
     }
+    let hut = words.len() != top.len();
+    // The number a pattern's one group holds in a piece's pane's name, or None for another pane.
+    let numbered = |pattern: &Regex, piece: &ScreenText| -> Result<Option<i64>> {
+        let pane = layouts.pane_name(piece.r#box)?;
+        pattern
+            .captures(&pane)
+            .map(|found| py::int_base10(&found[1]))
+            .transpose()
+    };
+    let mut grouped = false;
+    for piece in &words {
+        if numbered(&GROUP, piece)?.is_some() {
+            grouped = true;
+            break;
+        }
+    }
+    if grouped {
+        let mut levels: IndexMap<i64, String> = IndexMap::new();
+        let mut rest: Vec<ScreenText> = Vec::new();
+        for piece in words {
+            match numbered(&STAYING, &piece)? {
+                None => rest.push(piece),
+                Some(at) => levels.entry(at % STAY).or_default().push_str(&piece.text),
+            }
+        }
+        let held = groups(&levels)?;
+        for piece in &mut rest {
+            if let Some(of) = numbered(&GROUP, piece)?
+                && let Some(of) = held.get(of as usize).filter(|of| !of.is_empty())
+            {
+                piece.text = format!("{}: {of}", piece.text);
+            }
+        }
+        words = rest;
+    }
     let mut said: Vec<String> = panels_of(&words, &[], true)
         .iter()
         .map(|pieces| join(pieces, pauses))
         .collect();
     if let Some(crate_) = crate_
-        && words.len() == top.len()
+        && !hut
     {
         said.push(crate_);
     }

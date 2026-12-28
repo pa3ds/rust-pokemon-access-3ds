@@ -1,6 +1,7 @@
 //! Poké Pelago's counts (`sm.screens.beans`): each named by what it counts, and said as it changes
 //! (sun_poke_pilago_tutorial).
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -17,7 +18,7 @@ use crate::games::sm::lyt;
 use crate::games::sm::screens::beans::{Beans, ImageNames, Read, isle as beans_isle, yours};
 use crate::py::Result;
 
-const PANES: [(i64, &str); 47] = [
+const PANES: [(i64, &str); 55] = [
     (0x10, "MameSet_00"),
     (0x11, "MameSet_01"),
     (0x12, "Null_visible"),
@@ -63,10 +64,23 @@ const PANES: [(i64, &str); 47] = [
     (0x74, "Text_F1_R_T"),
     (0x75, "Text_F2_L_T"),
     (0x76, "Text_F2_R_T"),
+    (0x80, "Text_Title_U"),
+    (0x81, "Text_H2_U_00"),
+    (0x82, "Text_H2_U_01"),
+    (0x83, "TextLv_18"),
+    (0x84, "Text999_18"),
+    (0x85, "TextLv_20"),
+    (0x86, "Text999_20"),
+    (0x87, "PokeSet_18"),
     // The pictures of the wild Pokémon's genders, which the Python's test names apart.
-    (0x80, "Icon_Gender"),
-    (0x81, "Icon_Gender"),
+    (0x90, "Icon_Gender"),
+    (0x91, "Icon_Gender"),
 ];
+
+/// An isle with no fields or groups.
+fn nothing(_levels: &IndexMap<i64, String>) -> Result<Vec<String>> {
+    Ok(Vec::new())
+}
 
 /// Where a pane of `PANES` is: the Python's `Panes` answers by its number alone, and here each is
 /// read from memory, a pane's bytes apart.
@@ -183,7 +197,7 @@ fn test_r_says_the_player_s_and_c_the_isle_s() {
         "Plain Beans 162 Patterned Beans 7"
     );
     assert_eq!(
-        beans_isle(&panes, &isles, crate_(), false).unwrap(),
+        beans_isle(&panes, &isles, crate_(), &nothing, false).unwrap(),
         "Isle Abeens Poké Bean Effects Last For: 06:40, Poké Bean Crate: 20"
     );
     let over = named(&Beans::new(panes.clone()), &hut("162"));
@@ -192,7 +206,7 @@ fn test_r_says_the_player_s_and_c_the_isle_s() {
         "Pokémon 40, Plain Beans 162, Patterned Beans 7"
     );
     assert_eq!(
-        beans_isle(&panes, &over, crate_(), false).unwrap(),
+        beans_isle(&panes, &over, crate_(), &nothing, false).unwrap(),
         "Raft Hut"
     );
 }
@@ -208,6 +222,40 @@ fn drawn(r#box: i64, words: &str, x: f64, row: f64, parent: i64) -> ScreenText {
         panel: at(if parent != 0x53 { 0x52 } else { 0x53 }),
         ..text_on_top(r#box, words, parent, 6)
     }
+}
+
+/// Isle Evelup's top screen writes their levels alone, "Group 1 Lv.21 Lv.15" (us_isle_evelup); the
+/// 18 places of its three groups come after the hot springs'.
+#[test]
+fn test_each_group_is_said_with_the_pokemon_drawn_under_it() {
+    let asked: RefCell<Vec<IndexMap<i64, String>>> = RefCell::new(Vec::new());
+    let groups = |levels: &IndexMap<i64, String>| {
+        asked.borrow_mut().push(levels.clone());
+        Ok(["Diglett Lv.21, Egg, Pikachu Lv.15", "", ""]
+            .map(str::to_string)
+            .to_vec())
+    };
+    let mut shown = vec![
+        text_on_top(0x80, "Isle Evelup", 0x54, 6),
+        text_on_top(0x81, "Group 1", 0x54, 6),
+        text_on_top(0x82, "Group 2", 0x54, 6),
+    ];
+    for (r#box, level) in [(0x83, "21"), (0x85, "15")] {
+        shown.push(text_on_top(r#box, "Lv.", 0x87, 6));
+        shown.push(text_on_top(r#box + 1, level, r#box, 6));
+    }
+    let crate_ = Some("Poké Bean Crate: 0".to_string());
+    assert_eq!(
+        beans_isle(&panes(), &shown, crate_, &groups, false).unwrap(),
+        "Isle Evelup Group 1: Diglett Lv.21, Egg, Pikachu Lv.15 Group 2, Poké Bean Crate: 0"
+    );
+    assert_eq!(
+        *asked.borrow(),
+        [IndexMap::from([
+            (0, "Lv.21".to_string()),
+            (2, "Lv.15".to_string())
+        ])]
+    );
 }
 
 #[test]
@@ -226,7 +274,7 @@ fn test_each_wild_pokemon_is_said_with_its_nature() {
     let shown = named(&Beans::new(panes.clone()), &shown);
     let crate_ = Some("Poké Bean Crate: 10".to_string());
     assert_eq!(
-        beans_isle(&panes, &shown, crate_, true).unwrap(),
+        beans_isle(&panes, &shown, crate_, &nothing, true).unwrap(),
         "Isle Abeens, Wild Pokémon Currently Visiting: Spearow: Modest. Scyther: Hardy, Poké Bean \
          Effects Last For: 00:17, Poké Bean Crate: 10"
     );
@@ -238,9 +286,9 @@ struct Drawing;
 impl ImageNames for Drawing {
     fn keep(&self, _roots: &IndexSet<i64>) {}
     fn name(&self, picture: i64) -> Result<Option<String>> {
-        let name = if picture == at(0x80) {
+        let name = if picture == at(0x90) {
             "Icon_Gender_F.bflim"
-        } else if picture == at(0x81) {
+        } else if picture == at(0x91) {
             "Icon_Gender_M.bflim"
         } else {
             return Ok(None);
@@ -257,11 +305,11 @@ fn test_a_wild_pokemon_s_gender_is_what_its_picture_draws() {
     let fake = panes_in(&memory);
     let (work, group) = fake.screen(0x31000000);
     let root = work + 0x400;
-    for (picture, parent) in [(0x82, 0x54), (0x80, 0x50), (0x81, 0x51)] {
+    for (picture, parent) in [(0x92, 0x54), (0x90, 0x50), (0x91, 0x51)] {
         fake.pane(at(parent), group);
         fake.pane(at(picture), at(parent));
     }
-    memory.write(at(0x82) + lyt::SHAPE.name, b"Icon_Gender");
+    memory.write(at(0x92) + lyt::SHAPE.name, b"Icon_Gender");
     fake.track().unwrap();
     let shown = [
         drawn(0x62, "Scyther", 61.0, 36.0, 0x51),
@@ -279,7 +327,7 @@ fn test_a_wild_pokemon_s_gender_is_what_its_picture_draws() {
             .collect::<Vec<_>>()
     };
     assert_eq!(said(), ["Spearow ♀: Modest. Scyther ♂: Hardy"]);
-    fake.visible(at(0x80), false);
+    fake.visible(at(0x90), false);
     fake.layouts.refresh();
     assert_eq!(
         said(),
@@ -313,7 +361,7 @@ fn test_each_of_an_isle_s_two_times_is_said_with_its_label() {
         let shown = named(&Beans::new(panes.clone()), &pieces);
         let crate_ = Some("Poké Bean Crate: 10".to_string());
         assert_eq!(
-            beans_isle(&panes, &shown, crate_, true).unwrap(),
+            beans_isle(&panes, &shown, crate_, &nothing, true).unwrap(),
             format!("{start}{said}")
         );
     }
