@@ -1058,6 +1058,28 @@ fn test_a_cafe_owner_is_named_apart_from_the_old_men_drawn_alike() {
     assert_eq!(owner(), "Grandpa, 3 of 3, 4 west");
 }
 
+/// After Giovanni the list had Cosmoem, which the game keeps behind the chair of the white
+/// room (us_episode_rr_vs_giovani): left out in that cell, and listed once a scene moves it.
+#[test]
+fn test_someone_waiting_out_of_sight_for_a_scene_is_not_listed() {
+    let people = |x: f64, z: f64| -> Vec<(i64, i64)> {
+        let bedroom = Bedroom::new();
+        floats(
+            &bedroom.memory,
+            MEOWTH + SUN_LAYOUT.model_place,
+            &[x * C, 1.0, z * C],
+        );
+        let r#where = bedroom.listed(Some(rom_placing(Vec::new())), None).unwrap();
+        r#where.of("people").iter().map(|item| item.cell).collect()
+    };
+
+    field::PARKED_NOW.with(|parked| parked.set(&[(BEDROOM, (43, 8))]));
+    let (behind, moved) = (people(43.5, 8.5), people(43.5, 35.5));
+    field::PARKED_NOW.with(|parked| parked.set(field::PARKED));
+    assert_eq!(behind, []);
+    assert_eq!(moved, [(43, 35)]);
+}
+
 /// An item actor is a ball still on the ground; a thing of a signpost's kind is a sign; Iki
 /// Town built five of its things twice, once for each of two scripts (spike 115).
 #[test]

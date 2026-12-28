@@ -325,6 +325,24 @@ pub const REACH: i64 = 3;
 /// ponytail: a way out longer than this through cells the walls close reaches no pocket; raise it,
 /// at about 20 ms a 400 nodes, if a corridor that narrow turns up.
 pub const WALK_OUT: i64 = 400;
+/// Where the game keeps someone out of sight for a scene, by zone and cell: Cosmoem behind the
+/// chair and the screens of Lusamine's white room, Sun's and the Ultra games', and two of the Ultra
+/// Recon Squad behind her bedroom's back wall. Nothing the game keeps of them tells them from people
+/// in plain view (sun-field.md), so they are named here, as each is found. A `frozenset` only
+/// tested.
+pub const PARKED: &[(i64, (i64, i64))] = &[
+    (0x118, (43, 8)),
+    (0x13C, (4, 3)),
+    (0x13C, (6, 3)),
+    (0x13D, (43, 8)),
+];
+
+thread_local! {
+    /// `PARKED` as this thread has it: a test sets it, where Python's monkeypatches the module's
+    /// constant, and threads side by side keep their own.
+    #[allow(clippy::type_complexity)]
+    pub(crate) static PARKED_NOW: Cell<&'static [(i64, (i64, i64))]> = const { Cell::new(PARKED) };
+}
 /// An item ball's source: `ITEM_SOURCE | x << 16 | z` of its cell, as a thing's is its cell under
 /// `FURNITURE_SOURCE`.
 pub const ITEM_SOURCE: i64 = 4 << 32;
@@ -1656,6 +1674,11 @@ impl SunFieldReader {
         };
         let mut items = self.people(player, area, r#where.zone)?;
         items.extend(self.things(area, r#where.zone)?);
+        let (parked, turn) = (PARKED_NOW.with(Cell::get), self.turn.get());
+        items.retain(|item| {
+            item.category != "people"
+                || !parked.contains(&(r#where.zone, unturned(item.cell, turn)))
+        });
         items.extend(self.rocks(area, r#where.zone)?);
         items.extend(self.shown_list(area, r#where.zone)?);
         items.extend(self.teleporters(area, r#where.zone)?);
