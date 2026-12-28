@@ -87,6 +87,12 @@ pub const TRAY_POLLS: i64 = 10;
 /// The battle record's u16 maximum HP (spike 124). The gauge's own, +0x30, is 0 until its first
 /// count.
 pub const RECORD_MAX_HP: i64 = 0x0E;
+/// The battle record's second PokemonParam, and the bit of its flags while it is drawn as that
+/// one, an Illusion's: the HP box's name and a target's button are written from it (both
+/// decompiles, `btl::BtlvGaugeBase` and `BattleUITargetSelectLowerDraw`).
+pub const RECORD_DISGUISE: i64 = 0x04;
+pub const RECORD_FLAGS: i64 = 0x1C;
+pub const DISGUISED: i64 = 0x40;
 /// A pane flag the box's TextBoxes carry until the box is first drawn. Through the battle's intro,
 /// Hau's challenge and his sending Popplio out, the enemy's panel read as shown, its words and
 /// gauge full, while the screen showed no box at all; its name's flags were 0x11 and its place
@@ -124,6 +130,30 @@ pub const OVER_FOLLOWS: i64 = 2;
 /// A panel's words as `_read` makes them: the name, the level, the HP and the name's TextBox.
 type Reading = (String, String, Option<String>, i64);
 
+/// The Pokémon a battle record is drawn as, the one an Illusion shows while it holds, or None
+/// where none decrypts.
+pub fn drawn(
+    memory: &dyn Memory,
+    names: &ClassNames,
+    record: i64,
+) -> Result<Option<pokemon::Pokemon>> {
+    let head = memory.read(record, RECORD_FLAGS + 1)?;
+    let disguise = if byte(&head, RECORD_FLAGS)? & DISGUISED != 0 {
+        u32(&head, RECORD_DISGUISE)?
+    } else {
+        0
+    };
+    let param = if disguise != 0 {
+        disguise
+    } else {
+        u32(&head, RECORD_PARAM)?
+    };
+    if param == 0 {
+        return Ok(None);
+    }
+    pokemon::read(memory, names, param, SPECIES_MAX)
+}
+
 /// Says each side of a battle when what its panel shows has changed and settled.
 pub struct SunBattleReader {
     memory: Arc<dyn Memory>,
@@ -139,7 +169,7 @@ pub struct SunBattleReader {
     panels: IndexMap<i64, i64>,
     /// Panels laid out as an HP box at the last poll of a battle, its gauge found or not.
     boxes: HashSet<i64>,
-    /// Battle record -> the Pokémon it holds, decrypted once rather than every poll.
+    /// Battle record -> the Pokémon it held when it last decrypted.
     shown: IndexMap<i64, pokemon::Pokemon>,
     pending: IndexMap<i64, String>,
     said: IndexMap<i64, String>,
@@ -398,27 +428,18 @@ impl SunBattleReader {
         Ok(out)
     }
 
-    /// The Pokémon a battle record holds, kept once it has decrypted. One that does not is read
-    /// again at the next poll: Dart's failed its checksum once as Mahalo Trail's battle opened,
-    /// and kept so, the player's side went unsaid the whole battle
-    /// (us_iki_town_and_mahalo_trail).
+    /// The Pokémon a battle record holds, read every poll, since its form changes in battle:
+    /// read once, Necrozma was still said as Dusk Mane after its Ultra Burst (us_ultra_burst).
+    /// Where it does not decrypt, what it last held: Dart's failed its checksum once as Mahalo
+    /// Trail's battle opened (us_iki_town_and_mahalo_trail).
     fn pokemon(&mut self, record: i64) -> Result<Option<pokemon::Pokemon>> {
         if record == 0 {
             return Ok(None);
         }
-        if !self.shown.contains_key(&record) {
-            let param = u32(&self.memory.read(record + RECORD_PARAM, 4)?, 0)?;
-            let found = if param != 0 {
-                pokemon::read(&*self.memory, &self.names, param, SPECIES_MAX)?
-            } else {
-                None
-            };
-            let Some(found) = found else {
-                return Ok(None);
-            };
+        if let Some(found) = drawn(&*self.memory, &self.names, record)? {
             self.shown.insert(record, found);
         }
-        Ok(Some(self.shown[&record].clone()))
+        Ok(self.shown.get(&record).cloned())
     }
 
     /// The HP the gauge shows as a percentage of the maximum, or None with no maximum.

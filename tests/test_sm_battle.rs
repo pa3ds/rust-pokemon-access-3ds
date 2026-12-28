@@ -290,6 +290,53 @@ fn test_the_keys_say_a_side_with_the_form_the_game_draws_it_in() {
     );
 }
 
+/// Necrozma was still "Dusk Mane Necrozma" on R after its Ultra Burst, its record read once a battle
+/// (us_ultra_burst).
+#[test]
+fn test_a_form_changed_in_battle_reaches_the_keys_at_once_and_is_said_by_nothing() {
+    let mut battle = Battle::new();
+    battle.reader = SunBattleReader::new(
+        battle.memory.clone(),
+        Arc::new(ClassNames::new(battle.memory.clone(), CODE)),
+        battle.fake.layouts.clone(),
+        IndexMap::from([
+            ((800, 1), "Dusk Mane".to_string()),
+            ((800, 3), "Ultra Popplio".to_string()),
+        ]),
+    );
+    battle
+        .reader
+        .track([battle.mine, battle.theirs], false)
+        .unwrap();
+    let at = PARAMS + 0x200 + pokemon::RECORD_IN_PARAM;
+    battle
+        .memory
+        .write(at, &record_formed("Popplio", 2, 800, 1));
+    battle.fake.layouts.refresh();
+    battle.reader.poll(&screen(&battle)).unwrap();
+    let sides = battle.reader.poll(&screen(&battle)).unwrap();
+    assert_eq!(
+        sides
+            .iter()
+            .map(|side| side.asked.as_deref())
+            .collect::<Vec<_>>(),
+        [None, Some("Dusk Mane Popplio L5 100%")]
+    );
+    battle
+        .memory
+        .write(at, &record_formed("Popplio", 2, 800, 3));
+    battle.fake.layouts.refresh();
+    let sides = battle.reader.poll(&screen(&battle)).unwrap();
+    assert_eq!(
+        sides
+            .iter()
+            .map(|side| (side.text.as_str(), side.asked.as_deref(), side.quiet))
+            .collect::<Vec<_>>(),
+        [("Popplio L5 100%", Some("Ultra Popplio L5 100%"), true)]
+    );
+    assert_eq!(battle.reader.poll(&screen(&battle)).unwrap(), []);
+}
+
 /// The reader reads the Ultra games' battles too, and a record of Poipole's species, 803, was
 /// no Pokémon to it while Sun's last, 802, bounded the record: its side went unsaid.
 #[test]
