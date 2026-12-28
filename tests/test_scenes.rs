@@ -938,7 +938,7 @@ fn test_a_scene_of_suns_is_said_over_the_demo_it_plays_as() -> Result<()> {
     let words = Rc::new(Described::new(
         Rc::new(|archive: &str, file: i64, number: i64| {
             let name = match (archive, file, number) {
-                ("text", 58, 0..47) => "Someone",
+                ("text", 58, 0..58) => "Someone",
                 ("text", 28, 64) => "THE END",
                 ("text", 106, 28) => "Team Skull",
                 ("text", 106, 73) => "Aether Foundation",
