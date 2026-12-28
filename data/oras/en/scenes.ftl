@@ -668,16 +668,16 @@ or-aster-1 = The view rises far above the tower, its top a small stone triangle 
 as-aster-1 = The view rises far above the tower, its top a small stone triangle in a sea of white clouds.
 
 # Zinnia's tale, a chapter a floor of the Sky Pillar (or_sky_pillar_1 to 5, spike 237): the painted
-# wall each chapter shows, Omega Ruby's, and her leaving at each chapter's end.
-or-tale-1 = The view turns to the wall, painted dark brown on pale stone: a row of tiny people with their arms raised along the top, a falling star between two clouds, and great dark swirls and jagged shapes below, tiny figures among them.
-or-tale-2 = The screen dims, and the painted wall comes back: the row of tiny people, holding hands now, and the falling star beneath them.
-or-tale-2b = The view climbs the wall. Above the people, a great dark band arches over two tall towers like ladders and an eye-like mark in a ring.
-or-tale-3 = The painted wall again: the people holding hands beneath the eye-like mark and its two towers.
-or-tale-3b = A long dark shape, spiked along its back, plunges down the wall toward them, and above it a great winged shape spreads out.
-or-tale-4 = The painted wall: a great face with curling horns and wide round eyes.
-or-tale-4b = The view moves to a tall painted tower with a peaked roof.
-or-tale-5 = The painted wall: a tall tower with a peaked roof, tiny people standing along its top with their arms raised, a cloud on one side and a ringed sun on the other.
-or-tale-5b = The view drifts over rows of painted triangles and circles, packed close.
+# wall each chapter shows, one in both games, and her leaving at each chapter's end.
+tale-1 = The view turns to the wall, painted dark brown on pale stone: a row of tiny people with their arms raised along the top, a falling star between two clouds, and great dark swirls and jagged shapes below, tiny figures among them.
+tale-2 = The screen dims, and the painted wall comes back: the row of tiny people, holding hands now, and the falling star beneath them.
+tale-2b = The view climbs the wall. Above the people, a great dark band arches over two tall towers like ladders and an eye-like mark in a ring.
+tale-3 = The painted wall again: the people holding hands beneath the eye-like mark and its two towers.
+tale-3b = A long dark shape, spiked along its back, plunges down the wall toward them, and above it a great winged shape spreads out.
+tale-4 = The painted wall: a great face with curling horns and wide round eyes.
+tale-4b = The view moves to a tall painted tower with a peaked roof.
+tale-5 = The painted wall: a tall tower with a peaked roof, tiny people standing along its top with their arms raised, a cloud on one side and a ringed sun on the other.
+tale-5b = The view drifts over rows of painted triangles and circles, packed close.
 tale-zinnia-gone-1 = { TRAINER(713) } is gone. You stand alone.
 tale-zinnia-gone-2 = { TRAINER(713) } is gone. You stand alone.
 tale-zinnia-gone-3 = { TRAINER(713) } is gone. You stand alone.

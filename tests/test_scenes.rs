@@ -1188,6 +1188,44 @@ fn test_each_version_has_one_scene_a_demo_and_moon_its_own_chase() -> Result<()>
     Ok(())
 }
 
+/// As many scenes a zone in both games of a pair, the altar being two zones of its own in each:
+/// Moon's waited for the player in Sun's, where Moon never leads, and were not said.
+#[test]
+fn test_every_scene_of_a_version_has_its_like_in_the_other() -> Result<()> {
+    let altar = IndexMap::from([(0xF6, 0xF8), (0xF7, 0xF9)]);
+    let ultra = IndexMap::from([(0x118, 0x11A), (0x119, 0x11B)]);
+    let pairs = [
+        ("sm", 0x0004000000164800, 0x0004000000175E00, altar),
+        ("sm", 0x00040000001B5000, 0x00040000001B5100, ultra),
+        ("xy", 0x0004000000055D00, 0x0004000000055E00, IndexMap::new()),
+        ("oras", 0x000400000011C400, 0x000400000011C500, IndexMap::new()),
+    ];
+    for (game, one, other, twins) in pairs {
+        let folder = field::names().with_file_name(game);
+        let zones = |title: i64| -> Result<Vec<Option<i64>>> {
+            Ok(load(
+                shipped(&folder),
+                &|_: &str, _: i64, _: i64| Ok(Some(line(&[Part::Text("said")]))),
+                &|_: &str| true,
+                &(Rc::new(|_: &str| {}) as Log),
+                Some(title),
+            )?
+            .iter()
+            .map(|scene| scene.zone)
+            .collect())
+        };
+        let mut first: Vec<Option<i64>> = zones(one)?
+            .into_iter()
+            .map(|zone| zone.map(|zone| *twins.get(&zone).unwrap_or(&zone)))
+            .collect();
+        let mut second = zones(other)?;
+        first.sort();
+        second.sort();
+        assert_eq!(first, second, "{game}");
+    }
+    Ok(())
+}
+
 /// The field's demos and the app's are one archive's, by one numbering, 7 the Spearow on
 /// Mahalo Trail's bridge (sun_tapu-scene.ctm).
 #[test]

@@ -85,6 +85,9 @@ az-beam = Seen from high above, the land curves away under a dark red sky full o
 az-leaves = Dry leaves drift down through the white.
 az-alone = Close up, the small Pokémon holds the stem of its flower, alone, its head bowed and its eyes cast down.
 az-stones = The picture fades to white. Through the mist, great grey stones shaped like crouching Pokémon stand on either side of a low stone gateway. Shafts of pale light fall, and dry leaves drift down. Darkness.
+# Y's light is red, a spike in flames for X's orb, and strikes in orange and gold.
+y-az-light = Beside him a fiery red light blazes up: a tall glowing spike wrapped in flames, rising from great pale petals like a flower of crystal.
+y-az-beam = Seen from high above, the land curves away under a dark red sky full of stars. The light shoots up, bends, and plunges back down, striking the land in a swirl of orange and gold. Everything turns white.
 
 # The ultimate weapon activated, from Lysandre Labs (x_activate_weapon): the monitor's picture of
 # the town, then the town itself.

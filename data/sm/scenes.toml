@@ -1418,7 +1418,7 @@ id = "poni-trip-2"
 [[scene]]
 after = "story:318:1"
 zone = 0xf6
-title = [0x0004000000164800, 0x0004000000175E00]
+title = [0x0004000000164800]
 
 [[scene.beat]]
 id = "approach-1"
@@ -1426,7 +1426,7 @@ id = "approach-1"
 [[scene]]
 after = ["story:319:2", "story:319:3"]
 zone = 0xf7
-title = [0x0004000000164800, 0x0004000000175E00]
+title = [0x0004000000164800]
 
 [[scene.beat]]
 id = "approach-2"
@@ -1434,7 +1434,7 @@ id = "approach-2"
 [[scene]]
 after = ["story:319:6", "story:319:7"]
 zone = 0xf7
-title = [0x0004000000164800, 0x0004000000175E00]
+title = [0x0004000000164800]
 
 [[scene.beat]]
 at = 5
@@ -1443,7 +1443,43 @@ id = "approach-3"
 [[scene]]
 after = "story:319:13"
 zone = 0xf7
-title = [0x0004000000164800, 0x0004000000175E00]
+title = [0x0004000000164800]
+
+[[scene.beat]]
+at = 2
+id = "approach-4"
+
+# Moon's altar, the Altar of the Moone, zones 0xf8 and 0xf9: the canyon's way up leads there in
+# Moon, as its warps' versions say, where Sun's leads to the Altar of the Sunne.
+[[scene]]
+after = "story:318:1"
+zone = 0xf8
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+id = "approach-1"
+
+[[scene]]
+after = ["story:319:2", "story:319:3"]
+zone = 0xf9
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+id = "approach-2"
+
+[[scene]]
+after = ["story:319:6", "story:319:7"]
+zone = 0xf9
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 5
+id = "approach-3"
+
+[[scene]]
+after = "story:319:13"
+zone = 0xf9
+title = [0x0004000000175E00]
 
 [[scene.beat]]
 at = 2
@@ -1586,7 +1622,20 @@ id = "moon-altar-15"
 [[scene]]
 after = ["story:323:9", "story:323:10"]
 zone = 0xf7
-title = [0x0004000000164800, 0x0004000000175E00]
+title = [0x0004000000164800]
+
+[[scene.beat]]
+at = 3
+id = "leaving-altar-1"
+
+[[scene.beat]]
+at = 8
+id = "leaving-altar-2"
+
+[[scene]]
+after = ["story:323:9", "story:323:10"]
+zone = 0xf9
+title = [0x0004000000175E00]
 
 [[scene.beat]]
 at = 3
@@ -1962,7 +2011,7 @@ at = 4
 id = "swarm-4"
 
 [[scene.beat]]
-zone = 0xf7
+zone = [0xf7, 0xf9]
 at = 2
 id = "swarm-5"
 
@@ -1970,7 +2019,7 @@ id = "swarm-5"
 [[scene]]
 after = "story:333:5"
 zone = 0xf7
-title = [0x0004000000164800, 0x0004000000175E00]
+title = [0x0004000000164800]
 
 [[scene.beat]]
 at = 3
@@ -1979,7 +2028,7 @@ id = "wish-1"
 [[scene]]
 after = "story:333:8"
 zone = 0xf7
-title = [0x0004000000164800, 0x0004000000175E00]
+title = [0x0004000000164800]
 
 [[scene.beat]]
 at = 2
@@ -1988,7 +2037,7 @@ id = "wish-2"
 [[scene]]
 after = "story:333:26"
 zone = 0xf7
-title = [0x0004000000164800, 0x0004000000175E00]
+title = [0x0004000000164800]
 
 [[scene.beat]]
 at = 3
@@ -1997,7 +2046,7 @@ id = "wish-3"
 [[scene]]
 after = "story:333:32"
 zone = 0xf7
-title = [0x0004000000164800, 0x0004000000175E00]
+title = [0x0004000000164800]
 
 [[scene.beat]]
 at = 3
@@ -2006,7 +2055,7 @@ id = "wish-4"
 [[scene]]
 after = "story:333:33"
 zone = 0xf7
-title = [0x0004000000164800, 0x0004000000175E00]
+title = [0x0004000000164800]
 
 [[scene.beat]]
 at = 1
@@ -2015,7 +2064,7 @@ id = "wish-5"
 [[scene]]
 after = "story:333:35"
 zone = 0xf7
-title = [0x0004000000164800, 0x0004000000175E00]
+title = [0x0004000000164800]
 
 [[scene.beat]]
 at = 2
@@ -2024,7 +2073,7 @@ id = "wish-6"
 [[scene]]
 after = "story:333:37"
 zone = 0xf7
-title = [0x0004000000164800, 0x0004000000175E00]
+title = [0x0004000000164800]
 
 [[scene.beat]]
 id = "wish-7"
@@ -2038,7 +2087,7 @@ id = "wish-8"
 [[scene]]
 after = "story:335:0"
 zone = 0xf7
-title = [0x0004000000164800, 0x0004000000175E00]
+title = [0x0004000000164800]
 
 [[scene.beat]]
 id = "nanu-1"
@@ -2046,7 +2095,92 @@ id = "nanu-1"
 [[scene]]
 after = "story:335:7"
 zone = 0xf7
-title = [0x0004000000164800, 0x0004000000175E00]
+title = [0x0004000000164800]
+
+[[scene.beat]]
+zone = 0x90
+at = 7
+id = "nanu-2"
+
+# The same at Moon's altar.
+[[scene]]
+after = "story:333:5"
+zone = 0xf9
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "wish-1"
+
+[[scene]]
+after = "story:333:8"
+zone = 0xf9
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "wish-2"
+
+[[scene]]
+after = "story:333:26"
+zone = 0xf9
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "wish-3"
+
+[[scene]]
+after = "story:333:32"
+zone = 0xf9
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 3
+id = "wish-4"
+
+[[scene]]
+after = "story:333:33"
+zone = 0xf9
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 1
+id = "wish-5"
+
+[[scene]]
+after = "story:333:35"
+zone = 0xf9
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+at = 2
+id = "wish-6"
+
+[[scene]]
+after = "story:333:37"
+zone = 0xf9
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+id = "wish-7"
+
+[[scene.beat]]
+at = 6
+id = "wish-8"
+
+[[scene]]
+after = "story:335:0"
+zone = 0xf9
+title = [0x0004000000175E00]
+
+[[scene.beat]]
+id = "nanu-1"
+
+[[scene]]
+after = "story:335:7"
+zone = 0xf9
+title = [0x0004000000175E00]
 
 [[scene.beat]]
 zone = 0x90

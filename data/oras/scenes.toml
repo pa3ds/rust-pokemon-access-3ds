@@ -2211,19 +2211,18 @@ id = "as-aster-1"
 
 # Zinnia's tale, a chapter a floor of the Sky Pillar, zone 0xb0, from Omega Ruby's or_sky_pillar_1
 # to or_sky_pillar_5 (spike 237, 2026-10-22). Each chapter turns the view onto a painted wall while
-# the narrator tells it, and moves over the painting as it goes; Omega Ruby's alone, since Granite
-# Cave paints a wall of each version's (above) and no replay has shown Alpha Sapphire's here. At
-# each chapter's end she leaves the player alone, in both versions. Every line is story 335's.
+# the narrator tells it, and moves over the painting as it goes. Alpha Sapphire's wall is the same
+# one: its movies replayed there on saves made its own (spike 372, 2026-12-28). At each chapter's
+# end she leaves the player alone. Every line is story 335's.
 #
 # "...And now...I will pass that history and lore on to you."
 [[scene]]
 after = "story:335:6"
 zone = 0xb0
-title = 0x000400000011C400
 
 [[scene.beat]]
 at = 3
-id = "or-tale-1"
+id = "tale-1"
 
 # "I'll tell you the next part of the story on the next floor. Look forward to it!"
 [[scene]]
@@ -2238,21 +2237,19 @@ id = "tale-zinnia-gone-1"
 [[scene]]
 after = "story:335:14"
 zone = 0xb0
-title = 0x000400000011C400
 
 [[scene.beat]]
 at = 3
-id = "or-tale-2"
+id = "tale-2"
 
 # "...That Pokémon was none other than Rayquaza."
 [[scene]]
 after = "story:335:16"
 zone = 0xb0
-title = 0x000400000011C400
 
 [[scene.beat]]
 at = 2
-id = "or-tale-2b"
+id = "tale-2b"
 
 # "But we've only just left the starting line. There's a long way yet—don't fall behind now!"
 [[scene]]
@@ -2267,21 +2264,19 @@ id = "tale-zinnia-gone-2"
 [[scene]]
 after = "story:335:21"
 zone = 0xb0
-title = 0x000400000011C400
 
 [[scene.beat]]
 at = 1
-id = "or-tale-3"
+id = "tale-3"
 
 # "...And once again, Rayquaza descended from whence it came in the heavens."
 [[scene]]
 after = "story:335:23"
 zone = 0xb0
-title = 0x000400000011C400
 
 [[scene.beat]]
 at = 1
-id = "or-tale-3b"
+id = "tale-3b"
 
 # "...That's right... It sounds like Mega Evolution, doesn't it?"
 [[scene]]
@@ -2297,22 +2292,20 @@ id = "tale-zinnia-gone-3"
 [[scene]]
 after = "story:335:26"
 zone = 0xb0
-title = 0x000400000011C400
 
 [[scene.beat]]
 at = 4
-id = "or-tale-4"
+id = "tale-4"
 
 # "...'By the bonds born of mankind's wish and the power of the stones, it will calm the troubles
 # that plague the world.'"
 [[scene]]
 after = "story:335:28"
 zone = 0xb0
-title = 0x000400000011C400
 
 [[scene.beat]]
 at = 1
-id = "or-tale-4b"
+id = "tale-4b"
 
 # "...Heh. But now, I suppose it's time for the last chapter in our tale."
 [[scene]]
@@ -2327,21 +2320,19 @@ id = "tale-zinnia-gone-4"
 [[scene]]
 after = "story:335:31"
 zone = 0xb0
-title = 0x000400000011C400
 
 [[scene.beat]]
 at = 3
-id = "or-tale-5"
+id = "tale-5"
 
 # "...and summon it to this land before the meteoroid could strike.", then 11 s of the wall.
 [[scene]]
 after = "story:335:33"
 zone = 0xb0
-title = 0x000400000011C400
 
 [[scene.beat]]
 at = 1
-id = "or-tale-5b"
+id = "tale-5b"
 
 # "...Well, I had to be really creative, you know?"
 [[scene]]
