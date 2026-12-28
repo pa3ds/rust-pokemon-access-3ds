@@ -23,7 +23,7 @@ use crate::games::common::field::ground::{
     CUT, Grid, Ground, IceRoom, NO_ZONE, Of, ROCK_SMASH, STRENGTH, SURF, Search, StepWords,
     WATERFALL, Word, ZoneOf,
 };
-use crate::games::common::field::guide::{FieldSource, Guidance, Place, rest};
+use crate::games::common::field::guide::{FieldSource, Guidance, Place, rest, round};
 use crate::games::common::field::keys::{
     BERRIES, BERRY_PICKER, CATEGORY_NEXT, CATEGORY_PREVIOUS, COORDINATES, DEFAULT_BINDINGS,
     DEFAULT_CONTEXTS, DIRECTION, EAST, ENEMY_SIDE, ITEM_COORDINATES, ITEM_NEXT, ITEM_PREVIOUS,
@@ -37,8 +37,8 @@ use crate::games::common::field::navigate::{
 use crate::games::common::field::pasture::dismounts;
 use crate::games::common::field::rotating::RotatingDoor;
 use crate::games::common::field::things::{
-    CameraSettling, FURNITURE_SOURCE, Field, Interactable, LeanAt, TRIGGER_SOURCE, WARP_SOURCE,
-    place_source,
+    CameraSettling, Circling, FURNITURE_SOURCE, Field, Interactable, LeanAt, TRIGGER_SOURCE,
+    WARP_SOURCE, place_source,
 };
 use crate::games::common::field::vines::{End, Vines};
 use crate::games::common::touch::{DRAG, ROW_NEXT, ROW_PREVIOUS, TAP};
@@ -698,9 +698,8 @@ fn walk_to(rig: &Rig, cell: Cell) {
     let mut slot = rig.field.r#where.borrow_mut();
     let was = slot.as_ref().unwrap();
     *slot = Some(Field {
-        interactables: was.interactables.clone(),
-        beyond: was.beyond.clone(),
-        ..Field::new(was.zone, cell)
+        cell,
+        ..was.clone()
     });
 }
 
@@ -1794,6 +1793,53 @@ fn test_each_leg_after_the_first_is_said_by_the_camera_where_it_starts() {
         &[(91, 175), (92, 175), (93, 175), (94, 175), (95, 175)],
     );
     assert_eq!(last(&rig.backend), "2 northeast");
+}
+
+/// Up Megalo Tower the camera turns with the player all along: up walks east along the
+/// street and on round its corner, 7 of up. A step off the way, walking on, does not say it
+/// again; P does, from where the player has got to.
+#[test]
+fn test_a_way_round_under_a_circling_camera_is_said_as_the_one_key_held() {
+    let up_at = Circling(Arc::new(|_cell: Cell| Ok(50.0)));
+    let mut rig = navigator(Want {
+        blocked: house_front(),
+        ..on(Field {
+            circling: Some(up_at),
+            ..street()
+        })
+    });
+    rig.press_key("p");
+    assert_eq!(said(&rig.backend), ["7 north"]);
+    step(&mut rig, &[(91, 175), (92, 175), (92, 176), (93, 176)]);
+    assert_eq!(said(&rig.backend), ["7 north"]);
+    rig.press_key("p");
+    assert_eq!(from(&rig.backend, 1), ["5 north"]);
+}
+
+/// The eight ways the cells step by are up to 22 degrees off a circle's, and the two rounded
+/// together said "223 northeast" from the elevator of Megalo Tower (us_nebby_story_finale_3).
+#[test]
+fn test_half_way_round_a_circle_is_one_key_each_way() {
+    let up_at = Circling(Arc::new(|cell: Cell| {
+        Ok((cell.1 as f64).atan2(cell.0 as f64).to_degrees())
+    }));
+    let ring: IndexSet<Cell> = (-157..158)
+        .rev()
+        .map(|at| {
+            let at = at as f64 / 100.0;
+            (
+                py::round(24.0 * at.cos()).unwrap(),
+                py::round(24.0 * at.sin()).unwrap(),
+            )
+        })
+        .collect();
+    let ring: Vec<Cell> = ring.into_iter().collect();
+    let back: Vec<Cell> = ring.iter().rev().copied().collect();
+    for (cells, way) in [(ring, "north"), (back, "south")] {
+        let legs = round(pathfind::legs(&cells, None).unwrap(), &cells, &up_at).unwrap();
+        let legs: Vec<String> = legs.iter().map(Leg::to_string).collect();
+        assert_eq!(legs, [format!("{} {way}", cells.len() - 1)]);
+    }
 }
 
 /// A fence across the whole chunk, crossed only with A at its pair of crossings (`crossed`).

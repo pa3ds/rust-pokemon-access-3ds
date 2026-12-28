@@ -79,11 +79,11 @@ use crate::core::rtti::ClassNames;
 use crate::games::common::field::ground::{Ground, JET, Of, ROCK_SMASH, STRENGTH};
 use crate::games::common::field::pad::{self, quarter};
 use crate::games::common::field::things::{
-    CameraSettling, EDGE_SOURCE, FURNITURE_SOURCE, Field, Interactable, LeanAt, LeanHere, LeanRead,
-    OBSTACLES, TELEPORTER, WARP_SOURCE, WATER_SOURCE, place_source,
+    CameraSettling, Circling, EDGE_SOURCE, FURNITURE_SOURCE, Field, Interactable, LeanAt, LeanHere,
+    LeanRead, OBSTACLES, TELEPORTER, WARP_SOURCE, WATER_SOURCE, place_source,
 };
 use crate::games::sm::field::camera::{self, turned, turned_box, unturned};
-use crate::games::sm::field::camera_regions::{CameraSource, remainder};
+use crate::games::sm::field::camera_regions::{CameraSource, circling, remainder};
 use crate::games::sm::field::lattice::{self, cell_of, centre};
 use crate::games::sm::field::navmesh::Navmesh;
 use crate::games::sm::field::plaza::Plaza;
@@ -828,6 +828,11 @@ impl SunFieldReader {
             }))
         });
 
+        let up_at = move |cell| {
+            let (x, z) = centre(unturned(cell, turn));
+            Ok(pad::past(circling(x, z)?, turn))
+        };
+
         let lean_here = {
             let lean_of = lean_of.clone();
             // Held, the pad keeps the angle it set off with, whatever the camera does: the next
@@ -873,6 +878,11 @@ impl SunFieldReader {
             lean_here: Some(lean_here),
             lean_read,
             camera_settling: Some(camera_settling),
+            circling: self
+                .camera_regions
+                .as_ref()
+                .is_some_and(|cameras| cameras.circled() == Some(zone))
+                .then(|| Circling(Arc::new(up_at))),
             ..Field::new(zone, at)
         }))
     }
@@ -888,6 +898,9 @@ impl SunFieldReader {
         let (Some(cameras), Some(zones)) = (&self.camera_regions, &self.zones) else {
             return None;
         };
+        if cameras.circled() == Some(zone) {
+            return None;
+        }
         let (cameras, zones) = (cameras.clone(), zones.clone());
         let (turn, lean) = (self.turn.get(), self.lean.get());
         // Python's `functools.cache(cameras.works)`.

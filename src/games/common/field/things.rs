@@ -560,6 +560,11 @@ pub struct Field {
     /// `lean_here` read nothing more of the game: they are asked on P's thread, after the main loop
     /// has called this (`Guide.seek`). None in gen 6.
     pub lean_read: Option<LeanRead>,
+    /// Where the camera circles with the player as they walk, and the pad with it, as up Megalo
+    /// Tower, the way up walks at a cell, in degrees clockwise from the cells' north: one key held
+    /// walks the whole way round, where on Sun's other ground a held key keeps the angle it set off
+    /// with. None everywhere else.
+    pub circling: Option<Circling>,
     /// Whether Sun's camera turns with the player standing still, other than its regions say, as
     /// a scene's does: P waits for it to hold still (`Navigator.press_key`). Asked only as P is
     /// pressed.
@@ -591,6 +596,7 @@ impl Default for Field {
             lean_at: None,
             lean_here: None,
             lean_read: None,
+            circling: None,
             camera_settling: None,
         }
     }
@@ -642,6 +648,22 @@ impl fmt::Debug for LeanRead {
 }
 
 impl PartialEq for LeanRead {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+/// `Callable[[tuple[int, int]], float]`, a `Field.circling`, compared as `LeanAt` is.
+#[derive(Clone)]
+pub struct Circling(pub Arc<dyn Fn(Cell) -> Result<f64> + Send + Sync>);
+
+impl fmt::Debug for Circling {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Circling(..)")
+    }
+}
+
+impl PartialEq for Circling {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }

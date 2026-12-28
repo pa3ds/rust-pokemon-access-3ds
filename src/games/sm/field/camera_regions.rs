@@ -87,6 +87,9 @@ pub const SINE: i64 = 3;
 /// A triangle's region where it is in none.
 pub const NONE: i64 = -1;
 
+/// The middle of Megalo Tower, x and z alike, which its camera circles (`circling`).
+pub const MIDDLE: f64 = 2100.0;
+
 /// An event work's value, or None where it is not read.
 pub type Works<'a> = &'a dyn Fn(i64) -> Result<Option<i64>>;
 
@@ -275,6 +278,15 @@ fn most(a: f64, b: f64) -> f64 {
     if b > a { b } else { a }
 }
 
+/// The angle up is turned by at the world's (x, z) on Megalo Tower's way up, in radians as
+/// `camera.ANGLE` reads: along the circle round the tower's middle, the way that climbs.
+pub fn circling(x: f64, z: f64) -> Result<f64> {
+    remainder(
+        (x - MIDDLE).atan2(z - MIDDLE) + std::f64::consts::PI / 2.0,
+        std::f64::consts::TAU,
+    )
+}
+
 /// `area`'s camera regions. A RomError where the ROM has none for it.
 pub fn load(rom: &Rom, area: i64) -> Result<Regions> {
     let files = AreaFiles::of(rom)?;
@@ -300,6 +312,8 @@ pub fn defaults(rom: &Rom) -> Result<Vec<View>> {
 
 /// What a field reader asks of `Cameras`: a test hands its own, as Python's casts a stand-in.
 pub trait CameraSource: Send + Sync {
+    /// The zone whose camera circles (`circling`), or None.
+    fn circled(&self) -> Option<i64>;
     /// The save's event works some regions count on (`Cameras.works`).
     fn works(&self, number: i64) -> Result<Option<i64>>;
     /// `area`'s regions, or None where the ROM has none for it.
@@ -311,6 +325,8 @@ pub trait CameraSource: Send + Sync {
 /// Every area's camera regions, read from the ROM by its path the first time the area is
 /// asked for and kept, the zones' defaults, and the save's event works some regions count on.
 pub struct Cameras {
+    /// The zone whose camera circles (`circling`), or None.
+    circled: Option<i64>,
     path: PathBuf,
     table: Vec<View>,
     pub works: Arc<dyn Fn(i64) -> Result<Option<i64>> + Send + Sync>,
@@ -322,8 +338,10 @@ impl Cameras {
         path: PathBuf,
         table: Vec<View>,
         works: Arc<dyn Fn(i64) -> Result<Option<i64>> + Send + Sync>,
+        circled: Option<i64>,
     ) -> Cameras {
         Cameras {
+            circled,
             path,
             table,
             works,
@@ -336,11 +354,20 @@ impl Cameras {
         image: &Rom,
         works: Arc<dyn Fn(i64) -> Result<Option<i64>> + Send + Sync>,
     ) -> Result<Cameras> {
-        Ok(Cameras::new(image.path.clone(), defaults(image)?, works))
+        Ok(Cameras::new(
+            image.path.clone(),
+            defaults(image)?,
+            works,
+            layout_of(image.title_id).circled,
+        ))
     }
 }
 
 impl CameraSource for Cameras {
+    fn circled(&self) -> Option<i64> {
+        self.circled
+    }
+
     fn works(&self, number: i64) -> Result<Option<i64>> {
         (self.works)(number)
     }

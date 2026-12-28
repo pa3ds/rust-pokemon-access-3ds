@@ -206,6 +206,16 @@ impl Leg {
         }
     }
 
+    /// Whether it is none of the subclasses above: Python's `type(leg) is Leg`.
+    pub fn plain(&self) -> bool {
+        self.held.is_none()
+            && !self.vined
+            && !self.got_off
+            && !self.afoot
+            && !self.teleported
+            && self.crossed.is_none()
+    }
+
     /// Where it is a `traversal.Leap`, a leg a traversal carries the player across in one move,
     /// a vine's or a teleporter's, its class's `more`: the message saying how many more there
     /// are, "then 3 more teleporters". None for any other leg: Python's `isinstance(leg, Leap)`

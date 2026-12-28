@@ -159,6 +159,16 @@ fn test_a_region_s_yaw_is_turned_half_round_into_the_angle_up_walks() {
     );
 }
 
+/// East of the tower's middle up walks north, north of it west, west of it south and south
+/// of it east, as an angle of the pad's: half round for north.
+#[test]
+fn test_up_climbs_megalo_tower_along_its_circle() {
+    let middle = camera_regions::MIDDLE;
+    let angles = [(900.0, 0.0), (0.0, -900.0), (-900.0, 0.0), (0.0, 900.0)]
+        .map(|(x, z)| degrees(camera_regions::circling(middle + x, middle + z).ok()));
+    assert_eq!(angles, [Some(180.0), Some(-90.0), Some(0.0), Some(90.0)]);
+}
+
 #[test]
 fn test_under_no_region_the_zone_s_default_holds() {
     let regions = Regions::parse(&area(&[

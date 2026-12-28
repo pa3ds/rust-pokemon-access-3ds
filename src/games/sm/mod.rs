@@ -152,6 +152,9 @@ pub struct VersionLayout {
     /// The zone of the Roller of Sophocles's trial (`sm.roller`): Ultra Sun's 0xf5. Sun's trial
     /// has none.
     pub roller: Option<i64>,
+    /// The zone whose camera circles its middle as the player walks round it, and the pad with it
+    /// (`camera_regions.circling`): Ultra Sun's Megalo Tower. Sun has none.
+    pub circled: Option<i64>,
     /// Where a Festival Plaza guest, `NetApp::JoinFesta::JFModel`, keeps their move model, what
     /// they wear 0x38 on (`field.plaza`): 0x34 on in Ultra Sun, in each decompile.
     pub plaza_guest: i64,
@@ -223,6 +226,7 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     scenery: &[],
     roto_loto: false,
     roller: None,
+    circled: None,
     plaza_guest: 0x170,
     plaza_staff: 0x24,
     plaza_model: 0x32,
@@ -289,6 +293,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     scenery: &[(0xDE, (0xDC, &[0x40, 0x2B, 0x29]))],
     roto_loto: true,
     roller: Some(0xF5),
+    circled: Some(0x144),
     plaza_guest: 0x1A4,
     plaza_staff: 0x48,
     plaza_model: 0x3C,

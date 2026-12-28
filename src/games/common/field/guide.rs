@@ -27,7 +27,9 @@ use crate::games::common::field::ground::{
     WATERFALL, WHOLE,
 };
 use crate::games::common::field::ride;
-use crate::games::common::field::things::{self as field, Field, Interactable};
+use crate::games::common::field::things::{self as field, Circling, Field, Interactable};
+// Python's `math.remainder`, which `py` lacks: Sun's cameras have the one that raises.
+use crate::games::sm::field::camera_regions::remainder;
 use crate::py::{self, Error, Kind, Log, Result};
 
 /// How far from a room of thin ice's exits a way may stop short and be taken over the ice
@@ -456,6 +458,15 @@ struct After {
 /// Seconds between looks, while a way waits at the switch, at whether it has been pressed.
 pub const AFTER_EVERY: f64 = 0.5;
 
+/// Cells of a path either side of one that say which way it bends there (`round`): fewer say the
+/// eighths the cells step by, and up Megalo Tower, 24 cells from its middle, many more would say the
+/// far side of the bend.
+pub const BEND: i64 = 12;
+
+/// Degrees a path may turn off the key held before another walks it (`round`): the 22.5 to the
+/// eighth's edge, and 10 for a path that crosses from one side of the ramp to the other.
+pub const KEPT: f64 = 32.5;
+
 /// Seconds a search in a player's run goes on before it is given up, saying no path was found in
 /// time: on P's thread (`Guide.searched`), and on the main loop too (`Guide.seek`), where pa3ds
 /// answers no key until it ends, so nothing else could stop it. P to Hau'oli City's Shopping Mall,
@@ -548,8 +559,9 @@ pub(crate) struct Searched {
 /// A copy of the guide to work on P's thread (`Guide._worker`): Python's `copy.copy(self)`, made
 /// again on the thread out of what can go there. The field stays on the main loop: the copy is
 /// handed the `visit` it had and the ground read there, all that `to`, `_pushes` and
-/// `_reachable` ask of it. What it tells and logs goes nowhere, as they do neither, and the way
-/// walked and what waits at the switch start empty, as `to` drops both first.
+/// `_reachable` ask of it. What it tells and logs goes nowhere, as they do neither, and what
+/// waits at the switch starts empty, as `to` drops it first. The way being walked is a copy, as
+/// it was when the work began, where Python's is the one the main loop goes on with.
 struct Worker {
     played: bool,
     visit: Option<(i64, i64)>,
@@ -562,6 +574,7 @@ struct Worker {
     words: StepWords,
     routes: bool,
     slack: i64,
+    guidance: Option<Guidance>,
     ground: Ground,
     /// The main loop's words and compass, put in place on P's thread, which has its own.
     in_place: InPlace,
@@ -623,7 +636,9 @@ impl Worker {
             words: self.words,
             routes: self.routes,
             slack: self.slack,
-            guidance: None,
+            guidance: self
+                .guidance
+                .map(|guidance| Rc::new(RefCell::new(guidance))),
             drift: Vec::new(),
             reached: RefCell::new(None),
             after: None,
@@ -1142,9 +1157,11 @@ fn left(guidance: &Guidance, at: i64, r#where: &Field) -> Result<String> {
         .iter()
         .position(|leg| leg.end > at)
         .expect("a leg ends past the cell");
-    let mut legs = vec![Leg {
-        lean: None,
-        ..rest(&guidance.legs, leg, at)?
+    let rest = rest(&guidance.legs, leg, at)?;
+    let mut legs = vec![if r#where.circling.is_some() {
+        rest
+    } else {
+        Leg { lean: None, ..rest }
     }];
     legs.extend_from_slice(&guidance.legs[leg + 1..]);
     spoken(&legs, r#where, &guidance.crossings)
@@ -1156,6 +1173,9 @@ fn left(guidance: &Guidance, at: i64, r#where: &Field) -> Result<String> {
 /// along it. The first is walked from where the player stands, by the camera now, or where they
 /// walk into another region, by the one the camera eases to (`Field.lean_here`).
 fn leaned(legs: Vec<Leg>, cells: &[Cell], r#where: &Field) -> Result<Vec<Leg>> {
+    if let Some(circling) = &r#where.circling {
+        return round(legs, cells, circling);
+    }
     let Some(lean_at) = &r#where.lean_at else {
         return Ok(legs);
     };
@@ -1178,6 +1198,62 @@ fn leaned(legs: Vec<Leg>, cells: &[Cell], r#where: &Field) -> Result<Vec<Leg>> {
         });
     }
     Ok(out)
+}
+
+/// Legs under a camera that circles with the player (`Field.circling`): the way the path
+/// bends (`BEND`) against the way up walks there, and each stretch one key walks a leg. Up
+/// Megalo Tower, "2 northeast, 19 north, 20 northeast, 21 north, 18 northwest" and seven more
+/// were all up, held. A leg that is more than walking keeps its own words.
+pub(crate) fn round(legs: Vec<Leg>, cells: &[Cell], up_at: &Circling) -> Result<Vec<Leg>> {
+    let mut out: Vec<Leg> = Vec::new();
+    let mut start = 0;
+    for leg in legs {
+        if !leg.plain() {
+            start = leg.end;
+            out.push(leg);
+            continue;
+        }
+        let long = leg.end - start;
+        for at in start + 1..leg.end + 1 {
+            // A step to a corner is two cells of the path, or one: each cell its share.
+            let steps = py::floordiv((at - start) * leg.steps, long)
+                - py::floordiv((at - 1 - start) * leg.steps, long);
+            let (behind, ahead) = ((at - BEND).max(0), (at + BEND).min(cells.len() as i64 - 1));
+            let ((x, z), (to_x, to_z)) = (cells[behind as usize], cells[ahead as usize]);
+            let off = ((to_x - x) as f64).atan2((z - to_z) as f64).to_degrees()
+                - (up_at.0)(cells[py::floordiv(behind + ahead, 2) as usize])?;
+            if let Some(last) = out.last_mut()
+                && last.plain()
+                && last.how == leg.how
+            {
+                let held = pathfind::EIGHTHS
+                    .iter()
+                    .position(|&way| way == last.direction)
+                    .ok_or_else(|| {
+                        Error::new(Kind::ValueError, "tuple.index(x): x not in tuple")
+                    })?;
+                if remainder(off - (held as i64 * 45) as f64, 360.0)?.abs() <= KEPT {
+                    last.steps += steps;
+                    last.end = at;
+                    continue;
+                }
+            }
+            out.push(Leg {
+                direction: pathfind::EIGHTHS[py::modulo(py::round(off / 45.0)?, 8) as usize],
+                steps,
+                end: at,
+                lean: Some(0),
+                ..leg.clone()
+            });
+        }
+        start = leg.end;
+    }
+    Ok(out)
+}
+
+/// What a leg is walked with, and the way it is said.
+fn key(leg: &Leg) -> (&str, String) {
+    (&leg.how, pathfind::way_with(leg.direction, leg.lean))
 }
 
 /// Each leg of `path` that ends in another place than it starts in, by its end, with what
@@ -1584,6 +1660,10 @@ impl Guide {
             words: self.words.clone(),
             routes: self.routes,
             slack: self.slack,
+            guidance: self
+                .guidance
+                .as_ref()
+                .map(|guidance| guidance.borrow().clone()),
             ground,
             in_place: InPlace::here(),
             compass: Compass::here(),
@@ -2198,7 +2278,11 @@ impl Guide {
         asked: bool,
         push: Option<&str>,
     ) -> Result<()> {
-        self.guidance = None;
+        // Round a tower the compass way walked changes all along, and the key held does not.
+        let walked_on = self
+            .guidance
+            .take()
+            .filter(|_| r#where.circling.is_some() && !heading.is_empty());
         self.after = None;
         let name = (self.name_of)(item, r#where.zone)?;
         if !self.routes {
@@ -2474,7 +2558,6 @@ impl Guide {
         let path = cells;
         let floors = walked;
         let since = (self.clock)();
-        let first = legs.first().map(|leg| leg.direction);
         self.guidance = Some(Rc::new(RefCell::new(Guidance {
             key: item.key(),
             name,
@@ -2501,8 +2584,21 @@ impl Guide {
             boulders,
             waiting: false,
         })));
-        let first = first.ok_or_else(|| Error::index("list index out of range"))?;
-        if first != heading {
+        let first = legs
+            .first()
+            .ok_or_else(|| Error::index("list index out of range"))?;
+        let anew = match &walked_on {
+            None => first.direction != heading,
+            Some(walked_on) => {
+                let walked_on = walked_on.borrow();
+                let on = walked_on
+                    .legs
+                    .get(walked_on.leg as usize)
+                    .ok_or_else(|| Error::index("list index out of range"))?;
+                self::key(first) != self::key(on)
+            }
+        };
+        if anew {
             // Short of the thing, the way goes as near as it can, which the player hears the
             // end of: they asked for that over "no path".
             let mut text = if named {
@@ -2557,7 +2653,10 @@ impl Guide {
                 guidance.borrow_mut().waiting = false;
                 return self.again(r#where, &guidance, "");
             }
-            if settled && let Some(bearing) = r#where.bearing {
+            if settled
+                && let Some(bearing) = r#where.bearing
+                && r#where.circling.is_none()
+            {
                 self.turned(r#where, &guidance, bearing)?;
             }
             return self.line_up(r#where, &guidance);

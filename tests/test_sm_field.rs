@@ -3723,6 +3723,10 @@ struct TestCameras {
 }
 
 impl CameraSource for TestCameras {
+    fn circled(&self) -> Option<i64> {
+        None
+    }
+
     fn works(&self, number: i64) -> Result<Option<i64>> {
         self.asked.borrow_mut().push(number);
         Ok(Some(1))
@@ -3804,6 +3808,10 @@ fn test_the_field_says_where_the_camera_regions_turn_up_at_a_cell() {
 struct Two(TestCameras);
 
 impl CameraSource for Two {
+    fn circled(&self) -> Option<i64> {
+        self.0.circled()
+    }
+
     fn works(&self, number: i64) -> Result<Option<i64>> {
         self.0.works(number)
     }
@@ -3885,6 +3893,10 @@ fn test_the_main_loop_reads_every_work_the_camera_regions_ask_for_before_p_s_thr
 struct Here(TestCameras);
 
 impl CameraSource for Here {
+    fn circled(&self) -> Option<i64> {
+        self.0.circled()
+    }
+
     fn works(&self, number: i64) -> Result<Option<i64>> {
         self.0.works(number)
     }
