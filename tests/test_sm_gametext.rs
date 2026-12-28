@@ -199,6 +199,135 @@ fn test_a_pack_reads_each_zone_s_script_and_none_for_one_it_cannot() {
     assert_eq!(read[0].as_ref().unwrap().line(3, None).unwrap(), Some(5));
 }
 
+/// Case 300 hands seven numbers to the helper that battles, trainers 2 and 3 first; case 301 calls
+/// a function that hands it trainer 4 alone; case 302 calls one that does nothing.
+fn battle_script() -> Vec<u8> {
+    let rel = |at: i64, target: i64| (target - at) & 0xFFFFFFFF;
+    // PROC, the seven pushed last to first, their size, and the call of the helper at 0.
+    let handing = |at: i64, one: i64, two: i64| -> Vec<i64> {
+        let mut code = vec![PROC];
+        code.extend([0, 0, 0, 0, 20, two, one, 28].map(push));
+        code.extend([CALL, rel(at + 0x24, 0), RETN]);
+        code
+    };
+
+    let mut code: Vec<i64> = vec![PROC, SYSREQ_N, 0, 0, RETN]; // 0x00 battles
+    code.extend(handing(0x14, 2, 3)); // case 300's
+    code.extend(handing(0x44, 4, 0)); // an asker
+    #[rustfmt::skip]
+    code.extend([
+        PROC, push(0), CALL, rel(0x7C, 0x44), RETN,                            // 0x74 case 301's
+        PROC, RETN,                                                            // 0x88 no battle
+        PROC, SWITCH, rel(0x94, 0xC4),                                         // 0x90 main
+    ]);
+    for (function, at) in [(0x14, 0x9C), (0x74, 0xA8), (0x88, 0xB4)] {
+        code.extend([push(0), CALL, rel(at + 4, function)]);
+    }
+    code.push(RETN); // 0xc0
+    code.extend([CASETBL, 3, rel(0xC8, 0xC0)]);
+    code.extend([300, rel(0xD0, 0x9C), 301, rel(0xD8, 0xA8)]);
+    code.extend([302, rel(0xE0, 0xB4)]);
+    let cod = 0x40;
+    let body: Vec<u8> = code.iter().flat_map(|&cell| compact(cell)).collect();
+    // struct.pack("<IHBBHHIIIIIIIIII", ...)
+    let mut head: Vec<u8> = Vec::new();
+    head.extend((cod + body.len() as u32).to_le_bytes());
+    head.extend((pawn::MAGIC as u16).to_le_bytes());
+    head.extend([10u8, 10u8]);
+    head.extend(0x1Cu16.to_le_bytes());
+    head.extend(8u16.to_le_bytes());
+    head.extend(le32(&[
+        cod as i64,
+        cod as i64 + 4 * code.len() as i64,
+        0,
+        0,
+        0x90,
+        0x38,
+        0x38,
+        0x40,
+        0x40,
+        0x40,
+    ]));
+    head.resize(0x38, 0);
+    head.extend(le32(&[0, script::BATTLE]));
+    head.extend(body);
+    head
+}
+
+#[test]
+fn test_a_case_battles_as_the_trainers_first_handed_to_what_battles() {
+    let read = script::ZoneScript::new(&battle_script()).unwrap();
+    assert_eq!(
+        [300, 301, 302, 303].map(|case| read.battles(case).unwrap()),
+        [
+            HashSet::from([2, 3]),
+            HashSet::from([4]),
+            HashSet::new(),
+            HashSet::new()
+        ]
+    );
+    assert_eq!(
+        script::battling(&[b"no script".to_vec(), zone_script(), battle_script()]).unwrap(),
+        IndexMap::from([(300, HashSet::from([2, 3])), (301, HashSet::from([4]))])
+    );
+}
+
+/// The swimmers Kylie and Ashlyn battle together, each drawn as their own class; two drawn alike
+/// are not told apart; and a look one name is drawn as is that person already.
+#[test]
+fn test_a_person_whose_script_battles_is_the_trainer_drawn_as_they_are() {
+    let person = |number: i64, model: i64, case: i64| Record {
+        zone: Some(TOWN),
+        code: model,
+        number,
+        script: case,
+        ..Record::default()
+    };
+    let zones_of = SunZones {
+        rows: vec![0; zones::ZONE_ROW as usize],
+        areas: IndexMap::from([(
+            0,
+            Area {
+                people: vec![vec![
+                    person(1, 0x47, 300),
+                    person(2, 0x64, 300),
+                    person(3, 0x47, 301),
+                    person(4, 0x47, 302),
+                    person(5, 0x15, 301),
+                ]],
+                ..Area::default()
+            },
+        )]),
+        ..doors_rom()
+    };
+    let strings = |words: &[&str]| -> Vec<String> { words.iter().map(|w| w.to_string()).collect() };
+    let names = strings(&["", "Ada", "Kylie", "Ashlyn", "Kiawe", "Rea"]);
+    let named = |classes: &[i64]| -> IndexMap<i64, String> {
+        let found = gametext::battling_by(
+            &[battle_script()],
+            &|_number| Ok(None),
+            &zones_of,
+            classes,
+            &strings(&["Swimmer", "Swimmer", "Captain"]),
+            &names,
+            &[0x47, 0x64, 0x15],
+        )
+        .unwrap();
+        found
+            .into_iter()
+            .map(|((_zone, number), said)| (number, said))
+            .collect()
+    };
+    assert_eq!(
+        named(&[0, 0, 0, 1, 2, 1]),
+        IndexMap::from([
+            (1, "Swimmer Kylie".to_string()),
+            (2, "Swimmer Ashlyn".to_string())
+        ])
+    );
+    assert_eq!(named(&[0, 0, 0, 0, 2, 1]), IndexMap::<i64, String>::new());
+}
+
 /// Numbers a tunnel's case hands a helper before the place: read as one, (64, 0) on the ground.
 const OTHER: [f64; 4] = [-1.0, 64.0, 500.0, 0.0];
 
@@ -811,8 +940,8 @@ fn test_a_model_is_what_every_trainer_of_the_classes_drawn_as_it_is() {
     .map(|class| class.to_string())
     .collect();
     let models = [
-        0x02, 0x43, 0x04, 0x1B, 0x1B, 0x6B, 0x127, 0x127, 0x0B, 0x13, 0x50, 0x50, 0x62, 0x62,
-        0x1A, 0x1A,
+        0x02, 0x43, 0x04, 0x1B, 0x1B, 0x6B, 0x127, 0x127, 0x0B, 0x13, 0x50, 0x50, 0x62, 0x62, 0x1A,
+        0x1A,
     ];
     let people = [
         ("", 0),

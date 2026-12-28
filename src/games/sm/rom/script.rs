@@ -14,8 +14,10 @@
 //! passed to the first call in the case's function that does. A case whose words are chosen as the
 //! story goes, or that shows none, has no line here.
 //!
-//! A person's case past 0xff names a script of the global archive (`a/0/9/2`), not the zone's, and
-//! is not read.
+//! A person's case past 0xff names a script of the global archive (`SHARED`), not the zone's: a pack
+//! of Pawn programs, each a switch over a few of the cases, 759 of them in Ultra Sun. One is read
+//! for the trainers it battles as alone (`battling`), what a trainer who asks for the battle, or who
+//! waits until a place's others are beaten, runs when talked to.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -26,7 +28,7 @@ use crate::core::binary::{u16, u32};
 use crate::games::common::pawn::{
     self, CALL, CASETBL, CONST_P_ALT, JSGEQ, PROC, PUSH_C, PUSH_N_C, PUSH_P_C, SWITCH, SYSREQ_N,
 };
-use crate::py::{self, Error, Kind, Result};
+use crate::py::{self, Error, Kind, PySet, Result};
 
 /// The hash a script names the message window's native by: every helper that shows a line of
 /// text comes to it, in every zone measured (spike 291).
@@ -35,6 +37,18 @@ pub const MESSAGE: i64 = 0xFD1CF919;
 /// x, y, z and the angle. Two things of Sun hand it a place themselves, the ends of Verdant
 /// Cavern's tunnel (spike 334).
 pub const PUT: i64 = 0x33636F3B;
+
+/// The hash a script names the native by that battles a trainer. Every script comes to it through a
+/// helper handed seven numbers, the first two the trainers', the second 0 for one who battles alone.
+pub const BATTLE: i64 = 0x549EEC84;
+pub const BATTLE_HANDED: usize = 7;
+/// Functions followed down from a case's own to find that helper: most cases call it in the function
+/// they call, or in one that asks for the battle first.
+pub const BATTLE_CALLS: i64 = 3;
+/// The global scripts, in every game of the four.
+pub const SHARED: &str = "a/0/9/2";
+/// The first case that is a global script's.
+pub const SHARED_FROM: i64 = 0x100;
 
 /// Calls followed down to find the message window: the bedroom's are three deep.
 pub const DEPTH: i64 = 6;
@@ -65,7 +79,7 @@ pub struct ZoneScript {
     code: Vec<Instruction>,
     at: HashMap<i64, usize>,
     cases: IndexMap<i64, i64>,
-    reaches: RefCell<HashMap<(i64, i64), bool>>,
+    reaches: RefCell<HashMap<(i64, i64, i64), bool>>,
 }
 
 impl ZoneScript {
@@ -115,7 +129,7 @@ impl ZoneScript {
             let Some(arguments) = self::arguments(&pushed) else {
                 continue;
             };
-            if !self.shows((address + arg(args, 0)?) & 0xFFFFFFFF, DEPTH)? {
+            if !self.comes_to(MESSAGE, (address + arg(args, 0)?) & 0xFFFFFFFF, DEPTH)? {
                 continue;
             }
             if count.is_none_or(|count| arguments.len() == count)
@@ -185,24 +199,64 @@ impl ZoneScript {
         Ok(None)
     }
 
-    /// Each call and each call of a native in the function the case calls, with what was
-    /// pushed for it: what `line`, `moves_to` and `opens` read. Python's generator: an
-    /// instruction's pushes are read as the walk reaches it, and no further than its reader goes.
+    /// The trainers the case battles as, by number: both of two who battle together, and each
+    /// of those it chooses between as the story goes.
+    pub fn battles(&self, case: i64) -> Result<HashSet<i64>> {
+        let mut out: HashSet<i64> = HashSet::new();
+        let mut functions = PySet::of(self.called(case)?);
+        for _ in 0..BATTLE_CALLS {
+            let mut deeper = PySet::new();
+            for found in functions
+                .iter()
+                .flat_map(|function| self.calls_in(function))
+            {
+                let ((address, op, args), pushed) = found?;
+                let called = (address + arg(args, 0)?) & 0xFFFFFFFF;
+                if *op != CALL || !self.comes_to(BATTLE, called, DEPTH)? {
+                    continue;
+                }
+                let handed = self::arguments(&pushed).unwrap_or_default();
+                if handed.len() == BATTLE_HANDED && handed[0].is_some_and(|first| first != 0) {
+                    out.extend(handed[..2].iter().flatten().filter(|&&number| number != 0));
+                } else {
+                    deeper.add(called);
+                }
+            }
+            functions = deeper;
+        }
+        Ok(out)
+    }
+
+    /// The function the case calls, or None for a case of no function.
+    fn called(&self, case: i64) -> Result<Option<i64>> {
+        match self.cases.get(&case) {
+            None => Ok(None),
+            Some(&start) => self.first_call(start),
+        }
+    }
+
+    /// The calls in the function the case calls (`calls_in`): what `line`, `moves_to` and
+    /// `opens` read.
     fn calls(
         &self,
         case: i64,
     ) -> Result<impl Iterator<Item = Result<(&Instruction, Vec<Option<i64>>)>> + '_> {
-        let start = self.cases.get(&case).copied();
-        let function = match start {
-            None => None,
-            Some(start) => self.first_call(start)?,
-        };
-        let mut walk = match function {
-            None => [].iter(),
-            Some(function) => self.function(function).iter(),
-        };
+        let function = self.called(case)?;
+        Ok(function
+            .into_iter()
+            .flat_map(|function| self.calls_in(function)))
+    }
+
+    /// Each call and each call of a native in a function, with what was pushed for it. Python's
+    /// generator: an instruction's pushes are read as the walk reaches it, and no further than its
+    /// reader goes.
+    fn calls_in(
+        &self,
+        function: i64,
+    ) -> impl Iterator<Item = Result<(&Instruction, Vec<Option<i64>>)>> + '_ {
+        let mut walk = self.function(function).iter();
         let mut pushed: Vec<Option<i64>> = Vec::new();
-        Ok(std::iter::from_fn(move || {
+        std::iter::from_fn(move || {
             for instruction in walk.by_ref() {
                 let (_address, op, args) = instruction;
                 if *op == CALL || *op == SYSREQ_N {
@@ -214,7 +268,7 @@ impl ZoneScript {
                 }
             }
             None
-        }))
+        })
     }
 
     /// The first work the function reads through a native and goes on past where it holds a
@@ -287,32 +341,33 @@ impl ZoneScript {
         &self.code[index..end]
     }
 
-    /// Whether a function comes to the message window within `depth` calls, kept by both: a
-    /// helper met at the bottom of one search, with no call left to follow, may show text called
-    /// nearer.
-    fn shows(&self, function: i64, depth: i64) -> Result<bool> {
-        if let Some(&known) = self.reaches.borrow().get(&(function, depth)) {
+    /// Whether a function comes to a native, by its name's hash, within `depth` calls, kept by
+    /// all three: a helper met at the bottom of one search, with no call left to follow, may show
+    /// text called nearer.
+    fn comes_to(&self, native: i64, function: i64, depth: i64) -> Result<bool> {
+        let key = (native, function, depth);
+        if let Some(&known) = self.reaches.borrow().get(&key) {
             return Ok(known);
         }
-        self.reaches.borrow_mut().insert((function, depth), false);
+        self.reaches.borrow_mut().insert(key, false);
         let mut found = false;
         for (address, op, args) in self.function(function) {
             if *op == SYSREQ_N {
-                let native = arg(args, 0)?;
-                if native < self.natives.len() as i64 && self.natives[native as usize] == MESSAGE {
+                let called = arg(args, 0)?;
+                if called < self.natives.len() as i64 && self.natives[called as usize] == native {
                     found = true;
                     break;
                 }
             }
             if *op == CALL
                 && depth > 1
-                && self.shows((address + arg(args, 0)?) & 0xFFFFFFFF, depth - 1)?
+                && self.comes_to(native, (address + arg(args, 0)?) & 0xFFFFFFFF, depth - 1)?
             {
                 found = true;
                 break;
             }
         }
-        self.reaches.borrow_mut().insert((function, depth), found);
+        self.reaches.borrow_mut().insert(key, found);
         Ok(found)
     }
 }
@@ -357,6 +412,48 @@ fn float(value: i64) -> f64 {
     f32::from_bits((value & 0xFFFFFFFF) as u32) as f64
 }
 
+/// Whether a script, or a pack of them, names the native `BATTLE`: worth reading for who it
+/// battles as, where a pack's 759 take 2.6 s.
+pub fn fights(blob: &[u8]) -> bool {
+    let named = (BATTLE as u32).to_le_bytes();
+    blob.windows(named.len()).any(|window| window == named)
+}
+
+/// The global scripts' cases that battle, each with the trainers it battles as.
+pub fn battling(files: &[Vec<u8>]) -> Result<IndexMap<i64, HashSet<i64>>> {
+    let mut out: IndexMap<i64, HashSet<i64>> = IndexMap::new();
+    for blob in files.iter().filter(|blob| fights(blob)) {
+        let Some(one) = read(blob)? else {
+            continue;
+        };
+        // `one.cases`, a `frozenset` of a dict, in its own order.
+        let cases: Vec<i64> = one.cases.keys().copied().collect();
+        for case in PySet::of_dict(&cases).iter() {
+            let who = one.battles(case)?;
+            if !who.is_empty() {
+                out.insert(case, who);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// `ZoneScript(blob)`, or None for what it does not read: Python's `except (ScriptError,
+/// IndexError, struct.error)`.
+fn read(blob: &[u8]) -> Result<Option<ZoneScript>> {
+    match ZoneScript::new(blob) {
+        Ok(script) => Ok(Some(script)),
+        Err(error)
+            if error.is(Kind::ValueError)
+                || error.is(Kind::IndexError)
+                || error.is(Kind::StructError) =>
+        {
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
+}
+
 /// An area's 'ZS' pack, a script a zone in the area's order, None where one is not read.
 pub fn scripts(pack: &[u8]) -> Result<Vec<Option<ZoneScript>>> {
     if py::slice(pack, 0, 2) != b"ZS" || pack.len() < 8 {
@@ -371,17 +468,7 @@ pub fn scripts(pack: &[u8]) -> Result<Vec<Option<ZoneScript>>> {
     }
     let mut out: Vec<Option<ZoneScript>> = Vec::new();
     for pair in offsets.windows(2) {
-        match ZoneScript::new(py::slice(pack, pair[0], pair[1])) {
-            Ok(script) => out.push(Some(script)),
-            Err(error)
-                if error.is(Kind::ValueError)
-                    || error.is(Kind::IndexError)
-                    || error.is(Kind::StructError) =>
-            {
-                out.push(None);
-            }
-            Err(error) => return Err(error),
-        }
+        out.push(read(py::slice(pack, pair[0], pair[1]))?);
     }
     Ok(out)
 }

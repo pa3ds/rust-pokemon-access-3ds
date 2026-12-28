@@ -8,7 +8,9 @@
 //! two trainers or more stand as, all of one class, is that class, as gen 6's sprites are (spike
 //! 90). The trainer standing on their own record is their class and name, "Youngster Jimmy", with
 //! `[pa3ds.extras] trainer_names` on: the game shows a trainer's name as the battle starts, "You
-//! are challenged by", and X, Y and ORAS name trainers by their look alone. A Pokémon's model is
+//! are challenged by", and X, Y and ORAS name trainers by their look alone. So is a person whose own
+//! script battles as a trainer drawn as they are (`battling`): one who asks for the battle, or who
+//! waits until a place's others are beaten, stands on a person's record. A Pokémon's model is
 //! its species, "Meowth": the field's models (`sm.VersionLayout`) are model n file n, a Pokémon's
 //! tagged with its national number as gen 6's are (`gen6.rom.people`), Meowth's `0x77` `pm0052`.
 //!
@@ -326,7 +328,10 @@ impl SunGameText {
         };
         let mut text = Story::new(Arc::new(stories), zones);
         let system = &zones.text.archive;
-        let (mut sprites, own_names) = people(zones, &trainers, &classes, &names, &models);
+        let (mut sprites, mut own_names) = people(zones, &trainers, &classes, &names, &models);
+        if trainer_names {
+            own_names.extend(battling(rom, zones, &trainers, &classes, &names, &models)?);
+        }
         sprites.extend(pokemon(rom, &species)?);
         let (signs, things) = signs_and_things(rom, zones, &mut text)?;
         let mut places: IndexMap<Slot, String> = things;
@@ -516,6 +521,99 @@ pub(crate) fn people(
         }
     }
     (sprites, own_names)
+}
+
+/// (zone, record) -> the person whose script battles as one trainer drawn as they are, class
+/// and name: 31 people of Ultra Sun and 16 of Sun. Not a look only one name is drawn as, which is
+/// that person already (Captain Kiawe), nor two alike who battle together (the preschoolers Harper
+/// and Sarah), which nothing tells apart.
+fn battling(
+    rom: &Rom,
+    zones: &SunZones,
+    trainers: &[i64],
+    classes: &[String],
+    names: &[String],
+    models: &[i64],
+) -> Result<IndexMap<(i64, i64), String>> {
+    let shared = garc_files(&rom.read(script::SHARED)?)?;
+    let files = sm_zones::AreaFiles::of(rom)?;
+    battling_by(
+        &shared,
+        &|number| files.read(number, sm_zones::SCRIPTS),
+        zones,
+        trainers,
+        classes,
+        names,
+        models,
+    )
+}
+
+/// `battling`, given the global scripts and what reads an area's own, where the Python's test
+/// monkeypatches what it reads them with.
+pub(crate) fn battling_by(
+    shared: &[Vec<u8>],
+    scripts_of: &dyn Fn(i64) -> Result<Option<Vec<u8>>>,
+    zones: &SunZones,
+    trainers: &[i64],
+    classes: &[String],
+    names: &[String],
+    models: &[i64],
+) -> Result<IndexMap<(i64, i64), String>> {
+    let mut drawn: HashMap<i64, HashSet<&str>> = HashMap::new();
+    let mut who: HashMap<i64, (i64, String)> = HashMap::new();
+    for (number, &kind) in trainers.iter().enumerate() {
+        let number = number as i64;
+        let name = at(names, number);
+        if !name.is_empty() && 0 <= kind && kind < models.len().min(classes.len()) as i64 {
+            let model = models[kind as usize];
+            drawn.entry(model).or_default().insert(name);
+            who.insert(
+                number,
+                (model, format!("{} {name}", classes[kind as usize])),
+            );
+        }
+    }
+    let shared = script::battling(shared)?;
+    let mut out: IndexMap<(i64, i64), String> = IndexMap::new();
+    for (&number, area) in &zones.areas {
+        let own_scripts = match scripts_of(number)? {
+            Some(packed) if script::fights(&packed) => script::scripts(&packed)?,
+            _ => Vec::new(),
+        };
+        for (index, part) in area.people.iter().enumerate() {
+            let one = own_scripts.get(index).and_then(Option::as_ref);
+            for record in part {
+                let Some(zone) = record.zone else {
+                    continue;
+                };
+                if drawn.get(&record.code).map_or(0, HashSet::len) < 2 {
+                    continue;
+                }
+                let battled = if record.script >= script::SHARED_FROM {
+                    shared.get(&record.script).cloned().unwrap_or_default()
+                } else {
+                    match one {
+                        None => HashSet::new(),
+                        Some(one) => one.battles(record.script)?,
+                    }
+                };
+                let said: HashSet<&str> = battled
+                    .iter()
+                    .map(|trainer| {
+                        who.get(trainer)
+                            .map_or((-1, ""), |(model, name)| (*model, name.as_str()))
+                    })
+                    .filter(|&(model, _name)| model == record.code)
+                    .map(|(_model, name)| name)
+                    .collect();
+                if said.len() == 1 {
+                    let said = said.into_iter().next().expect("one name");
+                    out.insert((zone, record.number), said.to_string());
+                }
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// Model -> what every trainer of the classes drawn as it is. Two trainers or more of one name
