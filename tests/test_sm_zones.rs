@@ -494,13 +494,15 @@ fn test_items_are_read_with_the_item_and_how_they_lie() {
         (potion.code, potion.kind, potion.zone),
         (17, zones::ITEM_BALL, Some(ROUTE))
     );
+    // As far round as A takes it: read at half that, a ball was to be come to nearer than its own
+    // body lets a player.
     assert_eq!(
         potion.shape,
         Some(Shape {
-            west: 22327.5,
-            north: 20797.5,
-            east: 22387.5,
-            south: 20947.5,
+            west: 22297.5,
+            north: 20812.5,
+            east: 22417.5,
+            south: 20932.5,
         })
     );
     assert_eq!((pearl.code, pearl.kind), (88, zones::HIDDEN_ITEM));

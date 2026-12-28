@@ -2114,8 +2114,13 @@ impl Ground {
         // A Totem Sticker hangs on the outer wall of Hau'oli City's pier, over a quay 100 below
         // its top. The one open cell beside it is the top's, where A does nothing, and P said the
         // player there had come to it; its range reaches a cell of the quay. An exit's height is
-        // the middle of its box, and one on a slope is walked onto at its foot.
+        // the middle of its box, and one on a slope is walked onto at its foot. With no open cell
+        // beside it at all there is no path, said at once: its range tried then found none in 65
+        // tapes, and searched the whole of Aether Paradise for each person of its other floors.
         let found = self.any_goals(item)?;
+        if found.is_empty() {
+            return Ok(found);
+        }
         let (Some(near), Some(height)) = (&self.near_floor, item.height) else {
             return Ok(found);
         };

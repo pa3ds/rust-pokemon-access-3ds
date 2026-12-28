@@ -1196,6 +1196,24 @@ impl SunFieldReader {
                 }
             }
         }
+        // Five units nearer than A works, for a player who stops a little short.
+        let mut balls = lattice::Balls::new();
+        for record in area.iter().flat_map(|area| each(&area.items)) {
+            if record.kind == sm_zones::ITEM_BALL
+                && let Some(shape) = &record.shape
+            {
+                let (x, z) = turned(cell_of((record.x, record.z))?, turn);
+                for (way, (dx, dz)) in pathfind::STEPS {
+                    balls.insert(
+                        ((x - dx, z - dz), way),
+                        (
+                            (record.x, record.z),
+                            (shape.east - shape.west) / 2.0 + RADIUS - 5.0,
+                        ),
+                    );
+                }
+            }
+        }
         let search = self.search(
             &walls,
             found.3,
@@ -1209,6 +1227,7 @@ impl SunFieldReader {
             spots,
             &puzzles,
             self.pads(found.1, r#where.zone)?,
+            balls,
         )?;
         Ok(match search {
             None => ground,
@@ -1267,7 +1286,7 @@ impl SunFieldReader {
     /// `bodies`, each with its cell turned, and not round the cells closed for them, `shaped`; to a
     /// door at the place before it, by its cell turned, facing the door (`spots`); past the
     /// boulders of `puzzles`, on Machamp once one is pushed; and round `pads`, which the mesh knows
-    /// nothing of.
+    /// nothing of; and to an item ball as near as A takes it, by the cells beside it (`balls`).
     /// None where no floor is known under the player. For a player on a ride, with the same
     /// lattice over walls that keep its body off them (`RIDES`, `lattice.Search`): on Mudsdale
     /// every wall but rough ground's edge, which it rides over (`AreaWalls.galloped`).
@@ -1278,7 +1297,7 @@ impl SunFieldReader {
     /// cells' took 14 s each time nothing reached the thing, 29 s to say the way to the
     /// shuttered Shopping Mall and 41 s to a boy in a yard (spike 336).
     ///
-    /// Python's `spots` and `pads` default to none and `puzzles` to `pushing.NONE`.
+    /// Python's `spots`, `pads` and `balls` default to none and `puzzles` to `pushing.NONE`.
     #[allow(clippy::too_many_arguments)]
     fn search(
         &self,
@@ -1291,6 +1310,7 @@ impl SunFieldReader {
         spots: IndexMap<(i64, i64), (Point, Point)>,
         puzzles: &Pushing,
         pads: Vec<Pad>,
+        balls: lattice::Balls,
     ) -> Result<Option<lattice::Search>> {
         let laid = self.laid(walls, place, height, turn)?;
         let navmesh = self.sided.borrow().as_ref().map(|sided| sided.mesh.clone());
@@ -1348,7 +1368,7 @@ impl SunFieldReader {
                 boards,
             )
             .with_rocks(rocks, middles, shover)
-            .with_pads(pads),
+            .with_pads(pads, balls),
         ))
     }
 

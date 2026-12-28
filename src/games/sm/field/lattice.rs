@@ -1092,6 +1092,10 @@ impl Lattice {
     }
 }
 
+/// Each cell beside an item ball and the way it is faced from there, with the ball's place and how
+/// far off A takes it (`Search`, its `balls`).
+pub type Balls = HashMap<(Cell, &'static str), (Point, f64)>;
+
 /// `Callable[[Point], Cell]`: the field's cell a point lies in, turned as the field turns them.
 pub type CellOf = Arc<dyn Fn(Point) -> Result<Cell> + Send + Sync>;
 /// `Callable[[Cell], Point]`: the middle of a cell of the field's, in world units.
@@ -1155,12 +1159,18 @@ pub struct Search {
     /// or `CLOSE` off, but one it leads to and one the player stands on; and onto a spin tile, or
     /// a warp panel that leads within its own zone, which carry them.
     pads: Vec<Pad>,
+    /// For each cell beside an item ball and the way it is faced from there, the ball's place
+    /// and how far off A takes it: a way there ends anywhere that near, faced. Its body, 30 round,
+    /// leaves a player 67 from its middle, and A works to 97. The cell beside it was no measure of
+    /// that: in a passage a cell wide on Route 12 one unit of it was left, and P's steps came to it
+    /// or not by where they began (sun_mudsdale_gallop).
+    balls: Balls,
 }
 
 impl Search {
     /// Python's `ledges` defaults to none, `navmesh` to None, `spots` to none, `rider` to
     /// None and `boards` to none; its `rocks`, `middles` and `shover`, none by default too, are
-    /// `with_rocks`'s, and its `pads` `with_pads`'s.
+    /// `with_rocks`'s, and its `pads` and `balls` `with_pads`'s.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         lattice: Lattice,
@@ -1214,12 +1224,17 @@ impl Search {
             leaps,
             spots,
             pads: Vec::new(),
+            balls: Balls::new(),
         }
     }
 
-    /// The search with Python's `pads`.
-    pub fn with_pads(self, pads: Vec<Pad>) -> Search {
-        Search { pads, ..self }
+    /// The search with Python's last two arguments, `pads` and `balls`.
+    pub fn with_pads(self, pads: Vec<Pad>, balls: Balls) -> Search {
+        Search {
+            pads,
+            balls,
+            ..self
+        }
     }
 
     /// The search with Python's arguments `rocks`, `middles` and `shover`.
@@ -1733,8 +1748,12 @@ impl Search {
         };
 
         let reach: IndexMap<Cell, f64> = goals
-            .keys()
-            .map(|&cell| (cell, if stepped.contains(&cell) { ONTO } else { REACH }))
+            .iter()
+            .map(|(&cell, face)| {
+                let ball = face.is_some_and(|face| self.balls.contains_key(&(cell, face)));
+                let onto = stepped.contains(&cell) || ball;
+                (cell, if onto { ONTO } else { REACH })
+            })
             .collect();
 
         let walker = Reached::new(self, goals, stepped, &reach, &pushes, &across, 0.0)?;
@@ -2523,14 +2542,21 @@ impl<'a> Reached<'a> {
             return Ok(false);
         }
         let face = self.goals[&cell];
-        let spot = match face {
+        let mut spot = match face {
             None => search.spots.get(&cell),
             Some(face) => self.pushes.get(&(cell, face)),
-        };
-        if let Some(&(stand, door)) = spot {
-            // A ride's body ends as much further off a door, but behind a boulder has room.
-            let wider = if face.is_none() { self.wider } else { 0.0 };
-            if py::hypot(point.0 - stand.0, point.1 - stand.1) > SPOT + wider {
+        }
+        .copied();
+        // A ride's body ends as much further off a door, but behind a boulder has room.
+        let mut far = SPOT + if face.is_none() { self.wider } else { 0.0 };
+        if spot.is_none()
+            && let Some(face) = face
+            && let Some(&(ball, taken)) = search.balls.get(&(cell, face))
+        {
+            (spot, far) = (Some((ball, ball)), taken + self.wider);
+        }
+        if let Some((stand, door)) = spot {
+            if py::hypot(point.0 - stand.0, point.1 - stand.1) > far {
                 return Ok(false);
             }
             if key < 0 || key == CROSS {

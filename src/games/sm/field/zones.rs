@@ -1294,16 +1294,8 @@ fn castle(rom: &Rom) -> Result<Castle> {
 fn step(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
     let (x, z) = place(part, at)?;
     let at_shape = u32(part, at + STEP_SHAPE)?;
-    let mut shape = shape(part, at_shape)?;
-    if shape.is_some() && u32(part, at_shape + 4)? == CYLINDER {
-        let reach = radius(part, at_shape)?;
-        shape = Some(Shape {
-            west: x - reach,
-            north: z - reach,
-            east: x + reach,
-            south: z + reach,
-        });
-    } else if let Some(wide) = &shape
+    let mut shape = round(part, at_shape, x, z)?;
+    if let Some(wide) = &shape
         && u32(part, at_shape + 4)? == BOX
     {
         // As deep as it is, not as it is wide: a statue's sight is 15 by 160 (`castle`).
@@ -1341,13 +1333,29 @@ fn item(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
     Ok(Record {
         x,
         z,
-        shape: shape(part, u32(part, at + ITEM_SHAPE)?)?,
+        shape: round(part, u32(part, at + ITEM_SHAPE)?, x, z)?,
         zone,
         kind: u32(part, at + ITEM_LIES)?,
         code: u32(part, at + ITEM_ITEM)?,
         number: u32(part, at + NUMBER)?,
         ..Default::default()
     })
+}
+
+/// Where a shape reaches, a cylinder as far round the record's own place as it does, which
+/// `shape` halves: for a step, walked onto, and an item, taken from anywhere in it.
+fn round(part: &[u8], at: i64, x: f64, z: f64) -> Result<Option<Shape>> {
+    let shape = shape(part, at)?;
+    if shape.is_none() || u32(part, at + 4)? != CYLINDER {
+        return Ok(shape);
+    }
+    let reach = radius(part, at)?;
+    Ok(Some(Shape {
+        west: x - reach,
+        north: z - reach,
+        east: x + reach,
+        south: z + reach,
+    }))
 }
 
 /// `min(a, b)`: `a`, unless `b` is less, so a NaN keeps whichever came first as Python's does.

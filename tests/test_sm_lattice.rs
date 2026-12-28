@@ -12,7 +12,7 @@ use crate::games::common::field::ground::{Ground, ROCK_SMASH};
 use crate::games::common::field::things::{Interactable, OBSTACLES, TELEPORTER};
 use crate::games::common::field::traversal::Traversal;
 use crate::games::sm::field::castle::{PANEL, Pad};
-use crate::games::sm::field::lattice::{self, Body, Lattice, Move, Search};
+use crate::games::sm::field::lattice::{self, Balls, Body, Lattice, Move, Search};
 use crate::games::sm::field::walls::{self, Level, Point, RADIUS, Side, Walls};
 use crate::py::{self, Result};
 
@@ -101,7 +101,7 @@ fn walled(west: f64, north: f64, east: f64, south: f64) -> [Side; 4] {
 
 /// The way from the start to `goals` by a search keeping round `pads`, its legs said.
 fn led(over: Lattice, pads: Vec<Pad>, stepped: &[Cell], goal: Cell) -> Option<Vec<String>> {
-    let found = plain(over).with_pads(pads);
+    let found = plain(over).with_pads(pads, Balls::new());
     let steps = found
         .find(
             &cells(&[]),
@@ -121,6 +121,45 @@ fn led(over: Lattice, pads: Vec<Pad>, stepped: &[Cell], goal: Cell) -> Option<Ve
 
 fn move_of(r#move: pathfind::Moved) -> Move {
     Move::of(r#move)
+}
+
+/// Route 12's, in a passage a cell wide: its body leaves next to nothing of the cell beside it,
+/// and a way ends as near as A takes it, not in that cell. To a rock the other side of the cell the
+/// ball is nothing, as in Vast Poni Canyon.
+#[test]
+fn test_a_ball_in_a_passage_is_come_to_wherever_the_way_begins() {
+    let (ball, cell) = ((25.0, -250.1), (0, -6));
+    for off in (0..25).step_by(5) {
+        let over = || {
+            let start = (25.0, 25.0 + off as f64);
+            laid(&walled(-25.0, -500.0, 75.0, 200.0), start, 0.0)
+        };
+        let find = |found: Search, standing: &[Cell]| {
+            found
+                .find(
+                    &cells(standing),
+                    &cells(&[]),
+                    OPEN,
+                    (0, 0),
+                    &goals(&[((0, -5), Some(NORTH))]),
+                    false,
+                    &Hops::new(),
+                    None,
+                    false,
+                )
+                .unwrap()
+        };
+        let bodies = vec![(Body::new(ball.0, ball.1, 30.0), cell)];
+        let balls = Balls::from([(((0, -5), NORTH), (ball, 92.0))]);
+        let way = find(
+            search(over(), bodies, 0, 0).with_pads(Vec::new(), balls),
+            &[cell],
+        );
+        assert_eq!(way.expect("a way").last().unwrap().cell, (0, -5), "{off}");
+        let balls = Balls::from([(((0, -5), EAST), ((-300.0, -225.0), 92.0))]);
+        let way = find(plain(over()).with_pads(Vec::new(), balls), &[]);
+        assert!(way.is_some());
+    }
 }
 
 #[test]
@@ -208,7 +247,7 @@ fn test_a_way_goes_round_floor_that_does_something_but_to_it() {
         (sight, vec![(0, -5), (0, -10)], false),
     ] {
         let over = laid_at(&walled(-400.0, -600.0, 400.0, 200.0));
-        let found = plain(over).with_pads(vec![pad]);
+        let found = plain(over).with_pads(vec![pad], Balls::new());
         let way = found
             .find(
                 &cells(&[]),
