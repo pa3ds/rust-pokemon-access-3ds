@@ -755,7 +755,7 @@ fn place(x: i64, z: i64) -> Point {
 /// Every panel of the list's entries by its number, with whether it is on.
 pub fn switched(data: &[u8]) -> Result<IndexMap<i64, bool>> {
     let mut out = IndexMap::new();
-    for entry in data.chunks_exact(ENTRY as usize) {
+    for entry in data.as_chunks::<{ ENTRY as usize }>().0 {
         if entry[USED as usize] != 0 {
             out.insert(u32(entry, NUMBER)?, entry[ON as usize] != 0);
         }

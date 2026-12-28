@@ -26,10 +26,9 @@ use crate::games::common::field::ground::{
     CUT, GALLOP, Ground, IceRoom, JET, NO_ZONE, Of, ROCK_SMASH, SOLID, STRENGTH, SURF, StepWords,
     WATERFALL, WHOLE,
 };
+use crate::games::common::field::pad::remainder;
 use crate::games::common::field::ride;
 use crate::games::common::field::things::{self as field, Circling, Field, Interactable};
-// Python's `math.remainder`, which `py` lacks: Sun's cameras have the one that raises.
-use crate::games::sm::field::camera_regions::remainder;
 use crate::py::{self, Error, Kind, Log, Result};
 
 /// How far from a room of thin ice's exits a way may stop short and be taken over the ice

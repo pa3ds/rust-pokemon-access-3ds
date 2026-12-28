@@ -49,6 +49,7 @@ use indexmap::IndexMap;
 
 use crate::core::binary::{f32, s32, u32};
 use crate::core::rom::{Rom, pack_with, unpacked};
+use crate::games::common::field::pad::remainder;
 use crate::games::common::garc::garc_files;
 use crate::games::sm::field::walls::{TRIANGLE, mesh};
 use crate::games::sm::field::zones::{AreaFiles, SunZones};
@@ -475,33 +476,6 @@ fn yaw(view: &View, weight: f64, default: Option<&View>) -> Option<f64> {
 /// A record's yaw as the angle up is turned by: 180 degrees on, between -pi and pi.
 fn radians(yaw: f64) -> Result<f64> {
     remainder((yaw + 180.0).to_radians(), std::f64::consts::TAU)
-}
-
-/// Python's `math.remainder`, as CPython's `m_remainder` makes it: `x` less the multiple of `y`
-/// nearest it, halves to even, and the ValueError Python raises for an infinite `x`. Here `y` is
-/// a full turn, never 0.
-///
-/// `py` has no `remainder`; a private helper meanwhile, as `docs/porting.md` says, as
-/// `gen6::subscreen::super_training`'s is.
-pub(crate) fn remainder(x: f64, y: f64) -> Result<f64> {
-    if x.is_nan() {
-        return Ok(x);
-    }
-    if x.is_infinite() {
-        return Err(Error::new(Kind::ValueError, "math domain error"));
-    }
-    let (absx, absy) = (x.abs(), y.abs());
-    let m = absx % absy;
-    let c = absy - m;
-    let r = if m < c {
-        m
-    } else if m > c {
-        -c
-    } else {
-        // Half way: the one that leaves an even multiple of y.
-        m - 2.0 * ((0.5 * (absx - m)) % absy)
-    };
-    Ok(1.0f64.copysign(x) * r)
 }
 
 fn circles(data: &[u8]) -> Result<Vec<Circle>> {

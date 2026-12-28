@@ -7,7 +7,7 @@
 //! (`sm.field.camera`, `gen6.field.camera`), in the way a model's world facing is: up walks the
 //! world's (sin a, cos a), x east and z south.
 
-use crate::py::{self, Result};
+use crate::py::{self, Error, Kind, Result};
 
 pub const QUARTERS: i64 = 4;
 /// Where the tone of each quarter up walks sounds, across and down as `Tones.play` has them,
@@ -80,4 +80,31 @@ pub fn facing_tone(eighth: i64) -> (f64, f64) {
 /// The way up walks, degrees clockwise from north, -180 to 180.
 fn bearing(angle: f64) -> f64 {
     angle.sin().atan2(-angle.cos()).to_degrees()
+}
+
+/// Python's `math.remainder`, as CPython's `m_remainder` makes it: `x` less the multiple of `y`
+/// nearest it, halves to even, and the ValueError Python raises for an infinite `x`. Here `y` is
+/// a full turn, never 0.
+///
+/// `py` has no `remainder`; here meanwhile for `guide` and Sun's cameras both, as
+/// `gen6::subscreen::super_training` has one of its own.
+pub(crate) fn remainder(x: f64, y: f64) -> Result<f64> {
+    if x.is_nan() {
+        return Ok(x);
+    }
+    if x.is_infinite() {
+        return Err(Error::new(Kind::ValueError, "math domain error"));
+    }
+    let (absx, absy) = (x.abs(), y.abs());
+    let m = absx % absy;
+    let c = absy - m;
+    let r = if m < c {
+        m
+    } else if m > c {
+        -c
+    } else {
+        // Half way: the one that leaves an even multiple of y.
+        m - 2.0 * ((0.5 * (absx - m)) % absy)
+    };
+    Ok(1.0f64.copysign(x) * r)
 }

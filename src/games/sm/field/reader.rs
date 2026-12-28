@@ -85,7 +85,7 @@ use crate::games::common::field::things::{
     place_source,
 };
 use crate::games::sm::field::camera::{self, turned, turned_box, unturned};
-use crate::games::sm::field::camera_regions::{CameraSource, circling, remainder};
+use crate::games::sm::field::camera_regions::{CameraSource, circling};
 use crate::games::sm::field::castle::{self, Pad, StatueRoom};
 use crate::games::sm::field::lattice::{self, cell_of, centre};
 use crate::games::sm::field::navmesh::Navmesh;
@@ -845,7 +845,7 @@ impl SunFieldReader {
         if let Some(turned_to) = self.angle.get()
             && match angle {
                 None => true,
-                Some(angle) => remainder(turned_to - angle, TAU)?.abs() > TURNED,
+                Some(angle) => pad::remainder(turned_to - angle, TAU)?.abs() > TURNED,
             }
         {
             self.turned_at.set(now);
@@ -2737,7 +2737,8 @@ impl SunFieldReader {
             self.entered.set(None);
             return Ok(items);
         }
-        let (record, walls) = (&zones.areas[&area], walls.area(area, None)?);
+        let record = (zones.areas.get(&area)).ok_or_else(|| py::Error::key(area.to_string()))?;
+        let walls = walls.area(area, None)?;
         let panels = self.warp_panels(area, zone);
         let turn = self.turn.get();
         let (_closed, bodies, _broken) =
