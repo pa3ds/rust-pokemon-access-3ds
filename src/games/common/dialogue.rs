@@ -45,6 +45,12 @@ pub const MAX_MESSAGE: i64 = 0x1000;
 /// 50 ms at 60 Hz: a sign's box is off for over a second between reads (spike 58), and Birch's box
 /// flickered off for one poll between pages.
 pub const AWAY_POLLS: i64 = 3;
+/// Polls a box back on screen must stand with the words it left with before they are a new showing.
+/// A quarter of a second at 60 Hz: Sun's battle box leaves for a move's animation and comes back with
+/// the old words up, the next message written over them 0.05 s later mostly and 0.21 s at the most,
+/// and "Necrozma fainted!" was said twice (40 returns of the 70 in the tapes' logs; the others, signs
+/// read again, the options and Rotom's lines, stood over a second).
+pub const BACK_POLLS: i64 = 15;
 /// TextBoxes watched for a new window typing into them. The field's box has two lines, and the
 /// opening's windows handed theirs on; this only stops the set growing without end.
 pub const MAX_LINE_HOSTS: i64 = 16;
@@ -151,6 +157,8 @@ struct Progress {
     seen: bool,
     /// Polls in a row the box has been off screen since it was seen showing that page.
     hidden: i64,
+    /// Polls in a row it has stood on screen again since, still showing that page.
+    back: i64,
     /// A message read once as the last one cut short or run on, which may be a read made as the
     /// game rewrote the buffer (`torn`).
     doubted: Option<Vec<u8>>,
@@ -176,6 +184,7 @@ impl Progress {
             written_said: Vec::new(),
             seen: false,
             hidden: 0,
+            back: 0,
             doubted: None,
         }
     }
@@ -488,18 +497,26 @@ impl DialogueReader {
             }
         }
         let shown = placements.iter().any(|placement| placement.shown);
+        //
+        // And only once it has stood there with those words (`BACK_POLLS`).
         if !placements.is_empty() && !shown {
+            progress.back = 0;
             if progress.seen {
                 progress.hidden += 1;
             }
         } else if !placements.is_empty() {
-            if progress.hidden >= AWAY_POLLS && progress.said >= 0 {
-                progress.said = -1;
-                progress.join = true;
-                progress.why = "again after the box left the screen".to_string();
+            let away = progress.hidden >= AWAY_POLLS && progress.said >= 0;
+            if away && progress.back < BACK_POLLS {
+                progress.back += 1;
+            } else {
+                if away {
+                    progress.said = -1;
+                    progress.join = true;
+                    progress.why = "again after the box left the screen".to_string();
+                }
+                (progress.hidden, progress.back) = (0, 0);
+                progress.seen = progress.said >= 0;
             }
-            progress.hidden = 0;
-            progress.seen = progress.said >= 0;
         }
         // Typing that starts over is the game saying the message again, whether or not the box left
         // the screen in between (reversing their own rule of 2026-09-14).
@@ -537,7 +554,7 @@ impl DialogueReader {
         let opening = progress.said < 0;
         progress.join = false;
         progress.seen = shown;
-        progress.hidden = 0;
+        (progress.hidden, progress.back) = (0, 0);
         progress.said = current;
         Ok((first..=current)
             .filter(|&index| !progress.pages[index as usize].text.is_empty())

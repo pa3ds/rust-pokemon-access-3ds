@@ -11,7 +11,7 @@ use crate::core::heaps::IN_USE;
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::games::common::dialogue::{
-    AWAY_POLLS, DialogueReader, ORAS_SHAPES, PageShown, Shown, TextWritten,
+    AWAY_POLLS, BACK_POLLS, DialogueReader, ORAS_SHAPES, PageShown, Shown, TextWritten,
 };
 use crate::games::common::{lyt, msgwin};
 
@@ -524,8 +524,35 @@ fn test_a_sign_read_twice_is_heard_twice() {
         assert_eq!(scene.said(), texts(&[]));
     }
     scene.box_shown(true);
+    for _ in 0..BACK_POLLS {
+        assert_eq!(scene.said(), texts(&[]));
+    }
     assert_eq!(scene.said(), texts(&["wee's House"]));
     assert_eq!(scene.said(), texts(&[]));
+}
+
+/// A battle's box leaves for a move's animation and comes back with the last message still up, the
+/// next written over it within a quarter of a second: "Necrozma fainted!" was said twice.
+#[test]
+fn test_a_box_back_with_its_old_words_for_a_moment_says_only_the_new_ones() {
+    let mut scene = Scene::new(true);
+    scene.message("Necrozma fainted!");
+    scene.r#type(0, "Necrozma fainted!");
+    scene.said();
+    scene.box_shown(false);
+    for _ in 0..AWAY_POLLS {
+        scene.said();
+    }
+    scene.box_shown(true);
+    for _ in 0..BACK_POLLS {
+        assert_eq!(scene.said(), texts(&[]));
+    }
+    scene.message("Gigas gained 3,216 Exp. Points!");
+    scene.r#type(0, "Gi");
+    assert_eq!(scene.said(), texts(&["Gigas gained 3,216 Exp. Points!"]));
+    for _ in 0..BACK_POLLS + 1 {
+        assert_eq!(scene.said(), texts(&[]));
+    }
 }
 
 /// The BuzzNav scrolls a show's words through two lines, each fading out for a few frames as it
@@ -602,6 +629,9 @@ fn test_a_box_back_on_screen_mid_message_says_only_the_page_it_shows() {
         assert_eq!(scene.said(), texts(&[]));
     }
     scene.fake.draw(scene.work);
+    for _ in 0..BACK_POLLS {
+        assert_eq!(scene.said(), texts(&[]));
+    }
     assert_eq!(scene.said(), texts(&["Two."]));
     scene.r#type(0, "Three.");
     assert_eq!(scene.said(), texts(&["Three."]));
