@@ -789,8 +789,8 @@ fn signs_and_things(
                 }
                 let line = found.line(record.code, None)?;
                 let said = text.of_zone(record.zone, line)?;
-                // Anything else is named only where its words are a board's, a name over a
-                // slogan: a sentence named nothing, "It's Cosmog's bed..." in Kukui's lab
+                // Anything else is named only where its words are a board's, a name alone or
+                // over a slogan: a sentence named nothing, "It's Cosmog's bed..." in Kukui's lab
                 // (sun_kukui_research_lab_2), and the list says "object".
                 let name = if sm_zones::SIGNS.contains(&record.kind) {
                     sentence(said.as_deref())
@@ -827,8 +827,9 @@ pub(crate) fn signs_named(signs: &[Sign]) -> Result<Vec<(Slot, String)>> {
 }
 
 /// A board's name: its first line where the next is a slogan in quotation marks, as a
-/// building's board has, "Hau'oli Police Station" over "“Keep our roads safe!”" (`_sentence`);
-/// None for anything else.
+/// building's board has, "Hau'oli Police Station" over "“Keep our roads safe!”" (`_sentence`),
+/// or all it says where that is one line no mark closes, "Burnet Building"; None for anything
+/// else.
 pub(crate) fn board(said: Option<&str>) -> Option<String> {
     let lines: Vec<&str> = said
         .unwrap_or("")
@@ -836,6 +837,9 @@ pub(crate) fn board(said: Option<&str>) -> Option<String> {
         .map(py::strip)
         .filter(|line| !line.is_empty())
         .collect();
+    if lines.len() == 1 && lines[0].chars().next_back().is_some_and(py::is_alnum) {
+        return sentence(said);
+    }
     if lines.len() > 1
         && lines[1]
             .chars()
