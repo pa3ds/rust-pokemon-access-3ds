@@ -325,6 +325,11 @@ pub const REACH: i64 = 3;
 /// ponytail: a way out longer than this through cells the walls close reaches no pocket; raise it,
 /// at about 20 ms a 400 nodes, if a corridor that narrow turns up.
 pub const WALK_OUT: i64 = 400;
+/// Nodes the walk out from the first thing on ground the player's does not join looks at
+/// (`SunFieldReader._out_to`): 1,431 to 1,817 of them, by the camera's angle, lie between an item
+/// ball on Route 14 and the foot of the slope it lies at the top of
+/// (us_route14_item_ball_pathfinding_glitch).
+pub const WALK_FAR: i64 = 2_000;
 /// Where the game keeps someone out of sight for a scene, by zone and cell: Cosmoem behind the
 /// chair and the screens of Lusamine's white room, Sun's and the Ultra games', and two of the Ultra
 /// Recon Squad behind her bedroom's back wall. Nothing the game keeps of them tells them from people
@@ -444,6 +449,10 @@ struct Ridden {
 /// (`SunFieldReader.out_to`).
 type WalkedOut = HashMap<((i64, i64), i64), Vec<(i64, i64)>>;
 
+/// Each pocket walked `WALK_FAR` out of, with the pad's up then, in degrees
+/// (`SunFieldReader.out_to`).
+type WalkedFar = HashSet<(Option<i64>, i64)>;
+
 /// What the sweeps found.
 #[derive(Default)]
 struct Tracked {
@@ -517,8 +526,9 @@ pub struct SunFieldReader {
     #[allow(clippy::type_complexity)]
     out_of: RefCell<Option<(Arc<AreaWalls>, (i64, i64), Vec<(i64, i64)>)>>,
     /// The walls things were last walked out from, with each cell walked from with the
-    /// pad's up then and the cells the walk reached (`out_to`).
-    walked: RefCell<Option<(Arc<AreaWalls>, WalkedOut)>>,
+    /// pad's up then and the cells the walk reached, and each pocket walked `WALK_FAR` out of
+    /// with the pad's up (`out_to`).
+    walked: RefCell<Option<(Arc<AreaWalls>, WalkedOut, WalkedFar)>>,
     /// When the angle up is turned by last moved (`TURNED`).
     turned_at: Cell<f64>,
     stood_at: Cell<Option<(f64, f64)>>,
@@ -1541,7 +1551,8 @@ impl SunFieldReader {
             Some((kept, stood, _cells)) => !Arc::ptr_eq(kept, walls) || *stood != standing,
         };
         if stale {
-            let cells = self.walk_out(walls, place, height, turn)?;
+            let laid = self.laid(walls, place, height, turn)?;
+            let cells = walk_out(walls, laid, WALK_OUT)?;
             *self.out_of.borrow_mut() = Some((walls.clone(), standing, cells));
         }
         let out_of = self.out_of.borrow();
@@ -1553,10 +1564,10 @@ impl SunFieldReader {
         })
     }
 
-    /// For each thing whose open cells are in none of the pockets `mine`, the player's
-    /// (`AreaWalls.reachable`), the open cells Sun's own walk reaches from the first of them,
-    /// as `_out` walks out from the player: a group of cells whose pockets are one to the
-    /// player where it reaches theirs (`AreaWalls.chunks`).
+    /// For each thing whose open cells, or those beside it where it has none, are in none of
+    /// the pockets `mine`, the player's (`AreaWalls.reachable`), the open cells Sun's own walk
+    /// reaches from the first of them, as `_out` walks out from the player: a group of cells
+    /// whose pockets are one to the player where it reaches theirs (`AreaWalls.chunks`).
     ///
     /// An item ball in Wela Volcano Park lies at the north end of a channel at the foot of a
     /// cliff, a cell or two wide and running diagonally across the cells, which cut it into a
@@ -1570,6 +1581,18 @@ impl SunFieldReader {
     /// kept for the quarter alone, the walk made in another part of the park, its
     /// camera's up 30 degrees off, was the one asked by the ball, and P said the player had
     /// arrived on the cliff's top again (sun_wela_volcano_park_full).
+    ///
+    /// The first thing of each pocket walks out `WALK_FAR`, five times as far. An item ball on
+    /// Route 14 lies at the top of a slope of 278 cells, joined to the ground below by a bend at
+    /// its foot that the cells cut into pockets of one or two; 400 nodes from the ball are all
+    /// slope, and P said "no path" to it from everywhere but beside that bend
+    /// (us_route14_item_ball_pathfinding_glitch). Walked so far from every thing, the walks of
+    /// five tapes took 2 to 5 times as long; from one a pocket, about as long as they had. A tape
+    /// meets 1 to 18 of the camera's angles in a zone. Route 12's Trainer Tips sign, all 16 of its
+    /// cells closed, was past such a corridor as well, 1,125 to 1,196 nodes from the cells
+    /// beside it (sun_mudsdale_gallop_pathfinding_glitch).
+    /// ponytail: from one of the cells beside it alone; walk from each pocket of them if a sign's
+    /// first turns out to be a dead end.
     fn out_to(
         &self,
         walls: &Arc<AreaWalls>,
@@ -1578,18 +1601,30 @@ impl SunFieldReader {
         turn: i64,
     ) -> Result<Vec<Vec<(i64, i64)>>> {
         let mut held = self.walked.borrow_mut();
-        let walked = match &mut *held {
-            Some((kept, walked)) if Arc::ptr_eq(kept, walls) => walked,
-            held => &mut held.insert((walls.clone(), HashMap::new())).1,
+        let (_kept, walked, far) = match &mut *held {
+            Some(kept) if Arc::ptr_eq(&kept.0, walls) => kept,
+            held => held.insert((walls.clone(), HashMap::new(), HashSet::new())),
         };
         let mut out: Vec<Vec<(i64, i64)>> = Vec::new();
         for item in things {
-            let cells: Vec<(i64, i64)> = item
+            let own: Vec<(i64, i64)> = item
                 .cells()
                 .into_iter()
                 .map(|cell| unturned(cell, turn))
-                .filter(|&cell| walls.open(cell) == Some(true))
                 .collect();
+            let open = |cell: &(i64, i64)| walls.open(*cell) == Some(true);
+            let mut cells: Vec<(i64, i64)> = own.iter().copied().filter(open).collect();
+            if cells.is_empty() {
+                cells = own
+                    .iter()
+                    .flat_map(|&(x, z)| {
+                        (-1..=1).flat_map(move |dx| (-1..=1).map(move |dz| (x + dx, z + dz)))
+                    })
+                    .filter(open)
+                    .collect();
+                cells.sort();
+                cells.dedup();
+            }
             let theirs = |cell: &(i64, i64)| {
                 walls
                     .pocket(*cell, item.height)
@@ -1602,8 +1637,10 @@ impl SunFieldReader {
             let reached = match walked.get(&key) {
                 Some(reached) => reached,
                 None => {
-                    let reached = self.walk_out(walls, centre(cells[0]), item.height, turn)?;
-                    walked.entry(key).or_insert(reached)
+                    let laid = self.laid(walls, centre(cells[0]), item.height, turn)?;
+                    let first = far.insert((walls.pocket(cells[0], item.height), key.1));
+                    let limit = if first { WALK_FAR } else { WALK_OUT };
+                    walked.entry(key).or_insert(walk_out(walls, laid, limit)?)
                 }
             };
             if !reached.is_empty() {
@@ -1611,55 +1648,6 @@ impl SunFieldReader {
             }
         }
         Ok(out)
-    }
-
-    /// The open cells with one floor under them that Sun's own walk reaches from `place` within
-    /// `WALK_OUT` nodes, sorted: in Python the body of `_out` and of `_out_to` both.
-    fn walk_out(
-        &self,
-        walls: &Arc<AreaWalls>,
-        place: (f64, f64),
-        height: Option<f64>,
-        turn: i64,
-    ) -> Result<Vec<(i64, i64)>> {
-        let Some(laid) = self.laid(walls, place, height, turn)? else {
-            return Ok(Vec::new());
-        };
-        let cells: RefCell<HashSet<(i64, i64)>> = RefCell::new(HashSet::new());
-        // `estimate` cannot raise here, where Python's `cell_of` may: the first error is kept
-        // and raised once the walk is done.
-        let failed: RefCell<Option<py::Error>> = RefCell::new(None);
-        let reached = |point: Point| -> f64 {
-            match cell_of(point) {
-                Ok(cell) => {
-                    if walls.open(cell) == Some(true) && walls.under(cell).len() == 1 {
-                        cells.borrow_mut().insert(cell);
-                    }
-                }
-                Err(error) => {
-                    failed.borrow_mut().get_or_insert(error);
-                }
-            }
-            0.0
-        };
-        laid.search(
-            &[],
-            &|_point| Ok(true),
-            &|_point, _key| Ok(false),
-            &reached,
-            None,
-            &|_point| Ok(Vec::new()),
-            &[],
-            &|_point| Ok(false),
-            &|_point| Ok(Vec::new()),
-            WALK_OUT,
-        )?;
-        if let Some(error) = failed.into_inner() {
-            return Err(error);
-        }
-        let mut sorted: Vec<(i64, i64)> = cells.into_inner().into_iter().collect();
-        sorted.sort();
-        Ok(sorted)
     }
 
     /// `where` with the people, the things read by facing them and the exits of the field
@@ -3349,6 +3337,53 @@ impl SunFieldReader {
     fn read(&self, address: i64, size: i64) -> Result<Option<Vec<u8>>> {
         read_in(&*self.memory, address, size)
     }
+}
+
+/// The open cells with one floor under them that Sun's own walk reaches over `laid` within
+/// `limit` nodes, sorted: in Python the body of `_out` and of `_out_to` both.
+fn walk_out(
+    walls: &AreaWalls,
+    laid: Option<lattice::Lattice>,
+    limit: i64,
+) -> Result<Vec<(i64, i64)>> {
+    let Some(laid) = laid else {
+        return Ok(Vec::new());
+    };
+    let cells: RefCell<HashSet<(i64, i64)>> = RefCell::new(HashSet::new());
+    // `estimate` cannot raise here, where Python's `cell_of` may: the first error is kept
+    // and raised once the walk is done.
+    let failed: RefCell<Option<py::Error>> = RefCell::new(None);
+    let reached = |point: Point| -> f64 {
+        match cell_of(point) {
+            Ok(cell) => {
+                if walls.open(cell) == Some(true) && walls.under(cell).len() == 1 {
+                    cells.borrow_mut().insert(cell);
+                }
+            }
+            Err(error) => {
+                failed.borrow_mut().get_or_insert(error);
+            }
+        }
+        0.0
+    };
+    laid.search(
+        &[],
+        &|_point| Ok(true),
+        &|_point, _key| Ok(false),
+        &reached,
+        None,
+        &|_point| Ok(Vec::new()),
+        &[],
+        &|_point| Ok(false),
+        &|_point| Ok(Vec::new()),
+        limit,
+    )?;
+    if let Some(error) = failed.into_inner() {
+        return Err(error);
+    }
+    let mut sorted: Vec<(i64, i64)> = cells.into_inner().into_iter().collect();
+    sorted.sort();
+    Ok(sorted)
 }
 
 // The reader's `class`, `fetch` and `read` over what each reads, for the props' reads too, which

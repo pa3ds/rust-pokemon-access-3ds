@@ -2013,6 +2013,36 @@ fn test_p_finds_the_way_into_a_pocket_the_cells_close_off_round_a_thing() {
     assert_eq!(spoken[1..], ["object, 2 of 3, 3 north", "3 north"]);
 }
 
+/// An item ball on Route 14 lies at the top of a slope of 278 cells, joined to the ground at its
+/// far end alone, by a bend the cells close, and P said "no path" to it from everywhere but beside
+/// the bend (us_route14_item_ball_pathfinding_glitch). Here the pillow is at the south end of a
+/// room of 121 cells whose way in, at the north end, is closed with floor under it.
+#[test]
+fn test_p_finds_the_way_out_of_a_large_pocket_the_cells_close_off_round_a_thing() {
+    let mut closed: Vec<(usize, usize)> = Vec::new();
+    closed.extend((44..57).flat_map(|x| [(x, 46), (x, 58)]));
+    closed.extend(
+        [44, 56]
+            .into_iter()
+            .flat_map(|x| (46..59).map(move |z| (x, z))),
+    );
+    let spoken = |closed: &[(usize, usize)]| {
+        let rooms: Rc<dyn Walls> = Rc::new(pocketed(closed, (50, 46)));
+        Bedroom::new().keys(&["l", "p"], Some(rooms), None, None, None)
+    };
+    let into = spoken(&closed);
+    assert_eq!(into[1], "object, 2 of 3, 3 north");
+    assert!(
+        into[2].ends_with(" south") && !into[2].contains("no path"),
+        "{into:?}"
+    );
+    // A thing on closed ground, as a sign is, is walked out to from the ground beside it: Route
+    // 12's Trainer Tips sign (sun_mudsdale_gallop_pathfinding_glitch).
+    closed.push((50, 57));
+    let beside = spoken(&closed);
+    assert!(beside[2].ends_with(" south"), "{beside:?}");
+}
+
 /// Beside Hau'oli City's way out to Route 2 the player stands in the next area's blocks,
 /// which the city's walls do not hold. With no floor known under them there was no search of
 /// Sun's, and the cells' took 14 s wherever nothing reached the thing: 29 s to say the way to
