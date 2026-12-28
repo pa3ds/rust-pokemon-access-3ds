@@ -454,10 +454,11 @@ impl CursorSources {
                     (anchors.act_view.get(), anchors.confirm_view.get())
                 }
             };
-            cursors = self
-                .menus
-                .borrow_mut()
-                .poll(cursors, &on_screen, act_view, confirm_view)?;
+            let polled =
+                self.menus
+                    .borrow_mut()
+                    .poll(cursors, &on_screen, act_view, confirm_view)?;
+            cursors = self.chosen.shiny(polled)?;
         }
         // A chase ends with an item to say, whatever a screen's own rules then hold of it.
         let mut said = !cursors.items.is_empty();

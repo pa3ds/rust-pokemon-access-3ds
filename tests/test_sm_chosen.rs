@@ -1,6 +1,7 @@
 //! Which button each Sun cursor is on, as its own screen says it (`sm.screens.chosen`,
 //! `sm.screens.lists`).
 
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -8,14 +9,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use indexmap::IndexMap;
 
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
+use super::test_battle::{Made, record_with};
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
-use crate::games::common::cursors::shared::Buttons;
+use crate::games::common::cursors::shared::{Buttons, CursorItem, CursorPoll};
 use crate::games::common::layout::Layouts;
-use crate::games::common::lyt;
+use crate::games::common::screen::ScreenText;
+use crate::games::common::{lyt, pokemon};
 use crate::games::sm::lyt::SHAPE;
 use crate::games::sm::screens::moved::{Word, Words};
-use crate::games::sm::screens::{chosen, lists};
+use crate::games::sm::screens::{battle, chosen, lists};
 use crate::games::sm::{SUN_LAYOUT, ULTRA_LAYOUT, VersionLayout};
 use crate::py::Result;
 
@@ -60,6 +63,7 @@ struct Screen {
     layouts: Rc<Layouts>,
     lists: Rc<lists::ListPlaces>,
     buttons: chosen::ChosenButtons,
+    param_class: i64,
 }
 
 impl Screen {
@@ -68,6 +72,7 @@ impl Screen {
         let classes = FakeClasses::new(memory.clone());
         memory.u32(VIEW, &[classes.add(name)]);
         memory.u32(CURSOR, &[classes.add(chosen::CURSOR_CLASS)]);
+        let param_class = classes.add(pokemon::PARAM_CLASS);
         memory.u32(CURSOR + chosen::CURSOR_LYTWK, &[WORK]);
         memory.u32(WORK + chosen::LYTWK_WORK, &[WORK + 0x100]);
         memory.u32(WORK + 0x100 + lyt::WORK_LAYOUT, &[WORK + 0x200]);
@@ -102,6 +107,7 @@ impl Screen {
             layouts,
             lists: places,
             buttons,
+            param_class,
         };
         screen.hang(PANE, BUTTON);
         screen.hang(BUTTON, 1);
@@ -197,6 +203,80 @@ fn test_the_button_beside_a_battle_s_moves_is_the_cursor_s_in_its_state() {
     screen.memory.u32(VIEW + 0x1B4, &[HELD]);
     screen.memory.u32(HELD + 0x3C, &[PANE]);
     assert_eq!(screen.poll(), Buttons::from([(ROOT, BUTTON)]));
+}
+
+/// An SOS battle's two foes of one species, the second shiny, each target's button holding its
+/// Pokémon's battle record. A shiny one under an Illusion is said as the one it is drawn as.
+#[test]
+fn test_a_battle_s_target_is_said_shiny_where_its_own_pokemon_is_drawn_so() {
+    let screen = Screen::new(&chosen::battle_targets(), SUN_LAYOUT);
+    let names = [0x34041000, 0x34042000];
+    let param = |at: i64, name: &str, shiny: bool| -> i64 {
+        screen
+            .memory
+            .u32(at, &[screen.param_class, at + pokemon::RECORD_IN_PARAM]);
+        let made = Made {
+            shiny,
+            ..Made::default()
+        };
+        screen
+            .memory
+            .write(at + pokemon::RECORD_IN_PARAM, &record_with(name, 0, made));
+        at
+    };
+    let said = || -> Vec<String> {
+        let items = names
+            .iter()
+            .map(|&name| {
+                CursorItem::new(
+                    CURSOR,
+                    vec![ScreenText::new(name, "Rattata ", false)],
+                    false,
+                )
+            })
+            .collect();
+        let polled = CursorPoll {
+            items,
+            under: Vec::new(),
+            lists: IndexMap::new(),
+            moving: HashSet::new(),
+            rows: HashSet::new(),
+            chased: false,
+        };
+        let polled = screen.buttons.shiny(polled).unwrap();
+        polled
+            .items
+            .iter()
+            .map(|item| item.pieces[0].text.clone())
+            .collect()
+    };
+
+    let mut held = 0;
+    for (number, name) in (0..).zip(names) {
+        let [target, button, record] = [0, 1, 2].map(|n| 0x34010000 + 0x1000 * n + 0x100 * number);
+        held = record;
+        screen
+            .memory
+            .u32(VIEW + chosen::TARGETS + 4 * number, &[target]);
+        screen
+            .memory
+            .u32(target + chosen::TARGET_PANE, &[name + 0x100]);
+        screen.memory.u32(target + chosen::TARGET_RECORD, &[held]);
+        let foe = param(0x34020000 + 0x200 * number, "Rattata", number == 1);
+        screen.memory.u32(held, &[foe]);
+        screen.hang(name, button);
+        screen.hang(name + 0x100, button);
+    }
+    assert_eq!(said(), ["Rattata ", "Shiny Rattata"]);
+    let disguise = param(0x34030000, "Rattata", false);
+    screen
+        .memory
+        .u32(held + battle::RECORD_DISGUISE, &[disguise]);
+    assert_eq!(said(), ["Rattata ", "Shiny Rattata"]);
+    screen
+        .memory
+        .write(held + battle::RECORD_FLAGS, &[battle::DISGUISED as u8]);
+    assert_eq!(said(), ["Rattata ", "Rattata "]);
 }
 
 /// Asked where a Pokémon goes, the cursor in use is the first; its slot, 1, stands on plate 4

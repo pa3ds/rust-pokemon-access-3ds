@@ -1,4 +1,4 @@
-//! A shiny Pokémon said so under a horde's target cursor (spike 307).
+//! A shiny Pokémon said so under a battle's target cursor (spike 307).
 //!
 //! A battle says a move's target by the name its button shows, a horde's five "Zigzagoon" alike
 //! (or_horde_battle), the shiny one among them, which the game draws sparkling and never names. The
@@ -8,18 +8,17 @@
 //! ```text
 //! btl::BattleViewSystem  +0x190 -> a block of its UI (`battle_bag.ui_block`)
 //! the block               +0x54  u8 a bit a battle position the cursor is on, 0 on "return"
-//! the block               +0x84  -> the target screen, `btl::app::TargetSelect1vs5` a horde's
+//! the block               +0x84  -> the target screen, `btl::app::TargetSelect1vs5` a horde's,
+//!                                `TargetSelect2vs2` a double battle's
 //! a gauge                 +0x14  u32 its position (`battle.GAUGE_SIDE`), the player's 0
 //! ```
 //!
 //! The battle reader keeps the Pokémon each gauge last showed (`BattleReader.shiny`). Only where a
 //! target cursor moves onto the name of a shiny one is the mask read, so that of five alike the one
-//! under the cursor is said "Shiny Zigzagoon", and the others by their names. Only in a horde: the
-//! word is for telling its one shiny from the rest, which a double or triple battle's few foes do
-//! not need, and the player knows their own, which sparkles as it is sent out. The party's list in
-//! battle, `poke_list.bclyt`, says a row by its member's name first, so its rows are never taken
-//! for targets. "Shiny" is a word of pa3ds's own, for what the game draws and never names, a
-//! message in `data/` (`shiny-pokemon`).
+//! under the cursor is said "Shiny Zigzagoon", and the others by their names, whatever kind of
+//! battle it is. The party's list in battle, `poke_list.bclyt`, says a row by its member's name
+//! first, so its rows are never taken for targets. "Shiny" is a word of pa3ds's own, for what the
+//! game draws and never names, a message in `data/` (`shiny-pokemon`).
 //!
 //! Bound by:
 //! - ADR-0013: a cursor source says which item is under the cursor, the words still the screen's;
@@ -49,12 +48,13 @@ use crate::py::{self, Error, Result};
 pub const TARGETS: i64 = 0x54;
 /// The view's UI block -> the target screen shown (spike 307).
 pub const SCREEN: i64 = 0x84;
-/// A horde's target screen, the player's one Pokémon against five (spike 307).
-pub const HORDE_CLASS: &str = "N3btl3app16TargetSelect1vs5E";
+/// What each target screen's class is called by, a horde's `btl::app::TargetSelect1vs5` and a
+/// double battle's `TargetSelect2vs2` (spike 307).
+pub const TARGET_SCREEN: &str = "TargetSelect";
 /// The party's list in battle, a row a member, its name the row's first words (spike 307).
 pub const PARTY_FILE: &str = "poke_list.bclyt";
 
-/// A horde's target cursor said "Shiny" where the Pokémon under it is.
+/// A battle's target cursor said "Shiny" where the Pokémon under it is.
 pub struct Shiny {
     memory: Arc<dyn Memory>,
     running: Rc<dyn Fn() -> Option<String>>,
@@ -141,7 +141,7 @@ impl Shiny {
             .collect()
     }
 
-    /// The one battle position a horde's target cursor is on, or None.
+    /// The one battle position the target cursor is on, or None.
     fn position(&mut self) -> Result<Option<i64>> {
         if (self.process)().is_none() {
             return Ok(None);
@@ -151,7 +151,10 @@ impl Shiny {
             return Ok(None);
         };
         let screen = u32(&self.memory.read(ui + SCREEN, 4)?, 0)?;
-        if names.of_object(screen)?.as_deref() != Some(HORDE_CLASS) {
+        if !names
+            .of_object(screen)?
+            .is_some_and(|screen| screen.contains(TARGET_SCREEN))
+        {
             return Ok(None);
         }
         let mask = *self

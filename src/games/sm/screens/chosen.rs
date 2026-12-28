@@ -22,7 +22,8 @@
 //!                   the Mega, Z-Power or Ultra Burst button beside them, kept 0x10 before the
 //!                   cursor, its pane at +0x3c
 //! its targets       `btl::app::BattleUITargetSelectLowerDraw` +0x170 + 4 a target, each with a
-//!                   cursor of its own at +0xd8, on its own pane, +0xd4
+//!                   cursor of its own at +0xd8, on its own pane, +0xd4, and its Pokémon's
+//!                   battle record at +0x28, 0 where there is none
 //! the party         `App::PokeList::PokeListDraw`, and `PokeListSimpleDraw` in a battle and over
 //!                   the Bag: +0xc8 its list: +0x08 its cursor, +0x00 +0x0c the `StaticWork`,
 //!                   +0x14 six bytes a slot, the plate each stands on, +0x1c the plates' panes
@@ -49,13 +50,15 @@ use indexmap::IndexMap;
 use crate::core::binary::u32;
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
-use crate::games::common::cursors::shared::Buttons;
+use crate::core::words::own;
+use crate::games::common::cursors::shared::{Buttons, CursorPoll};
 use crate::games::common::layout::Layouts;
 use crate::games::common::lyt;
 use crate::games::sm::VersionLayout;
+use crate::games::sm::screens::battle::drawn;
 use crate::games::sm::screens::lists::{self, ListPlaces};
 use crate::games::sm::screens::moved::{Word, Words};
-use crate::py::Result;
+use crate::py::{self, Result};
 
 pub const CURSOR_CLASS: &str = "N3app4tool10MenuCursorE";
 /// `app::tool::MenuCursor`'s own layout, the pane alone in it Sun's cursor pane (`GetLayoutWork`,
@@ -203,6 +206,7 @@ pub const TARGETS: i64 = 0x170;
 pub const TARGET_COUNT: i64 = 4;
 pub const TARGET_PANE: i64 = 0xD4;
 pub const TARGET_CURSOR: i64 = 0xD8;
+pub const TARGET_RECORD: i64 = 0x28;
 pub const PARTY_LIST: i64 = 0xC8;
 pub const PARTY_CURSOR: i64 = 0x08;
 pub const PARTY_WORK: i64 = 0x0C;
@@ -306,6 +310,60 @@ impl ChosenButtons {
                     }
                     Ok(())
                 })?;
+            }
+        }
+        Ok(out)
+    }
+
+    /// The cursors, a battle's target said "Shiny Rattata" where its own Pokémon is, which the
+    /// game draws and never names: an SOS battle's two foes are often of one species, and their
+    /// buttons say the same.
+    pub fn shiny(&self, mut cursors: CursorPoll) -> Result<CursorPoll> {
+        if cursors.items.is_empty() {
+            return Ok(cursors);
+        }
+        let shiny = self.shiny_targets()?;
+        for item in &mut cursors.items {
+            for piece in &mut item.pieces {
+                let said = py::strip(&piece.text).to_string();
+                for (&button, name) in &shiny {
+                    if said == *name && self.layouts.hangs_from(piece.r#box, button)? {
+                        piece.text = own("shiny-pokemon", &[("name", &said)]);
+                        break;
+                    }
+                }
+            }
+        }
+        Ok(cursors)
+    }
+
+    /// The button of each target on screen whose Pokémon is shiny, and the name on it.
+    fn shiny_targets(&self) -> Result<IndexMap<i64, String>> {
+        let mut out: IndexMap<i64, String> = IndexMap::new();
+        for (view, name) in (self.views)() {
+            if name != battle_targets()
+                || self.names.of_object(view)?.as_deref() != Some(name.as_str())
+            {
+                continue;
+            }
+            for number in 0..TARGET_COUNT {
+                let target = self.word(view + TARGETS + 4 * number)?;
+                let record = if target != 0 {
+                    self.word(target + TARGET_RECORD)?
+                } else {
+                    0
+                };
+                let mon = if record != 0 {
+                    drawn(&*self.memory, &self.names, record)?
+                } else {
+                    None
+                };
+                if let Some(mon) = mon
+                    && mon.shiny
+                {
+                    let button = self.layouts.parent(self.word(target + TARGET_PANE)?)?;
+                    out.insert(button, mon.nickname);
+                }
             }
         }
         Ok(out)

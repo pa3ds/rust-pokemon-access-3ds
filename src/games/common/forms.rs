@@ -14,6 +14,7 @@ use std::collections::HashSet;
 use indexmap::IndexMap;
 
 use crate::core::words::own;
+use crate::games::common::pokemon::Pokemon;
 use crate::py;
 
 /// (species, form) -> what the game calls the form, for each species whose forms it tells
@@ -63,4 +64,23 @@ pub fn with_form(name: &str, sign: &str, form: &str) -> String {
             &[("name", &format!("{name}{sign}")), ("form", &form)],
         )
     }
+}
+
+/// A Pokémon in battle called by what the battle draws of it and never names, its form and that
+/// it is shiny, "Shiny Alola Form Raichu♂", or None where its name and sign say it all.
+pub fn looks(
+    mon: &Pokemon,
+    name: &str,
+    sign: &str,
+    forms: &IndexMap<(i64, i64), String>,
+) -> Option<String> {
+    let form = forms.get(&(mon.species, mon.form));
+    let called = match form {
+        None => format!("{name}{sign}"),
+        Some(form) => with_form(name, sign, form),
+    };
+    if mon.shiny {
+        return Some(own("shiny-pokemon", &[("name", &called)]));
+    }
+    form.map(|_form| called)
 }

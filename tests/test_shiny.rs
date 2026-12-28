@@ -1,4 +1,4 @@
-//! A shiny Pokémon said so under a horde's target cursor (`gen6.screens.shiny`).
+//! A shiny Pokémon said so under a battle's target cursor (`gen6.screens.shiny`).
 
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -25,6 +25,7 @@ const SCREEN: i64 = 0x08240000;
 const TARGET_ROOT: i64 = 0x1460C294;
 const PARTY_ROOT: i64 = 0x1460D914;
 const ZIGZAGOON: i64 = 263;
+const HORDE_CLASS: &str = "N3btl3app16TargetSelect1vs5E";
 const DOUBLE_CLASS: &str = "N3btl3app16TargetSelect2vs2E";
 
 /// `SHINY`.
@@ -143,7 +144,7 @@ fn said(cursors: &CursorPoll) -> Vec<String> {
 #[test]
 fn test_the_shiny_one_of_five_alike_is_said_so_where_the_target_cursor_is_on_it() {
     let screen = screen(TARGET_ROOT);
-    let mut on_it = shiny_of(&memory_of(1 << 3, shiny::HORDE_CLASS), BATTLE);
+    let mut on_it = shiny_of(&memory_of(1 << 3, HORDE_CLASS), BATTLE);
     assert_eq!(
         said(
             &on_it
@@ -152,7 +153,7 @@ fn test_the_shiny_one_of_five_alike_is_said_so_where_the_target_cursor_is_on_it(
         ),
         vec![own("shiny-pokemon", &[("name", &"Zigzagoon")])]
     );
-    let mut beside = shiny_of(&memory_of(1 << 2, shiny::HORDE_CLASS), BATTLE);
+    let mut beside = shiny_of(&memory_of(1 << 2, HORDE_CLASS), BATTLE);
     assert_eq!(
         said(
             &beside
@@ -161,7 +162,7 @@ fn test_the_shiny_one_of_five_alike_is_said_so_where_the_target_cursor_is_on_it(
         ),
         vec!["Zigzagoon ".to_string()]
     );
-    let mut back = shiny_of(&memory_of(0, shiny::HORDE_CLASS), BATTLE);
+    let mut back = shiny_of(&memory_of(0, HORDE_CLASS), BATTLE);
     assert_eq!(
         said(
             &back
@@ -172,9 +173,9 @@ fn test_the_shiny_one_of_five_alike_is_said_so_where_the_target_cursor_is_on_it(
     );
 }
 
-/// A double battle's few foes need no telling apart, and the party's rows are the player's.
+/// The party's rows, up over the target screen's own mask, are the player's.
 #[test]
-fn test_only_a_hordes_target_is_said_shiny() {
+fn test_a_double_battles_target_is_said_shiny_too_and_no_other_screens_mask_is_read() {
     let mut double = shiny_of(&memory_of(1 << 3, DOUBLE_CLASS), BATTLE);
     assert_eq!(
         said(
@@ -186,9 +187,22 @@ fn test_only_a_hordes_target_is_said_shiny() {
                 )
                 .unwrap()
         ),
+        vec![own("shiny-pokemon", &[("name", &"Zigzagoon")])]
+    );
+    let mut other = shiny_of(&memory_of(1 << 3, "N3btl3app8PokeListE"), BATTLE);
+    assert_eq!(
+        said(
+            &other
+                .poll(
+                    moved(&["Zigzagoon"], TARGET_ROOT),
+                    &screen(TARGET_ROOT),
+                    &at_three
+                )
+                .unwrap()
+        ),
         vec!["Zigzagoon ".to_string()]
     );
-    let mut party = shiny_of(&memory_of(1 << 3, shiny::HORDE_CLASS), BATTLE);
+    let mut party = shiny_of(&memory_of(1 << 3, HORDE_CLASS), BATTLE);
     assert_eq!(
         said(
             &party

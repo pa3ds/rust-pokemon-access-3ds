@@ -71,7 +71,7 @@ use crate::core::rtti::ClassNames;
 use crate::core::speech::symbol;
 use crate::core::words::own;
 use crate::games::common::battle::{Battler, GAUGE_RECORD, MAX_ASKS, REASK, RECORD_PARAM, SIGNS};
-use crate::games::common::forms::with_form;
+use crate::games::common::forms::looks;
 use crate::games::common::layout::Layouts;
 use crate::games::common::screen::ScreenText;
 use crate::games::common::touch::ImageOf;
@@ -554,18 +554,14 @@ impl BattleReader {
                 "battle-battler",
                 &[("name", &name), ("level", &level), ("hp", &detail)],
             );
-            let asked = self
-                .forms
-                .get(&(gauge.pokemon.species, gauge.pokemon.form))
-                .map(|form| {
-                    let nickname = &gauge.pokemon.nickname;
-                    let sign: String = name.chars().skip(nickname.chars().count()).collect();
-                    let formed = with_form(nickname, &sign, form);
-                    own(
-                        "battle-battler",
-                        &[("name", &formed), ("level", &level), ("hp", &detail)],
-                    )
-                });
+            let nickname = &gauge.pokemon.nickname;
+            let sign: String = name.chars().skip(nickname.chars().count()).collect();
+            let asked = looks(&gauge.pokemon, nickname, &sign, &self.forms).map(|called| {
+                own(
+                    "battle-battler",
+                    &[("name", &called), ("level", &level), ("hp", &detail)],
+                )
+            });
             if self.pending.get(&gauge.group) != Some(&text) {
                 // Held for one poll before it counts: the bar drains as an animation and the HP
                 // box counts down with it, so a single poll catches a frame rather than a value.

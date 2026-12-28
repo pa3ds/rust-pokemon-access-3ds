@@ -56,7 +56,7 @@ use crate::core::rtti::ClassNames;
 use crate::core::words::own;
 use crate::games::common::battle::{Battler, GAUGE_RECORD, MAX_ASKS, REASK, RECORD_PARAM, SIGNS};
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll, cursors_off};
-use crate::games::common::forms::with_form;
+use crate::games::common::forms::looks;
 use crate::games::common::layout::Layouts;
 use crate::games::common::pictures::pane_words;
 use crate::games::common::pokemon;
@@ -365,14 +365,10 @@ impl SunBattleReader {
                     ("hp", &detail),
                 ],
             );
-            let asked = self.forms.get(&(shown.species, shown.form)).map(|form| {
+            let asked = looks(&shown, name, sign, &self.forms).map(|called| {
                 own(
                     "battle-battler",
-                    &[
-                        ("name", &with_form(name, sign, form)),
-                        ("level", level),
-                        ("hp", &detail),
-                    ],
+                    &[("name", &called), ("level", level), ("hp", &detail)],
                 )
             });
             self.asked.insert(panel, asked.clone());

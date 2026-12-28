@@ -8,7 +8,7 @@ use indexmap::IndexMap;
 
 use super::fake_layouts::FakeLayouts;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
-use super::test_battle::{record_formed, record_of};
+use super::test_battle::{Made, record_formed, record_of, record_with};
 use crate::core::rtti::ClassNames;
 use crate::games::common::battle::{GAUGE_RECORD, MAX_ASKS, RECORD_PARAM};
 use crate::games::common::screen::ScreenText;
@@ -291,7 +291,7 @@ fn test_the_keys_say_a_side_with_the_form_the_game_draws_it_in() {
 }
 
 /// Necrozma was still "Dusk Mane Necrozma" on R after its Ultra Burst, its record read once a battle
-/// (us_ultra_burst).
+/// (us_ultra_burst), and a shiny one is said so.
 #[test]
 fn test_a_form_changed_in_battle_reaches_the_keys_at_once_and_is_said_by_nothing() {
     let mut battle = Battle::new();
@@ -309,9 +309,16 @@ fn test_a_form_changed_in_battle_reaches_the_keys_at_once_and_is_said_by_nothing
         .track([battle.mine, battle.theirs], false)
         .unwrap();
     let at = PARAMS + 0x200 + pokemon::RECORD_IN_PARAM;
-    battle
-        .memory
-        .write(at, &record_formed("Popplio", 2, 800, 1));
+    let shiny = |form| {
+        let made = Made {
+            species: 800,
+            form,
+            shiny: true,
+            ..Made::default()
+        };
+        record_with("Popplio", 2, made)
+    };
+    battle.memory.write(at, &shiny(1));
     battle.fake.layouts.refresh();
     battle.reader.poll(&screen(&battle)).unwrap();
     let sides = battle.reader.poll(&screen(&battle)).unwrap();
@@ -320,11 +327,9 @@ fn test_a_form_changed_in_battle_reaches_the_keys_at_once_and_is_said_by_nothing
             .iter()
             .map(|side| side.asked.as_deref())
             .collect::<Vec<_>>(),
-        [None, Some("Dusk Mane Popplio L5 100%")]
+        [None, Some("Shiny Dusk Mane Popplio L5 100%")]
     );
-    battle
-        .memory
-        .write(at, &record_formed("Popplio", 2, 800, 3));
+    battle.memory.write(at, &shiny(3));
     battle.fake.layouts.refresh();
     let sides = battle.reader.poll(&screen(&battle)).unwrap();
     assert_eq!(
@@ -332,7 +337,7 @@ fn test_a_form_changed_in_battle_reaches_the_keys_at_once_and_is_said_by_nothing
             .iter()
             .map(|side| (side.text.as_str(), side.asked.as_deref(), side.quiet))
             .collect::<Vec<_>>(),
-        [("Popplio L5 100%", Some("Ultra Popplio L5 100%"), true)]
+        [("Popplio L5 100%", Some("Shiny Ultra Popplio L5 100%"), true)]
     );
     assert_eq!(battle.reader.poll(&screen(&battle)).unwrap(), []);
 }

@@ -78,6 +78,7 @@ pub struct Made {
     pub item: i64,
     pub form: i64,
     pub egg: bool,
+    pub shiny: bool,
 }
 
 impl Default for Made {
@@ -87,6 +88,7 @@ impl Default for Made {
             item: 0,
             form: 0,
             egg: false,
+            shiny: false,
         }
     }
 }
@@ -98,6 +100,7 @@ pub fn record_with(nickname: &str, gender: i64, made: Made) -> Vec<u8> {
         item,
         form,
         egg,
+        shiny,
     } = made;
     let mut plain = vec![0u8; pokemon::RECORD_SIZE as usize];
     let constant: i64 = 0x00000101;
@@ -105,6 +108,9 @@ pub fn record_with(nickname: &str, gender: i64, made: Made) -> Vec<u8> {
     plain[8..10].copy_from_slice(&(species as u16).to_le_bytes());
     plain[10..12].copy_from_slice(&(item as u16).to_le_bytes());
     plain[pokemon::GENDER as usize] = (gender << 1 | form << 3) as u8;
+    let at = pokemon::PID as usize;
+    let pid = if shiny { 0 } else { pokemon::SHINY_BELOW };
+    plain[at..at + 4].copy_from_slice(&(pid as u32).to_le_bytes());
     let at = pokemon::FLAGS as usize;
     let flags = if egg { pokemon::EGG } else { 0 };
     plain[at..at + 4].copy_from_slice(&(flags as u32).to_le_bytes());
@@ -453,6 +459,43 @@ fn test_the_keys_say_a_side_with_the_form_the_game_draws_it_in() {
         [
             Some("East Sea Shellos♀ L5 20/20"),
             Some("Mega Metagross L2 100%")
+        ]
+    );
+}
+
+/// R and Shift+R say it in any battle, before the form, and the side said as it changes does not:
+/// it is drawn in other colours and never named.
+#[test]
+fn test_the_keys_say_a_shiny_pokemon_is_shiny_on_either_side() {
+    let mut battle = Battle::with(
+        &["Shellos♀"],
+        [("Shellos", pokemon::FEMALE), ("Metagross", 2)],
+    );
+    let shiny = |species, form| Made {
+        species,
+        form,
+        shiny: true,
+        ..Made::default()
+    };
+    battle.becomes(0, &record_with("Shellos", pokemon::FEMALE, shiny(422, 0)));
+    battle.becomes(1, &record_with("Metagross", 2, shiny(376, 1)));
+    battle.naming(&[((376, 1), "Mega Metagross")]);
+    let pieces = screen(&battle);
+    battle.fake.layouts.refresh();
+    battle.reader.poll(&pieces).unwrap();
+    let sides = battle.reader.poll(&pieces).unwrap();
+    assert_eq!(
+        sides.iter().map(|side| &side.text).collect::<Vec<_>>(),
+        ["Shellos♀ L5 20/20", "Metagross L2 100%"]
+    );
+    assert_eq!(
+        sides
+            .iter()
+            .map(|side| side.asked.as_deref())
+            .collect::<Vec<_>>(),
+        [
+            Some("Shiny Shellos♀ L5 20/20"),
+            Some("Shiny Mega Metagross L2 100%")
         ]
     );
 }
