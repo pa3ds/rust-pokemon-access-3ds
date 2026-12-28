@@ -189,7 +189,8 @@ pub const HIDDEN_ITEM: &str = "hidden item";
 pub const DROPPED_ITEM: &str = "dropped item";
 /// A byte, 1 while an item's ball is still on the ground: picking one up set it 0 and left the actor
 /// where it was until the zone was next loaded, listed (a Potion on Route 1, 2026-11-26,
-/// sun-field.md). The three bytes after it are never written (the decompile).
+/// sun-field.md). A thing's is 1 while the story has it there (`zones.THING_HIDDEN`, spike 370). The
+/// three bytes after it are never written (the decompile).
 pub const ARMED: i64 = 0x10;
 /// A pointer an item's actor holds while its zone is loaded, picked up or not: leaving the zone
 /// cleared it with +0x10, and a ball picked up kept it (2026-11-26).
@@ -1199,10 +1200,10 @@ impl SunFieldReader {
         Ok(out)
     }
 
-    /// Whether the story has a warp placed now (`zones.Record.when`): the field builds an actor
-    /// for one it does not place, and in the world through the altar Vast Poni Canyon's way on
-    /// was said to lead to the Altar of the Sunne as it led to the Altar of the Moone (heard in
-    /// play). One whose flag or work is not read is.
+    /// Whether the story has a warp or a thing placed now (`zones.Record.when`): the field
+    /// builds an actor for one it does not place, and in the world through the altar Vast Poni
+    /// Canyon's way on was said to lead to the Altar of the Sunne as it led to the Altar of the
+    /// Moone (heard in play). One whose flag or work is not read is.
     fn stands(&self, record: &Record) -> Result<bool> {
         let (Some((number, value)), Some(works)) = (record.when, &self.works) else {
             return Ok(true);
@@ -2715,12 +2716,12 @@ impl SunFieldReader {
             let Some(head) = self.read(actor, ACTOR_HEAD)? else {
                 continue;
             };
-            // A zone left tears its balls down, +0x08 cleared with +0x10: neither listed nor taken,
-            // so the balls kept from it stay (sun_route_1_zone_line).
-            if name == ITEM && u32(&head, ITEM_LIVE)? == 0 {
+            // A zone left tears its balls and things down, +0x08 cleared with +0x10: neither listed
+            // nor taken, so those kept from it stay (sun_route_1_zone_line).
+            let taken = (name == ITEM || name == THING) && head[ARMED as usize] != 1;
+            if taken && u32(&head, ITEM_LIVE)? == 0 {
                 continue;
             }
-            let taken = name == ITEM && head[ARMED as usize] != 1;
             let (x, y, z) = (
                 f32(&head, ACTOR_X)?,
                 f32(&head, ACTOR_Y)?,
@@ -2741,7 +2742,9 @@ impl SunFieldReader {
                         FISHING => sm_zones::FISHING,
                         _ => sm_zones::THINGS,
                     };
-                    zones.record_placed(area, section, x, z, &|record| self.stands(record))?
+                    zones.record_placed(area, section, x, z, &|record| {
+                        Ok(taken || self.stands(record)?)
+                    })?
                 }
             };
             // An actor the loaded area has no record of is the last area's, still there until the
@@ -2765,19 +2768,20 @@ impl SunFieldReader {
                     self.hidden,
                     Some(y),
                     &self.furniture,
+                    &self.models,
                 )?
             };
             let Some(item) = item else {
                 continue;
             };
+            if taken {
+                self.kept.borrow_mut().taken.insert(item.key());
+                continue;
+            }
             // Only what is listed takes its cell: in Heahea City a thing that runs nothing stands
             // on the cell of one that does, and comes first (`zones.NO_CASE`).
             said.insert((name.clone(), cell_of((x, z))?, py::round(y)?));
-            if taken {
-                self.kept.borrow_mut().taken.insert(item.key());
-            } else {
-                out.push(item);
-            }
+            out.push(item);
         }
         Ok(out)
     }
@@ -2827,6 +2831,7 @@ impl SunFieldReader {
                         false,
                         None,
                         &self.furniture,
+                        &self.models,
                     )? {
                         said.insert((actor, at));
                         out.push(item);
@@ -2913,6 +2918,7 @@ pub(crate) fn made(
     hidden: bool,
     height: Option<f64>,
     furniture: &IndexMap<i64, String>,
+    models: &IndexMap<i64, String>,
 ) -> Result<Option<Interactable>> {
     let at = cell_of((x, z))?;
     let crosses: Vec<((i64, i64), f64)> = match record {
@@ -3017,12 +3023,11 @@ pub(crate) fn made(
         return Ok(None);
     }
     let made = match front {
-        None => Interactable::new("signs", &thing(record, furniture), first),
+        None => Interactable::new("signs", &thing(record, furniture, models), first),
         Some(_) => Interactable::new("exits", "door", first),
     };
     Ok(Some(Interactable {
         size,
-        code: record.map_or(0, |record| record.script),
         source: place_of(FURNITURE_SOURCE, x, z)?,
         home: Some(home),
         height,
@@ -3126,17 +3131,22 @@ fn exit(record: Option<&Record>) -> &'static str {
 
 /// A signpost as a sign, a PC as the PC, a bed as a bed, a vending machine as one, a thing
 /// running one of the game's shared scripts as the shipped table calls it
-/// (`names.FURNITURE`), every house's TV one of them, and anything else read by facing it as an
-/// object, as ORAS says them.
-pub(crate) fn thing(record: Option<&Record>, furniture: &IndexMap<i64, String>) -> String {
+/// (`names.FURNITURE`), every house's TV one of them, one drawn as a model it names as that, the
+/// sparkle an errand has the player pick up, and anything else read by facing it as an object, as
+/// ORAS says them.
+pub(crate) fn thing(
+    record: Option<&Record>,
+    furniture: &IndexMap<i64, String>,
+    models: &IndexMap<i64, String>,
+) -> String {
     if let Some(record) = record
-        && record.script == 0
+        && record.when.is_none()
         && sm_zones::SIGNS.contains(&record.kind)
     {
         return "sign".to_string();
     }
     if let Some(record) = record
-        && record.script == 0
+        && record.when.is_none()
         && record.code == sm_zones::PC
     {
         return PC.to_string();
@@ -3153,6 +3163,12 @@ pub(crate) fn thing(record: Option<&Record>, furniture: &IndexMap<i64, String>) 
     }
     if let Some(record) = record
         && let Some(said) = furniture.get(&record.code)
+    {
+        return said.clone();
+    }
+    if let Some(record) = record
+        && let Some(drawn) = record.drawn
+        && let Some(said) = models.get(&drawn)
     {
         return said.clone();
     }

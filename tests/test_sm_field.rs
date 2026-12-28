@@ -376,6 +376,7 @@ impl Bedroom {
             (WARP, field::WARP, (53.5, 60.5)),
         ] {
             memory.u32(actor, &[vtables[name]]);
+            memory.u32(actor + field::ITEM_LIVE, &[0x30370000, 1, 1]);
             floats(&memory, actor + field::ACTOR_X, &[x * C, 1.0, z * C]);
         }
         let found = Found {
@@ -421,6 +422,18 @@ impl Bedroom {
         hidden_items: &str,
         models: IndexMap<i64, String>,
     ) -> Option<Field> {
+        self.listed_with(rom, found, hidden_items, models, None)
+    }
+
+    /// `listed(..., hidden_items=..., models=..., works=...)`.
+    fn listed_with(
+        &self,
+        rom: Option<SunZones>,
+        found: Option<&Found>,
+        hidden_items: &str,
+        models: IndexMap<i64, String>,
+        works: Option<field::Works>,
+    ) -> Option<Field> {
         let emu = FakeEmulator::new(served(&self.memory));
         let memory: Arc<dyn Memory> = Arc::new(Watched {
             memory: RpcMemory::new(connect(&emu)),
@@ -440,7 +453,7 @@ impl Bedroom {
             None,
             None,
             None,
-            None,
+            works,
             Rc::new(py::time::monotonic),
         );
         reader.track(found.unwrap_or(&self.found));
@@ -773,7 +786,7 @@ fn test_an_area_s_warps_and_things_are_read_from_its_event_data() {
     put(&mut warp, zones::WARP_SHAPE, &le32(after));
     let mut thing = vec![0u8; zones::THING_RECORD as usize];
     put(&mut thing, 4, &f32s(&[2454.0, -5.0, 1977.0]));
-    put(&mut thing, zones::THING_SCRIPT, &le32(0x378));
+    put(&mut thing, zones::THING_HIDDEN, &le32(0x378));
     let r#box = [
         le32(1),
         le32(zones::CYLINDER),
@@ -842,9 +855,9 @@ fn test_an_area_s_warps_and_things_are_read_from_its_event_data() {
         .unwrap()
         .unwrap();
     assert_eq!(
-        (shelf.script, shelf.shape),
+        (shelf.when, shelf.shape),
         (
-            0x378,
+            Some((0x378, 0)),
             Some(Shape {
                 west: 2404.0,
                 north: 1902.0,
@@ -1101,7 +1114,10 @@ fn test_a_thing_running_the_pc_s_case_is_the_pc() {
         code: zones::PC,
         ..record(0.0, 0.0, None)
     };
-    assert_eq!(field::thing(Some(&ranch), &IndexMap::new()), field::PC);
+    assert_eq!(
+        field::thing(Some(&ranch), &IndexMap::new(), &IndexMap::new()),
+        field::PC
+    );
     let bedroom = Bedroom::new();
     let pc = Record {
         kind: 0x08,
@@ -1124,6 +1140,7 @@ fn test_a_thing_running_the_pc_s_case_is_the_pc() {
     };
     let actor = 0x3037B068;
     bedroom.memory.u32(actor, &[bedroom.vtables[field::THING]]);
+    bedroom.memory.u32(actor + field::ARMED, &[1]);
     floats(
         &bedroom.memory,
         actor + field::ACTOR_X,
@@ -1390,6 +1407,51 @@ fn test_a_sparkle_on_a_thing_that_runs_nothing_is_listed_while_shown() {
     assert_eq!(sparkles, [(49, 62)]);
 }
 
+/// Hau'oli City's Shopping District: six things an errand has the player pick up, each drawn as
+/// a sparkle under its number, were listed as objects before the errand and once picked up. The
+/// actor stays, its byte 0 while the thing's flag hides it (spike 370); with nothing else in the
+/// zone, the ROM's records are listed, and the flag is read for them.
+#[test]
+fn test_a_thing_the_story_hides_is_unlisted_and_a_sparkle_s_is_called_one() {
+    let bedroom = Bedroom::new();
+    let trash = Record {
+        zone: Some(BEDROOM),
+        code: 50226,
+        number: 601,
+        when: Some((0x589, 0)),
+        drawn: Some(0x20),
+        ..record(50.5 * C, 57.5 * C, None)
+    };
+    let signs = |flag: i64| -> Vec<(String, (i64, i64))> {
+        let base = rom();
+        let area = Area {
+            things: vec![vec![trash.clone()]],
+            ..base.areas[&AREA].clone()
+        };
+        let ground = SunZones {
+            areas: IndexMap::from([(AREA, area)]),
+            ..base
+        };
+        bedroom.memory.u32(THING + field::ARMED, &[1 - flag]);
+        let r#where = bedroom
+            .listed_with(
+                Some(ground),
+                None,
+                "off",
+                IndexMap::from([(0x20, "sparkle".to_string())]),
+                Some(Rc::new(move |number| Ok((number == 0x589).then_some(flag)))),
+            )
+            .unwrap();
+        let signs = r#where.of("signs");
+        signs
+            .iter()
+            .map(|item| (item.kind.clone(), item.cell))
+            .collect()
+    };
+    assert_eq!(signs(0), [("sparkle".to_string(), (50, 57))]);
+    assert_eq!(signs(1), []);
+}
+
 /// The bedroom's area with a static model at each of `models`' places, cell x and z 62.5,
 /// under its number and model, its actor's model in the scene or not, and the sweep finding them
 /// all.
@@ -1443,11 +1505,11 @@ fn shown_models(bedroom: &Bedroom, models: &[(f64, i64, i64, u8)]) -> (SunZones,
 fn test_a_thing_that_runs_nothing_or_a_zygarde_cell_is_unlisted_and_hides_none_that_does() {
     let bedroom = Bedroom::new();
     let nothing = Record {
-        script: 0x260,
+        when: Some((0x260, 0)),
         ..record(50.2 * C, 57.2 * C, None)
     };
     let cell = Record {
-        script: 0x40C8,
+        when: Some((0x40C8, 1)),
         kind: 3,
         code: 5705,
         ..record(49.5 * C, 57.5 * C, None)
@@ -1472,6 +1534,7 @@ fn test_a_thing_that_runs_nothing_or_a_zygarde_cell_is_unlisted_and_hides_none_t
         (0x3037B068, (49.5, 57.5)),
     ] {
         bedroom.memory.u32(actor, &[bedroom.vtables[field::THING]]);
+        bedroom.memory.u32(actor + field::ARMED, &[1]);
         floats(
             &bedroom.memory,
             actor + field::ACTOR_X,
@@ -1523,6 +1586,7 @@ fn test_a_door_is_listed_where_it_stands_and_reached_at_the_place_before_it() {
             0,
             false,
             None,
+            &IndexMap::new(),
             &IndexMap::new(),
         )
         .unwrap()
@@ -1695,6 +1759,7 @@ fn test_a_town_s_sign_a_direction_sign_and_a_challenge_marker_are_signs() {
                     ..record(0.0, 0.0, None)
                 }),
                 &none,
+                &none,
             )
         })
         .collect();
@@ -1706,6 +1771,7 @@ fn test_a_town_s_sign_a_direction_sign_and_a_challenge_marker_are_signs() {
                 code: 2,
                 ..record(0.0, 0.0, None)
             }),
+            &none,
             &none,
         ),
         "object"
@@ -1727,6 +1793,7 @@ fn test_a_thing_of_a_bed_s_kind_is_a_bed() {
                     ..record(0.0, 0.0, None)
                 }),
                 &none,
+                &none,
             )
         })
         .collect();
@@ -1738,6 +1805,7 @@ fn test_a_thing_of_a_bed_s_kind_is_a_bed() {
                 code: 3,
                 ..record(0.0, 0.0, None)
             }),
+            &none,
             &none,
         ),
         "object"
@@ -1754,7 +1822,7 @@ fn test_a_thing_of_the_vending_machines_kind_is_a_vending_machine() {
         ..record(0.0, 0.0, None)
     };
     assert_eq!(
-        field::thing(Some(&machine), &IndexMap::new()),
+        field::thing(Some(&machine), &IndexMap::new(), &IndexMap::new()),
         field::VENDING_MACHINE
     );
 }
@@ -1772,6 +1840,7 @@ fn test_a_thing_running_a_shared_script_is_what_the_shipped_table_calls_it() {
                 ..record(0.0, 0.0, None)
             }),
             &furniture,
+            &IndexMap::new(),
         )
     };
     assert_eq!(thing(0x07, 5042), "TV");

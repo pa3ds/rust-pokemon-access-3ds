@@ -277,6 +277,27 @@ fn route_1() -> SunZones {
     }
 }
 
+/// The sparkle under Route 2's tree, 20 round and 150 tall: read 150 deep, P led to it from
+/// behind the wall north of it, where A did nothing (spike 370).
+#[test]
+fn test_a_cylinder_that_fits_in_a_cell_is_as_deep_as_it_is_wide() {
+    let shape = |radius: f64| zones::shape(&cylinder(6705.0, 11910.0, radius, 150.0), 0).unwrap();
+    let small = Shape {
+        west: 6695.0,
+        north: 11900.0,
+        east: 6715.0,
+        south: 11920.0,
+    };
+    assert_eq!(shape(20.0), Some(small));
+    let wide = Shape {
+        west: 6655.0,
+        north: 11835.0,
+        east: 6755.0,
+        south: 11985.0,
+    };
+    assert_eq!(shape(100.0), Some(wide));
+}
+
 #[test]
 fn test_a_warp_keeps_its_type_and_says_where_it_leads() {
     let rom = route_1();
@@ -862,7 +883,7 @@ fn test_a_thing_keeps_the_kind_that_says_it_is_a_sign() {
         .unwrap()
         .unwrap();
     assert!(zones::SIGNS.contains(&sign.kind));
-    assert_eq!((sign.code, sign.script, sign.zone), (0xB, 0, Some(ROUTE)));
+    assert_eq!((sign.code, sign.when, sign.zone), (0xB, None, Some(ROUTE)));
 }
 
 /// The Pokémon League's west door, as Sun's area 178 has it: turned 81 degrees from south to

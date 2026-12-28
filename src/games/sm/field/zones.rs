@@ -39,10 +39,10 @@
 //!             the number of the warp it comes out at, +0x34 u16 its zone, +0x36 u16 the zone
 //!             it comes out in, +0x38 u32 its type (`WARP_*`), +0x3c f32 x, y, z where a player
 //!             coming in through it is put, +0x54 u32 its shape
-//! 3  things   0x3c, read by facing them: +0x24 u32 script, +0x28 u32 1 on 100 of them, the
-//!             95 Zygarde Cells among them (`COLLECTED`), +0x30 u32 the case it runs, of the
-//!             zone's script or a global one's (`NO_CASE`), +0x34 u32 its kind where the
-//!             script is 0 (`SIGNS`), +0x38 u32 its shape
+//! 3  things   0x3c, read by facing them: +0x24 u32 the flag that hides it or the work that
+//!             places it, +0x28 u32 that work's value (`THING_HIDDEN`), +0x30 u32 the case it
+//!             runs, of the zone's script or a global one's (`NO_CASE`), +0x34 u32 its kind
+//!             (`SIGNS`), +0x38 u32 its shape; what is drawn there is a model under its number
 //! 4  models   0x38, what stands still and is drawn, the section tagged 'ES': +0x24 u32 the
 //!             flag that hides it, +0x30 u32 the model it is drawn as, +0x34 u32 a circle of
 //!             its own kind, u32 1, u32 0, its centre, f32 radius and height; read for a
@@ -232,7 +232,12 @@ pub const WARP_FRONT: i64 = 0x3C;
 /// its top, types 3 and 4 (spike 337).
 pub const WARP_ENTERED: i64 = 0x50;
 pub const THING_TURNED: i64 = 0x10;
-pub const THING_SCRIPT: i64 = 0x24;
+/// When the game places the thing, as a warp's `WARP_HIDDEN` and `WARP_HELD`: 270 of Sun's 795 and
+/// 439 of Ultra Sun's 1,285 wait on one, each the one of the model drawn under its number, where it
+/// has a model (spike 370). Taken for a script it ran until 2026-12-25, so what an errand had not
+/// begun yet, or was done with, was listed: six in Hau'oli City's Shopping District.
+pub const THING_HIDDEN: i64 = 0x24;
+pub const THING_HELD: i64 = 0x28;
 pub const THING_CODE: i64 = 0x30;
 pub const THING_KIND: i64 = 0x34;
 pub const THING_SHAPE: i64 = 0x38;
@@ -247,6 +252,8 @@ pub const ITEM_SHAPE: i64 = 0x3C;
 pub const CYLINDER: i64 = 0;
 pub const BOX: i64 = 1;
 pub const LINE: i64 = 2;
+/// Half a cell: a cylinder of a smaller radius fits in one.
+pub const SMALL: f64 = 25.0;
 
 /// A line walked across into the next area, paired with one of the same type there: Route 1 to
 /// Iki Town, Route 1 to Hau'oli City (84 of 586).
@@ -419,8 +426,7 @@ pub struct Record {
     pub zone: Option<i64>,
     /// For a warp, the zone it comes out in.
     pub leads_to: Option<i64>,
-    /// For a thing the script it runs, and for a person the case of the zone's script it runs
-    /// when talked to (`PERSON_TALK`).
+    /// For a person the case of the zone's script it runs when talked to (`PERSON_TALK`).
     pub script: i64,
     /// For a warp its type (`WARP_*`), for a thing its kind (`SIGNS`), for an item how it lies
     /// (`ITEM_BALL`), for a trainer their number in the trainer table.
@@ -430,6 +436,9 @@ pub struct Record {
     pub code: i64,
     /// Its number within its area.
     pub number: i64,
+    /// For a thing, the model its area draws under its number (`MODELS`), or None: a sparkle on
+    /// what an errand has the player pick up.
+    pub drawn: Option<i64>,
     /// For a crossing (`CROSSINGS`), the world's (x, y, z) each thing of its pair puts the
     /// player, one a side, on both records: the field lists two things at one place as one. A
     /// tunnel's end stands alone at its place and holds the one place it puts them, and so does a
@@ -444,8 +453,8 @@ pub struct Record {
     pub pair: i64,
     /// For a warp, the one version the game places it in, or 0 (`WARP_VERSION`).
     pub version: i64,
-    /// For a warp placed only while the story allows it, the flag or event work it waits on and
-    /// the value that holds then, 0 for a flag: not set (`WARP_HIDDEN`).
+    /// For a warp or a thing placed only while the story allows it, the flag or event work it waits
+    /// on and the value that holds then, 0 for a flag: not set (`WARP_HIDDEN`, `THING_HIDDEN`).
     pub when: Option<(i64, i64)>,
     /// For a thing, how high the ground it is faced from is: a Totem Sticker's own model is up a
     /// wall, 80 over the street in Hau'oli City.
@@ -865,9 +874,13 @@ pub(crate) fn area_of(data: &[u8], version: i64) -> Result<Area> {
                 .collect(),
         );
     }
+    let mut things = section(THINGS, THING_RECORD, thing)?;
+    for record in things.iter_mut().flatten() {
+        record.drawn = models.get(&record.number).copied();
+    }
     Ok(Area {
         warps,
-        things: section(THINGS, THING_RECORD, thing)?,
+        things,
         people: section(PEOPLE, PERSON_RECORD, person)?,
         items: section(ITEMS, ITEM_RECORD, item)?,
         trainers: section(TRAINERS, TRAINER_RECORD, trainer)?,
@@ -1071,7 +1084,7 @@ pub(crate) fn crossed(area: &Area, scripts: &[Option<ZoneScript>]) -> Result<Are
             let Some(found) = found else {
                 continue;
             };
-            if !CROSSINGS.contains(&record.kind) || record.script != 0 {
+            if !CROSSINGS.contains(&record.kind) || record.when.is_some() {
                 continue;
             }
             let to = found.moves_to(record.code, (record.x, record.z), CROSSING_REACH)?;
@@ -1169,6 +1182,7 @@ fn warp(part: &[u8], at: i64, _zone: Option<i64>) -> Result<Record> {
 fn thing(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
     let (x, z) = place(part, at)?;
     let (kind, at_shape) = (u32(part, at + THING_KIND)?, u32(part, at + THING_SHAPE)?);
+    let hidden = u32(part, at + THING_HIDDEN)?;
     let mut front = None;
     if kind == CHAMBER_DOOR {
         let raw = binary::take::<16>(part, at + THING_TURNED)?;
@@ -1181,7 +1195,10 @@ fn thing(part: &[u8], at: i64, zone: Option<i64>) -> Result<Record> {
         z,
         shape: shape(part, at_shape)?,
         zone,
-        script: u32(part, at + THING_SCRIPT)?,
+        when: match hidden {
+            0 => None,
+            _ => Some((hidden, u32(part, at + THING_HELD)?)),
+        },
         kind,
         code: u32(part, at + THING_CODE)?,
         number: u32(part, at + NUMBER)?,
@@ -1313,8 +1330,11 @@ fn radius(part: &[u8], at: i64) -> Result<f64> {
 /// ponytail: a cylinder is taken as its radius wide and its height deep, and a box as half its
 /// width each way, unturned. A thing is listed by that and a way to it ended beside it, near
 /// enough for every thing but the League's doors; read whole, a way would end beside a range,
-/// past where A works. Right for a step, walked onto (`_step`).
-fn shape(part: &[u8], at: i64) -> Result<Option<Shape>> {
+/// past where A works. Right for a step, walked onto (`_step`). A cylinder that fits in a cell is
+/// no deeper than it is wide: a sparkle's is 20 round, and taken 150 deep, the one under Route 2's
+/// tree in Ultra Sun was led to from behind the wall north of it, where A did nothing
+/// (spike 370).
+pub(crate) fn shape(part: &[u8], at: i64) -> Result<Option<Shape>> {
     if at + 8 > part.len() as i64 {
         return Ok(None);
     }
@@ -1327,6 +1347,7 @@ fn shape(part: &[u8], at: i64) -> Result<Option<Shape>> {
             float(&raw, 3),
             float(&raw, 4),
         );
+        let depth = if width < SMALL { width } else { depth };
         return Ok(Some(Shape {
             west: x - width / 2.0,
             north: z - depth / 2.0,

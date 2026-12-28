@@ -775,7 +775,7 @@ fn signs_and_things(
                 let slot = (zone, place_of(FURNITURE_SOURCE, record.x, record.z)?);
                 // A sign of no line of the signs' file says its zone's own, as the Battle Tree's
                 // board, "Welcome to the Battle Tree!".
-                if record.script == 0 && sm_zones::SIGNS.contains(&record.kind) {
+                if record.when.is_none() && sm_zones::SIGNS.contains(&record.kind) {
                     let line = found.line(record.code, Some(1))?;
                     let said = text.line(signs_file, line)?;
                     if let Some(said) = said {

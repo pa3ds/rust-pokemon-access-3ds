@@ -130,12 +130,13 @@ pub struct VersionLayout {
     /// and no Cell on the field. A `frozenset` only looked in.
     pub collected: &'static [i64],
     /// The static models (`zones.MODELS`) drawn as a sparkle on a thing of kind 3, at 13 places in
-    /// Sun and 30 in Ultra Sun, Sun's at the same places: listed while the game shows one where its
-    /// thing runs no case (`zones.NO_CASE`), which leaves it unlisted, as the four in the corners of
-    /// the Trainers' School's hallway in the Ultra games, each on a story step the bulletin board's
-    /// mystery arms in turn (Ultra Sun's area 41, things 603 to 606; us_trainer_school_mystery). The
-    /// word is the player's, of those four (2026-12-21); the others are this model's alone. A
-    /// `frozenset` only looked in.
+    /// Sun and 30 in Ultra Sun, Sun's at the same places: a thing that runs a case and has no name of
+    /// its own is called one (`zones.Record.drawn`), and where its thing runs none (`zones.NO_CASE`),
+    /// which leaves it unlisted, one is listed by itself while the game shows it, as the four in the
+    /// corners of the Trainers' School's hallway in the Ultra games, each on a story step the bulletin
+    /// board's mystery arms in turn (Ultra Sun's area 41, things 603 to 606;
+    /// us_trainer_school_mystery). The word is the player's, of those four (2026-12-21); the others
+    /// are this model's alone. A `frozenset` only looked in.
     pub sparkles: &'static [i64],
     /// The static models (`zones.MODELS`) drawn as a teleporter's panel, each with a story step on
     /// it that moves the player to another zone: Sun's 0xe7, two in the ROM and no more, at the
