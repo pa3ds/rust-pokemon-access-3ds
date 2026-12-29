@@ -75,9 +75,11 @@ every entry in it.
 
 ## 5. Choose the version
 
-Before 1.0: anything under Added or Changed bumps the minor version (0.1.0 to 0.2.0); only Fixed
-bumps the patch (0.2.0 to 0.2.1). The first release is 0.1.0. 1.0 is the user's call. Set
-`version` in `Cargo.toml` and put the same version in the section's heading.
+Only Fixed bumps the patch (1.0.0 to 1.0.1). Anything under Added or Changed bumps the minor version
+(1.0.1 to 1.1.0). Breaking something players rely on, such as a setting, a key or a file of theirs
+that stops working after the update until they change it by hand, bumps the major version (1.1.0 to
+2.0.0): ask the user before choosing one. Set `version` in `Cargo.toml` and put the same version in
+the section's heading.
 
 ## 6. Run the checks
 
