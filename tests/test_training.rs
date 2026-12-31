@@ -13,6 +13,7 @@ use super::test_battle::record_of;
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::core::speech::Category;
+use crate::core::words::{self, Words};
 use crate::games::common::field::keys::{
     BASE_STATS, DEFAULT_CONTEXTS, ROUND_PLACE, TIME, TRAINING_ROUND,
 };
@@ -659,6 +660,14 @@ fn test_r_says_a_rounds_score_and_c_its_clock_as_last_read() {
             .unwrap();
     }
     assert_eq!(sparring.numbers().unwrap(), "34 of 50");
+    // the player's language (ADR-0040)
+    let words = words::current();
+    let quiet = Rc::new(|_line: &str| {});
+    let german = Words::new("de", None, IndexMap::new(), quiet).unwrap();
+    words::r#use(Some(Rc::new(german)));
+    let german = sparring.numbers().unwrap();
+    words::r#use(Some(words));
+    assert_eq!(german, "34 von 50");
     assert_eq!(sparring.time(), "1:28 left");
     assert_eq!(DEFAULT_CONTEXTS[TRAINING_ROUND]["c"], TIME);
 }

@@ -1337,6 +1337,11 @@ impl Waiting {
     }
 }
 
+/// A round's score against its goal, "34 of 50".
+fn scored(score: (i64, i64)) -> String {
+    own("training-score", &[("count", &score.0), ("goal", &score.1)])
+}
+
 /// The score and the target of the row of digits around the shown slash, or None: the digits
 /// on the screen within `SAME_ROW` of the slash's y, those left of it the score and those right
 /// of it the target, each in x order.
@@ -1853,7 +1858,7 @@ impl Round {
     pub fn numbers(&self) -> Result<String> {
         let mut said: Vec<String> = Vec::new();
         if let Some(reading) = self.reading {
-            said.push(format!("{} of {}", reading.0, reading.1));
+            said.push(scored(reading));
         }
         if let Some(energy) = self.energy {
             let fifths = fifths(py::round(energy * 100.0)?, 100)?;
@@ -1901,7 +1906,7 @@ impl Round {
         }
         self.score = Some(score);
         self.score_at = Some(now);
-        vec![format!("{} of {}", score.0, score.1)]
+        vec![scored(score)]
     }
 
     /// The latest mark the clock has reached or passed since it was last read.

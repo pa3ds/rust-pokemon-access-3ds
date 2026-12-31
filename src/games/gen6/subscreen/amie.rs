@@ -168,6 +168,11 @@ pub const NUMBERS: [i64; 3] = [56, 64, 60];
 pub const NUMBER: i64 = 0x14C;
 /// How far after the number the holder is, in ORAS and X alike (spike 228).
 pub const HOLDER: i64 = 0x48;
+/// How far after the number the page keeps the Pokémon's three numbers, a word each in the order
+/// the Switch screen shows them: 254, 0 and 90 for Pikachu, as its party record had them, and those
+/// of another once it is switched to; in X 0, 0 and 240 for Frogadier (or_amie_affection_max,
+/// x_amie_head_it_hard).
+pub const SHOWN: i64 = 0x0C;
 pub const WALKERS: i64 = 0x04;
 pub const WALKER: i64 = 0x14;
 pub const WALKER_NUMBER: i64 = 0x08;
@@ -767,6 +772,28 @@ impl Petted for AmiePage {
     /// runs.
     fn numbers(&self) -> Result<Option<(i64, i64, i64)>> {
         self.player().numbers()
+    }
+
+    /// Those of the Pokémon the page shows (`SHOWN`), or None with no page: what R says on the
+    /// page, where the game shows them only on its Switch screen, and as Amie opens, before its
+    /// script runs.
+    fn numbers_before(&self) -> Result<Option<(i64, i64, i64)>> {
+        for (&page, &vtable) in &self.pages {
+            let head = match self.memory.read(page, self.at + SHOWN + 12) {
+                Ok(head) => head,
+                Err(error) if error.is(Kind::RpcError) => continue,
+                Err(error) => return Err(error),
+            };
+            let number = u32(&head, self.at)?;
+            if u32(&head, 0)? == vtable && 0 < number && number < self.species.len() as i64 {
+                return Ok(Some((
+                    u32(&head, self.at + SHOWN)?,
+                    u32(&head, self.at + SHOWN + 4)?,
+                    u32(&head, self.at + SHOWN + 8)?,
+                )));
+            }
+        }
+        Ok(None)
     }
 
     /// The picture of parts drawn last, or None where no Player leads to one, or the emulator

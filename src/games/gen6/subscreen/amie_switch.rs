@@ -26,7 +26,7 @@ use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::core::words::own;
 use crate::games::common::layout::Layouts;
-use crate::games::common::petting::METER;
+use crate::games::common::petting::{METER, meters};
 use crate::games::common::screen::ScreenText;
 use crate::games::common::touch::ImageOf;
 use crate::games::common::{lyt, pokemon};
@@ -97,22 +97,39 @@ impl SwitchScreen {
         }
     }
 
-    /// How many pictures of each row are filled.
-    fn rows(&self) -> Result<Vec<i64>> {
-        let mut filled = vec![0; ROWS.len()];
+    /// How many pictures of each row are filled, or None where not all three are drawn, as they are
+    /// on this screen alone.
+    fn rows(&self) -> Result<Option<Vec<i64>>> {
+        let mut drawn: [Vec<bool>; ROWS.len()] = Default::default();
         let wanted = |image: &str| ROWS.iter().any(|row| image.starts_with(row));
         for (_pane, _root, image, _across, up) in
             (self.pictures)(&self.layouts, &self.image_of, false, &wanted)?
         {
-            if up < ROWS_BELOW && !EMPTY.contains(&image.as_str()) {
+            if up < ROWS_BELOW {
                 let row = ROWS
                     .iter()
                     .position(|row| image.starts_with(row))
                     .expect("a picture of a row");
-                filled[row] += 1;
+                drawn[row].push(!EMPTY.contains(&image.as_str()));
             }
         }
-        Ok(filled)
+        Ok(drawn.iter().all(|row| !row.is_empty()).then(|| {
+            drawn
+                .iter()
+                .map(|row| row.iter().filter(|&&filled| filled).count() as i64)
+                .collect()
+        }))
+    }
+
+    /// The rows of the Pokémon chosen, for R: said as it is chosen, only those that differ from
+    /// the last one's. None with the screen not up.
+    pub fn said(&self) -> Result<Option<String>> {
+        let rows = if self.labels.is_empty() {
+            None
+        } else {
+            self.rows()?
+        };
+        rows.map(|rows| meters(&self.labels, &rows)).transpose()
     }
 
     /// The words on the screen, each row's label with how many of its pictures are filled.
@@ -124,7 +141,9 @@ impl SwitchScreen {
         if labels.len() != ROWS.len() {
             return Ok(found);
         }
-        let rows = self.rows()?;
+        let Some(rows) = self.rows()? else {
+            return Ok(found);
+        };
         let heights: Vec<f64> = labels.iter().map(|piece| piece.row).collect();
         // Python's `min` and `max` of floats: the first unless another is strictly beyond it.
         let low = heights[1..]

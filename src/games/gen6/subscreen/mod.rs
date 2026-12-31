@@ -96,7 +96,7 @@ use crate::core::rtti::ClassNames;
 use crate::core::speech::Category;
 use crate::core::words::own;
 use crate::games::common::layout::Layouts;
-use crate::games::common::petting::{Moods, Petted, StylusKeys};
+use crate::games::common::petting::{Moods, Petted, StylusKeys, meter, meters};
 use crate::games::common::screen::ScreenText;
 use crate::games::common::touch::{FileOf, HOLDING, ImageOf, OnScreen, Target};
 use crate::games::common::{lyt, pokemon};
@@ -108,7 +108,7 @@ use crate::games::gen6::game::Game;
 use crate::games::gen6::rom::archives::GameText;
 use crate::games::gen6::screens::rows::PARTY;
 use crate::py::{self, Result};
-use amie::AmiePage;
+use amie::{AmiePage, PAGE_APPS};
 use amie_decorate::{Goods, Puffs};
 use amie_switch::SwitchScreen;
 use berry_picker::{BerryKeys, BerryPicker, Process, Touching};
@@ -593,6 +593,8 @@ pub struct Subscreens {
     image_of: ImageOf,
     pub(crate) puzzle: Rc<RefCell<TilePuzzle>>,
     pub(crate) o_power: Rc<RefCell<OPower>>,
+    /// R on the Pokémon-Amie page and its Switch screen, the numbers of the Pokémon there.
+    pub(crate) amie_numbers: Rc<dyn Fn() -> Result<Option<String>>>,
     berry_picker: Rc<RefCell<BerryPicker>>,
     profile: Rc<RefCell<ProfileValues>>,
     /// What the heap is swept for, each reader's `classes`.
@@ -935,6 +937,26 @@ impl Subscreens {
             drawn_images,
             tables.ui.pauses,
         )));
+        // And R on the Pokémon-Amie page and its Switch screen, the numbers of the Pokémon there.
+        let amie_numbers: Rc<dyn Fn() -> Result<Option<String>>> = {
+            let (apps, page, switch) = (apps.clone(), page.clone(), switch.clone());
+            let labels = text.amie_numbers.clone();
+            Rc::new(move || {
+                if !PAGE_APPS.contains(&apps.borrow().running.as_deref()) || labels.is_empty() {
+                    return Ok(None);
+                }
+                let numbers = page.borrow().numbers_before()?;
+                let said = switch.borrow().said()?;
+                if said.as_ref().is_some_and(|said| !said.is_empty()) {
+                    return Ok(said);
+                }
+                numbers
+                    .map(|(affection, fullness, enjoyment)| {
+                        meters(&labels, &[affection, fullness, enjoyment].map(meter))
+                    })
+                    .transpose()
+            })
+        };
         // O-Power first: the log names the classes swept for in the order asked, its record's
         // straight after the profile's own (`gen6.profile.HEAP_CLASSES`).
         let profile = Rc::new(RefCell::new(ProfileValues::with_words(
@@ -1041,6 +1063,7 @@ impl Subscreens {
             head_it,
             puzzle,
             o_power,
+            amie_numbers,
             berry_picker,
             profile,
         }
@@ -1230,13 +1253,17 @@ impl Subscreens {
     }
 
     /// What R says on these screens where no battle or contest has a side to say: O-Power's
-    /// energy and the powers running, on its screens (spike 313); None elsewhere, and for
-    /// Shift and R, the other side.
+    /// energy and the powers running, on its screens (spike 313), and the numbers of the Pokémon
+    /// on the Pokémon-Amie page or chosen on its Switch screen; None elsewhere, and for Shift and
+    /// R, the other side.
     pub fn sides(&self, player: bool) -> Result<Option<String>> {
-        if player {
-            self.o_power.borrow_mut().said()
-        } else {
-            Ok(None)
+        if !player {
+            return Ok(None);
+        }
+        let said = self.o_power.borrow_mut().said()?;
+        match said.filter(|said| !said.is_empty()) {
+            Some(said) => Ok(Some(said)),
+            None => (self.amie_numbers)(),
         }
     }
 

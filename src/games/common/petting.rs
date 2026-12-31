@@ -244,6 +244,28 @@ pub fn meter(number: i64) -> i64 {
     METER_STEPS.partition_point(|&step| step <= number) as i64
 }
 
+/// The three numbers as R says them, each by the game's word for it and how many of its row's
+/// icons are filled.
+pub fn meters(labels: &[String], icons: &[i64]) -> Result<String> {
+    // Python's `zip(..., strict=True)`.
+    if labels.len() != icons.len() {
+        return Err(Error::value(format!(
+            "zip() argument 2 is {} than argument 1",
+            if labels.len() < icons.len() {
+                "longer"
+            } else {
+                "shorter"
+            }
+        )));
+    }
+    Ok(labels
+        .iter()
+        .zip(icons)
+        .map(|(label, count)| own(METER, &[("label", label), ("count", count)]))
+        .collect::<Vec<_>>()
+        .join(", "))
+}
+
 /// What `Petted.__init__` gives a page of either game, which the page keeps as a field and lends as
 /// its base (`DerefMut`), where Python's page inherits it.
 pub struct Pet {
@@ -301,6 +323,11 @@ pub trait Petted: DerefMut<Target = Pet> {
 
     /// Its affection, fullness and enjoyment as they stand, or None.
     fn numbers(&self) -> Result<Option<(i64, i64, i64)>>;
+
+    /// Them as the screen before the app had them, for R as the app opens, or None.
+    fn numbers_before(&self) -> Result<Option<(i64, i64, i64)>> {
+        Ok(None)
+    }
 
     /// The picture of its parts read now, or None where it cannot be.
     fn draw(&self) -> Result<Option<Rc<Picture>>>;
@@ -739,23 +766,17 @@ impl StylusKeys {
     ) -> Result<String> {
         let page = self.page.clone();
         if action == STYLUS_NUMBERS {
-            let numbers = page.borrow().numbers()?;
+            let page = page.borrow();
+            let numbers = match page.numbers()? {
+                Some(numbers) => Some(numbers),
+                None => page.numbers_before()?,
+            };
             let Some((affection, fullness, enjoyment)) =
                 numbers.filter(|_| !self.labels.is_empty())
             else {
                 return Ok((self.wrong)(&own(EDGE, &[])));
             };
-            // Python's `zip(..., strict=True)`, the game's labels against the three numbers.
-            if self.labels.len() < 3 {
-                return Err(Error::value("zip() argument 2 is longer than argument 1"));
-            }
-            return Ok(self
-                .labels
-                .iter()
-                .zip([affection, fullness, enjoyment])
-                .map(|(label, number)| own(METER, &[("label", label), ("count", &meter(number))]))
-                .collect::<Vec<_>>()
-                .join(", "));
+            return meters(&self.labels, &[affection, fullness, enjoyment].map(meter));
         }
         page.borrow_mut().settle()?;
         let mut grey = None;

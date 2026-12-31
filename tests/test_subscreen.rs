@@ -273,6 +273,19 @@ fn test_o_powers_screens_turn_rows_and_r_says_its_energy_there() {
     assert_eq!(found.sides(false).unwrap(), None);
 }
 
+/// Asked where the game shows them only on its Switch screen, and before Amie is opened, where R is
+/// the stylus's keys'.
+#[test]
+fn test_r_says_the_numbers_of_the_pokemon_on_amies_page() {
+    let mut found = subscreens(running(FIELD));
+    found.amie_numbers = Rc::new(|| Ok(Some("Affection 4 of 5".to_string())));
+    assert_eq!(
+        found.sides(true).unwrap().as_deref(),
+        Some("Affection 4 of 5")
+    );
+    assert_eq!(found.sides(false).unwrap(), None);
+}
+
 /// Touch mode that is never touched: Python's `cast(TouchMode, None)`.
 struct Untouched;
 

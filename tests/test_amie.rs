@@ -1262,13 +1262,34 @@ fn test_a_key_says_the_numbers_as_the_switch_screen_would_show_them() {
     );
     let mut press =
         |action: &str, k: &mut Keyed| keys.press(action, Some(amie::AMIE), &mut k.chosen).unwrap();
-    assert_eq!(press(STYLUS_NUMBERS, &mut k), "! edge"); // no script running
+    // As Amie opens its script does not run yet: those the page had.
+    k.memory
+        .u32(PAGE + amie::NUMBER + amie::SHOWN, &[49, 0, 255]);
+    assert_eq!(
+        press(STYLUS_NUMBERS, &mut k),
+        "Affection 1 of 5, Fullness 0 of 5, Enjoyment 5 of 5"
+    );
+    k.memory.u32(PAGE, &[0]);
+    assert_eq!(press(STYLUS_NUMBERS, &mut k), "! edge"); // and no page
     numbers(&k.memory, 60, 0, 255);
     k.found.borrow_mut().poll(Some(amie::AMIE));
     assert_eq!(
         press(STYLUS_NUMBERS, &mut k),
         "Affection 2 of 5, Fullness 0 of 5, Enjoyment 5 of 5"
     );
+}
+
+/// In ORAS and X alike, three words 0xC after its number (or_amie_affection_max,
+/// x_amie_head_it_hard).
+#[test]
+fn test_the_page_keeps_the_numbers_of_the_pokemon_it_shows() {
+    for number in [amie::NUMBER, xy::game().amie] {
+        let (found, memory) = page(number);
+        memory.u32(PAGE + number + amie::SHOWN, &[254, 0, 90]);
+        assert_eq!(found.numbers_before().unwrap(), Some((254, 0, 90)));
+        memory.u32(PAGE, &[0]); // the page left, its memory another's
+        assert_eq!(found.numbers_before().unwrap(), None);
+    }
 }
 
 /// or_amie_interactions: a pet took 50 from Enjoyment and gave 3 hearts; Pikachu's ears took
@@ -1710,6 +1731,18 @@ fn test_the_switch_screen_says_each_row_by_its_label() {
             ("Enjoyment 4 of 5".to_string(), -20.0)
         ])
     ); // the name first
+    assert_eq!(
+        screen.said().unwrap().as_deref(),
+        Some("Affection 2 of 5, Fullness 0 of 5, Enjoyment 4 of 5")
+    ); // R
+    // the page under it, which keeps a plate of hearts
+    screen.pictures = |layouts, image_of, top, wanted| {
+        Ok(drawn_rows(layouts, image_of, top, wanted)?
+            .into_iter()
+            .take(2)
+            .collect())
+    };
+    assert_eq!(screen.said().unwrap(), None);
 }
 
 /// Amie's decorate screen draws its puffs with the images of a system holding a texture for
