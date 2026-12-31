@@ -59,7 +59,10 @@
 //! works out for the cell as the player moves, over the cell table's own, which stays as the ROM
 //! has it. The classes `WALKED_ON` lists return false on every cell, or set cells of their own
 //! whose kinds the executable's table has open; the balloon class is hit only at the Breakable
-//! Door's two ends (`DOOR`). Spike 281 reads it all off the ROM.
+//! Door's two ends (`DOOR`), and the tents, the Confetti Ball, the Toy PC and the Slide on some of
+//! their cells (`PARTLY`). The Stand, the Stairs and the Slide set kinds closed on some sides,
+//! which are not stepped across (`SIDES`). A model's cells are turned with it: its turn is the
+//! byte at +0x18. Spikes 281 and 373 read it all off the ROM.
 
 use std::cell::{Cell as Slot, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -71,7 +74,7 @@ use indexmap::{IndexMap, IndexSet};
 use crate::core::binary::{self, s16, u16, u32};
 use crate::core::discovery::{Found, HEAP_SPAN, within};
 use crate::core::memory::Memory;
-use crate::core::pathfind::Cell;
+use crate::core::pathfind::{Cell, STEPS};
 use crate::core::speech::Category;
 use crate::core::words::own;
 use crate::games::common::field::ground::{Ground, walkable};
@@ -192,26 +195,75 @@ pub fn zones() -> &'static IndexSet<i64> {
 
 pub const MAPPER_CLASS: &str = "N5field10secretBase16SecretBaseMapperE";
 pub const CURSOR_CLASS: &str = "N5field10secretBase21SecretBaseCursorModelE";
+pub const STAND: &str = "N5field10secretBase29SecretBaseGoodsModelOokinaDaiE";
+pub const STAIRS: &str = "N5field10secretBase26SecretBaseGoodsModelKaidanE";
+pub const SLIDE: &str = "N5field10secretBase29SecretBaseGoodsModelSuberidaiE";
+pub const TENT: &str = "N5field10secretBase25SecretBaseGoodsModelTentoE";
+pub const CONFETTI_BALL: &str = "N5field10secretBase28SecretBaseGoodsModelKusudamaE";
+pub const TOY_PC: &str = "N5field10secretBase28SecretBaseGoodsModelPcmodokiE";
 /// The decorations' classes stood on rather than walked round, by the game's own hit test (spike
 /// 281): Your Location, the Welcome Mats, the cushions and plain mats whose class is not hit, the
 /// note and glitter mats, the Stand, the Stairs, the Tall Grass, the Solid Board and the Pitfall
 /// Mat. The player walked six of each Stand's eight cells, and fell into the Pitfall Mat once and
-/// was left on it, then crossed it (or_secret_base_objects). Every other class is solid to P:
-/// those the game hits, as the Small Desk was walked round where P went through it, and the panels
-/// and mats that move the player, which the game does not hit but a way keeps off. The Slide, the
-/// tents and the Paradoxical Popper hit some cells and not others, and are kept whole.
+/// was left on it, then crossed it (or_secret_base_objects). Every other class but `PARTLY`'s is
+/// solid to P: those the game hits, as the Small Desk was walked round where P went through it, and
+/// the panels and mats that move the player, the Heterarchical Loop among them, which carries them
+/// round and round, which the game does not hit but a way keeps off.
 pub const WALKED_ON: [&str; 10] = [
     "N5field10secretBase33SecretBaseGoodsModelJibunNoIbasyoE",
     "N5field10secretBase30SecretBaseGoodsModelOmanekiMatE",
     "N5field10secretBase26SecretBaseGoodsModelNotHitE",
     "N5field10secretBase27SecretBaseGoodsModelOnpuMatE",
     "N5field10secretBase31SecretBaseGoodsModelKirakiraMatE",
-    "N5field10secretBase29SecretBaseGoodsModelOokinaDaiE",
-    "N5field10secretBase26SecretBaseGoodsModelKaidanE",
+    STAND,
+    STAIRS,
     "N5field10secretBase28SecretBaseGoodsModelKusamuraE",
     "N5field10secretBase30SecretBaseGoodsModelJoubunaItaE",
     "N5field10secretBase29SecretBaseGoodsModelAnaakiMatE",
 ];
+/// What a class's cells are, a row of cells from the north as they stand unturned (`turned`).
+pub type Rows = &'static [&'static [&'static str]];
+/// The classes hit on some of their cells and not others, a row of cells from the north as they
+/// stand unturned, "#" a cell hit: a tent is walked through down its middle, and the Confetti Ball
+/// and the Toy PC stood under and before (spike 373). Of the Slide the game hits the lower of its
+/// two sliding cells alone; the upper carries the player down, and a way keeps off it as off the
+/// mats that do. Its steps and its top are walked.
+pub const PARTLY: [(&str, Rows); 4] = [
+    (
+        TENT,
+        &[&["#", ".", "#"], &["#", ".", "#"], &["#", ".", "#"]],
+    ),
+    (CONFETTI_BALL, &[&["#"], &["."]]),
+    (TOY_PC, &[&["#", "#"], &[".", "."]]),
+    (SLIDE, &[&[".", "."], &[".", "#"], &[".", "#"], &[".", "."]]),
+];
+/// The sides of a class's cells that are not stepped across, either way, by their first letters, as
+/// they stand unturned: the cells' kinds in the game's own tables, `0x51` to `0x54` a side each, as
+/// at a ramp's in the Poké Ball Factory (`Terrain.sides`), `0x55` to `0x58` two that meet, `0x5e`
+/// and `0x5f` two across (spike 373). So the Stand is gone up at either end of its front and along
+/// its back, the six of its eight cells the player walked (or_secret_base_objects).
+pub const SIDES: [(&str, Rows); 3] = [
+    (
+        STAND,
+        &[&["nw", "ns", "ns", "ne"], &["ew", "nw", "ne", "ew"]],
+    ),
+    (STAIRS, &[&["w", "", "e"], &["w", "", "e"]]),
+    (SLIDE, &[&["nw", "ne"], &["ew", ""], &["ew", ""], &["", ""]]),
+];
+/// How far round a model stands, by its turn: 1 as the tables have it, 0 the other way about, 2 and
+/// 3 a quarter each way. The last four are the slanting turns a mat or a doll can have.
+pub const TURNS: [usize; 8] = [0, 1, 2, 3, 0, 0, 1, 1];
+/// Where a decoration's model keeps its turn, a byte.
+pub const TURN: i64 = 0x18;
+
+/// `PARTLY[built]` and `SIDES[built]`, None for a class not in the table.
+pub fn rows_of(table: &[(&str, Rows)], built: &str) -> Option<Rows> {
+    table
+        .iter()
+        .find(|(name, _)| *name == built)
+        .map(|&(_, rows)| rows)
+}
+
 pub const BALLOONS: &str = "N5field10secretBase26SecretBaseGoodsModelFuusenE";
 /// The Breakable Door, a decoration of the balloons' class, which the game hits at its two end
 /// cells alone: the player walked through its middle (or_secret_base_objects). The balloons
@@ -220,6 +272,15 @@ pub const DOOR: i64 = 0x96;
 /// The Invisible Doll's class: the game hides the doll until it is examined, so it is never
 /// listed.
 pub const UNSEEN: &str = "N5field10secretBase37SecretBaseGoodsModelSuperKakureonDollE";
+
+/// Every decoration's class told from the rest, Python's `GOODS`.
+pub fn goods() -> Vec<&'static str> {
+    WALKED_ON
+        .into_iter()
+        .chain(PARTLY.map(|(name, _)| name))
+        .chain([BALLOONS, UNSEEN])
+        .collect()
+}
 
 /// The mapper's layers, said in this order: what stands on a desk, the floor, the mats under it.
 pub const LAYERS: [i64; 3] = [0x20, 0x1C, 0x18];
@@ -494,9 +555,7 @@ impl Decorations {
     /// decoration.
     pub fn reading(module: Rc<dyn Module>, zones: IndexSet<i64>, names: Vec<String>) -> Self {
         let mut classes = vec![MAPPER_CLASS, CURSOR_CLASS];
-        classes.extend(WALKED_ON);
-        classes.push(BALLOONS);
-        classes.push(UNSEEN);
+        classes.extend(goods());
         Decorations {
             classes,
             zones,
@@ -528,9 +587,10 @@ impl Decorations {
         self.module.standing(cell)
     }
 
-    /// The floor's cells a decoration stands in that is walked round, not over.
-    pub fn solid(&self) -> Result<IndexSet<Cell>> {
-        self.module.solid()
+    /// The floor's cells a decoration stands in that is walked round, not over, and the steps its
+    /// closed sides stop, each both ways.
+    pub fn footing(&self) -> Result<Footing> {
+        self.module.footing()
     }
 
     /// Each decoration standing in the base, by number, with its cells; none the game hides.
@@ -640,6 +700,9 @@ impl Decorations {
     }
 }
 
+/// The cells walked round and the steps stopped, `Decorations.footing`'s two frozensets.
+pub type Footing = (IndexSet<Cell>, IndexSet<(Cell, Cell)>);
+
 /// What `Decorations` reads through the base's module.
 pub trait Module {
     fn track(&self, found: &Found) -> Result<()>;
@@ -650,7 +713,7 @@ pub trait Module {
 
     fn standing(&self, cell: Cell) -> Result<Vec<i64>>;
 
-    fn solid(&self) -> Result<IndexSet<Cell>>;
+    fn footing(&self) -> Result<Footing>;
 
     fn placed(&self) -> Result<Vec<(i64, Vec<Cell>)>>;
 }
@@ -661,12 +724,8 @@ pub struct ModuleObjects {
     memory: Arc<dyn Memory>,
     mapper: Slot<Option<i64>>,
     cursor: Slot<Option<i64>>,
-    /// The vtables of `WALKED_ON`'s classes, as the sweeps found them.
-    walked_on: RefCell<HashSet<i64>>,
-    /// `BALLOONS`'s vtable, as the sweeps found it.
-    balloons: RefCell<HashSet<i64>>,
-    /// `UNSEEN`'s vtable, as the sweeps found it.
-    unseen: RefCell<HashSet<i64>>,
+    /// A vtable -> which of `GOODS` it is, as the sweeps found them.
+    built: RefCell<HashMap<i64, &'static str>>,
 }
 
 impl ModuleObjects {
@@ -675,9 +734,7 @@ impl ModuleObjects {
             memory,
             mapper: Slot::new(None),
             cursor: Slot::new(None),
-            walked_on: RefCell::new(HashSet::new()),
-            balloons: RefCell::new(HashSet::new()),
-            unseen: RefCell::new(HashSet::new()),
+            built: RefCell::new(HashMap::new()),
         }
     }
 
@@ -702,17 +759,11 @@ impl ModuleObjects {
         if let Some(&last) = cursors.last() {
             self.cursor.set(Some(last));
         }
-        for at in found.of(&WALKED_ON) {
-            let vtable = u32(&self.memory.read(at, 4)?, 0)?;
-            self.walked_on.borrow_mut().insert(vtable);
-        }
-        for at in found.of(&[BALLOONS]) {
-            let vtable = u32(&self.memory.read(at, 4)?, 0)?;
-            self.balloons.borrow_mut().insert(vtable);
-        }
-        for at in found.of(&[UNSEEN]) {
-            let vtable = u32(&self.memory.read(at, 4)?, 0)?;
-            self.unseen.borrow_mut().insert(vtable);
+        for name in goods() {
+            for at in found.of(&[name]) {
+                let vtable = u32(&self.memory.read(at, 4)?, 0)?;
+                self.built.borrow_mut().insert(vtable, name);
+            }
         }
         Ok(())
     }
@@ -765,14 +816,15 @@ impl ModuleObjects {
         Ok(out)
     }
 
-    /// The floor's cells a decoration stands in that is walked round, not over.
-    pub fn solid(&self) -> Result<IndexSet<Cell>> {
+    /// The floor's cells a decoration stands in that is walked round, not over, and the steps its
+    /// closed sides stop, each both ways.
+    pub fn footing(&self) -> Result<Footing> {
         let layers = match self.mapper.get() {
             None => None,
             Some(mapper) => self.layers(mapper)?,
         };
         let Some(layers) = layers else {
-            return Ok(IndexSet::new());
+            return Ok((IndexSet::new(), IndexSet::new()));
         };
         let floor = self.memory.read(layers[&FLOOR], GRID * GRID * CELL)?;
         let mut models: IndexMap<i64, Vec<Cell>> = IndexMap::new();
@@ -784,22 +836,32 @@ impl ModuleObjects {
                 }
             }
         }
-        let mut out = IndexSet::new();
-        for (model, mut cells) in models {
-            let head = self.memory.read(model, 8)?;
-            if self.walked_on.borrow().contains(&u32(&head, 0)?) {
-                continue;
+        let mut solid = IndexSet::new();
+        let mut closed = IndexSet::new();
+        for (model, cells) in models {
+            let head = self.memory.read(model, TURN + 1)?;
+            let turn = i64::from(head[TURN as usize]);
+            let vtable = u32(&head, 0)?;
+            let built = self.built.borrow().get(&vtable).copied().unwrap_or("");
+            if built == BALLOONS {
+                if u32(&head, 4)? == DOOR {
+                    solid.extend([cells[0], cells[cells.len() - 1]]);
+                }
+            } else if let Some(rows) = rows_of(&PARTLY, built) {
+                solid.extend(
+                    turned(rows, &cells, turn)
+                        .into_iter()
+                        .filter(|&(_, held)| held == "#")
+                        .map(|(cell, _)| cell),
+                );
+            } else if !WALKED_ON.contains(&built) {
+                solid.extend(cells.iter().copied());
             }
-            if self.balloons.borrow().contains(&u32(&head, 0)?) {
-                cells = if u32(&head, 4)? == DOOR {
-                    vec![cells[0], cells[cells.len() - 1]]
-                } else {
-                    Vec::new()
-                };
+            if let Some(rows) = rows_of(&SIDES, built) {
+                closed.extend(shut(rows, &cells, turn));
             }
-            out.extend(cells);
         }
-        Ok(out)
+        Ok((solid, closed))
     }
 
     /// Each decoration standing in the base, by number, with its cells: one a model, however
@@ -831,7 +893,7 @@ impl ModuleObjects {
         let mut out = Vec::new();
         for (model, cells) in models {
             let head = &heads[&model];
-            if !self.unseen.borrow().contains(&u32(head, 0)?) {
+            if self.built.borrow().get(&u32(head, 0)?) != Some(&UNSEEN) {
                 out.push((u32(head, 4)?, cells));
             }
         }
@@ -1014,8 +1076,8 @@ impl Module for ModuleObjects {
         ModuleObjects::standing(self, cell)
     }
 
-    fn solid(&self) -> Result<IndexSet<Cell>> {
-        ModuleObjects::solid(self)
+    fn footing(&self) -> Result<Footing> {
+        ModuleObjects::footing(self)
     }
 
     fn placed(&self) -> Result<Vec<(i64, Vec<Cell>)>> {
@@ -1087,13 +1149,64 @@ pub fn floor_laid(form: &dyn Landform, ground: Ground, here: &Here) -> Result<Gr
             ..ground
         };
     }
-    let mut solid: IndexMap<Cell, Option<f64>> = IndexMap::new();
-    for cell in inside.solid()? {
-        if !covered.contains(&cell) {
-            solid.insert(cell, None);
+    let (solid, closed) = inside.footing()?;
+    ground.cliffs.extend(closed);
+    let solid: IndexMap<Cell, Option<f64>> = solid
+        .into_iter()
+        .filter(|cell| !covered.contains(cell))
+        .map(|cell| (cell, None))
+        .collect();
+    Ok(ground.stood(&solid, here.r#where.cell))
+}
+
+/// What `rows`, as a decoration stands unturned, says of each of the `cells` it covers, turned as
+/// it is (`TURNS`): the game turns a cell back by the model's turn before it looks it up. A cell
+/// past the rows is left out.
+pub fn turned(rows: Rows, cells: &[Cell], turn: i64) -> IndexMap<Cell, &'static str> {
+    let mut out = IndexMap::new();
+    let (xs, zs) = (
+        cells.iter().map(|cell| cell.0),
+        cells.iter().map(|cell| cell.1),
+    );
+    let (Some(left), Some(right)) = (xs.clone().min(), xs.max()) else {
+        return out;
+    };
+    let (Some(top), Some(bottom)) = (zs.clone().min(), zs.max()) else {
+        return out;
+    };
+    let way = TURNS[turn as usize % TURNS.len()];
+    for &(x, z) in cells {
+        let (column, row) = [
+            (right - x, bottom - z),
+            (x - left, z - top),
+            (z - top, right - x),
+            (bottom - z, x - left),
+        ][way];
+        if let Some(held) = rows
+            .get(row as usize)
+            .and_then(|cells| cells.get(column as usize))
+        {
+            out.insert((x, z), *held);
         }
     }
-    Ok(ground.stood(&solid, here.r#where.cell))
+    out
+}
+
+/// The steps the closed sides of a decoration stop, each both ways, its sides turned with it
+/// (`turned`): as the game's table of the kinds has it, a turn of 2 takes east round to south, 3
+/// east to north, and 0 east to west.
+pub fn shut(rows: Rows, cells: &[Cell], turn: i64) -> IndexSet<(Cell, Cell)> {
+    let quarters = [2, 0, 1, 3][TURNS[turn as usize % TURNS.len()]];
+    let mut out = IndexSet::new();
+    for ((x, z), sides) in turned(rows, cells, turn) {
+        for side in sides.chars() {
+            let at = "nesw".find(side).unwrap_or(0);
+            let (dx, dz) = STEPS[(at + quarters) % 4].1;
+            out.insert(((x, z), (x + dx, z + dz)));
+            out.insert(((x + dx, z + dz), (x, z)));
+        }
+    }
+    out
 }
 
 /// The base's watch, in a zone a base is built in, or None.

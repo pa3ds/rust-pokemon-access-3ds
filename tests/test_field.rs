@@ -7972,8 +7972,8 @@ impl secret_base::Module for Inside {
         Ok(self.standing.get(&cell).cloned().unwrap_or_default())
     }
 
-    fn solid(&self) -> Result<IndexSet<(i64, i64)>> {
-        Ok(self.solid.clone())
+    fn footing(&self) -> Result<secret_base::Footing> {
+        Ok((self.solid.clone(), IndexSet::new()))
     }
 
     fn placed(&self) -> Result<Vec<(i64, Vec<(i64, i64)>)>> {
@@ -8621,8 +8621,7 @@ fn test_a_secret_bases_decorations_are_swept_for_last_and_its_spots_before_the_d
     )
     .classes();
     let mut inside = vec![secret_base::MAPPER_CLASS, secret_base::CURSOR_CLASS];
-    inside.extend(secret_base::WALKED_ON);
-    inside.extend([secret_base::BALLOONS, secret_base::UNSEEN]);
+    inside.extend(secret_base::goods());
     let mut wanted = vec![EVENT_CLASS, doors::CLASS, ice::CLASS];
     wanted.extend(inside.iter().copied());
     assert_eq!(classes[classes.len() - inside.len() - 3..], wanted);
@@ -8678,8 +8677,8 @@ fn test_a_bases_decorations_and_cursor_are_read_from_its_modules_objects() -> Re
     assert_eq!(bases.cursor()?, Some(((14, 13), None)));
     assert!(bases.standing((14, 13))? == [0] && bases.standing((18, 12))? == [0xAD]);
     assert_eq!(
-        bases.solid()?.into_iter().collect::<HashSet<_>>(),
-        HashSet::from([(14, 13), (20, 12)])
+        bases.footing()?,
+        (IndexSet::from([(14, 13), (20, 12)]), IndexSet::new())
     );
     assert_eq!(
         bases.placed()?,
@@ -8728,6 +8727,7 @@ fn test_a_stand_is_walked_on_and_a_breakable_door_only_through_its_middle() -> R
         }
     }
     memory.u32(stand, &[0x0084A344, 0x32]);
+    memory.write(stand + secret_base::TURN, &[1]);
     memory.u32(door, &[0x0084B064, secret_base::DOOR]);
     memory.u32(balloon, &[0x0084B064, 0x97]);
     let bases = secret_base::Decorations::new(memory.clone(), &GameText::default());
@@ -8735,19 +8735,68 @@ fn test_a_stand_is_walked_on_and_a_breakable_door_only_through_its_middle() -> R
         pages: pages(&memory),
         heap: IndexMap::from([
             (mapper, secret_base::MAPPER_CLASS.to_string()),
-            (
-                stand,
-                "N5field10secretBase29SecretBaseGoodsModelOokinaDaiE".to_string(),
-            ),
+            (stand, secret_base::STAND.to_string()),
             (door, secret_base::BALLOONS.to_string()),
         ]),
         partial: false,
     })?;
-    assert_eq!(
-        bases.solid()?.into_iter().collect::<HashSet<_>>(),
-        HashSet::from([(14, 17), (16, 17)])
-    );
+    let (solid, closed) = bases.footing()?;
+    assert_eq!(solid, IndexSet::from([(14, 17), (16, 17)]));
+    // Its back is closed to the north, and its low front to the back.
+    for step in [
+        ((16, 22), (16, 21)),
+        ((16, 21), (16, 22)),
+        ((17, 22), (17, 23)),
+    ] {
+        assert!(closed.contains(&step), "{step:?}");
+    }
     Ok(())
+}
+
+/// The game hits a tent's two sides and not its middle, and turns the cells with it, a turn of 2
+/// or 3 lying across (spike 373).
+#[test]
+fn test_a_tent_is_walked_through_down_its_middle_as_it_is_turned() {
+    let tent: Vec<(i64, i64)> = (10..13).flat_map(|z| (4..7).map(move |x| (x, z))).collect();
+    let (along, across) = (
+        HashSet::from([(5, 10), (5, 11), (5, 12)]),
+        HashSet::from([(4, 11), (5, 11), (6, 11)]),
+    );
+    let rows = secret_base::rows_of(&secret_base::PARTLY, secret_base::TENT).unwrap();
+    for (turn, open_cells) in [(1, &along), (0, &along), (2, &across), (3, &across)] {
+        let open: HashSet<(i64, i64)> = secret_base::turned(rows, &tent, turn)
+            .into_iter()
+            .filter(|&(_, held)| held == ".")
+            .map(|(cell, _)| cell)
+            .collect();
+        assert_eq!(&open, open_cells, "{turn}");
+    }
+}
+
+/// The player walked six of the eight cells of a Stand standing on end, and never the two between
+/// its steps (or_secret_base_objects): turned a quarter, its closed sides turn with it, so its
+/// steps are gone up from one side and its back is closed along the other (spike 373).
+#[test]
+fn test_a_turned_stand_is_gone_up_at_its_two_ends() {
+    let cells: Vec<(i64, i64)> = (22..26)
+        .flat_map(|z| (16..18).map(move |x| (x, z)))
+        .collect();
+    let rows = secret_base::rows_of(&secret_base::SIDES, secret_base::STAND).unwrap();
+    for (turn, back, steps, out) in [(2, 17, 16, (15, 22)), (3, 16, 17, (18, 22))] {
+        let closed = secret_base::shut(rows, &cells, turn);
+        let beyond = back + if back == 17 { 1 } else { -1 };
+        assert!((22..26).all(|z| closed.contains(&((back, z), (beyond, z)))));
+        assert!(!closed.contains(&((steps, 22), out)));
+        assert!(!closed.contains(&((steps, 22), (back, 22))));
+        assert!(!closed.contains(&((back, 22), (back, 23))));
+        for step in [
+            ((steps, 23), (back, 23)),
+            ((steps, 22), (steps, 21)),
+            ((steps, 22), (steps, 23)),
+        ] {
+            assert!(closed.contains(&step), "{turn}: {step:?}");
+        }
+    }
 }
 
 /// ORAS lists its 85 spots in the executable, 20 bytes a spot numbered from 0 (spike 154); a run
