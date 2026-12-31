@@ -981,6 +981,11 @@ impl AreaWalls {
     /// a ledge only of a cell whose centre is beside it, not past its end: Route 1's long ledge
     /// ends 0.2 of a cell into the column west of its last, where a Little boy stands at its
     /// top, and the way to Kukui's lab jumped down through him (sun_meeting_hau, spike 339).
+    ///
+    /// One that lands in a single cell shut on every side is none: nobody could leave it. The
+    /// Battle Tree's temple has a wall round its PC's table, open floor under it, and P led round
+    /// to the back of the PC, up the stairs, from in front of it (the save
+    /// battle_tree_pathfinding_glitch). No other in Sun or Ultra Sun lands in one cell.
     fn ledges_of(&self, faces: &[Triangle], cell: f64) -> Result<IndexMap<Cell, (Cell, Cell)>> {
         let mut found: IndexMap<Cell, (Cell, Cell)> = IndexMap::new();
         for face in faces {
@@ -1020,6 +1025,11 @@ impl AreaWalls {
                     let (above, below) = (self.floors(before), self.floors(after));
                     if let (Some(top), Some(bottom)) = (above.last(), below.last())
                         && top.0 - bottom.1 >= STEP
+                        && [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                            .into_iter()
+                            .any(|(out_x, out_z)| {
+                                self.open((after.0 + out_x, after.1 + out_z)) == Some(true)
+                            })
                     {
                         found.insert((column, row), (before, after));
                     }

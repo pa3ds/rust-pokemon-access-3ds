@@ -915,9 +915,10 @@ fn test_a_cliff_with_no_wall_is_walked_round_from_either_side() {
 /// A yard `rise` above the ground from x 200 to 600 and z 200 to `edge`, walled west, north
 /// and east, and on its south a ledge: a face falling to the ground by 17 past `edge`, with a
 /// wall along its foot facing south, as Route 1's yard by the Advanced Tips sign has (spike
-/// 318). With `lip`, a wall along the ledge's top as well, at that z. Python's `rise`, `edge`
-/// and `lip` default to 100, 500 and None.
-fn yard(rise: f64, edge: f64, lip: Option<f64>) -> Vec<u8> {
+/// 318). With `lip`, a wall along the ledge's top as well, at that z; with `table`, one round the
+/// cell the ledge lands in at (6, 11). Python's `rise`, `edge`, `lip` and `table` default to 100,
+/// 500, None and False.
+fn yard(rise: f64, edge: f64, lip: Option<f64>, table: bool) -> Vec<u8> {
     let (face, foot) = ((0.0, 0.17, 0.99), edge + 17.0);
     let size = SIZE as f64;
     block(
@@ -954,6 +955,16 @@ fn yard(rise: f64, edge: f64, lip: Option<f64>) -> Vec<u8> {
                 None => Vec::new(),
                 Some(lip) => wall_over((200.0, lip), (600.0, lip), SOUTH, -200.0, 600.0),
             },
+            if table {
+                [
+                    wall_over((295.0, 517.0), (295.0, 610.0), WEST, -200.0, 600.0),
+                    wall_over((355.0, 517.0), (355.0, 610.0), EAST, -200.0, 600.0),
+                    wall_over((295.0, 610.0), (355.0, 610.0), SOUTH, -200.0, 600.0),
+                ]
+                .concat()
+            } else {
+                Vec::new()
+            },
         ]
         .concat(),
     )
@@ -970,7 +981,7 @@ fn test_a_ledge_is_jumped_down_and_never_up() {
 }
 
 fn a_ledge_is_jumped_down_and_never_up(rise: f64) {
-    let ground = area(&places(vec![((0, 0), yard(rise, 500.0, None))]));
+    let ground = area(&places(vec![((0, 0), yard(rise, 500.0, None, false))]));
 
     let way_of = |start: (i64, i64), goal: (i64, i64), height: f64| -> Option<Vec<(i64, i64)>> {
         let land = ground_of(
@@ -1014,7 +1025,10 @@ fn a_ledge_is_jumped_down_and_never_up(rise: f64) {
 /// the cell past the second, and what lies below is the player's.
 #[test]
 fn test_a_ledge_whose_walls_close_two_cells_lands_past_the_second() {
-    let ground = area(&places(vec![((0, 0), yard(100.0, 540.0, Some(535.0)))]));
+    let ground = area(&places(vec![(
+        (0, 0),
+        yard(100.0, 540.0, Some(535.0), false),
+    )]));
     assert!(ground.open((6, 10)) == Some(false) && ground.open((6, 11)) == Some(false));
     assert_eq!(ground.ledges[&(6, 10)], ((6, 9), (6, 12)));
     assert!(!ground.ledges.contains_key(&(6, 11)));
@@ -1029,6 +1043,24 @@ fn test_a_ledge_whose_walls_close_two_cells_lands_past_the_second() {
             .unwrap()
             .is_empty(),
         "its kind is the way from before it"
+    );
+}
+
+/// The Battle Tree's PC stands on a table before its temple's edge, walled round with open floor
+/// under it: P led up the temple's stairs to the back of the PC from in front of it (the save
+/// battle_tree_pathfinding_glitch).
+#[test]
+fn test_a_ledge_is_not_jumped_into_a_cell_nobody_could_leave() {
+    let ground = area(&places(vec![((0, 0), yard(100.0, 500.0, None, true))]));
+    assert_eq!(ground.open((6, 11)), Some(true));
+    for cell in [(5, 11), (7, 11), (6, 10), (6, 12)] {
+        assert_ne!(ground.open(cell), Some(true), "{cell:?}");
+    }
+    assert!(!ground.ledges.contains_key(&(6, 10)) && ground.ledges.contains_key(&(9, 10)));
+    assert!(
+        !ground
+            .reachable((6, 6), Some(100.0), None)
+            .contains(&ground.pocket((6, 11), None).unwrap())
     );
 }
 
@@ -1099,7 +1131,7 @@ fn test_a_ledge_with_no_face_is_the_line_the_game_draws_along_its_top() {
 /// floor is the one the open cells round it are on.
 #[test]
 fn test_a_place_past_a_crossing_nearer_a_wall_than_half_a_cell_joins_the_floor_beside_it() {
-    let ground = area(&places(vec![((0, 0), yard(100.0, 500.0, None))]));
+    let ground = area(&places(vec![((0, 0), yard(100.0, 500.0, None, false))]));
     let (inside, outside) = (ground.pocket((6, 6), None), ground.pocket((1, 1), None));
     let (Some(inside), Some(outside)) = (inside, outside) else {
         panic!("both pockets");
