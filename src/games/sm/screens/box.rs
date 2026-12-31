@@ -77,11 +77,15 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use indexmap::IndexMap;
+
 use crate::core::binary::{u16, u32};
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::core::words::own;
 use crate::games::common::announce::Focus;
+use crate::games::common::layout::Layouts;
+use crate::games::common::screen::ScreenText;
 use crate::games::common::{pokemon, slots};
 use crate::games::sm::SPECIES_MAX;
 use crate::games::sm::rom::text::SunText;
@@ -152,6 +156,30 @@ pub const BOX_SLOTS: i64 = 30;
 pub const COLUMNS: i64 = 6;
 /// Polls running that must read the same slot and Pokémon before it is said.
 pub const STEADY: i64 = 3;
+
+/// A pane of the top screen over the Box's search alone: a title, "Choose Type 1.", and what the
+/// condition under the cursor is set to, a row or two.
+pub const SEARCH_PANE: &str = "TextBox_21x1_00";
+
+/// The words on screen, the search's top screen's marked as titles (`ScreenText.plain`): what
+/// its cursor is choosing, said once and then only as it changes. "Choose Type 1. —" followed every
+/// type (us_pc), and "—" alone (sun_pc).
+pub fn searched(
+    layouts: &Layouts,
+    mut found: IndexMap<i64, ScreenText>,
+) -> IndexMap<i64, ScreenText> {
+    let mut roots: HashSet<i64> = found.values().map(|piece| piece.root).collect();
+    roots.retain(|&root| {
+        layouts
+            .pane_names(root)
+            .iter()
+            .any(|pane| pane == SEARCH_PANE)
+    });
+    for piece in found.values_mut() {
+        piece.plain |= roots.contains(&piece.root);
+    }
+    found
+}
 
 /// What `held` says of a slot: the Pokémon in it or None for none, or `UNREAD`, a slot whose Pokémon
 /// the Box's objects did not give.

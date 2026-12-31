@@ -12,6 +12,7 @@ use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use super::test_battle::{Made, record_with};
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
+use crate::games::common::battle::{DISGUISED, RECORD_DISGUISE};
 use crate::games::common::cursors::shared::{Buttons, CursorItem, CursorPoll};
 use crate::games::common::layout::Layouts;
 use crate::games::common::screen::ScreenText;
@@ -269,13 +270,11 @@ fn test_a_battle_s_target_is_said_shiny_where_its_own_pokemon_is_drawn_so() {
     }
     assert_eq!(said(), ["Rattata ", "Shiny Rattata"]);
     let disguise = param(0x34030000, "Rattata", false);
-    screen
-        .memory
-        .u32(held + battle::RECORD_DISGUISE, &[disguise]);
+    screen.memory.u32(held + RECORD_DISGUISE, &[disguise]);
     assert_eq!(said(), ["Rattata ", "Shiny Rattata"]);
     screen
         .memory
-        .write(held + battle::RECORD_FLAGS, &[battle::DISGUISED as u8]);
+        .write(held + battle::RECORD_FLAGS, &[DISGUISED]);
     assert_eq!(said(), ["Rattata ", "Rattata "]);
 }
 

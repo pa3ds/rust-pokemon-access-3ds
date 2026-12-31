@@ -68,6 +68,13 @@ pub const ITEM_ENTRY: i64 = 12;
 pub const PRICE_READS: i64 = CHASE;
 /// System text file 36, the items' names by number, in Sun's numbering.
 pub const ITEM_NAMES: i64 = 36;
+/// System text files, in Sun's numbering, and the lines of each that name what the player has to
+/// spend, on the screens that draw it (`games.common.purse`): a shop's Money, Battle Points or
+/// Festival Coins, a clothes shop's Money, the Bag's MONEY, the Trainer Passport's two.
+pub const PURSE: [(i64, &[i64]); 4] = [(90, &[0, 2, 3]), (48, &[1]), (1, &[17]), (102, &[7, 11])];
+/// The pane of the field's talk window the player's money hangs from alone, with no word, while
+/// something is sold there, as at a vending machine.
+pub const MONEY_WINDOW: &str = "MoneyWindow";
 /// The start of the names of the list's rows' TextBoxes, `Text_ItemName_00` on: while they are on
 /// screen the list is up, and `ShopDraw`, which only a sweep finds, is wanted.
 pub const LIST_PANE: &[u8] = b"Text_ItemName";

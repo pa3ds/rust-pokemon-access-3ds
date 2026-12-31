@@ -103,6 +103,7 @@ use indexmap::IndexMap;
 
 use crate::core::binary::{self, f32, u16, u32};
 use crate::core::rom::{Rom, lz11, pack, unpacked};
+use crate::core::words::current;
 use crate::games::common::garc::{garc_files, garc_spans};
 use crate::games::sm::field::castle::Castle;
 use crate::games::sm::field::parts::{self, AreaParts};
@@ -600,6 +601,8 @@ pub struct SunZones {
     pub parts: IndexMap<i64, AreaParts>,
     /// Team Rocket's Castle's tables, empty but in the Ultra games (`sm.field.castle`).
     pub castle: Castle,
+    /// Whether these are the Ultra games' zones, whose numbers are not Sun's.
+    pub ultra: bool,
 }
 
 impl SunZones {
@@ -681,17 +684,19 @@ impl SunZones {
                 (number, homed(area, &zones))
             })
             .collect();
+        let ultra = [ULTRA_SUN, ULTRA_MOON].contains(&rom.title_id);
         Ok(SunZones {
             rows,
             text: text.clone(),
             areas,
             plaza: layout_of(rom.title_id).plaza.iter().copied().collect(),
             parts: parts::of(&shaped),
-            castle: if [ULTRA_SUN, ULTRA_MOON].contains(&rom.title_id) {
+            castle: if ultra {
                 castle(rom)?
             } else {
                 Castle::default()
             },
+            ultra,
         })
     }
 
@@ -717,15 +722,26 @@ impl SunZones {
 
     /// What the game calls the part of its place the zone is, the line after its place's:
     /// "Marina" for one of Hau'oli City's. The place names are in pairs, the second empty for
-    /// a place in no parts: 12 have parts in Sun and 13 in Ultra Sun (spike 330). None for any
-    /// other zone.
+    /// a place in no parts: 12 have parts in Sun and 13 in Ultra Sun (spike 330). Where the game
+    /// names none, pa3ds's own (`own_part`). None for any other zone.
     pub fn part(&self, zone: i64) -> Result<Option<String>> {
         let index = if self.plaza.contains(&zone) {
             None
         } else {
             self.place_index(zone)?
         };
-        Ok(index.and_then(|index| self.text.line(PLACE_NAMES, index + 1)))
+        let shown = index.and_then(|index| self.text.line(PLACE_NAMES, index + 1));
+        Ok(shown
+            .filter(|part| !part.is_empty())
+            .or_else(|| self.own_part(zone)))
+    }
+
+    /// What pa3ds calls the part of its place the zone is, where the game's names do not tell
+    /// it from the rest: "South" for one of Lush Jungle's, whose sign never shows it (ADR-0042,
+    /// `zones.ftl`).
+    pub fn own_part(&self, zone: i64) -> Option<String> {
+        let ultra = if self.ultra { "ultra-" } else { "" };
+        current().get(&format!("part-{ultra}{zone:#x}"), &[])
     }
 
     /// `INDOORS`, `ENCLOSED`, `OUTDOORS` or another the table holds, or None for a zone it

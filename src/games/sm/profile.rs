@@ -63,6 +63,7 @@ use crate::games::common::forms::form_names;
 use crate::games::common::layout::Layouts;
 use crate::games::common::lyt as common_lyt;
 use crate::games::common::petting::{Moods, Petted, StylusKeys};
+use crate::games::common::purse;
 use crate::games::common::scenes::{Scene, Scenes};
 use crate::games::common::screen::{self, Pictures, ScreenText, ScreenTextReader};
 use crate::games::common::screen_announce::{Heard, ScreenAnnouncer, one_line};
@@ -307,6 +308,8 @@ pub struct SunProfile {
     pub navigator: RefCell<Navigator>,
     /// The name of the place the player was last polled in.
     place: RefCell<Option<String>>,
+    /// The part of it pa3ds names that was last said, or None since the player left it.
+    part: RefCell<Option<String>>,
     /// The zone the player was last polled in.
     zone: Rc<Cell<Option<i64>>>,
     /// The eighth clockwise from north up walked when last known, kept while an event holds
@@ -637,8 +640,9 @@ impl SunProfile {
                 } else if app.borrow().as_deref() == Some(CHOICE) {
                     choosing(&layouts, found)
                 } else {
-                    let found = pictures.reworded(lyt::words_apart(found)?)?;
-                    marks.reworded(rides.reworded(shop::in_bag(&layouts, found)?)?)
+                    let found = summary::under_ribbon(&layouts, lyt::words_apart(found)?)?;
+                    let found = shop::in_bag(&layouts, pictures.reworded(found)?)?;
+                    marks.reworded(rides.reworded(r#box::searched(&layouts, found))?)
                 }
             })
         });
@@ -692,7 +696,8 @@ impl SunProfile {
             }
             _ => IndexMap::new(),
         };
-        let battle = SunBattleReader::new(panes.clone(), names.clone(), layouts.clone(), forms);
+        let battle =
+            SunBattleReader::new(panes.clone(), names.clone(), layouts.clone(), forms, gap);
         // A battle shows no plate: its pages are said as they come, its question before the menu
         // under it (us_battling_hau), but after the HP a gauge is still counting to.
         let announcements = Rc::new(RefCell::new(Announcements::with(
@@ -717,9 +722,11 @@ impl SunProfile {
         // The scenes the game shows without words, described where the player asks and Sun has
         // descriptions in their language, each over the demo it plays as (ADR-0038).
         let scenes = (ui.descriptions && !scenes.is_empty()).then(|| {
-            RefCell::new(Scenes::with_monotonic(
+            RefCell::new(Scenes::new(
                 scenes,
                 said.unwrap_or_else(|| Rc::new(|_message: &str| None)),
+                Rc::new(|| Ok(py::time::monotonic())),
+                works.clone().unwrap_or_else(|| Rc::new(|_number| Ok(None))),
             ))
         });
         let langselect = LangSelectReader::new(
@@ -1029,6 +1036,33 @@ impl SunProfile {
             .filter_map(|(r#move, line)| game_text.ride(line).map(|name| (r#move, name)))
             .collect(),
         };
+        let spent: HashSet<String> = match &text {
+            None => HashSet::new(),
+            Some(text) => shop::PURSE
+                .iter()
+                .flat_map(|&(file, lines)| lines.iter().map(move |&line| (file, line)))
+                .filter_map(|(file, line)| text.line(file, line))
+                .filter(|word| !word.is_empty())
+                .map(|word| purse::key(&word))
+                .collect(),
+        };
+        // What the player has to spend, where the screen draws it: beside its word, or alone
+        // in the field's money window.
+        let money = {
+            let (screen, layouts) = (screen.clone(), layouts.clone());
+            move || -> Result<Option<String>> {
+                let drawn = screen.borrow().on_screen();
+                if let Some(said) = purse::purse(&drawn, &spent) {
+                    return Ok(Some(said));
+                }
+                for piece in drawn {
+                    if layouts.pane_name(piece.parent)? == shop::MONEY_WINDOW {
+                        return Ok(Some(piece.text));
+                    }
+                }
+                Ok(None)
+            }
+        };
         let navigator = Navigator::new(
             reader.clone(),
             speech.clone(),
@@ -1050,7 +1084,13 @@ impl SunProfile {
                 moves: (!rides.is_empty()).then_some(rides),
                 sides: Some({
                     let announcements = announcements.clone();
-                    Rc::new(move |player| Ok(announcements.borrow().sides(player)))
+                    Rc::new(move |player| {
+                        let said = announcements.borrow().sides(player);
+                        match said {
+                            None if player => money(),
+                            _ => Ok(said),
+                        }
+                    })
                 }),
                 touch: touch_mode,
                 drags: Some({
@@ -1137,6 +1177,7 @@ impl SunProfile {
             census: RefCell::new(census.then(Vec::new)),
             navigator: RefCell::new(navigator),
             place: RefCell::new(None),
+            part: RefCell::new(None),
             zone,
             facing: Cell::new(None),
             quiet: Cell::new(0.0),
@@ -1767,18 +1808,33 @@ impl SunProfile {
     /// both "Route 1", so walking out of the door arrives nowhere new, as the game has it. By
     /// its name, not its line: Route 1's two zones have lines of their own, both "Route 1", and
     /// "Route 1" was said at every step over the line between them (sun_7.ctm, 2026-09-26).
+    ///
+    /// A part pa3ds names is said too, every time the player walks into it, "Lush Jungle South",
+    /// as in gen 6 (ADR-0042): the game's own sign says its own parts, and never these. Into a
+    /// building of the place and back out into the part it stands in, nothing is said.
     fn _arrive(&self, zone: i64) -> Result<()> {
         let Some(zones) = &self.zones else {
             return Ok(());
         };
-        let Some(name) = zones.place(zone)? else {
+        let (name, part) = (zones.place(zone)?, zones.own_part(zone));
+        let Some(name) = name else {
             return Ok(());
         };
-        if self.place.borrow().as_deref() == Some(name.as_str()) {
+        if self.place.borrow().as_deref() == Some(name.as_str())
+            && (part.is_none() || part == *self.part.borrow())
+        {
             return Ok(());
         }
         *self.place.borrow_mut() = Some(name.clone());
-        self.screen_announcer.borrow_mut().place(&name, None);
+        *self.part.borrow_mut() = part.clone();
+        let mut announcer = self.screen_announcer.borrow_mut();
+        match part {
+            None => announcer.place(&name, None),
+            Some(part) => announcer.place(
+                &own("place-part", &[("place", &name), ("part", &part)]),
+                Some(&name),
+            ),
+        }
         Ok(())
     }
 }

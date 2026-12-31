@@ -659,6 +659,7 @@ fn doors_rom() -> SunZones {
         plaza: Default::default(),
         parts: IndexMap::new(),
         castle: Default::default(),
+        ultra: false,
     }
 }
 
@@ -893,6 +894,7 @@ fn test_a_model_trainers_of_one_class_stand_as_is_that_class_and_each_trainer_th
         plaza: Default::default(),
         parts: IndexMap::new(),
         castle: Default::default(),
+        ultra: false,
     };
     let classes: Vec<String> = ["", "", "Youngster", "Lass"]
         .iter()

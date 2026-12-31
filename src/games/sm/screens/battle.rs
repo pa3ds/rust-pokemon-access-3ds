@@ -54,7 +54,7 @@ use crate::core::binary::{u16, u32};
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::core::words::own;
-use crate::games::common::battle::{Battler, GAUGE_RECORD, MAX_ASKS, REASK, RECORD_PARAM, SIGNS};
+use crate::games::common::battle::{self, Battler, GAUGE_RECORD, MAX_ASKS, REASK, SIGNS};
 use crate::games::common::cursors::shared::{CursorItem, CursorPoll, cursors_off};
 use crate::games::common::forms::looks;
 use crate::games::common::layout::Layouts;
@@ -87,12 +87,9 @@ pub const TRAY_POLLS: i64 = 10;
 /// The battle record's u16 maximum HP (spike 124). The gauge's own, +0x30, is 0 until its first
 /// count.
 pub const RECORD_MAX_HP: i64 = 0x0E;
-/// The battle record's second PokemonParam, and the bit of its flags while it is drawn as that
-/// one, an Illusion's: the HP box's name and a target's button are written from it (both
-/// decompiles, `btl::BtlvGaugeBase` and `BattleUITargetSelectLowerDraw`).
-pub const RECORD_DISGUISE: i64 = 0x04;
+/// The battle record's flags (`common.battle.drawn`), read by `btl::BtlvGaugeBase` and
+/// `BattleUITargetSelectLowerDraw` in both decompiles.
 pub const RECORD_FLAGS: i64 = 0x1C;
-pub const DISGUISED: i64 = 0x40;
 /// A pane flag the box's TextBoxes carry until the box is first drawn. Through the battle's intro,
 /// Hau's challenge and his sending Popplio out, the enemy's panel read as shown, its words and
 /// gauge full, while the screen showed no box at all; its name's flags were 0x11 and its place
@@ -127,31 +124,17 @@ pub const CONFIRM_PLACE: i64 = 0x3C;
 /// on (us_battle_bag).
 pub const OVER_FOLLOWS: i64 = 2;
 
-/// A panel's words as `_read` makes them: the name, the level, the HP and the name's TextBox.
+/// A panel's words as `_read` makes them: the name, the level, the maximum HP and the name's
+/// TextBox.
 type Reading = (String, String, Option<String>, i64);
 
-/// The Pokémon a battle record is drawn as, the one an Illusion shows while it holds, or None
-/// where none decrypts.
+/// The Pokémon a battle record is drawn as (`common.battle.drawn`), as Sun keeps it.
 pub fn drawn(
     memory: &dyn Memory,
     names: &ClassNames,
     record: i64,
 ) -> Result<Option<pokemon::Pokemon>> {
-    let head = memory.read(record, RECORD_FLAGS + 1)?;
-    let disguise = if byte(&head, RECORD_FLAGS)? & DISGUISED != 0 {
-        u32(&head, RECORD_DISGUISE)?
-    } else {
-        0
-    };
-    let param = if disguise != 0 {
-        disguise
-    } else {
-        u32(&head, RECORD_PARAM)?
-    };
-    if param == 0 {
-        return Ok(None);
-    }
-    pokemon::read(memory, names, param, SPECIES_MAX)
+    battle::drawn(memory, names, record, RECORD_FLAGS, SPECIES_MAX)
 }
 
 /// Says each side of a battle when what its panel shows has changed and settled.
@@ -160,6 +143,7 @@ pub struct SunBattleReader {
     names: Arc<ClassNames>,
     layouts: Rc<Layouts>,
     forms: IndexMap<(i64, i64), String>,
+    gap: &'static str,
     /// Panel -> its last reading with its form, for the keys, or None for no form named.
     asked: IndexMap<i64, Option<String>>,
     /// Panel -> its reading with its form as last handed on (`Battler.quiet`).
@@ -189,18 +173,21 @@ impl SunBattleReader {
     /// `memory` should read only where Sun keeps its objects, as the layouts do: a gauge's
     /// pointers are followed into the battle's records (`heaps.InMemory`, ADR-0035). `forms`
     /// (`common.forms`) name what the keys that say a side again say of its form
-    /// (`Battler.asked`).
+    /// (`Battler.asked`); `gap` goes between a side's name, level and HP, a comma under
+    /// `[pa3ds.ui] pauses`.
     pub fn new(
         memory: Arc<dyn Memory>,
         names: Arc<ClassNames>,
         layouts: Rc<Layouts>,
         forms: IndexMap<(i64, i64), String>,
+        gap: &'static str,
     ) -> Self {
         SunBattleReader {
             memory,
             names,
             layouts,
             forms,
+            gap,
             asked: IndexMap::new(),
             told: IndexMap::new(),
             gauges: Vec::new(),
@@ -318,7 +305,7 @@ impl SunBattleReader {
                     reading = None;
                 }
             }
-            let Some((name, level, hp, _box)) = reading else {
+            let Some((name, level, maximum, _box)) = reading else {
                 // Gone with its count done and its reading held a poll short: a Z-Move took the
                 // box a fifth of a second after Venoshock's count ended, and Neptune's HP was said
                 // after the Z-Move or not at all (sun_aether_foundation_nihilego_encounter).
@@ -339,10 +326,13 @@ impl SunBattleReader {
                 continue;
             };
             let shown = self.pokemon(u32(&head, GAUGE_RECORD)?)?;
-            let detail = if player {
-                hp.clone()
-            } else {
-                self.share(&head)?
+            // The HP from the gauge, not the box's digits, which were read before it: a count that
+            // ended between the two reads was held at 83 of 246 where it had come to 65, and said
+            // so as a Z-Move took the box (us_episode_rr_vs_giovani).
+            let detail = match maximum {
+                _ if !player => self.share(&head)?,
+                None => None,
+                Some(maximum) => Some(format!("{}/{maximum}", u32(&head, GAUGE_SHOWN_HP)?)),
             };
             let (Some(shown), Some(detail)) = (shown, detail) else {
                 continue;
@@ -361,6 +351,7 @@ impl SunBattleReader {
                 "battle-battler",
                 &[
                     ("name", &format!("{name}{sign}")),
+                    ("gap", &self.gap),
                     ("level", level),
                     ("hp", &detail),
                 ],
@@ -368,7 +359,12 @@ impl SunBattleReader {
             let asked = looks(&shown, name, sign, &self.forms).map(|called| {
                 own(
                     "battle-battler",
-                    &[("name", &called), ("level", level), ("hp", &detail)],
+                    &[
+                        ("name", &called),
+                        ("gap", &self.gap),
+                        ("level", level),
+                        ("hp", &detail),
+                    ],
                 )
             });
             self.asked.insert(panel, asked.clone());
@@ -606,9 +602,9 @@ fn shaped<'a>(pieces: &[&'a ScreenText]) -> Option<(&'a ScreenText, Vec<&'a Scre
     Some((names[0], numbers))
 }
 
-/// A panel's words as (name, level, current/maximum HP or None, the name's TextBox): the name
-/// is its one piece that is not a number, the HP the row holding two numbers, the level the number
-/// left over. None where the panel is not laid out so.
+/// A panel's words as (name, level, maximum HP or None, the name's TextBox): the name is its
+/// one piece that is not a number, the maximum the right one of the row holding two numbers, the
+/// level the number left over. None where the panel is not laid out so.
 fn read(pieces: &[&ScreenText]) -> Result<Option<Reading>> {
     let Some((name, numbers)) = shaped(pieces) else {
         return Ok(None);
@@ -627,25 +623,18 @@ fn read(pieces: &[&ScreenText]) -> Result<Option<Reading>> {
     if on_row.len() != 1 || (!off_row.is_empty() && off_row.len() != 2) {
         return Ok(None);
     }
-    let mut hp = None;
-    if !off_row.is_empty() {
-        // int() reads fullwidth digits, which the maximum is drawn in. Sorted by `left` as
-        // Python's sort of two does, which swaps only when the second is strictly less.
-        let (current, maximum) = if off_row[1].left < off_row[0].left {
-            (off_row[1], off_row[0])
-        } else {
-            (off_row[0], off_row[1])
-        };
-        hp = Some(format!(
-            "{}/{}",
-            int_text(&current.text)?,
-            int_text(&maximum.text)?
-        ));
-    }
+    // int() reads fullwidth digits, which the maximum is drawn in. `max` keeps the first of
+    // equal pieces.
+    let maximum = off_row
+        .iter()
+        .copied()
+        .reduce(|best, piece| if piece.left > best.left { piece } else { best })
+        .map(|piece| int_text(&piece.text))
+        .transpose()?;
     Ok(Some((
         py::strip(&name.text).to_string(),
         int_text(&on_row[0].text)?,
-        hp,
+        maximum,
         name.r#box,
     )))
 }

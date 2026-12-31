@@ -387,6 +387,36 @@ fn test_the_box_s_panel_says_the_types_of_the_pokemon_in_the_slot() {
     assert_eq!(pictures(None).name(panes.at[&3]).unwrap(), None);
 }
 
+/// Each ribbon was said with the whole memo once another Pokémon was turned to, in gen 6 and
+/// here. The button's words are in a pane of the memo's name, under one of its own.
+#[test]
+fn test_the_memo_is_the_screens_own_only_while_a_ribbon_is_over_it() {
+    let panes = Panes::new(&[
+        (1, (0, "All_Normal")),
+        (2, (1, "TextBox_00")),
+        (3, (1, "Parts_BtnHelp")),
+        (4, (3, "TextBox_00")),
+        (5, (1, "All_Ribbon")),
+        (6, (5, "TextRibbon_00")),
+    ]);
+    let layouts = &*panes.fake.layouts;
+    let words = |r#box: i64, text: &str| {
+        let at = panes.at[&r#box];
+        (at, ScreenText::new(at, text, false))
+    };
+    let mut found = IndexMap::from([words(2, "words"), words(4, "words")]);
+    assert_eq!(
+        summary::under_ribbon(layouts, found.clone()).unwrap(),
+        found
+    );
+    found.extend([words(6, "Effort Ribbon")]);
+    let said = summary::under_ribbon(layouts, found).unwrap();
+    assert_eq!(
+        said.values().map(|piece| piece.plain).collect::<Vec<_>>(),
+        [true, false, false]
+    );
+}
+
 /// The Pokémon a record holds.
 fn pokemon_of(record: &[u8]) -> Pokemon {
     pokemon::parse(

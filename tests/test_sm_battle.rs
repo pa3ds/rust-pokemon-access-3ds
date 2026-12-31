@@ -57,8 +57,13 @@ impl Battle {
         }
         fake.track().unwrap();
         let names = Arc::new(ClassNames::new(memory.clone(), CODE));
-        let reader =
-            SunBattleReader::new(memory.clone(), names, fake.layouts.clone(), IndexMap::new());
+        let reader = SunBattleReader::new(
+            memory.clone(),
+            names,
+            fake.layouts.clone(),
+            IndexMap::new(),
+            " ",
+        );
         let mut battle = Battle {
             memory,
             gauge_class,
@@ -257,6 +262,7 @@ fn test_the_keys_say_a_side_with_the_form_the_game_draws_it_in() {
             ((722, 1), "Alola Form".to_string()),
             ((722, 2), "Mega Popplio".to_string()),
         ]),
+        " ",
     );
     battle
         .reader
@@ -303,6 +309,7 @@ fn test_a_form_changed_in_battle_reaches_the_keys_at_once_and_is_said_by_nothing
             ((800, 1), "Dusk Mane".to_string()),
             ((800, 3), "Ultra Popplio".to_string()),
         ]),
+        " ",
     );
     battle
         .reader
@@ -464,6 +471,19 @@ fn test_a_reading_held_a_poll_short_is_said_as_the_box_goes() {
     assert_eq!(battle.heard(&hurt), strings(&[]));
     assert_eq!(battle.heard(&[]), strings(&["Rowlet♀ L5 18/22"]));
     assert_eq!(settle(&mut battle, &hurt), strings(&[]));
+}
+
+/// The box's digits are read before the gauge: Rain's still read 83 as its gauge came to 65,
+/// and a Z-Move took the box before another poll (us_episode_rr_vs_giovani).
+#[test]
+fn test_a_count_that_ends_as_the_box_is_read_is_said_where_it_ended() {
+    let mut battle = Battle::new();
+    let full = screen(&battle);
+    settle(&mut battle, &full);
+    battle.counting(battle.mine, 18, 18);
+    let late = screen_with(&battle, "19", FULLWIDTH_22, "5", "5");
+    assert_eq!(battle.heard(&late), strings(&[]));
+    assert_eq!(battle.heard(&[]), strings(&["Rowlet♀ L5 18/22"]));
 }
 
 /// Screen text said "Rowlet 5 22 22" and each step of the count.

@@ -26,7 +26,7 @@
 //! - ADR-0044: every cursor source is built and asked here, in the order written above, and the
 //!   profile asks this module alone.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -524,6 +524,23 @@ impl CursorSources {
         } else {
             (HashSet::new(), None)
         };
+        let mut cursors = cursors;
+        if let Some(card) = card {
+            // Check Ribbons sets the cursor of the moves under it: "Thunderbolt" was said after the
+            // first ribbon.
+            let failed = OnceCell::new(); // The first error, which Python raises here.
+            cursors = cursors_off(cursors, |p| {
+                self.layouts
+                    .hangs_from(p.r#box, card)
+                    .unwrap_or_else(|error| {
+                        let _ = failed.set(error);
+                        true
+                    })
+            });
+            if let Some(error) = failed.into_inner() {
+                return Err(error);
+            }
+        }
         let under = if app.as_deref() == Some(summary::PROCESS) {
             summary::under_move_panel(&self.layouts, &on_screen)?
         } else if app.as_deref() == Some(party::PROCESS) {

@@ -13,6 +13,7 @@ use super::fake_emulator::FakeEmulator;
 use super::fake_memory::{CODE, FakeClasses, FakeMemory};
 use super::fake_rom::TmpDir;
 use super::fake_speech::Recorder;
+use super::fake_words::{english_of, words_in};
 use crate::core::SyncRefCell;
 use crate::core::config::Ui;
 use crate::core::discovery::Found;
@@ -30,6 +31,7 @@ use crate::games::common::field::things::{
 };
 use crate::games::common::scenes::{Beat, Scene};
 use crate::games::common::session::Profile;
+use crate::games::sm::field::ambush;
 use crate::games::sm::field::camera;
 use crate::games::sm::field::camera_regions::{CameraSource, Circle, FOLLOW, Regions, View};
 use crate::games::sm::field::castle::{self, Castle, Pad, Spin, StatueRoom};
@@ -266,6 +268,7 @@ fn rom_placing(people: Vec<Record>) -> SunZones {
         plaza: Default::default(),
         parts: IndexMap::new(),
         castle: Default::default(),
+        ultra: false,
     }
 }
 
@@ -835,6 +838,7 @@ fn test_an_area_s_warps_and_things_are_read_from_its_event_data() {
         plaza: Default::default(),
         parts: IndexMap::new(),
         castle: Default::default(),
+        ultra: false,
     };
     let door = rom
         .record(AREA, zones::WARPS, 2075.0, 2565.0)
@@ -3193,6 +3197,89 @@ fn test_an_actor_the_loaded_area_has_no_record_of_is_the_last_area_s_and_is_not_
     assert_eq!(cells, [(52, 60)]);
 }
 
+/// A splash the player surfed past was a person, a bush that shook was in no list, and a
+/// Wimpod was somebody too: each is Pokémon, where its slot of the area's gimmicks has it now,
+/// and only while the game shows it. A tree is one only while it shakes, and one that goes is
+/// from before it is set off: a Wimpod stood in plain sight in no list until it ran. One the
+/// game has not placed yet is not listed, 293 cells off, nor one waiting off the map's edge, as
+/// Dividing Peak Tunnel's Wimpod does. The model it walks as is nobody besides.
+#[test]
+fn test_a_spot_a_pokemon_leaps_out_at_is_listed_where_it_is_while_shown() {
+    for (layout, tree) in [(SUN_LAYOUT, 0x6F), (ULTRA_LAYOUT, 0x70)] {
+        let bedroom = Bedroom::laid_out(layout);
+        let memory = &bedroom.memory;
+        let manager = 0x30374000;
+        let classes = FakeClasses::starting(memory.clone(), CODE.0 + 0x8000);
+        memory.u32(manager, &[classes.add(ambush::MANAGER)]);
+        memory.u32(FIELDMAP + ambush::MANAGER_AT, &[manager]);
+        // The model, how it goes, in use and reached now and before, put in the field, held back.
+        let spots: [(i64, u8, [u8; 3], u8, i64); 9] = [
+            (0x76, 1, [1, 1, 0], 1, 0),
+            (tree, 0, [1, 0, 1], 1, 0),
+            (0x78, 3, [1, 0, 0], 1, 0),
+            (tree, 0, [1, 0, 0], 1, 0),
+            (0x72, 1, [1, 1, 1], 0, 0),
+            (0x74, 1, [1, 1, 1], 1, 1),
+            (0x73, 1, [0, 1, 1], 1, 0),
+            (0x78, 3, [1, 0, 0], 1, 0),
+            (0x78, 3, [1, 0, 0], 1, 0),
+        ];
+        for (i, (model, goes, does, put, held)) in (0..).zip(spots) {
+            let slot = manager + ambush::SLOTS + i * ambush::SLOT;
+            let (actor, record) = (0x30375000 + 0x100 * i, 0x30376000 + 0x40 * i);
+            memory.write(slot + ambush::IN_USE, &does);
+            memory.write(slot + ambush::GOES, &[goes]);
+            floats(
+                memory,
+                slot + ambush::PLACE,
+                &[(40.5 + i as f64) * C, 2.0, 70.5 * C],
+            );
+            memory.u32(slot + ambush::PART, &[actor + ambush::PART_OF]);
+            memory.write(actor + ambush::PUT, &[put]);
+            memory.u32(actor + ambush::HELD, &[held]);
+            memory.u32(actor + ambush::PART_OF + ambush::RECORD, &[record]);
+            memory.u32(record + ambush::NUMBER, &[10 + i]);
+            memory.u32(record + ambush::MODEL, &[model]);
+        }
+        let last = manager + ambush::SLOTS + (spots.len() as i64 - 1) * ambush::SLOT;
+        floats(memory, last + ambush::PLACE, &[0.5 * C, 0.0, -19.5 * C]);
+        // Not placed yet.
+        floats(
+            memory,
+            last - ambush::SLOT + ambush::PLACE,
+            &[0.0, 0.0, 0.0],
+        );
+        memory.u32(MEOWTH + field::MODEL_CODE, &[0x76]);
+        let emu = FakeEmulator::new(served(memory));
+        let reader = castle_reader(&bedroom, &emu, rom(), None, IndexMap::new(), None);
+        reader.track(&bedroom.found);
+        let at = reader.poll().unwrap().unwrap();
+        let at = reader.interactables(&at).unwrap();
+        let (going, standing): (Vec<Interactable>, Vec<Interactable>) = at
+            .of("pokémon")
+            .into_iter()
+            .partition(|item| item.move_model);
+        assert_eq!(
+            going
+                .iter()
+                .map(|item| (item.kind.as_str(), item.cell, item.naming(BEDROOM)))
+                .collect::<Vec<_>>(),
+            [
+                ("object", (42, 70), Some(("sprite", 0x78, 0))),
+                ("object", (40, 70), Some(("sprite", 0x76, 0)))
+            ]
+        );
+        assert_eq!(
+            standing
+                .iter()
+                .map(|item| (item.kind.as_str(), item.cell))
+                .collect::<Vec<_>>(),
+            [("shaking tree", (41, 70))]
+        );
+        assert!(at.of("people").is_empty());
+    }
+}
+
 /// The living room held five models nobody sees, one in the player's own cell, and P led the
 /// user to it: their +0x308 is 0, as every model not drawn had (spike 117).
 #[test]
@@ -3381,6 +3468,43 @@ fn test_an_item_a_broken_rock_drops_is_listed_till_it_is_picked_up() {
         .map(|item| item.kind.clone())
         .collect();
     assert_eq!(kinds, ["item ball"]);
+}
+
+/// The field takes the actor away as one is picked up, where a ball's stays unarmed: with no
+/// other item of its zone loaded it stayed listed until the player left the area.
+#[test]
+fn test_an_item_dropped_goes_with_its_actor() {
+    let bedroom = Bedroom::new();
+    let dropped = 0x3037B568;
+    bedroom.memory.u32(dropped, &[bedroom.vtables[field::ITEM]]);
+    bedroom.memory.u32(dropped + field::ARMED, &[1]);
+    bedroom
+        .memory
+        .u32(dropped + field::ITEM_LIVE, &[0x3037B600]);
+    floats(
+        &bedroom.memory,
+        dropped + field::ACTOR_X,
+        &[41.5 * C, 1.0, 58.5 * C],
+    );
+    let memory: Arc<dyn Memory> = bedroom.memory.clone();
+    let reader = SunFieldReader::with(
+        memory.clone(),
+        names(&memory),
+        Some(Arc::new(rom())),
+        None,
+        None,
+        SUN_LAYOUT,
+    );
+    for (added, listed) in [
+        (vec![(dropped, field::ITEM)], vec![field::DROPPED_ITEM]),
+        (Vec::new(), Vec::new()),
+    ] {
+        reader.track(&with_heap(&bedroom, &added));
+        let at = reader.poll().unwrap().unwrap();
+        let items = reader.interactables(&at).unwrap().of("items");
+        let kinds: Vec<&str> = items.iter().map(|item| item.kind.as_str()).collect();
+        assert_eq!(kinds, listed);
+    }
 }
 
 /// A prop in a collision group at a cell's centre: a box if `values` are a box's twelve
@@ -5375,6 +5499,7 @@ fn test_indoors_only_the_player_s_own_zone_is_listed() {
         plaza: Default::default(),
         parts: IndexMap::new(),
         castle: Default::default(),
+        ultra: false,
     };
     let found = found_of(
         &bedroom.found.pages,
@@ -5490,6 +5615,7 @@ fn test_walking_between_two_zones_of_one_name_says_it_once() {
         plaza: Default::default(),
         parts: IndexMap::new(),
         castle: Default::default(),
+        ultra: false,
     };
     let emu = FakeEmulator::new(served(&bedroom.memory));
     let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
@@ -5510,6 +5636,110 @@ fn test_walking_between_two_zones_of_one_name_says_it_once() {
         profile.poll_field().unwrap();
     }
     assert_eq!(bedroom.recorder.spoken(), ["Route 1"]);
+}
+
+/// Lush Jungle's five zones are one name on the game's sign, with wild Pokémon of their own
+/// (spike 378): pa3ds's part is said on walking in from either side, and by the ways into it. The
+/// Ultra games number their zones apart, so Sun's names are not theirs.
+#[test]
+fn test_a_part_the_game_does_not_name_is_said_each_time_it_is_walked_into() {
+    let tmp_path = TmpDir::new();
+    let bedroom = Bedroom::new();
+    let lines = ["Lush Jungle", ""].repeat(13);
+    let named = SunZones {
+        text: SunText::new(IndexMap::from([(
+            zones::PLACE_NAMES,
+            lines.into_iter().map(str::to_string).collect(),
+        )])),
+        ..kinded(rom(), zones::ENCLOSED)
+    };
+    words_in(
+        tmp_path.path(),
+        &format!(
+            "place-part = {{ $place }} {{ $part }}\npart-{BEDROOM:#x} = South\n\
+             part-{LIVING_ROOM:#x} = West\n"
+        ),
+        "oras",
+        "en",
+        "zones.ftl",
+    );
+    let emu = FakeEmulator::new(served(&bedroom.memory));
+    let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));
+    let profile = SunProfile::with(
+        memory.clone(),
+        names(&memory),
+        Rc::new(Speech::plain(bedroom.recorder.clone())),
+        silent(),
+        Options {
+            zones: Some(Arc::new(named.clone())),
+            ..Options::default()
+        },
+    );
+    profile.track(&bedroom.found).unwrap();
+    for zone in [BEDROOM, LIVING_ROOM, LIVING_ROOM, BEDROOM] {
+        bedroom.memory.u16(FIELDMAP + field::FIELD_ZONE, zone);
+        update(&emu, &bedroom.memory);
+        profile.poll_field().unwrap();
+    }
+    assert!(named.named_apart(LIVING_ROOM).unwrap());
+    assert_eq!(named.part(LIVING_ROOM).unwrap().as_deref(), Some("West"));
+    assert_eq!(
+        bedroom.recorder.spoken(),
+        ["Lush Jungle South", "Lush Jungle West", "Lush Jungle South"]
+    );
+    english_of(&data_path().unwrap().join("sm"));
+    assert_eq!(named.own_part(0x5B).as_deref(), Some("South"));
+    let ultra = SunZones {
+        ultra: true,
+        ..named
+    };
+    assert_eq!(ultra.own_part(0x5B), None);
+    assert_eq!(ultra.own_part(0x69).as_deref(), Some("South"));
+}
+
+/// Every way out of Haina Desert was "path", where the game stacks 1 to 4 stones beside each
+/// and somebody says the answer is 2-1-4-3 (spike 379): 2 from Route 13's end, 1, 4, then 3.
+#[test]
+fn test_a_crossroads_of_haina_desert_says_the_stones_by_each_way_out() {
+    let words = english_of(&data_path().unwrap().join("sm"));
+    let names = Names::load("niji_loc", None, "", Some(&words), None).unwrap();
+    let ends: [[(i64, i64); 4]; 4] = [
+        [(1820, 3701), (3694, 1875), (2060, 505), (493, 2244)],
+        [(10532, 3688), (12094, 1804), (10490, 510), (8904, 2449)],
+        [(2121, 3730), (3704, 1992), (2092, 507), (502, 2202)],
+        [(10520, 3699), (12099, 1993), (10489, 501), (8904, 2204)],
+    ];
+    let stones = [
+        "path by 1 stone",
+        "path by 2 stones",
+        "path by 3 stones",
+        "path by 4 stones",
+    ];
+    for zones_of in [[0x99, 0x9A, 0x9D, 0x9E], [0xB1, 0xB2, 0xB5, 0xB6]] {
+        let mut ways: Vec<Vec<String>> = Vec::new();
+        for (zone, cells) in zones_of.into_iter().zip(ends) {
+            let said = cells.map(|(x, z)| {
+                let slot = field::place_of(WARP_SOURCE, x as f64, z as f64).unwrap();
+                names.place(zone, slot).unwrap()
+            });
+            ways.push(said.to_vec());
+        }
+        for said in &ways {
+            let mut said = said.clone();
+            said.sort();
+            assert_eq!(said, stones);
+        }
+        let (north, east) = (2, 1);
+        assert_eq!(
+            [
+                &ways[0][north],
+                &ways[1][east],
+                &ways[2][east],
+                &ways[3][north]
+            ],
+            [stones[1], stones[0], stones[3], stones[2]]
+        );
+    }
 }
 
 /// The player's model holds 5 at +0x2c on Tauros, 13 on Mudsdale and 1 on foot, and the

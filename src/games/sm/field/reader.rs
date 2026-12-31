@@ -81,9 +81,10 @@ use crate::games::common::field::ground::{Ground, JET, NearFloor, Of, ROCK_SMASH
 use crate::games::common::field::pad::{self, quarter};
 use crate::games::common::field::things::{
     ARROW, ARROW_SOURCE, ARROWS, CameraSettling, Circling, EDGE_SOURCE, FURNITURE_SOURCE, Field,
-    Interactable, LeanAt, LeanHere, LeanRead, OBSTACLES, TELEPORTER, WARP_SOURCE, WATER_SOURCE,
-    place_source,
+    Interactable, LeanAt, LeanHere, LeanRead, OBSTACLES, POKEMON, TELEPORTER, WARP_SOURCE,
+    WATER_SOURCE, place_source,
 };
+use crate::games::sm::field::ambush::{self, Ambushes};
 use crate::games::sm::field::camera::{self, turned, turned_box, unturned};
 use crate::games::sm::field::camera_regions::{CameraSource, circling};
 use crate::games::sm::field::castle::{self, Pad, StatueRoom};
@@ -564,6 +565,8 @@ pub struct SunFieldReader {
     collected: &'static [i64],
     sparkles: &'static [i64],
     panels: &'static [i64],
+    /// The spots a wild Pokémon leaps out at (`_spots`); None without the field.
+    ambushes: Option<Ambushes>,
     layout: VersionLayout,
     /// Who the Festival Plaza's people are (`with_plaza`); None without the field, the words or
     /// the clothes.
@@ -675,6 +678,19 @@ impl SunFieldReader {
             collected: layout.collected,
             sparkles: layout.sparkles,
             panels: layout.panels,
+            ambushes: fieldmap.clone().map(|fieldmap| {
+                Ambushes::new(
+                    {
+                        let memory = memory.clone();
+                        Rc::new(move |address, size| read_in(&*memory, address, size))
+                    },
+                    {
+                        let names = names.clone();
+                        Rc::new(move |address| class_in(&names, address))
+                    },
+                    fieldmap,
+                )
+            }),
             layout,
             plaza: None,
             head: place + PLACE_SIZE,
@@ -1669,6 +1685,7 @@ impl SunFieldReader {
         });
         items.extend(self.rocks(area, r#where.zone)?);
         items.extend(self.shown_list(area, r#where.zone)?);
+        items.extend(self.spots()?);
         items.extend(self.teleporters(area, r#where.zone)?);
         items.extend(self.castle_floor(area, r#where.zone)?);
         items.extend(self.platforms(area, r#where.zone)?);
@@ -1860,11 +1877,15 @@ impl SunFieldReader {
             .collect();
         let keys: HashSet<Key> = live.iter().map(|item| item.key()).collect();
         // A ball picked up keeps its actor, unarmed: kept from before, it would stay listed where
-        // it was the last of its zone's balls.
+        // it was the last of its zone's balls. An item dropped has no record, and its actor goes
+        // as it is picked up: kept, it stayed listed wherever no other item of its zone was
+        // loaded.
         let Kept { items, taken, .. } = &mut *kept;
         items.retain(|key, item| {
             !taken.contains(key)
-                && (keys.contains(key) || !loaded.contains(&(item.category.clone(), item.home)))
+                && (keys.contains(key)
+                    || (item.kind != DROPPED_ITEM
+                        && !loaded.contains(&(item.category.clone(), item.home))))
         });
         for item in &live {
             kept.items.insert(item.key(), item.clone());
@@ -2160,6 +2181,9 @@ impl SunFieldReader {
             let record = kept.iter().find(|record| {
                 record.code == code && record.zone.is_some() && record.number == number
             });
+            if record.is_none() && ambush::MODELS.contains(&code) {
+                continue; // A spot a wild Pokémon leaps out at (`_spots`).
+            }
             let height = f32(&head, self.place + 4)?;
             let looks = if code == castle::STATUE {
                 self.looks(zone, number)?
@@ -2443,6 +2467,48 @@ impl SunFieldReader {
                 },
                 ..Interactable::new(category, kind, first)
             });
+        }
+        Ok(out)
+    }
+
+    /// The spots a wild Pokémon leaps out at that the game shows now (`ambush`), under pokémon
+    /// where each is: one that goes by the field's model it is drawn as, Wimpod by its species'
+    /// name, and one that stands still by what shakes (`VersionLayout.ambushes`). P walks round
+    /// them to anything else, as round a warp. A map's places are counted from its corner, and one
+    /// short of it is off the map: the Wimpod of Dividing Peak Tunnel waits 20 cells north of it,
+    /// where nobody sees it, until the player nears the tunnel's mouth, and then runs in and past
+    /// them (us_dividing_peak_tunnel).
+    fn spots(&self) -> Result<Vec<Interactable>> {
+        let mut out = Vec::new();
+        let Some(ambushes) = &self.ambushes else {
+            return Ok(out);
+        };
+        for spot in ambushes.shown()? {
+            let (x, y, z) = spot.place;
+            if x.min(z) < 0.0 {
+                continue;
+            }
+            let cell = turned(cell_of((x, z))?, self.turn.get());
+            if !spot.stands {
+                out.push(Interactable {
+                    code: spot.model,
+                    move_model: true,
+                    height: Some(y),
+                    source: spot.number,
+                    ..Interactable::new(POKEMON, "object", cell)
+                });
+            } else if let Some((_, kind)) = self
+                .layout
+                .ambushes
+                .iter()
+                .find(|(model, _)| *model == spot.model)
+            {
+                out.push(Interactable {
+                    height: Some(y),
+                    source: place_of(FURNITURE_SOURCE, x, z)?,
+                    ..Interactable::new(POKEMON, kind, cell)
+                });
+            }
         }
         Ok(out)
     }

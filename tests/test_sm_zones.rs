@@ -275,6 +275,7 @@ fn route_1() -> SunZones {
         plaza: Default::default(),
         parts: IndexMap::new(),
         castle: Default::default(),
+        ultra: false,
     }
 }
 
@@ -475,6 +476,7 @@ fn test_the_flag_the_ultra_games_set_beside_a_zone_s_kind_is_not_its_kind() {
         plaza: Default::default(),
         parts: IndexMap::new(),
         castle: Default::default(),
+        ultra: false,
     };
     assert!(rom.outdoors(1).unwrap());
 }
@@ -550,6 +552,7 @@ fn test_a_photo_spot_is_read_in_its_part_s_zone() {
         plaza: Default::default(),
         parts: IndexMap::new(),
         castle: Default::default(),
+        ultra: false,
     }
     .record(AREA, zones::SPOTS, 15845.8, 18274.4)
     .unwrap();
@@ -590,6 +593,7 @@ fn test_a_fishing_spot_is_read_in_its_part_s_zone() {
         plaza: Default::default(),
         parts: IndexMap::new(),
         castle: Default::default(),
+        ultra: false,
     }
     .record(AREA, zones::FISHING, 8926.3, 3333.5)
     .unwrap();
@@ -644,6 +648,7 @@ fn test_an_area_keeps_every_model_and_finds_one_by_its_place() {
         plaza: Default::default(),
         parts: IndexMap::new(),
         castle: Default::default(),
+        ultra: false,
     }
     .record(AREA, zones::MODELS, 2940.0, 5190.0)
     .unwrap();
@@ -937,6 +942,7 @@ fn test_an_area_built_with_its_warps_and_things_alone_has_no_people() {
         plaza: Default::default(),
         parts: IndexMap::new(),
         castle: Default::default(),
+        ultra: false,
     };
     assert_eq!(
         rom.record(AREA, zones::PEOPLE, 22197.0, 15793.0).unwrap(),
@@ -1096,6 +1102,7 @@ fn test_a_zone_s_part_is_the_line_after_its_place_s() {
         plaza: HashSet::new(),
         parts: IndexMap::new(),
         castle: Default::default(),
+        ultra: false,
     };
     assert_eq!(
         (
@@ -1132,6 +1139,7 @@ fn test_festival_plaza_is_named_by_the_x_menu_s_line_not_its_centre_s_place() {
         plaza: HashSet::from([0x119]),
         parts: IndexMap::new(),
         castle: Default::default(),
+        ultra: false,
     };
     assert_eq!(
         (rom.place(0x41).unwrap(), rom.place(0x119).unwrap()),

@@ -144,6 +144,10 @@ pub const CATEGORY_WORDS: [&str; 3] = [
 /// The summary's pages: the Pokémon's stats, its first, and its memo.
 pub const STATS: i64 = 0;
 pub const MEMO: i64 = 1;
+/// The memo's pane of the Pokémon's nature and where it was met, and the pane it hangs from.
+pub const MEMO_WORDS: (&str, &str) = ("All_Normal", "TextBox_00");
+/// The name of the ribbon Check Ribbons is on, drawn over the memo's foot.
+pub const RIBBON: &str = "TextRibbon_00";
 /// The stats, HP to Speed: a level-up's panel's rows (`battle.stat_rows`), the summary's chart's.
 pub const STAT_ROWS: usize = 6;
 /// System text file 12's lines 19 to 24, the stats' names, HP to Speed, in Sun and Ultra Sun.
@@ -408,6 +412,31 @@ pub fn under_memo(
         .collect();
     let bottom: Vec<ScreenText> = on_screen.iter().filter(|p| !p.top).cloned().collect();
     Ok((covered, _move_card(layouts, &bottom)?))
+}
+
+/// The words on screen, the memo's marked the screen's own while Check Ribbons is on a ribbon,
+/// as gen 6's are (`gen6.screens.summary.under_ribbon`): each was said with the whole memo.
+pub fn under_ribbon(
+    layouts: &Layouts,
+    mut found: IndexMap<i64, ScreenText>,
+) -> Result<IndexMap<i64, ScreenText>> {
+    let mut ribbon = false;
+    for &r#box in found.keys() {
+        if layouts.pane_name(r#box)? == RIBBON {
+            ribbon = true;
+            break;
+        }
+    }
+    if !ribbon {
+        return Ok(found);
+    }
+    for (&r#box, piece) in &mut found {
+        if !piece.plain {
+            let above = layouts.pane_name(layouts.parent(r#box)?)?;
+            piece.plain = (above.as_str(), layouts.pane_name(r#box)?.as_str()) == MEMO_WORDS;
+        }
+    }
+    Ok(found)
 }
 
 /// The pane the summary's move rows (`MOVE_ROW`) and its Ability hang from, or None.

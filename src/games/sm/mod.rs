@@ -147,6 +147,11 @@ pub struct VersionLayout {
     /// its zone 0x13c and the room beyond, and once more in zone 0x153; no movie has shown one. A
     /// `frozenset` only looked in.
     pub panels: &'static [i64],
+    /// The static models drawn as a spot a wild Pokémon leaps out at that stands still
+    /// (`field.ambush`), each with its kind: Sun's 0x6f, in Lush Jungle, on Route 10, Poni Plains
+    /// and in Vast Poni Canyon, and 0x70, on Poni Plains and in Vast Poni Canyon. Ultra Sun's are
+    /// one on, at the same places.
+    pub ambushes: &'static [(i64, &'static str)],
     /// Whether the Rotom Dex has the Roto Loto, which a touch on Rotom's eyes starts (`rotom`):
     /// Ultra Sun and Ultra Moon.
     pub roto_loto: bool,
@@ -224,6 +229,7 @@ pub const SUN_LAYOUT: VersionLayout = VersionLayout {
     collected: &[0x22, 0x23],
     sparkles: &[0x20],
     panels: &[0xE7],
+    ambushes: &[(0x6F, "shaking tree"), (0x70, "shaking bush")],
     scenery: &[],
     roto_loto: false,
     roller: None,
@@ -291,6 +297,7 @@ pub const ULTRA_LAYOUT: VersionLayout = VersionLayout {
     collected: &[0x27, 0x10027],
     sparkles: &[0x20],
     panels: &[0xE9],
+    ambushes: &[(0x70, "shaking tree"), (0x71, "shaking bush")],
     scenery: &[(0xDE, (0xDC, &[0x40, 0x2B, 0x29]))],
     roto_loto: true,
     roller: Some(0xF5),
