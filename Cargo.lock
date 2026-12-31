@@ -227,7 +227,7 @@ dependencies = [
 
 [[package]]
 name = "pa3ds"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "flate2",
  "fluent-bundle",

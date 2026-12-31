@@ -1,5 +1,72 @@
 # Changelog
 
+## [1.1.0] - 2027-01-01
+
+### Added
+
+- Spots with ambush encounters are on the map's list, under Pokémon, while the game shows them. In X
+  and Y they are shaking grass, shadows and Route 13's dirt mounds. In Sun, Moon and the Ultra games
+  they are shaking grass, trees and bushes, shadows, dust and sand clouds, splashes, and the Wimpod
+  that run from you. `P` to anything else goes round them.
+- On the AreaNav, the Town Map and the Fly map in X, Y, Omega Ruby and Alpha Sapphire, in addition to
+  using touch mode to navigate, the places are listed in the normal list mode, grouped by towns,
+  routes and landmarks: "Sootopolis City, 2 of 17, 2 west 3 south". The directions indicate how much
+  to move the map cursor to select it, and `P` says how far is left as you move.
+- The 3 Lumiose City entries on X and Y's map are told apart by the main street of that section:
+  North Boulevard, Centrico Plaza, and South Boulevard.
+- Places with different wild encounters are properly delineated by pa3ds: "path to Route 111 Desert",
+  "stairs up to Frost Cavern 2F", "path to Lush Jungle West". You hear the name each time you walk
+  in. Mauville City, Sea Mauville and the hideouts of Team Magma and Team Aqua have names for their
+  parts too.
+- In Haina Desert, in Sun, Moon and the Ultra games, each way out of a crossroads says how many
+  stones are stacked beside it, "path by 2 stones", which is the same navigational aid sighted
+  players have in order to reach the Ruins of Abundance.
+- `R` says the money you have left in a shop, in the Bag, on the Trainer Card, at a vending machine,
+  with someone selling one thing, and as you choose a tip. Where Battle Points or Poké Miles are
+  what it takes, `R` says those.
+- `R` says a Pokémon's Affection, Fullness and Enjoyment on the page you open Pokémon-Amie from and
+  on its Switch screen, without petting first.
+- In X's and Y's battles, pa3ds tells you about breakable natural objects in the background, such as
+  rocks and Berry trees, that can drop items if certain moves are used during the battle: "rock in
+  the background", and when it breaks, "rock broken". `Shift+R` says it again after the enemy's side.
+- The Berry field on X's and Y's Route 7 lists each patch by what grows there, "soft soil", "dry
+  berry sprout", "berry sprout with weeds", and by its Berry once a tree is ripe.
+- Professor Birch's Bag has its name on the map's list on Route 101, where it was "object".
+- With `descriptions` on, the old men who give away their O-Powers in Mauville Hills are described.
+
+### Changed
+
+- With `pauses` on, a Pokémon's name, level and HP in battle are said with pauses between them,
+  "Blaze♂, L10, 30/30".
+- The rooms of the Elite Four and the Champion are described only before you enter the Hall of Fame
+  for the first time, as subsequent rematches shorten or remove the animations involved. This fixes a
+  bug where descriptions could be narrated even when the rematch has already started.
+- In touch mode, the arrows beside Pokémon-Amie's games are "previous game" and "next game".
+
+### Fixed
+
+- Added missing translations for some things that were only in English before.
+- pa3ds's sounds follow Azahar's volume and its mute as you change them. Before, they followed only
+  once Azahar had been closed.
+- A screen's title and instructions are no longer said again after every item, as they were on the
+  Secret Base's PC, the AreaNav, the PC Box's marks, X's and Y's Pokédex, and the PC Box's search in
+  Sun, Moon and the Ultra games.
+- When the game asks a question, pa3ds no longer says "Yes No" before the answer you are on.
+- In X, Y, Omega Ruby and Alpha Sapphire, a Pokémon under an Illusion is said as the Pokémon the
+  game shows until it wears off.
+- Fixed a bug where incorrect HP amounts could be said during battles when a Z-Move's animation
+  starts.
+- In the summary, a ribbon is said without the Pokémon's nature and characteristic before it, and
+  Ultra Sun no longer says a move after the first ribbon.
+- HP of one digit is said with its slash, "HP 1/200".
+- While soaring, every mirage spot is on the list, where only one of each name was.
+- In Sun, Moon and the Ultra games, an item a Pokémon or a broken rock drops leaves the map's list
+  as you pick it up.
+- In a Secret Base, `P` leads through the open parts of a tent, the Confetti Ball, the Toy PC and the
+  Slide, and no longer across the sides of the Stand and the Stairs that the game keeps shut.
+- At the Battle Tree, `P` no longer leads round to the back of the PC.
+- The way back to a cave's first floor is "stairs" or "passage", where it was "path".
+
 ## [1.0.0] - 2026-12-29
 
 At least one game of each pair has now been played with pa3ds from the beginning to past the
