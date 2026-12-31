@@ -85,8 +85,10 @@ others.
 ## Your Pokémon's numbers
 
 `R` says your Pokémon's Affection, Fullness and Enjoyment, each as the row of five icons the
-Switch screen shows: "Affection 2 of 5". The Switch screen says them too, as it opens and as you
-choose another Pokémon, and touch mode offers your party there by name.
+Switch screen shows: "Affection 2 of 5". It works in Amie, on the page you open Amie from, for the
+Pokémon walking there, and on the Switch screen, for the one you have chosen. The Switch screen
+also says them as it opens, and those that differ as you choose another Pokémon. Touch mode offers
+your party there by name.
 
 ## What your Pokémon is doing
 

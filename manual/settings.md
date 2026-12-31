@@ -19,11 +19,11 @@ pa3ds now for them to take effect; otherwise they take effect the next time pa3d
 | `azahar_folder` | `""` | The folder of a portable Azahar. Empty, pa3ds uses the open Azahar's folder or its own where either is a portable Azahar. pa3ds fills it in when you choose the folder it asks for. |
 | `hide_window` | `true` | Hide the window a double-clicked pa3ds opens while Azahar is open, so it is not in Alt+Tab. `false` keeps it in sight, for OBS to record pa3ds's sounds through it. |
 | **`[pa3ds.ui]`** | | |
-| `pauses` | `false` | Pause between pieces of screen text said together, such as a label and what follows it, and between the two ways to something: "4 east, 1 north". |
+| `pauses` | `false` | Pause between pieces of screen text said together, such as a label and what follows it, between the two ways to something, "4 east, 1 north", and between a Pokémon's name, level and HP in battle, "Blaze♂, L10, 30/30". |
 | `interrupt` | `false` | Cut off speech when a menu's cursor moves, and when a Pokémon comes onto the Poké Finder's crosshair, instead of queueing. pa3ds's own keys always cut off speech. |
 | `unfocused` | `false` | Keep saying what the game shows while another window is in front. |
 | `language` | `""` | The language of pa3ds's own words: `en`, `fr`, `de`, `es`, `it`, `ja`, `ko`, `zh-CN` or `zh-TW`. Empty follows your save. See [Languages](languages.md). |
-| `descriptions` | `true` | Describe the scenes the game shows without words, and Tile Puzzle's picture, said as "Narration:". |
+| `descriptions` | `true` | Describe the scenes the game shows without words, and Tile Puzzle's picture, said as "Narration:". The rooms of the Elite Four and the Champion are described until you are Champion. |
 | `trainer_party` | `"text"` | As a trainer's battle opens, after "You are challenged by", how many Pokémon they have, from the balls the game shows: `"text"` says "2 Pokémon", `"beeps"` plays a beep for each, as loud as `tones`, and `"off"` neither. |
 | `credits_names` | `true` | Say the staff's names as they go by in a game's credits. With `false`, the pictures behind them are still described. |
 | `credits_song` | `"own"` | The words of the song in X and Y's credits, which the game writes in your language with the French under it, and the last lines in seven languages at once: `"own"` says them in your language, `"all"` in every one, and `"off"` not at all. When any of the credits is left unsaid, pa3ds writes all of their words from your own game to a file in `user\credits`, such as `X and Y.txt`, as they start. |

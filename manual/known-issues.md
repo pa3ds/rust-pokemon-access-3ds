@@ -60,8 +60,6 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 
 - **An empty Battle Box** reads as the box behind it.
 - **Turning to the Battle Box** can say "BATTLE BOX" twice.
-- **"Choose a mark."** is said again each time you move between CONFIRM and CANCEL on the marks
-  screen.
 - **Opening the Box** the first time after starting Azahar may say "Normal Pokérus Paralysis"
   before the first Pokémon: the empty summary the game shows for a moment, held on screen while
   Azahar loads what the Box needs for the first time.
@@ -86,13 +84,14 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
 - **The Safari Zone's other quarters**: someone in another quarter is listed where they start,
   and may have wandered off until you walk into their quarter. Until you have been in a quarter
   since starting pa3ds, it may also list someone the game has taken away.
-- **Parts of a place**: Mauville City's floors, a cave's floors and a hideout's rooms are not
-  named as parts yet, so their exits still say only what they are.
+- **Parts of a place**: a few places with several rooms of one name, such as Lilycove City's
+  department store and Cave of Origin, have no names for them, so their exits say only what they
+  are.
 - **Your house and Professor Birch's in Littleroot Town** are named by their signs, "Brendan's
   House", in every language but French, where both are still "door".
-- **Secret Bases**: `P` walks you over mats, Pitfall Mats, Stands, Stairs and Solid Boards, but
-  goes round the mats and panels that move you, and round Slides, tents and Paradoxical Poppers,
-  so it may find no way where a base's owner made the only one across them.
+- **Secret Bases**: `P` goes round the mats and panels that move you, the Heterarchical Loop, and
+  the Slide's sliding side, so it may find no way where a base's owner made the only one across
+  them.
 
 ## X and Y
 
@@ -101,6 +100,10 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   with it, "SEEN 82".
 - **A scene you skip** goes undescribed from there, and a description waits while the emulator is
   paused.
+- **In the Berry field**, a tree a wild Pokémon is shaking has not been tried in the game yet.
+- **What stands behind a battle** has been checked for a rock and a stalagmite. The Berry trees,
+  the snow, the ice and the rest are said the same way, but one's name may not fit what it looks
+  like.
 - **Cyllage Gym's climbs** have been tried on one wall, the one nearest the entrance. On the walls
   facing east or west, "north" and "south" along the wall may not be the keys that climb it.
 - **Slides** have been tried in Cyllage Gym, and on the drops down to the ball under the slope in
@@ -162,8 +165,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   just after the altar on Poni Island, and from the Pokémon League to the end. It was mostly
   written from Sun, so where Moon shows something else, a description may be missing or wrong. The
   story's cutscenes that play by themselves are described in both games.
-- **Mantine Surf** (Ultra Sun and Ultra Moon): the single spins are said in English whatever your
-  game's language.
+- **Mantine Surf** (Ultra Sun and Ultra Moon): in every language but English, the single spins' names
+  are a machine's translation, and may not be the ones the game shows.
 - **The Poké Finder's six photos**, which you choose among after a shoot, are each said
   "photobutton".
 - **In Poké Pelago**, the isle for hot springs has not been tried.
@@ -172,6 +175,8 @@ What pa3ds gets wrong or leaves out for now. To report one that is not here, see
   name pa3ds can read: each is "person" in the map's list, with the hat and top they wear. Two
   dressed alike there are said alike.
 - **Changing your contacts at a fitting room** can now and then say a colour the cursor has left.
+- **Shaking bushes**, where a wild Pokémon leaps out, are listed as the other such spots are but
+  have not been tried in the game yet.
 - **Townspeople are named by how they look**, "Old woman", "Clerk", "Little boy": the game has
   no word for them, so pa3ds chose one from their clothes and what they say, and one can be
   wrong. A few people, about 15 in the whole game, are still "person".

@@ -53,7 +53,8 @@ the Game Boy games. Nothing here is taken from its code.
   is to be forgotten. In Sun and Moon, how well a move works on the Pokémon facing yours, once
   the game shows it on the move's button: "Super effective". In the Bag, a pocket's page as you
   turn to it, then the item. Choosing a move's target, a shiny Pokémon is said so: "Shiny
-  Zigzagoon".
+  Zigzagoon". In X and Y, a thing in the background that some moves break for the item in it,
+  "rock in the background", and when it breaks, "rock broken".
 - **The PC Box, the party, the Bag and the Pokédex**, the habitat map included. A Pokémon's
   summary says each page as you turn to it, then the button under it if it has one, and as you
   switch Pokémon its name, level and item and only the page you are on. In Check Moves each move
@@ -111,7 +112,8 @@ the Game Boy games. Nothing here is taken from its code.
   pet it; the beans by kind and colour; and what your Pokémon is doing.
 - **The AreaNav, the Town Map and the Fly map**: each place as the cursor comes onto it, even
   one it glides straight through, then what is there and what it is like, with a tone as the
-  cursor moves. In the AreaNav, the Pokémon
+  cursor moves. Outside Sun and Moon and the Ultra games, the map's list has every place, by
+  towns, routes and landmarks, and which way the cursor goes to it. In the AreaNav, the Pokémon
   seen there, as the DexNav says them, and in Trainer's Eye, Berry Trees and Secret Bases the
   area first as you switch to it, then each row without it: each berry with its time since
   planting, each trainer with their card.

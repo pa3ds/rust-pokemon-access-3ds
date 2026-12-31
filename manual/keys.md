@@ -7,8 +7,10 @@ When one of them is also bound to an Azahar button, pa3ds says so as it starts.
 ## The map's list
 
 pa3ds lists what is on the map in categories: all, exits, interactables, obstacles, people, items,
-berries, ash, bike, riding, climbing, currents, arrows and pokémon, and while soaring, towns,
-routes, landmarks and mirage spots. A category with nothing in it is skipped. Each thing is said
+berries, ash, bike, riding, climbing, currents, arrows and pokémon. While soaring they are towns,
+routes, landmarks, mirage spots and pokémon, and on the AreaNav, the Town Map and the Fly map of X,
+Y, Omega Ruby and Alpha Sapphire, towns, routes and landmarks. A category with nothing in it is
+skipped. Each thing is said
 with where it is from you: "door, 1 of 3, 3 east 2 north"; a thing a corner away from you is said
 by the corner, "hidden item, 1 northwest", where up and left held together face it. A thing more
 than two squares' height
@@ -55,6 +57,16 @@ to, facing it, where A starts Surf, and `Shift+P` takes you no further: onto it 
 Waterfall is the way there. Waterfall takes you down a waterfall as well as up it, and
 `Shift+P` says it both ways, "Waterfall 2 east". The water you are surfing on is not listed.
 
+Among the Pokémon are the spots a wild one is about to leap out at, which start a battle if you come
+too near: in X and Y shaking grass, a "shadow" in a cave or outside Victory Road, and Route 13's
+"dirt mound"; in Sun, Moon and the Ultra games shaking grass, a "shadow", a "dust cloud", a "sand
+cloud", a "splash" and a tree or a bush that shakes. A Wimpod, which runs from you, is listed there
+too: the one in Dividing Peak Tunnel comes in at the far end as you get near it and runs past you
+down the middle, so stand in its way. One that gets away stays gone until you leave the area and come
+back, even if you save and load. Each is in the list while the game shows it, where it is as it
+moves. `P` to anything else goes round the spot, but some chase you. The dirt mounds never stop
+running about, and one a few squares from you can reach you within two seconds.
+
 In Sun and Moon and the Ultra games the obstacles are the rocks Tauros Charge breaks, each a
 "sturdy-looking rock", the game's words when you face one. `P` to something behind one says
 "then can't continue, requires Tauros Charge", and `Shift+P` goes through it, saying those steps
@@ -100,6 +112,13 @@ met, and the dimensional rift where Dialga, Palkia and Giratina are, wherever th
 up: each said from you to where the game asks whether to fly in, and `P` says the turn and how
 far, "here" once you are there.
 
+On the AreaNav and the Fly map in Omega Ruby and Alpha Sapphire, and the Town Map and the Fly map
+in X and Y, each place is said from the map's cursor, in the squares the map is drawn in:
+"Sootopolis City, 2 of 17, 2 west 3 south". Move the cursor that way with the Circle Pad, and press
+`P` to hear how far is left. Let go over a place and the cursor settles on it. X's and Y's map has
+three places called Lumiose City, each with shops of its own, and pa3ds says which by its street:
+South Boulevard, North Boulevard or Centrico Plaza.
+
 In Laverre Gym, in X and Y, the interactables list each teleporter with where it puts you, and `P`
 leads you through them, saying the way as far as the first and how many more.
 
@@ -109,6 +128,10 @@ belt as "conveyor belt", and the switch that turns a belt round as "switch".
 In Lysandre Labs, in X and Y, the arrows list each arrow tile by the way it points, "arrow west",
 with where it leaves you, and the exits list each round pad as "teleporter", with where it puts
 you.
+
+In Haina Desert, in Sun and Moon and the Ultra games, each way out of a crossroads has a stack of
+one to four stones beside it, and the exits say how many: "path by 2 stones". Somebody you meet
+tells you what they are for.
 
 In Aether Paradise, in Sun and Moon and the Ultra games, the exits list the panel at the north
 end of Lusamine's room as "teleporter" while the story has it take you on to her collection, and
@@ -177,8 +200,8 @@ The battle's keys work throughout.
 | `Alt+P` | Stop guiding. |
 | `Ctrl+P` | Leave out of the list everything `Shift+P` finds no way to from where you stand, or put it back. Everything is listed each time pa3ds starts. |
 | `,` and `.` (comma and period) | Previous and next way to the chosen thing, where there is more than one, such as which way to push a big boulder. |
-| `R` | Say what is yours. Your side of the battle again, with the form the game draws your Pokémon in, "Alola Form Raichu L30 120/120", "East Sea Shellos L20 50/60", and whether it is shiny, "Shiny Metagross L69 204/204". In Poké Pelago, your beans. In a contest, your place. In Pokémon-Amie, your Pokémon's numbers, and in Head It, the score. On Super Training's page, your Pokémon's base stats and the kind of shot it fires, and in a regimen, the score and how full the energy meter is. On the PSS's O-Power screens, the energy left, on the O-Power list its regen rate, which goes up with the steps your 3DS counted that day, and each O-Power running with its time left. In a trade with another player, the Pokémon you have offered. |
-| `Shift+R` | Say what is the other side's. The enemy's side of the battle again, with its form, "Pom-Pom Style Oricorio L20 75%", "Mega Metagross L60 100%", and whether it is shiny, "Shiny Exeggcute L55 100%". In a contest, everyone else's place. In a trade with another player, the Pokémon they have offered, and choosing your team before a battle with one, the team they chose: each Pokémon's name and level. |
+| `R` | Say what is yours. Your side of the battle again, with the form the game draws your Pokémon in, "Alola Form Raichu L30 120/120", "East Sea Shellos L20 50/60", and whether it is shiny, "Shiny Metagross L69 204/204". In Poké Pelago, your beans. In a contest, your place. In Pokémon-Amie, on its page and on its Switch screen, your Pokémon's numbers, and in Head It, the score. On Super Training's page, your Pokémon's base stats and the kind of shot it fires, and in a regimen, the score and how full the energy meter is. In a shop, the money you have left, or the Battle Points or Poké Miles where those are what it takes, and in the Bag and on the Trainer Card the same. At a vending machine, with someone selling one thing, or as you choose a tip, the money the game shows beside the choices. On the PSS's O-Power screens, the energy left, on the O-Power list its regen rate, which goes up with the steps your 3DS counted that day, and each O-Power running with its time left. In a trade with another player, the Pokémon you have offered. |
+| `Shift+R` | Say what is the other side's. The enemy's side of the battle again, with its form, "Pom-Pom Style Oricorio L20 75%", "Mega Metagross L60 100%", and whether it is shiny, "Shiny Exeggcute L55 100%". In X and Y, then what stands in the background for a move to break, until it is broken, "rock in the background". In a contest, everyone else's place. In a trade with another player, the Pokémon they have offered, and choosing your team before a battle with one, the team they chose: each Pokémon's name and level. |
 | `Shift+K` | Give the chosen thing a name of your own. |
 | `Shift+J` | Give whoever spoke last a name of your own. |
 | `C` | Say the square you are standing on, as x and z: x grows going east, z going south. On a screen with a clock, the clock: in Pokémon-Amie's games and a Super Training regimen, the time; choosing your team before a battle with another player, the time left to choose; in a battle, the seconds you have left to choose, the "Command Time" a battle with another player shows. "No timer" where there is none. In Poké Pelago, the isle: see [Poké Pelago](#poké-pelago). |
@@ -515,8 +538,21 @@ in another quarter says which after the way to it: "item ball, 12 west 30 north,
 Northwest". `P` keeps leading you to it from one quarter into the next. Of two ways as short, `P`
 takes the one through fewer parts.
 
-In Sun and Moon and the Ultra games the game names the parts itself, and its sign shows the name
-each time you cross: Route 1's Hau'oli Outskirts, Hau'oli City's Beachfront, Shopping District and
+Other places are one name over several maps, and pa3ds names those too where different Pokémon live
+in them: Route 111's desert and the route north and south of it, "path to Route 111 Desert"; Mt.
+Pyre's floors, its Exterior and its Summit; and the floors of Granite Cave, Meteor Falls, Scorched
+Slab, Shoal Cave, Seafloor Cavern and Victory Road, and in X and Y of Frost Cavern, Glittering Cave,
+Terminus Cave, Reflection Cave and Victory Road, "stairs up to Frost Cavern 2F". Mauville City has its
+Courtyard, 1F, 2F and Rooftop, Sea Mauville its Hall and the rooms off it, and Team Magma's and Team
+Aqua's Hideouts an Entrance, 1F and B1F. A hideout's warp panels do not say which floor they lead to,
+and a room you reach only by them says the hideout's name alone. You hear the name each time you walk
+in. Where a floor has a second cavern further in, that is its Inner Chamber. Shoal Cave's first two
+caverns say the tide. Routes 104 and 112 have a north and a south, so that you know which way out of
+Petalburg Woods or Fiery Path is which. The names are pa3ds's own, as the game gives none.
+
+In Sun and Moon and the Ultra games pa3ds names the parts of Lush Jungle, Mount Lanakila and Vast Poni
+Canyon, "path to Lush Jungle West". Elsewhere the game names the parts itself, and its sign shows the
+name each time you cross: Route 1's Hau'oli Outskirts, Hau'oli City's Beachfront, Shopping District and
 Marina, and Malie City's Outer Cape. Outdoors, each part of a map has a list of its own. Who and
 what stands in the next part is left out, and the way over the line into it is one exit, "path to
 Hau'oli City Marina", where `P` takes you to the nearest point you can reach. A step of a way that
@@ -552,6 +588,11 @@ Berries grow in, by what grows there: "soft soil" with nothing planted, then "pl
 "berry sprout", "growing berry tree" and "berry tree in bloom" as it grows, each with "dry" in
 front while its soil needs water, "dry berry sprout", and once a tree has Berries to pick, its
 Berry, "harvestable Nanab Berry tree".
+
+In X and Y the Berry field on Route 7 is listed the same way. There a tree in bud is "berry tree
+with buds" and one left too long "withered berry tree", and weeds to pull are said after what grows
+there, "berry sprout with weeds". A tree a wild Pokémon is shaking is listed under Pokémon as well,
+"shaking tree".
 
 **Ice.** In Shoal Cave at low tide, and in Frost Cavern in X and Y, you slide across the ice until
 a wall or the floor stops you. `P` says each slide as one step of the way, "slide 4 north": step
