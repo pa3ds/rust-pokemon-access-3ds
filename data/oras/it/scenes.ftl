@@ -522,3 +522,18 @@ epilogue-home-3 = Entri in casa.
 epilogue-home-4 = Sei accanto al letto, nella tua stanza.
 shoal-cave-high-tide = C'è l'alta marea. La sabbia va verso nord dall'imbocco della grotta, tra pareti di roccia marrone, fino all'acqua di mare che è entrata nella grotta.
 shoal-cave-low-tide = C'è la bassa marea. La sabbia bagnata va verso nord dall'imbocco della grotta, intorno a una pozza poco profonda lasciata dal mare, fino a basse sporgenze di roccia marrone con gradini di legno per salirle, e oltre c'è un passaggio buio.
+
+# The old men of Mauville Hills give their O-Powers away: "All right, let's start."
+o-powers-1 = I cinque anziani, con magliette gialla, rossa, blu, verde e rosa, camminano in cerchio intorno all'uomo. Quello in giallo si ferma faccia a faccia con lui, e tutto diventa nero.
+# "Eeek... Whoa!"
+o-powers-2 = Torna la luce, e l'anziano in giallo non c'è più. Gli altri quattro girano intorno all'uomo finché quello in rosso non è faccia a faccia con lui. Di nuovo buio.
+# "Agh..."
+o-powers-3 = Non c'è più nemmeno l'anziano in rosso. Gli altri tre girano, e quello in blu si ferma davanti all'uomo. Di nuovo buio.
+# "Ah, ah..."
+o-powers-4 = Quello in blu non c'è più. Gli ultimi due girano, e quello in verde si ferma davanti all'uomo. Di nuovo buio.
+# "Yeaaah..."
+o-powers-5 = Resta solo l'anziano in rosa. Gira fino a trovarsi di fronte all'uomo, e tutto diventa nero.
+# "Hey!"
+o-powers-6 = È tornata la luce, e gli anziani non ci sono più. Sei di fronte all'uomo, ed è cambiato: il suo completo grigio ora è rosa acceso, i capelli castani sono di un viola intenso, la pelle pallida è abbronzata e non ha più gli occhiali.
+# "Adieu!"
+o-powers-7 = { SPRITE(308) } si allontana, passa accanto alla TV e sparisce alla vista.

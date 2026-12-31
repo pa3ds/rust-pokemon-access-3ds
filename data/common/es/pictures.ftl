@@ -37,6 +37,11 @@ texture-complete0 = corona de bronce
 texture-complete1 = corona de plata
 texture-complete2 = corona de oro
 texture-complete3 = corona de platino
+texture-shot_icon00 = tiro negro
+texture-shot_icon01 = tiro verde
+texture-shot_icon02 = tiro azul
+texture-shot_icon03 = tiro naranja
+texture-shot_icon04 = tiro amarillo
 texture-menu_bg_button = empezar
 texture-msg_win_c = cerrar
 texture-list_button = sacos de entrenamiento
@@ -53,6 +58,12 @@ texture-bgbutton_L = anterior
 texture-bgbutton_R = siguiente
 texture-button_back = volver
 texture-button_exit = salir
+texture-exit = salir
+texture-exit_icon = salir
+texture-play_left = juego anterior
+texture-play_right = juego siguiente
+texture-left_btn = izquierda
+texture-right_btn = derecha
 texture-button_food = Pokélitos
 texture-button_play = juegos
 texture-button_ball = volver
@@ -101,11 +112,6 @@ history-times = { $what } { $count ->
     [one] una vez
    *[other] { $count } veces
 }
-texture-shot_icon00 = tiro negro
-texture-shot_icon01 = tiro verde
-texture-shot_icon02 = tiro azul
-texture-shot_icon03 = tiro naranja
-texture-shot_icon04 = tiro amarillo
 texture-search_icon06 = sin cuerpo
 texture-search_icon10 = con patas
 texture-search_icon14 = con aletas

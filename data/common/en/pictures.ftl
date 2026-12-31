@@ -97,6 +97,16 @@ texture-bgbutton_L = previous
 texture-bgbutton_R = next
 texture-button_back = return
 texture-button_exit = exit
+# The exit in the corner of the X menu and of X's and Y's Town Map, by either name.
+texture-exit = exit
+texture-exit_icon = exit
+# The arrows either side of the game Pokémon-Amie offers to play, to the one before it and the one
+# after: only `play_right` at the first (as_amie_tile_puzzle_normal).
+texture-play_left = previous game
+texture-play_right = next game
+# The arrows between Super Training's pages of regimens (as_st_graveler_barrier).
+texture-left_btn = left
+texture-right_btn = right
 # Pokémon-Amie's own three buttons, beside the Pokémon PLAY opens it on: a Poké Puff in the top
 # left, which opens the Poké Puffs to feed it, a music note in the top right, which opens the
 # games, and a Poké Ball in the bottom right, which goes back to the PlayNav (as_play_nav, and

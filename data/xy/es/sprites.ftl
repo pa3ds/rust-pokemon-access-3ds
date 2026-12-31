@@ -347,6 +347,12 @@ sprite-0x2042 = destello
 sprite-0x203e = cono
 # en shaking grass: TOBI_KUSA, no script: three on Route 6 and three on Route 18, rustling till a wild Pokémon "leaped out of the tall grass" (text 124:261)
 sprite-0x2002 = hierba que se agita
+# en shadow
+sprite-0x2005 = sombra
+# en shadow
+sprite-0x2006 = sombra
+# en dirt mound
+sprite-0x2004 = montículo de tierra
 # en lurking Pokémon: ENEMY3D, shared script 2000: nine in the Glittering Cave, drawn as nothing, a wild battle as the player comes up to one (spike 239)
 sprite-0x95 = Pokémon al acecho
 
@@ -503,42 +509,6 @@ furniture-0x2a46 = Parada oeste del Bulevar Norte
 # in a group where its message opens as the group's does in any one language. The first five
 # slots, zone 0x2, are the player's house.
 # soft soil: story 127:1, Route 7, zone 0x160
-place-0x160-furniture-2 = tierra blanda
-place-0x160-furniture-3 = tierra blanda
-place-0x160-furniture-4 = tierra blanda
-place-0x160-furniture-5 = tierra blanda
-place-0x160-furniture-6 = tierra blanda
-place-0x160-furniture-7 = tierra blanda
-place-0x160-furniture-8 = tierra blanda
-place-0x160-furniture-9 = tierra blanda
-place-0x160-furniture-10 = tierra blanda
-place-0x160-furniture-11 = tierra blanda
-place-0x160-furniture-12 = tierra blanda
-place-0x160-furniture-13 = tierra blanda
-place-0x160-furniture-14 = tierra blanda
-place-0x160-furniture-15 = tierra blanda
-place-0x160-furniture-16 = tierra blanda
-place-0x160-furniture-17 = tierra blanda
-place-0x160-furniture-18 = tierra blanda
-place-0x160-furniture-19 = tierra blanda
-place-0x160-furniture-20 = tierra blanda
-place-0x160-furniture-21 = tierra blanda
-place-0x160-furniture-22 = tierra blanda
-place-0x160-furniture-23 = tierra blanda
-place-0x160-furniture-24 = tierra blanda
-place-0x160-furniture-25 = tierra blanda
-place-0x160-furniture-26 = tierra blanda
-place-0x160-furniture-27 = tierra blanda
-place-0x160-furniture-28 = tierra blanda
-place-0x160-furniture-29 = tierra blanda
-place-0x160-furniture-30 = tierra blanda
-place-0x160-furniture-31 = tierra blanda
-place-0x160-furniture-32 = tierra blanda
-place-0x160-furniture-33 = tierra blanda
-place-0x160-furniture-34 = tierra blanda
-place-0x160-furniture-35 = tierra blanda
-place-0x160-furniture-36 = tierra blanda
-place-0x160-furniture-37 = tierra blanda
 # audio guide: story 370:9, Lumiose City, zones 0x68 to 0x6a
 place-0x68-furniture-0 = audioguía
 place-0x68-furniture-1 = audioguía

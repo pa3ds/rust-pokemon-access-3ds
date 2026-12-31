@@ -126,6 +126,15 @@ sprite-0xb8 = 배달원
 sprite-0xc8 = 몬스터볼
 # Meowth statue: in three rooms of Team Rocket's Castle in the Ultra games, drawn as a person's model; "The Meowth statue is looking straight ahead." (Ultra Sun's story text 446 lines 0 and 1), the game's own word in each language
 sprite-0x172 = 나옹 장식품
+# The spots a wild Pokémon leaps out at, listed only while the game shows them: the
+# field's models it0001_00_grass to it0005_00_water, 0x72 to 0x76, the same in Sun and
+# Ultra Sun; pa3ds's own words, the grass as X and Y's is called. Wimpod's, 0x78, is
+# named by the ROM.
+sprite-0x72 = 흔들리는 풀숲
+sprite-0x73 = 모래 먼지
+sprite-0x74 = 흙먼지
+sprite-0x75 = 그림자
+sprite-0x76 = 물 튀김
 
 ## persons
 # Somebody whose look a crowd shares, named by the shared script they run when talked to (a/0/9/2), as furniture is.
@@ -417,3 +426,36 @@ place-0xcb-furniture-6488102 = 조각상
 # distortion: the altar's in Sun and Moon, "Beyond the distortion you can see what looks to be another world..." (case 2, zones 0xf7 and 0xf9); the word of that line, the game's own in each language
 place-0xf7-furniture-3145809 = 일그러짐
 place-0xf9-furniture-3145809 = 일그러짐
+# path by 2 stones: a way out of one of Haina Desert's four crossroads, by how many stones are stacked beside it, 1 to 4, each once a crossroads; "keep a close eye on those stone stacks... Someone once said that the answer is 2-1-4-3" (Sun's story text 622 line 0). Keyed by zone, warp, and its cell, x times 65536 plus z: Sun's zones 0x99, 0x9a, 0x9d and 0x9e, then Ultra Sun's 0xb1, 0xb2, 0xb5 and 0xb6; the stones counted in the ROM's models (spike 379); pa3ds's own words
+place-0x99-warp-2359370 = 돌 1개 옆 길
+place-0x99-warp-4784165 = 돌 3개 옆 길
+place-0x99-warp-2686986 = 돌 2개 옆 길
+place-0x99-warp-589868 = 돌 4개 옆 길
+place-0x9a-warp-13762633 = 돌 3개 옆 길
+place-0x9a-warp-15794212 = 돌 1개 옆 길
+place-0x9a-warp-13697034 = 돌 4개 옆 길
+place-0x9a-warp-11665456 = 돌 2개 옆 길
+place-0x9d-warp-2752586 = 돌 2개 옆 길
+place-0x9d-warp-4849703 = 돌 4개 옆 길
+place-0x9d-warp-2686986 = 돌 1개 옆 길
+place-0x9d-warp-655404 = 돌 3개 옆 길
+place-0x9e-warp-13762633 = 돌 4개 옆 길
+place-0x9e-warp-15794215 = 돌 1개 옆 길
+place-0x9e-warp-13697034 = 돌 3개 옆 길
+place-0x9e-warp-11665452 = 돌 2개 옆 길
+place-0xb1-warp-2359370 = 돌 1개 옆 길
+place-0xb1-warp-4784165 = 돌 3개 옆 길
+place-0xb1-warp-2686986 = 돌 2개 옆 길
+place-0xb1-warp-589868 = 돌 4개 옆 길
+place-0xb2-warp-13762633 = 돌 3개 옆 길
+place-0xb2-warp-15794212 = 돌 1개 옆 길
+place-0xb2-warp-13697034 = 돌 4개 옆 길
+place-0xb2-warp-11665456 = 돌 2개 옆 길
+place-0xb5-warp-2752586 = 돌 2개 옆 길
+place-0xb5-warp-4849703 = 돌 4개 옆 길
+place-0xb5-warp-2686986 = 돌 1개 옆 길
+place-0xb5-warp-655404 = 돌 3개 옆 길
+place-0xb6-warp-13762633 = 돌 4개 옆 길
+place-0xb6-warp-15794215 = 돌 1개 옆 길
+place-0xb6-warp-13697034 = 돌 3개 옆 길
+place-0xb6-warp-11665452 = 돌 2개 옆 길

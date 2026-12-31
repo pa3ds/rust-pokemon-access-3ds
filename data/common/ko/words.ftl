@@ -49,6 +49,9 @@ category-climbing = 클라이밍
 category-currents = 해류
 category-arrows = 화살표 발판
 category-pokemon = 포켓몬
+category-towns = 마을
+category-routes = 도로
+category-landmarks = 명소
 key-category = { $category }, { $count }
 position = { $count }개 중 { $number }
 key-nothing-way = { $way }에 아무것도 없음
@@ -70,6 +73,7 @@ key-one-way = 가는 길이 하나뿐
 out-at = 나오는 곳 { $bearing }
 past-teleporter = 텔레포터 너머
 leads-to = { $place } 방면 { $thing }
+place-part = { $place } { $part }
 sign-saying = { $text } 표지판
 span = { $low }에서 { $high }까지
 either = { $these } 또는 { $last }
@@ -113,6 +117,7 @@ how-hop = 점프
 how-bunny-hop = 버니 홉
 how-push = 밀기
 how-ride-the-current = 해류 타기
+p-current = 해류 타기 { $bearing }
 how-dismount = 내리기
 how-smash = 부수기
 how-climb = 오르기
@@ -137,9 +142,11 @@ p-more-teleporters = { $count ->
    *[other] 그다음 텔레포터 { $count }개 더
 }
 p-out-and-back = 텔레포터로 옆방에 갔다가 돌아오기
+p-through = { $thing } 통과
+p-then-interact = 그다음 상호작용
+p-face = { $way }을 보고, { $then }
 how-up-the-ramp = 경사로 오르기
 how-down-the-ramp = 경사로 내려가기
-p-current = 해류 타기 { $bearing }
 p-to-push = { $way } 방향으로 밀려면:
 p-nudge = 조금 { $way }
 p-nudge-then = { $nudge }, 그다음
@@ -153,6 +160,7 @@ p-into = { $leg }, { $place }(으)로
 p-and-ice-cleared = 그리고 얼음이 모두 깨짐
 p-ice-cleared = 얼음 깨짐
 p-no-path-to = { $thing }까지 경로 없음
+p-too-long = 시간 안에 경로를 찾지 못함
 p-no-route-in-game = 이 게임에는 아직 경로 없음
 p-no-route-on-streets = 이 거리에는 경로 없음
 p-gone = { $thing } 사라짐
@@ -205,6 +213,7 @@ training-resting = { $pokemon } 휴식 중
 training-stat = { $stat } { $points }
 training-total = 합계
 training-total-points = 합계 { $points }/{ $full }
+training-score = { $count }/{ $goal }
 training-charged = 충전됨
 training-fizzled = 사라짐
 training-blocked = 막음
@@ -239,6 +248,10 @@ amie-mood-watching = { $pokemon } 네 손을 보는 중
 amie-mood-looking-around = { $pokemon } 주위를 둘러보는 중
 amie-mood-hand-raised = { $pokemon } 손을 들고 있음
 amie-mood-your-face = { $pokemon } 네 얼굴로 다가옴
+amie-hearts = { $count ->
+    [one] 하트 1개
+   *[other] 하트 { $count }개
+}
 amie-high-five = 하이파이브!
 amie-mood-disliked = { $pokemon } 싫어함...
 amie-mood-closer = { $pokemon } 무척 기뻐함, 하트가 쏟아져 나옴
@@ -246,10 +259,6 @@ amie-mood-best-friends = { $pokemon } 하트 비 속에서 신나게 날뜀
 amie-meter = { $label } 5 중 { $count }
 o-power-energy = 에너지 10 중 { $count }
 o-power-regen = 회복 속도 { $rate }
-amie-hearts = { $count ->
-    [one] 하트 1개
-   *[other] 하트 { $count }개
-}
 amie-part-off = { $pokemon } 밖
 amie-part-head = 머리
 amie-part-body = 몸
@@ -286,6 +295,9 @@ head-it-ball = { $pokemon }
 head-it-ball-nobody = 털실 뭉치
 head-it-no-pokemon = 포켓몬 { $number } 없음
 head-it-no-score = 점수 없음
+pss-no-offer = 제시 없음
+pss-no-team = 팀 표시 없음
+no-timer = 타이머 없음
 head-it-lineup = { $first }, { $second }, { $third }
 head-it-estimate = pa3ds 추정 신호 선행 시간 { $seconds }초, 탭 { $taps }번 기준
 
@@ -325,7 +337,7 @@ setting-pa3ds-azahar_folder-about = 포터블 Azahar가 있는 폴더, 즉 azaha
 setting-pa3ds-hide_window = Azahar가 열려 있는 동안 모드 창 숨기기
 setting-pa3ds-hide_window-about = Azahar가 열려 있는 동안 pa3ds 창, 즉 pa3ds를 더블클릭하면 열리는 창을 숨깁니다. 그러면 Alt+Tab에서 게임과의 사이에 pa3ds의 것이 끼지 않습니다. false이면 창이 보이는 채로 남아, OBS가 그 창으로 pa3ds의 소리를 녹음할 수 있습니다.
 setting-pa3ds-ui-pauses = 화면 텍스트에 쉼 넣기
-setting-pa3ds-ui-pauses-about = 함께 읽는 화면 텍스트 조각 사이에 쉼을 넣습니다. "어버이: Brendan"처럼 항목 이름 뒤에는 쌍점을, 나머지 사이에는 쉼표를 넣습니다.
+setting-pa3ds-ui-pauses-about = 함께 읽는 화면 텍스트 조각 사이에 쉼을 넣습니다. "어버이: Brendan"처럼 항목 이름 뒤에는 쌍점을, 나머지 사이와, "동쪽 4, 북쪽 1"처럼 어떤 것으로 가는 두 방향 사이에는 쉼표를 넣습니다.
 setting-pa3ds-ui-interrupt = 메뉴 이동 시 음성 끊기
 setting-pa3ds-ui-interrupt-about = 메뉴의 커서가 움직이면 음성을 대기열에 넣지 않고 끊습니다. pa3ds 자체의 키는 항상 끊습니다.
 setting-pa3ds-ui-unfocused = Azahar가 백그라운드일 때도 말하기
@@ -370,6 +382,8 @@ setting-pa3ds-navigation-show_y = 높이 알리기
 setting-pa3ds-navigation-show_y-about = C로 지금 선 곳을, Shift와 C로 고른 대상의 위치를 말할 때, x와 z 다음에 y로 높이도 말합니다: "x 71, z 35, y 20". 단위는 게임 자체의 것으로 한 칸의 폭이 18이며, 썬·문처럼 pa3ds가 높이를 모르는 곳에서는 뺍니다.
 setting-pa3ds-navigation-sort_by_distance = 거리순 정렬
 setting-pa3ds-navigation-sort_by_distance-about = 목록 모드의 목록을 가까운 순으로 늘어놓습니다. 걸으면 순서가 바뀝니다. false이면 게임 자체의 표 순서대로 각 대상이 늘 같은 자리에 있어서, 어느 집에 들어가 봤는지 그 자리로 알 수 있습니다. 방향 모드는 어느 쪽이든 가까운 순입니다.
+setting-pa3ds-navigation-search_in_background = 백그라운드에서 찾기
+setting-pa3ds-navigation-search_in_background-about = P가 먼 경로를 찾는 동안에도 게임의 텍스트, 메뉴, 키를 계속 읽고, 답이 나올 때까지 한 쌍의 소리를 냅니다. false이면 P가 찾을 때까지 pa3ds가 조용히 기다리며, 이때 더 빨리 찾을 수 있습니다. 어느 쪽이든 P는 10초가 지나면 포기합니다.
 setting-pa3ds-touch-wrap = 끝에서 처음으로 돌아가기
 setting-pa3ds-touch-wrap-about = 터치 모드에서 마지막 버튼에서 첫 버튼으로, 맨 아래 줄에서 맨 위 줄로 돌아갑니다. false이면 끝에서 멈추므로, O를 몇 번 누르면 언제나 맨 아래 줄에서 멈춥니다.
 setting-pa3ds-touch-next_row = 다음 줄로 넘어가기
@@ -381,7 +395,7 @@ setting-pa3ds-touch-drag-toggle = 한 번 눌러 집고, 다시 눌러 놓기
 setting-pa3ds-amie-descriptions = 포켓몬이 하는 일 설명하기
 setting-pa3ds-amie-descriptions-about = 포켓파를레와 포켓리프레에서 포켓몬이 하는 일을 시작할 때와 멈출 때 알립니다. 주위를 둘러보기, 손 보기, 먹기, 하이파이브하려고 손 들기 등입니다. 각 동작도 그 포켓몬만의 문장으로 알립니다. 쓰다듬어서 나온 하트와 하이파이브 성공도 알립니다.
 setting-pa3ds-amie-fidgets = 포켓몬의 소소한 몸짓 설명하기
-setting-pa3ds-amie-fidgets-about = 포켓파를레 설명이 켜져 있을 때 포켓몬이 몇 초마다 스스로 하는 작은 몸짓도 알립니다. 끄면 당신에게 보이는 반응만 알립니다.
+setting-pa3ds-amie-fidgets-about = 설명이 켜져 있을 때 포켓몬이 몇 초마다 스스로 하는 작은 몸짓도 알립니다. 끄면 당신에게 보이는 반응만 알립니다.
 setting-pa3ds-amie-berry_first = 너츠를 따자에서 나무열매 먼저 말하기
 setting-pa3ds-amie-berry_first-about = 나무열매를 원하는 포켓몬을, 나무열매를 줄 때의 순서대로 나무열매 다음 포켓몬으로 말합니다: "파인열매, 피카츄에게". false이면 포켓몬을 먼저 말합니다: "피카츄, 파인열매 원함".
 setting-pa3ds-amie-one_at_a_time = 너츠를 따자에서 포켓몬을 하나씩 말하기
@@ -461,6 +475,8 @@ settings-restart = 이 설정을 적용하려면 지금 pa3ds를 다시 시작�
 settings-unwritten = pa3ds가 { $path }에 쓸 수 없어서 아무것도 바뀌지 않았습니다.
 dialog-apply = 적용(&A)
 window-settings = 설정(&S)...
+# This language's own name, in itself, as the settings dialog lists it among the others.
+language-name = 한국어
 
 ## As pa3ds starts: its keys, its settings and Azahar's
 
@@ -547,10 +563,26 @@ kind-ice = 얼음
 kind-blank = 빈칸
 kind-wall = 벽
 kind-crumbled-cliff = 무너진 절벽
+kind-berry-spot = 나무열매 밭
+kind-harvestable-berry-tree = 수확할 수 있는 나무열매 나무
+berry-tree-harvestable = 수확할 수 있는 { $berry } 나무
+kind-planted-berry = 심은 나무열매
+kind-dry-planted-berry = 흙이 마른 심은 나무열매
+kind-berry-sprout = 나무열매 싹
+kind-dry-berry-sprout = 흙이 마른 나무열매 싹
+kind-growing-berry-tree = 자라는 나무열매 나무
+kind-dry-growing-berry-tree = 흙이 마른 자라는 나무열매 나무
+kind-berry-tree-in-bloom = 꽃이 핀 나무열매 나무
+kind-dry-berry-tree-in-bloom = 흙이 마른 꽃이 핀 나무열매 나무
+kind-berry-tree-with-buds = 봉오리가 맺힌 나무열매 나무
+kind-dry-berry-tree-with-buds = 흙이 마른 봉오리가 맺힌 나무열매 나무
+kind-withered-berry-tree = 시든 나무열매 나무
+berry-weeds = 잡초가 난 { $what }
+kind-shaking-tree = 흔들리는 나무
 
 ## Battle
 
-battle-battler = { $name } 레벨 { $level } { $hp }
+battle-battler = { $name }{ $gap }레벨 { $level }{ $gap }{ $hp }
 pokemon-form = { $form } { $name }
 battle-share = { $percent }%
 battle-party = 포켓몬 { $count }마리
@@ -558,8 +590,6 @@ battle-party = 포켓몬 { $count }마리
 ## Scenes
 
 narration = 내레이션
-# This language's own name, in itself, as the settings dialog lists it among the others.
-language-name = 한국어
 
 registered-slot = { $way } { $item }
 registered-up = 위

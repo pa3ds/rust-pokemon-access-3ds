@@ -346,6 +346,12 @@ sprite-0x2042 = 閃光
 sprite-0x203e = 三角錐
 # en shaking grass: TOBI_KUSA, no script: three on Route 6 and three on Route 18
 sprite-0x2002 = 搖晃的草叢
+# en shadow
+sprite-0x2005 = 影子
+# en shadow
+sprite-0x2006 = 影子
+# en dirt mound
+sprite-0x2004 = 土堆
 # en lurking Pokémon: ENEMY3D, shared script 2000: nine in the Glittering Cave (spike 239)
 sprite-0x95 = 潛伏的寶可夢
 
@@ -482,18 +488,18 @@ furniture-0x2a2d = 床
 # taxi stand: story 399:138, Lumiose's 11 taxi stands
 furniture-0x2a3a = 計程車招呼站
 # Gogoat Shuttle: story 399:218, Lumiose's 12 stops
-furniture-0x2a3b = 坐騎山羊接駁車
-furniture-0x2a3c = 坐騎山羊接駁車
-furniture-0x2a3d = 坐騎山羊接駁車
-furniture-0x2a3e = 坐騎山羊接駁車
-furniture-0x2a3f = 坐騎山羊接駁車
-furniture-0x2a40 = 坐騎山羊接駁車
-furniture-0x2a41 = 坐騎山羊接駁車
-furniture-0x2a42 = 坐騎山羊接駁車
-furniture-0x2a43 = 坐騎山羊接駁車
-furniture-0x2a44 = 坐騎山羊接駁車
-furniture-0x2a45 = 坐騎山羊接駁車
-furniture-0x2a46 = 坐騎山羊接駁車
+furniture-0x2a3b = 南大道東停靠站
+furniture-0x2a3c = 4號道路大門停靠站
+furniture-0x2a3d = 宣傳影片攝影棚停靠站
+furniture-0x2a3e = 陽光咖啡館停靠站
+furniture-0x2a3f = 夏季大道停靠站
+furniture-0x2a40 = 南大道西停靠站
+furniture-0x2a41 = 北大道東停靠站
+furniture-0x2a42 = 16號道路大門停靠站
+furniture-0x2a43 = 豪華大酒店停靠站
+furniture-0x2a44 = 14號道路大門停靠站
+furniture-0x2a45 = 秋季大道停靠站
+furniture-0x2a46 = 北大道西停靠站
 
 ## places
 # Furniture the game shows alike in many zones, each with a message of its own zone's, so named by
@@ -501,42 +507,6 @@ furniture-0x2a46 = 坐騎山羊接駁車
 # in a group where its message opens as the group's does in any one language. The first five
 # slots, zone 0x2, are the player's house.
 # soft soil: story 127:1, Route 7, zone 0x160
-place-0x160-furniture-2 = 鬆軟的土壤
-place-0x160-furniture-3 = 鬆軟的土壤
-place-0x160-furniture-4 = 鬆軟的土壤
-place-0x160-furniture-5 = 鬆軟的土壤
-place-0x160-furniture-6 = 鬆軟的土壤
-place-0x160-furniture-7 = 鬆軟的土壤
-place-0x160-furniture-8 = 鬆軟的土壤
-place-0x160-furniture-9 = 鬆軟的土壤
-place-0x160-furniture-10 = 鬆軟的土壤
-place-0x160-furniture-11 = 鬆軟的土壤
-place-0x160-furniture-12 = 鬆軟的土壤
-place-0x160-furniture-13 = 鬆軟的土壤
-place-0x160-furniture-14 = 鬆軟的土壤
-place-0x160-furniture-15 = 鬆軟的土壤
-place-0x160-furniture-16 = 鬆軟的土壤
-place-0x160-furniture-17 = 鬆軟的土壤
-place-0x160-furniture-18 = 鬆軟的土壤
-place-0x160-furniture-19 = 鬆軟的土壤
-place-0x160-furniture-20 = 鬆軟的土壤
-place-0x160-furniture-21 = 鬆軟的土壤
-place-0x160-furniture-22 = 鬆軟的土壤
-place-0x160-furniture-23 = 鬆軟的土壤
-place-0x160-furniture-24 = 鬆軟的土壤
-place-0x160-furniture-25 = 鬆軟的土壤
-place-0x160-furniture-26 = 鬆軟的土壤
-place-0x160-furniture-27 = 鬆軟的土壤
-place-0x160-furniture-28 = 鬆軟的土壤
-place-0x160-furniture-29 = 鬆軟的土壤
-place-0x160-furniture-30 = 鬆軟的土壤
-place-0x160-furniture-31 = 鬆軟的土壤
-place-0x160-furniture-32 = 鬆軟的土壤
-place-0x160-furniture-33 = 鬆軟的土壤
-place-0x160-furniture-34 = 鬆軟的土壤
-place-0x160-furniture-35 = 鬆軟的土壤
-place-0x160-furniture-36 = 鬆軟的土壤
-place-0x160-furniture-37 = 鬆軟的土壤
 # audio guide: story 370:9, Lumiose City, zones 0x68 to 0x6a
 place-0x68-furniture-0 = 語音導覽
 place-0x68-furniture-1 = 語音導覽

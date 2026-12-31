@@ -48,6 +48,9 @@ category-climbing = 攀爬
 category-currents = 海流
 category-arrows = 箭頭地板
 category-pokemon = 寶可夢
+category-towns = 城鎮
+category-routes = 道路
+category-landmarks = 名勝
 key-category = { $category }，{ $count }
 position = 第{ $number }，共{ $count }
 key-nothing-way = { $way }邊什麼都沒有
@@ -69,6 +72,7 @@ key-one-way = 只有一條路
 out-at = 出口在{ $bearing }
 past-teleporter = 傳送裝置另一邊
 leads-to = 通往{ $place }的{ $thing }
+place-part = { $place } { $part }
 sign-saying = { $text }告示牌
 span = { $low }到{ $high }
 either = { $these }或{ $last }
@@ -112,6 +116,7 @@ how-hop = 跳
 how-bunny-hop = 兔子跳
 how-push = 推
 how-ride-the-current = 順著海流
+p-current = 順著海流{ $bearing }
 how-dismount = 下來
 how-smash = 擊碎
 how-climb = 攀爬
@@ -136,9 +141,11 @@ p-more-teleporters = { $count ->
    *[other] 然後還有{ $count }個傳送裝置
 }
 p-out-and-back = 通過傳送裝置去隔壁房間再返回
+p-through = 穿過{ $thing }
+p-then-interact = 然後互動
+p-face = 面向{ $way }，{ $then }
 how-up-the-ramp = 上坡道
 how-down-the-ramp = 下坡道
-p-current = 順著海流{ $bearing }
 p-to-push = 要向{ $way }推：
 p-nudge = 稍微向{ $way }
 p-nudge-then = { $nudge }，然後
@@ -152,6 +159,7 @@ p-into = { $leg }，進入{ $place }
 p-and-ice-cleared = 冰面全部碎裂
 p-ice-cleared = 冰面已碎
 p-no-path-to = 沒有通往{ $thing }的路線
+p-too-long = 未能及時找到路線
 p-no-route-in-game = 這個遊戲還沒有路線
 p-no-route-on-streets = 這些街道上沒有路線
 p-gone = { $thing }不見了
@@ -204,6 +212,7 @@ training-resting = { $pokemon } 正在休息
 training-stat = { $stat } { $points }
 training-total = 總計
 training-total-points = 總計 { $points }/{ $full }
+training-score = { $count }/{ $goal }
 training-charged = 蓄力完成
 training-fizzled = 消失了
 training-blocked = 擋住了
@@ -238,6 +247,10 @@ amie-mood-watching = { $pokemon }正看著你的手
 amie-mood-looking-around = { $pokemon }在東張西望
 amie-mood-hand-raised = { $pokemon }舉起了手
 amie-mood-your-face = { $pokemon }湊近了你的臉
+amie-hearts = { $count ->
+    [one] 1顆心
+   *[other] { $count }顆心
+}
 amie-high-five = 擊掌！
 amie-mood-disliked = { $pokemon }不喜歡這樣……
 amie-mood-closer = { $pokemon }欣喜若狂，愛心湧了出來
@@ -245,10 +258,6 @@ amie-mood-best-friends = { $pokemon }在愛心雨中開心得手舞足蹈
 amie-meter = { $label } { $count }，共5個
 o-power-energy = 能量 { $count }，共10個
 o-power-regen = 恢復速度 { $rate }
-amie-hearts = { $count ->
-    [one] 1顆心
-   *[other] { $count }顆心
-}
 amie-part-off = { $pokemon }外面
 amie-part-head = 頭
 amie-part-body = 身體
@@ -285,6 +294,9 @@ head-it-ball = { $pokemon }
 head-it-ball-nobody = 毛線球
 head-it-no-pokemon = 沒有寶可夢{ $number }
 head-it-no-score = 沒有得分
+pss-no-offer = 未提供寶可夢
+pss-no-team = 未顯示隊伍
+no-timer = 沒有計時器
 head-it-lineup = { $first }、{ $second }和{ $third }
 head-it-estimate = pa3ds 估計你的提示提前量為 { $seconds } 秒，根據 { $taps } 次點擊
 
@@ -324,7 +336,7 @@ setting-pa3ds-azahar_folder-about = 可攜版Azahar所在的資料夾，也就�
 setting-pa3ds-hide_window = Azahar開啟時隱藏模組視窗
 setting-pa3ds-hide_window-about = Azahar開啟時隱藏pa3ds的視窗，也就是按兩下pa3ds時開啟的那個視窗，讓Alt+Tab中沒有pa3ds的東西夾在你和遊戲之間；設為false則讓它保持顯示，以便OBS透過它錄下pa3ds的聲音。
 setting-pa3ds-ui-pauses = 畫面文字中的停頓
-setting-pa3ds-ui-pauses-about = 在一起朗讀的幾段畫面文字之間加入停頓：標籤後加冒號，例如「初訓家：Brendan」，其餘之間加逗號。
+setting-pa3ds-ui-pauses-about = 在一起朗讀的幾段畫面文字之間加入停頓：標籤後加冒號，例如「初訓家：Brendan」，其餘之間加逗號，通往某處的兩個方向之間也加逗號，例如「東4，北1」。
 setting-pa3ds-ui-interrupt = 選單打斷語音
 setting-pa3ds-ui-interrupt-about = 選單游標移動時中斷語音，而不是排隊等候；pa3ds自己的按鍵一律會中斷語音。
 setting-pa3ds-ui-unfocused = Azahar在背景時仍朗讀
@@ -369,6 +381,8 @@ setting-pa3ds-navigation-show_y = 報出高度
 setting-pa3ds-navigation-show_y-about = 按C說出你所在的位置、按Shift加C說出所選物件的位置時，也在x和z之後以y說出高度：「x 71, z 35, y 20」；使用遊戲本身的單位，一格寬為18；pa3ds不知道高度時則省略，例如在《太陽／月亮》中。
 setting-pa3ds-navigation-sort_by_distance = 依距離排序
 setting-pa3ds-navigation-sort_by_distance-about = 清單模式的清單由近到遠排列，會隨著你走動而改變；設為false則每個物件在清單中的位置固定，依照遊戲本身資料表的順序，讓你能從位置分辨進過哪間房子；方向模式不論如何都由近到遠排列。
+setting-pa3ds-navigation-search_in_background = 在背景搜尋
+setting-pa3ds-navigation-search_in_background-about = P搜尋較長的路線時，繼續朗讀遊戲的文字、選單和按鍵，並以一對提示音提示，直到有結果；設為false則pa3ds會安靜等待P找到路線，這樣可能找得更快。不論如何，P都會在10秒後放棄。
 setting-pa3ds-touch-wrap = 循環移動
 setting-pa3ds-touch-wrap-about = 在觸控模式中，從最後一個按鈕回到第一個，從最下面一列回到最上面一列；設為false則停在兩端，這樣按幾次O一定會停在最下面一列。
 setting-pa3ds-touch-next_row = 繼續到下一列
@@ -460,6 +474,8 @@ settings-restart = 要立即重新啟動pa3ds，讓這些設定生效嗎？如�
 settings-unwritten = pa3ds無法寫入{ $path }，所以沒有任何變更。
 dialog-apply = 套用(&A)
 window-settings = 設定(&S)...
+# This language's own name, in itself, as the settings dialog lists it among the others.
+language-name = 繁體中文
 
 ## As pa3ds starts: its keys, its settings and Azahar's
 
@@ -546,10 +562,26 @@ kind-ice = 冰面
 kind-blank = 空白
 kind-wall = 牆
 kind-crumbled-cliff = 崩塌的懸崖
+kind-berry-spot = 樹果地
+kind-harvestable-berry-tree = 可收穫的樹果樹
+berry-tree-harvestable = 可收穫的{ $berry }樹
+kind-planted-berry = 已種下的樹果
+kind-dry-planted-berry = 乾燥的已種下的樹果
+kind-berry-sprout = 樹果幼苗
+kind-dry-berry-sprout = 乾燥的樹果幼苗
+kind-growing-berry-tree = 生長中的樹果樹
+kind-dry-growing-berry-tree = 乾燥的生長中的樹果樹
+kind-berry-tree-in-bloom = 開花的樹果樹
+kind-dry-berry-tree-in-bloom = 乾燥的開花的樹果樹
+kind-berry-tree-with-buds = 有花苞的樹果樹
+kind-dry-berry-tree-with-buds = 乾燥的有花苞的樹果樹
+kind-withered-berry-tree = 枯萎的樹果樹
+berry-weeds = 長了雜草的{ $what }
+kind-shaking-tree = 搖晃的樹
 
 ## Battle
 
-battle-battler = { $name } 等級{ $level } { $hp }
+battle-battler = { $name }{ $gap }等級{ $level }{ $gap }{ $hp }
 pokemon-form = { $form } { $name }
 battle-share = { $percent }%
 battle-party = { $count }隻寶可夢
@@ -557,8 +589,6 @@ battle-party = { $count }隻寶可夢
 ## Scenes
 
 narration = 旁白
-# This language's own name, in itself, as the settings dialog lists it among the others.
-language-name = 繁體中文
 
 registered-slot = { $way } { $item }
 registered-up = 上

@@ -35,3 +35,5 @@ pub mod scrolled;
 pub mod sources;
 
 pub mod claims;
+
+pub mod titles;

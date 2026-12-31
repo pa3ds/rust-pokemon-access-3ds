@@ -48,6 +48,9 @@ category-climbing = クライミング
 category-currents = 海流
 category-arrows = 矢印床
 category-pokemon = ポケモン
+category-towns = 町
+category-routes = 道路
+category-landmarks = 名所
 key-category = { $category }、{ $count }
 position = { $count }中{ $number }
 key-nothing-way = { $way }には何もない
@@ -69,6 +72,7 @@ key-one-way = 行き方は一つだけ
 out-at = 出る先は{ $bearing }
 past-teleporter = ワープパネルの先
 leads-to = { $place }への{ $thing }
+place-part = { $place } { $part }
 sign-saying = { $text }の看板
 span = { $low }から{ $high }
 either = { $these }または{ $last }
@@ -112,6 +116,7 @@ how-hop = ジャンプ
 how-bunny-hop = バニーホップ
 how-push = 押す
 how-ride-the-current = 海流に乗る
+p-current = 海流に乗って{ $bearing }
 how-dismount = 降りる
 how-smash = 砕く
 how-climb = 登る
@@ -136,9 +141,11 @@ p-more-teleporters = { $count ->
    *[other] あと{ $count }枚のワープパネル
 }
 p-out-and-back = ワープパネルで隣の部屋へ行って戻る
+p-through = { $thing }を通り抜ける
+p-then-interact = そして調べる
+p-face = { $way }を向いて、{ $then }
 how-up-the-ramp = 坂を上る
 how-down-the-ramp = 坂を下る
-p-current = 海流に乗って{ $bearing }
 p-to-push = { $way }に押すには：
 p-nudge = 少し{ $way }
 p-nudge-then = { $nudge }、それから
@@ -152,6 +159,7 @@ p-into = { $leg }、{ $place }へ
 p-and-ice-cleared = そして氷はすべて割れる
 p-ice-cleared = 氷が割れた
 p-no-path-to = { $thing }への経路なし
+p-too-long = 時間内に経路が見つからなかった
 p-no-route-in-game = このゲームではまだ経路がない
 p-no-route-on-streets = この通りでは経路がない
 p-gone = { $thing }がいなくなった
@@ -204,6 +212,7 @@ training-resting = { $pokemon } は休んでいる
 training-stat = { $stat } { $points }
 training-total = 合計
 training-total-points = 合計 { $points }/{ $full }
+training-score = { $count }/{ $goal }
 training-charged = チャージ完了
 training-fizzled = 消えた
 training-blocked = 防いだ
@@ -238,6 +247,10 @@ amie-mood-watching = { $pokemon }があなたの手を見ている
 amie-mood-looking-around = { $pokemon }があたりを見回している
 amie-mood-hand-raised = { $pokemon }が手を上げている
 amie-mood-your-face = { $pokemon }があなたの顔に近づいた
+amie-hearts = { $count ->
+    [one] ハート1つ
+   *[other] ハート{ $count }つ
+}
 amie-high-five = ハイタッチ！
 amie-mood-disliked = { $pokemon }はいやがっている…
 amie-mood-closer = { $pokemon }は大喜びで、ハートがあふれ出した
@@ -245,10 +258,6 @@ amie-mood-best-friends = { $pokemon }はハートの雨の中で大はしゃぎ�
 amie-meter = { $label } 5のうち{ $count }
 o-power-energy = エネルギー 10のうち{ $count }
 o-power-regen = 回復速度 { $rate }
-amie-hearts = { $count ->
-    [one] ハート1つ
-   *[other] ハート{ $count }つ
-}
 amie-part-off = { $pokemon }の外
 amie-part-head = 頭
 amie-part-body = 体
@@ -285,6 +294,9 @@ head-it-ball = { $pokemon }
 head-it-ball-nobody = 毛糸玉
 head-it-no-pokemon = ポケモン{ $number }はいない
 head-it-no-score = スコアなし
+pss-no-offer = 提示なし
+pss-no-team = 手持ちの表示なし
+no-timer = タイマーなし
 head-it-lineup = { $first }、{ $second }と{ $third }
 head-it-estimate = pa3dsの推定では、合図の先行時間は{ $seconds }秒です（{ $taps }回のタップから）
 
@@ -324,7 +336,7 @@ setting-pa3ds-azahar_folder-about = ポータブル版Azaharのあるフォル�
 setting-pa3ds-hide_window = Azaharを開いている間MODのウィンドウを隠す
 setting-pa3ds-hide_window-about = Azaharを開いている間、pa3dsをダブルクリックしたときに開くウィンドウを隠し、Alt+Tabであなたとゲームの間にpa3dsのものが入らないようにする。falseにすると表示したままになり、OBSでそのウィンドウを通してpa3dsの音を録音できる。
 setting-pa3ds-ui-pauses = 画面の文字の間に区切りを入れる
-setting-pa3ds-ui-pauses-about = 一緒に読み上げる画面の文字の間に区切りを入れる。「おや：Brendan」のようにラベルの後にはコロン、それ以外の間にはコンマ。
+setting-pa3ds-ui-pauses-about = 一緒に読み上げる画面の文字の間に区切りを入れる。「おや：Brendan」のようにラベルの後にはコロン、それ以外の間と、「東4、北1」のように何かへの2つの方向の間にはコンマ。
 setting-pa3ds-ui-interrupt = メニューで読み上げを中断する
 setting-pa3ds-ui-interrupt-about = メニューのカーソルが動いたとき、読み上げを順番待ちにせず中断する。pa3ds自身のキーは常に中断する。
 setting-pa3ds-ui-unfocused = Azaharが背面にあるときも読み上げる
@@ -369,6 +381,8 @@ setting-pa3ds-navigation-show_y = 高さを読み上げる
 setting-pa3ds-navigation-show_y-about = Cで今いる場所を、ShiftとCで選んだものの場所を言うとき、xとzの後にyとして高さも言う：「x 71、z 35、y 20」。単位はゲーム自体のもので、1マスの幅が18。サン・ムーンのようにpa3dsが高さを知らない場合は言わない。
 setting-pa3ds-navigation-sort_by_distance = 距離順に並べる
 setting-pa3ds-navigation-sort_by_distance-about = リストモードのリストを近い順に並べる。歩くと順番が変わる。falseにすると、ゲーム自体の表の順番でそれぞれの位置が固定され、リストのどこにあるかで、どの家に入ったことがあるかがわかる。方向モードはどちらでも近い順。
+setting-pa3ds-navigation-search_in_background = バックグラウンドで探す
+setting-pa3ds-navigation-search_in_background-about = Pが長い経路を探している間も、ゲームの文字、メニュー、キーの読み上げを続け、答えが出るまで2つの音を鳴らす。falseにすると、Pが見つけるまでpa3dsは黙って待つ。そのほうが早く見つかることがある。どちらでも、Pは10秒であきらめる。
 setting-pa3ds-touch-wrap = 端で最初に戻る
 setting-pa3ds-touch-wrap-about = タッチモードで、最後のボタンから最初のボタンへ、一番下の行から一番上の行へ戻る。falseにすると端で止まるので、Oを何回か押せば必ず一番下の行で止まる。
 setting-pa3ds-touch-next_row = 次の行へ進む
@@ -380,7 +394,7 @@ setting-pa3ds-touch-drag-toggle = 押してつかみ、もう一度押して離�
 setting-pa3ds-amie-descriptions = ポケモンのしていることを説明する
 setting-pa3ds-amie-descriptions-about = ポケパルレとポケリフレで、ポケモンのしていることを始まりと終わりに伝える。あたりを見回す、あなたの手を見る、食べる、ハイタッチのために手を上げるなど。動きのひとつひとつも、そのポケモンだけの文で伝える。なでて出たハートの数と、ハイタッチが決まったことも伝える。
 setting-pa3ds-amie-fidgets = ポケモンの何気ないしぐさを説明する
-setting-pa3ds-amie-fidgets-about = ポケパルレの説明がオンのとき、ポケモンが数秒ごとに自分からする小さなしぐさも伝える。オフのときは、あなたへの反応だけを伝える。
+setting-pa3ds-amie-fidgets-about = 説明がオンのとき、ポケモンが数秒ごとに自分からする小さなしぐさも伝える。オフのときは、あなたへの反応だけを伝える。
 setting-pa3ds-amie-berry_first = もぎってナッツできのみを先に言う
 setting-pa3ds-amie-berry_first-about = きのみをほしがるポケモンを、きのみをあげる順に、きのみ、ポケモンの順で言う：「パイルのみをピカチュウに」。falseにするとポケモンを先に言う：「ピカチュウはパイルのみがほしい」。
 setting-pa3ds-amie-one_at_a_time = もぎってナッツでポケモンを一匹ずつ言う
@@ -460,6 +474,8 @@ settings-restart = 設定を反映するために、今すぐpa3dsを再起動�
 settings-unwritten = { $path }に書き込めなかったので、何も変わっていません。
 dialog-apply = 適用(&A)
 window-settings = 設定(&S)...
+# This language's own name, in itself, as the settings dialog lists it among the others.
+language-name = 日本語
 
 ## As pa3ds starts: its keys, its settings and Azahar's
 
@@ -546,10 +562,26 @@ kind-ice = 氷
 kind-blank = 空き
 kind-wall = 壁
 kind-crumbled-cliff = 崩れた崖
+kind-berry-spot = きのみの土
+kind-harvestable-berry-tree = 収穫できる きのみの木
+berry-tree-harvestable = 収穫できる { $berry }の木
+kind-planted-berry = 植えた きのみ
+kind-dry-planted-berry = 土が乾いた 植えた きのみ
+kind-berry-sprout = きのみの芽
+kind-dry-berry-sprout = 土が乾いた きのみの芽
+kind-growing-berry-tree = 育っている きのみの木
+kind-dry-growing-berry-tree = 土が乾いた 育っている きのみの木
+kind-berry-tree-in-bloom = 花が咲いた きのみの木
+kind-dry-berry-tree-in-bloom = 土が乾いた 花が咲いた きのみの木
+kind-berry-tree-with-buds = つぼみが ついた きのみの木
+kind-dry-berry-tree-with-buds = 土が乾いた つぼみが ついた きのみの木
+kind-withered-berry-tree = 枯れた きのみの木
+berry-weeds = 雑草が生えた { $what }
+kind-shaking-tree = 揺れる木
 
 ## Battle
 
-battle-battler = { $name } レベル{ $level } { $hp }
+battle-battler = { $name }{ $gap }レベル{ $level }{ $gap }{ $hp }
 pokemon-form = { $form } { $name }
 battle-share = { $percent }%
 battle-party = ポケモン{ $count }匹
@@ -557,8 +589,6 @@ battle-party = ポケモン{ $count }匹
 ## Scenes
 
 narration = ナレーション
-# This language's own name, in itself, as the settings dialog lists it among the others.
-language-name = 日本語
 
 registered-slot = { $way } { $item }
 registered-up = 上

@@ -344,6 +344,12 @@ sprite-0x2042 = scintillement
 sprite-0x203e = plot
 # en shaking grass: TOBI_KUSA, no script: three on Route 6 and three on Route 18, rustling till a wild Pokémon "leaped out of the tall grass" (text 124:261)
 sprite-0x2002 = herbe qui bouge
+# en shadow
+sprite-0x2005 = ombre
+# en shadow
+sprite-0x2006 = ombre
+# en dirt mound
+sprite-0x2004 = monticule de terre
 # en lurking Pokémon: ENEMY3D, shared script 2000: nine in the Glittering Cave, drawn as nothing, a wild battle as the player comes up to one (spike 239)
 sprite-0x95 = Pokémon embusqué
 
@@ -500,42 +506,6 @@ furniture-0x2a46 = Arrêt Rue Septentrionale - Ouest
 # in a group where its message opens as the group's does in any one language. The first five
 # slots, zone 0x2, are the player's house.
 # soft soil: story 127:1, Route 7, zone 0x160
-place-0x160-furniture-2 = sol meuble
-place-0x160-furniture-3 = sol meuble
-place-0x160-furniture-4 = sol meuble
-place-0x160-furniture-5 = sol meuble
-place-0x160-furniture-6 = sol meuble
-place-0x160-furniture-7 = sol meuble
-place-0x160-furniture-8 = sol meuble
-place-0x160-furniture-9 = sol meuble
-place-0x160-furniture-10 = sol meuble
-place-0x160-furniture-11 = sol meuble
-place-0x160-furniture-12 = sol meuble
-place-0x160-furniture-13 = sol meuble
-place-0x160-furniture-14 = sol meuble
-place-0x160-furniture-15 = sol meuble
-place-0x160-furniture-16 = sol meuble
-place-0x160-furniture-17 = sol meuble
-place-0x160-furniture-18 = sol meuble
-place-0x160-furniture-19 = sol meuble
-place-0x160-furniture-20 = sol meuble
-place-0x160-furniture-21 = sol meuble
-place-0x160-furniture-22 = sol meuble
-place-0x160-furniture-23 = sol meuble
-place-0x160-furniture-24 = sol meuble
-place-0x160-furniture-25 = sol meuble
-place-0x160-furniture-26 = sol meuble
-place-0x160-furniture-27 = sol meuble
-place-0x160-furniture-28 = sol meuble
-place-0x160-furniture-29 = sol meuble
-place-0x160-furniture-30 = sol meuble
-place-0x160-furniture-31 = sol meuble
-place-0x160-furniture-32 = sol meuble
-place-0x160-furniture-33 = sol meuble
-place-0x160-furniture-34 = sol meuble
-place-0x160-furniture-35 = sol meuble
-place-0x160-furniture-36 = sol meuble
-place-0x160-furniture-37 = sol meuble
 # audio guide: story 370:9, Lumiose City, zones 0x68 to 0x6a
 place-0x68-furniture-0 = audioguide
 place-0x68-furniture-1 = audioguide

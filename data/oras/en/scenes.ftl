@@ -815,3 +815,18 @@ shoal-cave-high-tide = The tide is in. Sand runs north from the cave mouth betwe
 
 # Arriving in Shoal Cave's entrance room at low tide.
 shoal-cave-low-tide = The tide is out. Wet sand runs north from the cave mouth, round a shallow pool the sea has left, to low ledges of brown rock with wooden steps up them, and a dark passage beyond.
+
+# The old men of Mauville Hills give their O-Powers away: "All right, let's start."
+o-powers-1 = The five old men, in shirts of yellow, red, blue, green and pink, walk in a circle round the man. The one in yellow stops face to face with him, and everything goes black.
+# "Eeek... Whoa!"
+o-powers-2 = It grows light again, and the old man in yellow is gone. The other four circle the man until the one in red stands face to face with him. Black again.
+# "Agh..."
+o-powers-3 = The old man in red is gone too. The other three circle, and the one in blue stops before the man. Black again.
+# "Ah, ah..."
+o-powers-4 = The one in blue is gone. The last two circle, and the one in green stops before the man. Black again.
+# "Yeaaah..."
+o-powers-5 = Only the old man in pink is left. He walks round to face the man, and it goes black.
+# "Hey!"
+o-powers-6 = It is light, and the old men are all gone. You stand facing the man, and he has changed: his grey suit is now bright pink, his brown hair a deep purple, his pale skin tanned, and his glasses are gone.
+# "Adieu!"
+o-powers-7 = { SPRITE(308) } walks away past the TV and out of sight.

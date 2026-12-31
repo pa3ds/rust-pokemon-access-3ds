@@ -37,6 +37,11 @@ texture-complete0 = corona di bronzo
 texture-complete1 = corona d'argento
 texture-complete2 = corona d'oro
 texture-complete3 = corona di platino
+texture-shot_icon00 = tiro nero
+texture-shot_icon01 = tiro verde
+texture-shot_icon02 = tiro blu
+texture-shot_icon03 = tiro arancione
+texture-shot_icon04 = tiro giallo
 texture-menu_bg_button = inizia
 texture-msg_win_c = chiudi
 texture-list_button = sacchi d'allenamento
@@ -53,6 +58,12 @@ texture-bgbutton_L = precedente
 texture-bgbutton_R = successivo
 texture-button_back = indietro
 texture-button_exit = esci
+texture-exit = esci
+texture-exit_icon = esci
+texture-play_left = gioco precedente
+texture-play_right = gioco successivo
+texture-left_btn = sinistra
+texture-right_btn = destra
 texture-button_food = Pokébignè
 texture-button_play = giochi
 texture-button_ball = indietro
@@ -101,11 +112,6 @@ history-times = { $what } { $count ->
     [one] una volta
    *[other] { $count } volte
 }
-texture-shot_icon00 = tiro nero
-texture-shot_icon01 = tiro verde
-texture-shot_icon02 = tiro blu
-texture-shot_icon03 = tiro arancione
-texture-shot_icon04 = tiro giallo
 texture-search_icon06 = senza corpo
 texture-search_icon10 = con zampe
 texture-search_icon14 = con pinne

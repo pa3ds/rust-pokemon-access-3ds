@@ -3,9 +3,13 @@
 
 ## The field
 
+dex-caught = { $count } gefangen
+dex-seen = { $count } gesehen
+kind-PC = PC
 kind-photo-spot = Fotospot
 kind-fishing-spot = Angelplatz
 kind-spray = Wasserwirbel
+kind-shaking-bush = raschelnder Busch
 kind-platform = Plattform
 
 kind-bed = Bett
@@ -102,6 +106,10 @@ surf-score = { $score } Punkte Rekord { $best }
 surf-progress = { $percent } Prozent der Strecke
 surf-crash = gestürzt bei { $move }
 surf-fell = gestürzt
+surf-spin-up = Rückwärtssalto
+surf-spin-down = Vorwärtssalto
+surf-spin-left = Rolle links
+surf-spin-right = Rolle rechts
 surf-landing = Landebonus
 surf-move = Kunststück
 

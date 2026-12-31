@@ -3,9 +3,19 @@
 
 ## The field
 
+dex-caught = { $count ->
+    [one] { $count } capturado
+   *[other] { $count } capturados
+}
+dex-seen = { $count ->
+    [one] { $count } visto
+   *[other] { $count } vistos
+}
+kind-PC = PC
 kind-photo-spot = punto de fotos
 kind-fishing-spot = punto de pesca
 kind-spray = salpicaduras
+kind-shaking-bush = arbusto que se agita
 kind-platform = plataforma
 
 kind-bed = cama
@@ -102,6 +112,10 @@ surf-score = { $score } puntos récord { $best }
 surf-progress = { $percent } por ciento del recorrido
 surf-crash = caída en { $move }
 surf-fell = caída
+surf-spin-up = mortal hacia atrás
+surf-spin-down = mortal hacia delante
+surf-spin-left = giro a la izquierda
+surf-spin-right = giro a la derecha
 surf-landing = bonificación por amerizaje
 surf-move = acrobacia
 

@@ -344,6 +344,12 @@ sprite-0x2042 = 반짝임
 sprite-0x203e = 교통콘
 # en shaking grass: TOBI_KUSA, no script: three on Route 6 and three on Route 18, rustling till a wild Pokémon "leaped out of the tall grass" (text 124:261)
 sprite-0x2002 = 흔들리는 풀숲
+# en shadow
+sprite-0x2005 = 그림자
+# en shadow
+sprite-0x2006 = 그림자
+# en dirt mound
+sprite-0x2004 = 흙무더기
 # en lurking Pokémon: ENEMY3D, shared script 2000: nine in the Glittering Cave, drawn as nothing, a wild battle as the player comes up to one (spike 239)
 sprite-0x95 = 숨어 있는 포켓몬
 
@@ -500,42 +506,6 @@ furniture-0x2a46 = 노스사이드 서쪽 정류장
 # in a group where its message opens as the group's does in any one language. The first five
 # slots, zone 0x2, are the player's house.
 # soft soil: story 127:1, Route 7, zone 0x160
-place-0x160-furniture-2 = 푹신푹신한 땅
-place-0x160-furniture-3 = 푹신푹신한 땅
-place-0x160-furniture-4 = 푹신푹신한 땅
-place-0x160-furniture-5 = 푹신푹신한 땅
-place-0x160-furniture-6 = 푹신푹신한 땅
-place-0x160-furniture-7 = 푹신푹신한 땅
-place-0x160-furniture-8 = 푹신푹신한 땅
-place-0x160-furniture-9 = 푹신푹신한 땅
-place-0x160-furniture-10 = 푹신푹신한 땅
-place-0x160-furniture-11 = 푹신푹신한 땅
-place-0x160-furniture-12 = 푹신푹신한 땅
-place-0x160-furniture-13 = 푹신푹신한 땅
-place-0x160-furniture-14 = 푹신푹신한 땅
-place-0x160-furniture-15 = 푹신푹신한 땅
-place-0x160-furniture-16 = 푹신푹신한 땅
-place-0x160-furniture-17 = 푹신푹신한 땅
-place-0x160-furniture-18 = 푹신푹신한 땅
-place-0x160-furniture-19 = 푹신푹신한 땅
-place-0x160-furniture-20 = 푹신푹신한 땅
-place-0x160-furniture-21 = 푹신푹신한 땅
-place-0x160-furniture-22 = 푹신푹신한 땅
-place-0x160-furniture-23 = 푹신푹신한 땅
-place-0x160-furniture-24 = 푹신푹신한 땅
-place-0x160-furniture-25 = 푹신푹신한 땅
-place-0x160-furniture-26 = 푹신푹신한 땅
-place-0x160-furniture-27 = 푹신푹신한 땅
-place-0x160-furniture-28 = 푹신푹신한 땅
-place-0x160-furniture-29 = 푹신푹신한 땅
-place-0x160-furniture-30 = 푹신푹신한 땅
-place-0x160-furniture-31 = 푹신푹신한 땅
-place-0x160-furniture-32 = 푹신푹신한 땅
-place-0x160-furniture-33 = 푹신푹신한 땅
-place-0x160-furniture-34 = 푹신푹신한 땅
-place-0x160-furniture-35 = 푹신푹신한 땅
-place-0x160-furniture-36 = 푹신푹신한 땅
-place-0x160-furniture-37 = 푹신푹신한 땅
 # audio guide: story 370:9, Lumiose City, zones 0x68 to 0x6a
 place-0x68-furniture-0 = 가이드 박스
 place-0x68-furniture-1 = 가이드 박스

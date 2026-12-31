@@ -523,3 +523,18 @@ epilogue-home-3 = Du gehst hinein.
 epilogue-home-4 = Du stehst in deinem Zimmer neben deinem Bett.
 shoal-cave-high-tide = Es ist Flut. Sand zieht sich vom Höhleneingang nach Norden zwischen Wänden aus braunem Fels, bis zum Meerwasser, das in die Höhle geströmt ist.
 shoal-cave-low-tide = Es ist Ebbe. Nasser Sand zieht sich vom Höhleneingang nach Norden, um einen flachen Tümpel herum, den das Meer zurückgelassen hat, bis zu niedrigen Vorsprüngen aus braunem Fels mit Holzstufen hinauf, und dahinter ein dunkler Gang.
+
+# The old men of Mauville Hills give their O-Powers away: "All right, let's start."
+o-powers-1 = Die fünf alten Männer, in Hemden in Gelb, Rot, Blau, Grün und Rosa, gehen im Kreis um den Mann herum. Der in Gelb bleibt ihm direkt gegenüber stehen, und alles wird schwarz.
+# "Eeek... Whoa!"
+o-powers-2 = Es wird wieder hell, und der alte Mann in Gelb ist fort. Die anderen vier umkreisen den Mann, bis der in Rot ihm direkt gegenübersteht. Wieder schwarz.
+# "Agh..."
+o-powers-3 = Auch der alte Mann in Rot ist fort. Die anderen drei gehen im Kreis, und der in Blau bleibt vor dem Mann stehen. Wieder schwarz.
+# "Ah, ah..."
+o-powers-4 = Der in Blau ist fort. Die letzten zwei gehen im Kreis, und der in Grün bleibt vor dem Mann stehen. Wieder schwarz.
+# "Yeaaah..."
+o-powers-5 = Nur der alte Mann in Rosa ist noch da. Er geht herum, bis er dem Mann gegenübersteht, und es wird schwarz.
+# "Hey!"
+o-powers-6 = Es ist hell, und die alten Männer sind alle fort. Du stehst dem Mann gegenüber, und er hat sich verändert: Sein grauer Anzug ist jetzt leuchtend rosa, sein braunes Haar tief violett, seine blasse Haut gebräunt, und seine Brille ist weg.
+# "Adieu!"
+o-powers-7 = { SPRITE(308) } geht am Fernseher vorbei davon und ist nicht mehr zu sehen.

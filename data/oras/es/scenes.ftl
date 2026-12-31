@@ -522,3 +522,18 @@ epilogue-home-3 = Entras.
 epilogue-home-4 = Estás junto a tu cama, en tu habitación.
 shoal-cave-high-tide = La marea está alta. La arena se extiende hacia el norte desde la boca de la cueva entre paredes de roca marrón, hasta el agua del mar que ha entrado en la cueva.
 shoal-cave-low-tide = La marea está baja. La arena mojada se extiende hacia el norte desde la boca de la cueva, rodeando una charca poco profunda que ha dejado el mar, hasta unos salientes bajos de roca marrón con escalones de madera para subirlos, y más allá un pasaje oscuro.
+
+# The old men of Mauville Hills give their O-Powers away: "All right, let's start."
+o-powers-1 = Los cinco ancianos, con camisetas amarilla, roja, azul, verde y rosa, caminan en círculo alrededor del hombre. El de amarillo se detiene cara a cara con él, y todo se queda a oscuras.
+# "Eeek... Whoa!"
+o-powers-2 = Vuelve la luz, y el anciano de amarillo ya no está. Los otros cuatro dan vueltas alrededor del hombre hasta que el de rojo queda cara a cara con él. Otra vez a oscuras.
+# "Agh..."
+o-powers-3 = Tampoco está ya el anciano de rojo. Los otros tres dan vueltas, y el de azul se detiene ante el hombre. Otra vez a oscuras.
+# "Ah, ah..."
+o-powers-4 = El de azul ya no está. Los dos últimos dan vueltas, y el de verde se detiene ante el hombre. Otra vez a oscuras.
+# "Yeaaah..."
+o-powers-5 = Solo queda el anciano de rosa. Da la vuelta hasta quedar frente al hombre, y todo se oscurece.
+# "Hey!"
+o-powers-6 = Hay luz, y ya no queda ningún anciano. Estás frente al hombre, y ha cambiado: su traje gris es ahora de un rosa vivo, su pelo castaño es morado oscuro, su piel pálida está bronceada y ya no lleva gafas.
+# "Adieu!"
+o-powers-7 = { SPRITE(308) } se aleja, pasa junto al televisor y se pierde de vista.

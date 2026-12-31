@@ -4,9 +4,6 @@
 
 ## Soaring on Latios or Latias
 
-category-towns = 城鎮
-category-routes = 道路
-category-landmarks = 名勝
 category-mirage-spots = 幻影之地
 kind-flock = 鳥群
 kind-storm-clouds = 暴風雲
@@ -18,17 +15,6 @@ sky-facing = 面向{ $way }
 
 ## What is on ORAS's maps alone
 
-kind-berry-spot = 樹果地
-kind-harvestable-berry-tree = 可收穫的樹果樹
-berry-tree-harvestable = 可收穫的{ $berry }樹
-kind-planted-berry = 已種下的樹果
-kind-dry-planted-berry = 乾燥的已種下的樹果
-kind-berry-sprout = 樹果幼苗
-kind-dry-berry-sprout = 乾燥的樹果幼苗
-kind-growing-berry-tree = 生長中的樹果樹
-kind-dry-growing-berry-tree = 乾燥的生長中的樹果樹
-kind-berry-tree-in-bloom = 開花的樹果樹
-kind-dry-berry-tree-in-bloom = 乾燥的開花的樹果樹
 kind-soft-soil = 鬆軟土壤
 kind-ash-pile = 火山灰堆
 kind-hidden-Pokemon = 隱藏的寶可夢

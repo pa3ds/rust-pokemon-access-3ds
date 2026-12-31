@@ -55,8 +55,8 @@ turn-around = turn around
 
 ## The list of what is on the map, and the navigation keys' answers
 
-# The categories the list is walked by (`things.CATEGORIES`), and soaring's (ORAS's
-# `words.ftl`): "exits, 3".
+# The categories the list is walked by (`things.CATEGORIES`), the last three the town map's and
+# soaring's, whose mirage spots are in ORAS's `words.ftl`: "exits, 3".
 category-all = all
 category-exits = exits
 category-signs = interactables
@@ -71,6 +71,9 @@ category-climbing = climbing
 category-currents = currents
 category-arrows = arrows
 category-pokemon = pokémon
+category-towns = towns
+category-routes = routes
+category-landmarks = landmarks
 # A category chosen, with how many things are in it.
 key-category = { $category }, { $count }
 # Where a thing is in its category, "1 of 3", and in a list of ways a boulder can be pushed.
@@ -108,6 +111,10 @@ past-teleporter = past a teleporter
 # What an exit is called, then where it leads, when that is another place, the game's own word
 # for it: "edge to Route 101".
 leads-to = { $thing } to { $place }
+# A part of a place, both the game's own words: Sun's as its sign shows them walking in, the place
+# over its part, said on a path into it and on a leg of P's way into it, "path to Hau'oli City
+# Marina"; X's Lumiose City by its street on the Town Map, "Lumiose City South Boulevard".
+place-part = { $place } { $part }
 # A sign named by its first line, the game's own words: "Route 1 sign", "Trainer Tips sign".
 sign-saying = { $text } sign
 # A thing's coordinates spanning several cells: "x 80 to 119".
@@ -347,6 +354,8 @@ training-resting = { $pokemon } is resting
 training-stat = { $stat } { $points }
 training-total = total
 training-total-points = total { $points } of { $full }
+# A round's score against its goal, as the game's top screen shows it: "34 of 50".
+training-score = { $count } of { $goal }
 # A press held on a goal: said as its aura comes, and let go then it is a Charged Shot; and if it
 # burns out with the press still down.
 training-charged = charged
@@ -825,12 +834,43 @@ kind-ice = ice
 kind-blank = blank
 kind-wall = wall
 kind-crumbled-cliff = crumbled cliff
+# Where a Berry is planted, ORAS's spots and the patches of X's and Y's Berry field:
+# what grows in one, unread.
+kind-berry-spot = berry spot
+# A tree whose Berries are ready to pick, its Berry unnamed where the game's text has no
+# name for it (spike 293).
+kind-harvestable-berry-tree = harvestable berry tree
+# A tree with Berries to pick, by the game's name for its Berry: "harvestable Nanab
+# Berry tree". The Berries on the tree show which it is.
+berry-tree-harvestable = harvestable { $berry } tree
+# A Berry growing, by its stage as the game says it facing the spot, "This is where you
+# planted the Pecha Berry!" to "The Pecha Berry tree is in bloom!", each dry while its
+# soil is: "The soil is dry...".
+kind-planted-berry = planted berry
+kind-dry-planted-berry = dry planted berry
+kind-berry-sprout = berry sprout
+kind-dry-berry-sprout = dry berry sprout
+kind-growing-berry-tree = growing berry tree
+kind-dry-growing-berry-tree = dry growing berry tree
+kind-berry-tree-in-bloom = berry tree in bloom
+kind-dry-berry-tree-in-bloom = dry berry tree in bloom
+# X's and Y's alone, as they say them: "The Pecha Berry tree has buds!", "The Pecha
+# Berry tree has withered...", and, of what grows in a patch with weeds round it, "A weed
+# is growing here.".
+kind-berry-tree-with-buds = berry tree with buds
+kind-dry-berry-tree-with-buds = dry berry tree with buds
+kind-withered-berry-tree = withered berry tree
+berry-weeds = { $what } with weeds
+# A tree a wild Pokémon is shaking, one it leaps out at: Sun's, listed only while they
+# shake, and those of X's and Y's Berry field.
+kind-shaking-tree = shaking tree
 
 ## Battle
 
 # Each side's Pokémon, its name and gender sign, its level, and its HP: yours as the game shows it,
 # "20/20", the enemy's as a share of its bar, since a bar is all the game shows (ADR-0015).
-battle-battler = { $name } L{ $level } { $hp }
+# The gap is a space, or a comma and a space under `pauses`.
+battle-battler = { $name }{ $gap }L{ $level }{ $gap }{ $hp }
 # A Pokémon with the form the game draws it in, its name from the game's own Pokédex, for
 # the battle keys that say a side again: "Alola Form Raichu♂", "Pom-Pom Style Oricorio".
 pokemon-form = { $form } { $name }

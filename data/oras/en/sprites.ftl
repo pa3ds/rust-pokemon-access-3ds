@@ -199,6 +199,9 @@ sprite-0x2009 = big boulder
 # KIRAKIRA: the sparkle at each of the 28 places a Mega Stone lies, a script each from 0x41f
 # to 0x43a (or_mega_stone: "Brendan found a Sablenite!"); the word is story 330:64's
 sprite-0x203d = Mega Stone
+# BAG: on Route 101 while Professor Birch is chased (or_opening); the words are Mauville's
+# quiz's, story 202:23
+sprite-0x2049 = Professor Birch’s Bag
 # DOLL_RURIRI: text 56:111, in both houses in Littleroot
 sprite-0x204a = Azurill Doll
 # DOLL_ENEKO: text 56:112

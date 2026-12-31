@@ -344,6 +344,12 @@ sprite-0x2042 = Funkeln
 sprite-0x203e = Leitkegel
 # en shaking grass: TOBI_KUSA, no script: three on Route 6 and three on Route 18, rustling till a wild Pokémon "leaped out of the tall grass" (text 124:261)
 sprite-0x2002 = raschelndes Gras
+# en shadow
+sprite-0x2005 = Schatten
+# en shadow
+sprite-0x2006 = Schatten
+# en dirt mound
+sprite-0x2004 = Erdhügel
 # en lurking Pokémon: ENEMY3D, shared script 2000: nine in the Glittering Cave, drawn as nothing, a wild battle as the player comes up to one (spike 239)
 sprite-0x95 = lauerndes Pokémon
 
@@ -500,42 +506,6 @@ furniture-0x2a46 = Die Haltestelle im Westen des Nordrings
 # in a group where its message opens as the group's does in any one language. The first five
 # slots, zone 0x2, are the player's house.
 # soft soil: story 127:1, Route 7, zone 0x160
-place-0x160-furniture-2 = Lehmboden
-place-0x160-furniture-3 = Lehmboden
-place-0x160-furniture-4 = Lehmboden
-place-0x160-furniture-5 = Lehmboden
-place-0x160-furniture-6 = Lehmboden
-place-0x160-furniture-7 = Lehmboden
-place-0x160-furniture-8 = Lehmboden
-place-0x160-furniture-9 = Lehmboden
-place-0x160-furniture-10 = Lehmboden
-place-0x160-furniture-11 = Lehmboden
-place-0x160-furniture-12 = Lehmboden
-place-0x160-furniture-13 = Lehmboden
-place-0x160-furniture-14 = Lehmboden
-place-0x160-furniture-15 = Lehmboden
-place-0x160-furniture-16 = Lehmboden
-place-0x160-furniture-17 = Lehmboden
-place-0x160-furniture-18 = Lehmboden
-place-0x160-furniture-19 = Lehmboden
-place-0x160-furniture-20 = Lehmboden
-place-0x160-furniture-21 = Lehmboden
-place-0x160-furniture-22 = Lehmboden
-place-0x160-furniture-23 = Lehmboden
-place-0x160-furniture-24 = Lehmboden
-place-0x160-furniture-25 = Lehmboden
-place-0x160-furniture-26 = Lehmboden
-place-0x160-furniture-27 = Lehmboden
-place-0x160-furniture-28 = Lehmboden
-place-0x160-furniture-29 = Lehmboden
-place-0x160-furniture-30 = Lehmboden
-place-0x160-furniture-31 = Lehmboden
-place-0x160-furniture-32 = Lehmboden
-place-0x160-furniture-33 = Lehmboden
-place-0x160-furniture-34 = Lehmboden
-place-0x160-furniture-35 = Lehmboden
-place-0x160-furniture-36 = Lehmboden
-place-0x160-furniture-37 = Lehmboden
 # audio guide: story 370:9, Lumiose City, zones 0x68 to 0x6a
 place-0x68-furniture-0 = Audioguide
 place-0x68-furniture-1 = Audioguide

@@ -758,14 +758,19 @@ id = "y-weapon-fires-arrive"
 # top of the steps (row 9, and in Wikstrom's room all of row 17), starts a close view of the
 # member some 2 s before their first line. Seen in X; Y played each to the same frames (the
 # movies replayed on Y from the save made Y's by spike 212's `y`).
+#
+# None of them, nor the Champion's, is said to a Champion: 2640 is the event flag X's Hall of Fame
+# asks, as Omega Ruby's asks 2720 (`../oras/scenes.toml`, spike 375).
 [[scene]]
 zone = 0xf7
+unless = 2640
 
 [[scene.beat]]
 id = "league-corridor-fire"
 
 [[scene]]
 zone = 0xf7
+unless = 2640
 trigger = 3
 
 [[scene.beat]]
@@ -778,6 +783,7 @@ id = "league-lift-fire-2"
 
 [[scene]]
 zone = 0xfb
+unless = 2640
 trigger = 0
 
 [[scene.beat]]
@@ -794,6 +800,7 @@ id = "malva-room-3"
 
 [[scene]]
 zone = 0xfb
+unless = 2640
 trigger = 1
 
 [[scene.beat]]
@@ -802,12 +809,14 @@ id = "malva-waits"
 
 [[scene]]
 zone = 0xf8
+unless = 2640
 
 [[scene.beat]]
 id = "league-corridor-water"
 
 [[scene]]
 zone = 0xf8
+unless = 2640
 trigger = 3
 
 [[scene.beat]]
@@ -820,6 +829,7 @@ id = "league-lift-water-2"
 
 [[scene]]
 zone = 0xfc
+unless = 2640
 trigger = 0
 
 [[scene.beat]]
@@ -840,6 +850,7 @@ id = "siebold-room-4"
 
 [[scene]]
 zone = 0xfc
+unless = 2640
 trigger = 1
 
 [[scene.beat]]
@@ -848,12 +859,14 @@ id = "siebold-waits"
 
 [[scene]]
 zone = 0xf9
+unless = 2640
 
 [[scene.beat]]
 id = "league-corridor-steel"
 
 [[scene]]
 zone = 0xf9
+unless = 2640
 trigger = 3
 
 [[scene.beat]]
@@ -866,6 +879,7 @@ id = "league-lift-steel-2"
 
 [[scene]]
 zone = 0xfd
+unless = 2640
 trigger = 0
 
 [[scene.beat]]
@@ -886,6 +900,7 @@ id = "wikstrom-room-4"
 
 [[scene]]
 zone = 0xfd
+unless = 2640
 trigger = 1
 
 [[scene.beat]]
@@ -894,12 +909,14 @@ id = "wikstrom-waits"
 
 [[scene]]
 zone = 0xfa
+unless = 2640
 
 [[scene.beat]]
 id = "league-corridor-dragon"
 
 [[scene]]
 zone = 0xfa
+unless = 2640
 trigger = 3
 
 [[scene.beat]]
@@ -912,6 +929,7 @@ id = "league-lift-dragon-2"
 
 [[scene]]
 zone = 0xfe
+unless = 2640
 trigger = 0
 
 [[scene.beat]]
@@ -932,6 +950,7 @@ id = "drasna-room-4"
 
 [[scene]]
 zone = 0xfe
+unless = 2640
 trigger = 1
 
 [[scene.beat]]
@@ -946,12 +965,14 @@ id = "drasna-waits"
 # her first line. Seen in X alone, and said in both, as the Elite Four's chambers matched in Y.
 [[scene]]
 zone = 0xff
+unless = 2640
 
 [[scene.beat]]
 id = "champion-hall"
 
 [[scene]]
 zone = 0xff
+unless = 2640
 trigger = 3
 
 [[scene.beat]]
@@ -960,6 +981,7 @@ id = "champion-lift"
 
 [[scene]]
 zone = 0x100
+unless = 2640
 
 [[scene.beat]]
 at = 1
@@ -967,6 +989,7 @@ id = "champion-room"
 
 [[scene]]
 zone = 0x100
+unless = 2640
 trigger = 0
 
 [[scene.beat]]

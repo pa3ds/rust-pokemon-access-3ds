@@ -3,9 +3,13 @@
 
 ## The field
 
+dex-caught = 捕まえた数{ $count }
+dex-seen = 見つけた数{ $count }
+kind-PC = パソコン
 kind-photo-spot = さつえいスポット
 kind-fishing-spot = つりスポット
 kind-spray = みずしぶき
+kind-shaking-bush = 揺れる茂み
 kind-platform = 台座
 
 kind-bed = ベッド
@@ -99,6 +103,10 @@ surf-score = スコア{ $score } ベスト{ $best }
 surf-progress = コースの{ $percent }パーセント
 surf-crash = { $move }で着水失敗
 surf-fell = 着水失敗
+surf-spin-up = バックフリップ
+surf-spin-down = フロントフリップ
+surf-spin-left = レフトロール
+surf-spin-right = ライトロール
 surf-landing = 着水ボーナス
 surf-move = ワザ
 

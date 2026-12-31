@@ -16,3 +16,5 @@ pub mod walls;
 pub mod zones;
 
 pub mod castle;
+
+pub mod ambush;

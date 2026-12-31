@@ -344,6 +344,12 @@ sprite-0x2042 = キラキラ
 sprite-0x203e = コーン
 # en shaking grass: TOBI_KUSA, no script: three on Route 6 and three on Route 18, rustling till a wild Pokémon "leaped out of the tall grass" (text 124:261)
 sprite-0x2002 = 揺れる草むら
+# en shadow
+sprite-0x2005 = 影
+# en shadow
+sprite-0x2006 = 影
+# en dirt mound
+sprite-0x2004 = 土煙
 # en lurking Pokémon: ENEMY3D, shared script 2000: nine in the Glittering Cave, drawn as nothing, a wild battle as the player comes up to one (spike 239)
 sprite-0x95 = 潜んでいるポケモン
 
@@ -500,42 +506,6 @@ furniture-0x2a46 = ノースサイドにし　ていりゅうしょ
 # in a group where its message opens as the group's does in any one language. The first five
 # slots, zone 0x2, are the player's house.
 # soft soil: story 127:1, Route 7, zone 0x160
-place-0x160-furniture-2 = ふかふかの　つち
-place-0x160-furniture-3 = ふかふかの　つち
-place-0x160-furniture-4 = ふかふかの　つち
-place-0x160-furniture-5 = ふかふかの　つち
-place-0x160-furniture-6 = ふかふかの　つち
-place-0x160-furniture-7 = ふかふかの　つち
-place-0x160-furniture-8 = ふかふかの　つち
-place-0x160-furniture-9 = ふかふかの　つち
-place-0x160-furniture-10 = ふかふかの　つち
-place-0x160-furniture-11 = ふかふかの　つち
-place-0x160-furniture-12 = ふかふかの　つち
-place-0x160-furniture-13 = ふかふかの　つち
-place-0x160-furniture-14 = ふかふかの　つち
-place-0x160-furniture-15 = ふかふかの　つち
-place-0x160-furniture-16 = ふかふかの　つち
-place-0x160-furniture-17 = ふかふかの　つち
-place-0x160-furniture-18 = ふかふかの　つち
-place-0x160-furniture-19 = ふかふかの　つち
-place-0x160-furniture-20 = ふかふかの　つち
-place-0x160-furniture-21 = ふかふかの　つち
-place-0x160-furniture-22 = ふかふかの　つち
-place-0x160-furniture-23 = ふかふかの　つち
-place-0x160-furniture-24 = ふかふかの　つち
-place-0x160-furniture-25 = ふかふかの　つち
-place-0x160-furniture-26 = ふかふかの　つち
-place-0x160-furniture-27 = ふかふかの　つち
-place-0x160-furniture-28 = ふかふかの　つち
-place-0x160-furniture-29 = ふかふかの　つち
-place-0x160-furniture-30 = ふかふかの　つち
-place-0x160-furniture-31 = ふかふかの　つち
-place-0x160-furniture-32 = ふかふかの　つち
-place-0x160-furniture-33 = ふかふかの　つち
-place-0x160-furniture-34 = ふかふかの　つち
-place-0x160-furniture-35 = ふかふかの　つち
-place-0x160-furniture-36 = ふかふかの　つち
-place-0x160-furniture-37 = ふかふかの　つち
 # audio guide: story 370:9, Lumiose City, zones 0x68 to 0x6a
 place-0x68-furniture-0 = ガイドボックス
 place-0x68-furniture-1 = ガイドボックス

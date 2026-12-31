@@ -2202,9 +2202,12 @@ id = "league-hall"
 # The four chambers go alike: the room as the player arrives, what closes it after its
 # Trainer's first line, the Trainer stepping down to battle, and then, as the field starts
 # again, the platform behind them lighting up, the way back to the hall, and the
-# light the player comes back to there. To a Champion they say line 3 for line 1.
+# light the player comes back to there. Nothing is said to a Champion, to whom they say line 3
+# for line 1: `unless` is the event flag `Field::EventGameClear` sets as the player becomes
+# Champion, 0xc1c here and 0xfdc in the Ultra games (`../oras/scenes.toml`, spike 375).
 [[scene]]
 zone = 0xdc
+unless = 0xc1c
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -2214,6 +2217,7 @@ id = "league-hala-1"
 [[scene]]
 after = "story:341:0"
 zone = 0xdc
+unless = 0xc1c
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -2225,8 +2229,9 @@ at = 8
 id = "league-hala-seal-2"
 
 [[scene]]
-after = ["story:341:1", "story:341:3"]
+after = "story:341:1"
 zone = 0xdc
+unless = 0xc1c
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -2245,6 +2250,7 @@ id = "league-hala-bridge"
 
 [[scene]]
 zone = 0xdd
+unless = 0xc1c
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -2254,6 +2260,7 @@ id = "league-olivia-1"
 [[scene]]
 after = "story:342:0"
 zone = 0xdd
+unless = 0xc1c
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -2265,8 +2272,9 @@ at = 8
 id = "league-olivia-seal-2"
 
 [[scene]]
-after = ["story:342:1", "story:342:3"]
+after = "story:342:1"
 zone = 0xdd
+unless = 0xc1c
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -2285,6 +2293,7 @@ id = "league-olivia-bridge"
 
 [[scene]]
 zone = 0xde
+unless = 0xc1c
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -2294,6 +2303,7 @@ id = "league-acerola-1"
 [[scene]]
 after = "story:343:0"
 zone = 0xde
+unless = 0xc1c
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -2305,8 +2315,9 @@ at = 9
 id = "league-acerola-seal-2"
 
 [[scene]]
-after = ["story:343:1", "story:343:3"]
+after = "story:343:1"
 zone = 0xde
+unless = 0xc1c
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -2325,6 +2336,7 @@ id = "league-acerola-bridge"
 
 [[scene]]
 zone = 0xdf
+unless = 0xc1c
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -2334,6 +2346,7 @@ id = "league-kahili-1"
 [[scene]]
 after = "story:344:0"
 zone = 0xdf
+unless = 0xc1c
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -2345,8 +2358,9 @@ at = 8
 id = "league-kahili-seal-2"
 
 [[scene]]
-after = ["story:344:1", "story:344:3"]
+after = "story:344:1"
 zone = 0xdf
+unless = 0xc1c
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -2367,6 +2381,7 @@ id = "league-kahili-bridge"
 # the throne, so his first line has his coming.
 [[scene]]
 zone = 0xe0
+unless = 0xc1c
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -2376,6 +2391,7 @@ id = "throne-1"
 [[scene]]
 after = "story:345:0"
 zone = 0xe0
+unless = 0xc1c
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -2384,6 +2400,7 @@ id = "throne-2"
 [[scene]]
 after = "story:345:3"
 zone = 0xe0
+unless = 0xc1c
 title = [0x0004000000164800, 0x0004000000175E00]
 
 [[scene.beat]]
@@ -4581,6 +4598,7 @@ id = "league-hall"
 
 [[scene]]
 zone = 0xfc
+unless = 0xfdc
 title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]
@@ -4590,6 +4608,7 @@ id = "ultra-league-molayne-1"
 [[scene]]
 after = "story:398:0"
 zone = 0xfc
+unless = 0xfdc
 title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]
@@ -4601,8 +4620,9 @@ at = 5
 id = "ultra-league-molayne-seal-2"
 
 [[scene]]
-after = ["story:398:1", "story:398:3"]
+after = "story:398:1"
 zone = 0xfc
+unless = 0xfdc
 title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]
@@ -4621,6 +4641,7 @@ id = "ultra-league-molayne-bridge"
 
 [[scene]]
 zone = 0xfd
+unless = 0xfdc
 title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]
@@ -4630,6 +4651,7 @@ id = "league-olivia-1"
 [[scene]]
 after = "story:399:0"
 zone = 0xfd
+unless = 0xfdc
 title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]
@@ -4641,8 +4663,9 @@ at = 8
 id = "league-olivia-seal-2"
 
 [[scene]]
-after = ["story:399:1", "story:399:3"]
+after = "story:399:1"
 zone = 0xfd
+unless = 0xfdc
 title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]
@@ -4661,6 +4684,7 @@ id = "league-olivia-bridge"
 
 [[scene]]
 zone = 0xfe
+unless = 0xfdc
 title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]
@@ -4670,6 +4694,7 @@ id = "league-acerola-1"
 [[scene]]
 after = "story:400:0"
 zone = 0xfe
+unless = 0xfdc
 title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]
@@ -4681,8 +4706,9 @@ at = 9
 id = "league-acerola-seal-2"
 
 [[scene]]
-after = ["story:400:1", "story:400:3"]
+after = "story:400:1"
 zone = 0xfe
+unless = 0xfdc
 title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]
@@ -4701,6 +4727,7 @@ id = "league-acerola-bridge"
 
 [[scene]]
 zone = 0xff
+unless = 0xfdc
 title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]
@@ -4710,6 +4737,7 @@ id = "league-kahili-1"
 [[scene]]
 after = "story:401:0"
 zone = 0xff
+unless = 0xfdc
 title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]
@@ -4721,8 +4749,9 @@ at = 8
 id = "league-kahili-seal-2"
 
 [[scene]]
-after = ["story:401:1", "story:401:3"]
+after = "story:401:1"
 zone = 0xff
+unless = 0xfdc
 title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]
@@ -4743,6 +4772,7 @@ id = "league-kahili-bridge"
 # comes up behind the player as in Sun, and then Hau, whom the player battles.
 [[scene]]
 zone = 0x100
+unless = 0xfdc
 title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]
@@ -4752,6 +4782,7 @@ id = "throne-1"
 [[scene]]
 after = "story:402:0"
 zone = 0x100
+unless = 0xfdc
 title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]
@@ -4760,6 +4791,7 @@ id = "throne-2"
 [[scene]]
 after = "story:402:3"
 zone = 0x100
+unless = 0xfdc
 title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]
@@ -4769,6 +4801,7 @@ id = "ultra-throne-hau"
 [[scene]]
 after = "story:402:7"
 zone = 0x100
+unless = 0xfdc
 title = [0x00040000001B5000, 0x00040000001B5100]
 
 [[scene.beat]]

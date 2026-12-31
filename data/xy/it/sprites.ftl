@@ -344,6 +344,12 @@ sprite-0x2042 = scintillio
 sprite-0x203e = cono
 # en shaking grass: TOBI_KUSA, no script: three on Route 6 and three on Route 18, rustling till a wild Pokémon "leaped out of the tall grass" (text 124:261)
 sprite-0x2002 = erba che si muove
+# en shadow
+sprite-0x2005 = ombra
+# en shadow
+sprite-0x2006 = ombra
+# en dirt mound
+sprite-0x2004 = cumulo di terra
 # en lurking Pokémon: ENEMY3D, shared script 2000: nine in the Glittering Cave, drawn as nothing, a wild battle as the player comes up to one (spike 239)
 sprite-0x95 = Pokémon in agguato
 
@@ -500,42 +506,6 @@ furniture-0x2a46 = Fermata Corso Alto ovest
 # in a group where its message opens as the group's does in any one language. The first five
 # slots, zone 0x2, are the player's house.
 # soft soil: story 127:1, Route 7, zone 0x160
-place-0x160-furniture-2 = terreno soffice
-place-0x160-furniture-3 = terreno soffice
-place-0x160-furniture-4 = terreno soffice
-place-0x160-furniture-5 = terreno soffice
-place-0x160-furniture-6 = terreno soffice
-place-0x160-furniture-7 = terreno soffice
-place-0x160-furniture-8 = terreno soffice
-place-0x160-furniture-9 = terreno soffice
-place-0x160-furniture-10 = terreno soffice
-place-0x160-furniture-11 = terreno soffice
-place-0x160-furniture-12 = terreno soffice
-place-0x160-furniture-13 = terreno soffice
-place-0x160-furniture-14 = terreno soffice
-place-0x160-furniture-15 = terreno soffice
-place-0x160-furniture-16 = terreno soffice
-place-0x160-furniture-17 = terreno soffice
-place-0x160-furniture-18 = terreno soffice
-place-0x160-furniture-19 = terreno soffice
-place-0x160-furniture-20 = terreno soffice
-place-0x160-furniture-21 = terreno soffice
-place-0x160-furniture-22 = terreno soffice
-place-0x160-furniture-23 = terreno soffice
-place-0x160-furniture-24 = terreno soffice
-place-0x160-furniture-25 = terreno soffice
-place-0x160-furniture-26 = terreno soffice
-place-0x160-furniture-27 = terreno soffice
-place-0x160-furniture-28 = terreno soffice
-place-0x160-furniture-29 = terreno soffice
-place-0x160-furniture-30 = terreno soffice
-place-0x160-furniture-31 = terreno soffice
-place-0x160-furniture-32 = terreno soffice
-place-0x160-furniture-33 = terreno soffice
-place-0x160-furniture-34 = terreno soffice
-place-0x160-furniture-35 = terreno soffice
-place-0x160-furniture-36 = terreno soffice
-place-0x160-furniture-37 = terreno soffice
 # audio guide: story 370:9, Lumiose City, zones 0x68 to 0x6a
 place-0x68-furniture-0 = audioguida
 place-0x68-furniture-1 = audioguida

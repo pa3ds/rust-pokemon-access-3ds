@@ -37,6 +37,11 @@ texture-complete0 = Bronzekrone
 texture-complete1 = Silberkrone
 texture-complete2 = Goldkrone
 texture-complete3 = Platinkrone
+texture-shot_icon00 = schwarzer Schuss
+texture-shot_icon01 = grüner Schuss
+texture-shot_icon02 = blauer Schuss
+texture-shot_icon03 = orangener Schuss
+texture-shot_icon04 = gelber Schuss
 texture-menu_bg_button = Start
 texture-msg_win_c = schließen
 texture-list_button = Sandsäcke
@@ -53,6 +58,12 @@ texture-bgbutton_L = zurück
 texture-bgbutton_R = weiter
 texture-button_back = zurück
 texture-button_exit = beenden
+texture-exit = beenden
+texture-exit_icon = beenden
+texture-play_left = voriges Spiel
+texture-play_right = nächstes Spiel
+texture-left_btn = links
+texture-right_btn = rechts
 texture-button_food = Pofflés
 texture-button_play = Spiele
 texture-button_ball = zurück
@@ -101,11 +112,6 @@ history-times = { $what } { $count ->
     [one] einmal
    *[other] { $count }-mal
 }
-texture-shot_icon00 = schwarzer Schuss
-texture-shot_icon01 = grüner Schuss
-texture-shot_icon02 = blauer Schuss
-texture-shot_icon03 = orangener Schuss
-texture-shot_icon04 = gelber Schuss
 texture-search_icon06 = körperlos
 texture-search_icon10 = mit Beinen
 texture-search_icon14 = mit Flossen

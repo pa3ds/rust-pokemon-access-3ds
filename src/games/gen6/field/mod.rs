@@ -30,3 +30,5 @@ pub mod places;
 pub mod records;
 
 pub mod models;
+
+pub mod berries;

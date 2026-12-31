@@ -28,6 +28,9 @@ kind-fishing-spot = fishing spot
 # whose line has none ("l'eau bout furieusement"), and is pa3ds's own.
 kind-spray = spray
 
+# A bush a wild Pokémon leaps out at, which stands still, listed only while it shakes.
+kind-shaking-bush = shaking bush
+
 # A square stone platform standing in a pool at the altar over Vast Poni Canyon, where the player
 # plays their flute. The game never names it: "you should stand over there" (story text 319
 # line 13).
@@ -40,12 +43,6 @@ kind-bed = bed
 # A vending machine, which the game never names where it stands: a thing of kind 0x1d. The
 # word of story text 416 line 0, "It's a vending machine!", the game's own in each language.
 kind-vending-machine = vending machine
-
-## Places
-
-# A part of a place, as the game's sign shows it walking in, the place over its part, said on a
-# path into it and on a leg of P's way into it: "path to Hau'oli City Marina".
-place-part = { $place } { $part }
 
 ## The summary
 

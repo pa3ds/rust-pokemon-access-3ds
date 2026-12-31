@@ -3,9 +3,13 @@
 
 ## The field
 
+dex-caught = 捕獲{ $count }隻
+dex-seen = 遇見{ $count }隻
+kind-PC = 電腦
 kind-photo-spot = 拍攝地點
 kind-fishing-spot = 釣魚點
 kind-spray = 水花
+kind-shaking-bush = 搖晃的灌木叢
 kind-platform = 石台
 
 kind-bed = 床
@@ -99,6 +103,10 @@ surf-score = 得分{ $score } 最高{ $best }
 surf-progress = 路程的百分之{ $percent }
 surf-crash = { $move } 時降落失敗
 surf-fell = 降落失敗
+surf-spin-up = 後空翻
+surf-spin-down = 前空翻
+surf-spin-left = 左翻滾
+surf-spin-right = 右翻滾
 surf-landing = 降落成功獎勵
 surf-move = 特技
 

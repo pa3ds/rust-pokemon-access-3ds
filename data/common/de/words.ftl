@@ -48,6 +48,9 @@ category-climbing = Klettern
 category-currents = Strömungen
 category-arrows = Pfeile
 category-pokemon = Pokémon
+category-towns = Städte
+category-routes = Routen
+category-landmarks = Sehenswürdigkeiten
 key-category = { $category }, { $count }
 position = { $number } von { $count }
 key-nothing-way = nichts Richtung { $way }
@@ -69,6 +72,7 @@ key-one-way = nur ein Weg dorthin
 out-at = Ausgang bei { $bearing }
 past-teleporter = hinter einem Teleporter
 leads-to = { $thing } nach { $place }
+place-part = { $place } { $part }
 sign-saying = Schild { $text }
 span = { $low } bis { $high }
 either = { $these } oder { $last }
@@ -112,6 +116,7 @@ how-hop = hüpfen
 how-bunny-hop = Bunny Hop
 how-push = schieben
 how-ride-the-current = mit der Strömung treiben
+p-current = mit der Strömung { $bearing }
 how-dismount = absteigen
 how-smash = zertrümmern
 how-climb = klettern
@@ -138,9 +143,11 @@ p-more-teleporters = { $count ->
    *[other] dann noch { $count } Teleporter
 }
 p-out-and-back = durch den Teleporter und zurück
+p-through = durch { $thing }
+p-then-interact = dann interagieren
+p-face = nach { $way } drehen, { $then }
 how-up-the-ramp = die Rampe hinauf
 how-down-the-ramp = die Rampe hinunter
-p-current = mit der Strömung { $bearing }
 p-to-push = um nach { $way } zu schieben:
 p-nudge = ein wenig nach { $way }
 p-nudge-then = { $nudge }, dann
@@ -154,6 +161,7 @@ p-into = { $leg } nach { $place }
 p-and-ice-cleared = und das Eis ist gebrochen
 p-ice-cleared = Eis gebrochen
 p-no-path-to = kein Weg zu { $thing }
+p-too-long = kein Weg rechtzeitig gefunden
 p-no-route-in-game = in diesem Spiel noch keine Route
 p-no-route-on-streets = keine Route in diesen Straßen
 p-gone = { $thing } ist weg
@@ -206,6 +214,7 @@ training-resting = { $pokemon } ruht sich aus
 training-stat = { $stat } { $points }
 training-total = gesamt
 training-total-points = gesamt { $points } von { $full }
+training-score = { $count } von { $goal }
 training-charged = geladen
 training-fizzled = verpufft
 training-blocked = geblockt
@@ -243,6 +252,10 @@ amie-mood-watching = { $pokemon } beobachtet deine Hand
 amie-mood-looking-around = { $pokemon } sieht sich um
 amie-mood-hand-raised = { $pokemon } hält die Hand hoch
 amie-mood-your-face = { $pokemon } beugt sich zu deinem Gesicht
+amie-hearts = { $count ->
+    [one] 1 Herz
+   *[other] { $count } Herzen
+}
 amie-high-five = Abgeklatscht!
 amie-mood-disliked = Das hat { $pokemon } nicht gefallen...
 amie-mood-closer = { $pokemon } ist überglücklich, und Herzen sprudeln hervor
@@ -250,10 +263,6 @@ amie-mood-best-friends = { $pokemon } tobt vor Freude in einem Herzenregen
 amie-meter = { $label } { $count } von 5
 o-power-energy = Energie { $count } von 10
 o-power-regen = Regenerationsrate { $rate }
-amie-hearts = { $count ->
-    [one] 1 Herz
-   *[other] { $count } Herzen
-}
 amie-part-off = neben { $pokemon }
 amie-part-head = Kopf
 amie-part-body = Körper
@@ -293,6 +302,9 @@ head-it-ball = { $pokemon }
 head-it-ball-nobody = Wollknäuel
 head-it-no-pokemon = kein Pokémon { $number }
 head-it-no-score = kein Punktestand
+pss-no-offer = kein Angebot
+pss-no-team = kein Team zu sehen
+no-timer = keine Zeitanzeige
 head-it-lineup = { $first }, { $second } und { $third }
 head-it-estimate = pa3ds schätzt deinen Vorlauf für das Signal auf { $seconds } Sekunden, aus { $taps } Tipps
 
@@ -332,7 +344,7 @@ setting-pa3ds-azahar_folder-about = Der Ordner, in dem ein portables Azahar lieg
 setting-pa3ds-hide_window = Mod-Fenster ausblenden, solange Azahar offen ist
 setting-pa3ds-hide_window-about = Das Fenster von pa3ds, das ein doppelt angeklicktes pa3ds öffnet, ausblenden, solange Azahar offen ist, damit bei Alt+Tab nichts von pa3ds zwischen dir und dem Spiel liegt; false lässt es sichtbar, damit OBS darüber die Töne von pa3ds aufnehmen kann.
 setting-pa3ds-ui-pauses = Pausen in Bildschirmtext
-setting-pa3ds-ui-pauses-about = Pausen zwischen Teile von Bildschirmtext setzen, die zusammen gesagt werden: einen Doppelpunkt nach einer Beschriftung, wie in „OT: Brendan“, und ein Komma zwischen den übrigen.
+setting-pa3ds-ui-pauses-about = Pausen zwischen Teile von Bildschirmtext setzen, die zusammen gesagt werden: einen Doppelpunkt nach einer Beschriftung, wie in „OT: Brendan“, und ein Komma zwischen den übrigen und zwischen den beiden Richtungen zu etwas, wie in „4 Osten, 1 Norden“.
 setting-pa3ds-ui-interrupt = Menüs unterbrechen die Sprachausgabe
 setting-pa3ds-ui-interrupt-about = Die Sprachausgabe abbrechen, wenn sich der Cursor eines Menüs bewegt, statt sie einzureihen; die eigenen Tasten von pa3ds tun das immer.
 setting-pa3ds-ui-unfocused = Sprechen, während Azahar im Hintergrund ist
@@ -377,6 +389,8 @@ setting-pa3ds-navigation-show_y = Höhe ansagen
 setting-pa3ds-navigation-show_y-about = Auch sagen, wie hoch, als y nach x und z, wenn C sagt, wo du stehst, und Umschalt und C, wo das gewählte Ding ist: „x 71, z 35, y 20“; in den Einheiten des Spiels, 18 auf die Breite eines Feldes, und weggelassen, wo pa3ds sie nicht kennt, wie in Sonne und Mond.
 setting-pa3ds-navigation-sort_by_distance = Nach Entfernung sortieren
 setting-pa3ds-navigation-sort_by_distance-about = Die Liste des Listenmodus mit dem Nächsten zuerst, was sich beim Gehen ändert; false hält jedes Ding an einem festen Platz darin, in der Reihenfolge der Tabellen des Spiels, damit du an seinem Platz erkennst, in welchem Haus du schon warst; der Richtungsmodus zeigt so oder so das Nächste zuerst.
+setting-pa3ds-navigation-search_in_background = Im Hintergrund suchen
+setting-pa3ds-navigation-search_in_background-about = Während P nach einem langen Weg sucht, den Text, die Menüs und die Tasten des Spiels weiter vorlesen, mit einem Tonpaar, bis die Antwort kommt; false lässt pa3ds still warten, bis P den Weg gefunden hat, was schneller gehen kann. So oder so gibt P nach 10 Sekunden auf.
 setting-pa3ds-touch-wrap = Am Ende von vorn beginnen
 setting-pa3ds-touch-wrap-about = Im Touch-Modus von der letzten Schaltfläche zurück zur ersten gehen und von der untersten Reihe zurück zur obersten; false hält an den Enden an, sodass ein paar Mal O drücken immer in der untersten Reihe endet.
 setting-pa3ds-touch-next_row = In die nächste Reihe weitergehen
@@ -468,6 +482,8 @@ settings-restart = pa3ds jetzt neu starten, damit diese Einstellungen wirksam we
 settings-unwritten = pa3ds konnte { $path } nicht schreiben, also hat sich nichts geändert.
 dialog-apply = Ü&bernehmen
 window-settings = &Einstellungen...
+# This language's own name, in itself, as the settings dialog lists it among the others.
+language-name = Deutsch
 
 ## As pa3ds starts: its keys, its settings and Azahar's
 
@@ -554,10 +570,26 @@ kind-ice = Eis
 kind-blank = leer
 kind-wall = Wand
 kind-crumbled-cliff = eingestürzte Klippe
+kind-berry-spot = Beerenbeet
+kind-harvestable-berry-tree = erntereifer Beerenbaum
+berry-tree-harvestable = erntereife { $berry }
+kind-planted-berry = gepflanzte Beere
+kind-dry-planted-berry = trockene gepflanzte Beere
+kind-berry-sprout = Beerenspross
+kind-dry-berry-sprout = trockener Beerenspross
+kind-growing-berry-tree = wachsender Beerenbaum
+kind-dry-growing-berry-tree = trockener wachsender Beerenbaum
+kind-berry-tree-in-bloom = blühender Beerenbaum
+kind-dry-berry-tree-in-bloom = trockener blühender Beerenbaum
+kind-berry-tree-with-buds = Beerenbaum mit Knospen
+kind-dry-berry-tree-with-buds = trockener Beerenbaum mit Knospen
+kind-withered-berry-tree = vertrockneter Beerenbaum
+berry-weeds = { $what } mit Unkraut
+kind-shaking-tree = raschelnder Baum
 
 ## Battle
 
-battle-battler = { $name } Lv{ $level } { $hp }
+battle-battler = { $name }{ $gap }Lv{ $level }{ $gap }{ $hp }
 pokemon-form = { $form } { $name }
 battle-share = { $percent } %
 battle-party = { $count } Pokémon
@@ -565,8 +597,6 @@ battle-party = { $count } Pokémon
 ## Scenes
 
 narration = Erzählung
-# This language's own name, in itself, as the settings dialog lists it among the others.
-language-name = Deutsch
 
 registered-slot = { $way } { $item }
 registered-up = oben

@@ -402,6 +402,11 @@ sprite-0x2042 = sparkle
 sprite-0x203e = cone
 # TOBI_KUSA, no script: three on Route 6 and three on Route 18, rustling till a wild Pokémon "leaped out of the tall grass" (text 124:261)
 sprite-0x2002 = shaking grass
+# TOBI_HIKOU and TOBI_TENZYOU: the shadow of a wild Pokémon about to swoop down, out of the sky outside Victory Road or off a cave's ceiling (text 124:263, 264)
+sprite-0x2005 = shadow
+sprite-0x2006 = shadow
+# TOBI_TUTI: Route 13's mounds of dirt, which chase the player, a wild Pokémon "leaped out of the ground" (text 124:262)
+sprite-0x2004 = dirt mound
 # ENEMY3D, shared script 2000: nine in the Glittering Cave, drawn as nothing, a wild battle as the player comes up to one (spike 239)
 sprite-0x95 = lurking Pokémon
 
@@ -557,43 +562,6 @@ furniture-0x2a46 = North Blvd. West Stop
 # its slot as the player's names file names one: zone, furniture, index (spikes 211 and 220). A slot is
 # in a group where its message opens as the group's does in any one language. The first five
 # slots, zone 0x2, are the player's house.
-# story 127:1, Route 7, zone 0x160
-place-0x160-furniture-2 = soft soil
-place-0x160-furniture-3 = soft soil
-place-0x160-furniture-4 = soft soil
-place-0x160-furniture-5 = soft soil
-place-0x160-furniture-6 = soft soil
-place-0x160-furniture-7 = soft soil
-place-0x160-furniture-8 = soft soil
-place-0x160-furniture-9 = soft soil
-place-0x160-furniture-10 = soft soil
-place-0x160-furniture-11 = soft soil
-place-0x160-furniture-12 = soft soil
-place-0x160-furniture-13 = soft soil
-place-0x160-furniture-14 = soft soil
-place-0x160-furniture-15 = soft soil
-place-0x160-furniture-16 = soft soil
-place-0x160-furniture-17 = soft soil
-place-0x160-furniture-18 = soft soil
-place-0x160-furniture-19 = soft soil
-place-0x160-furniture-20 = soft soil
-place-0x160-furniture-21 = soft soil
-place-0x160-furniture-22 = soft soil
-place-0x160-furniture-23 = soft soil
-place-0x160-furniture-24 = soft soil
-place-0x160-furniture-25 = soft soil
-place-0x160-furniture-26 = soft soil
-place-0x160-furniture-27 = soft soil
-place-0x160-furniture-28 = soft soil
-place-0x160-furniture-29 = soft soil
-place-0x160-furniture-30 = soft soil
-place-0x160-furniture-31 = soft soil
-place-0x160-furniture-32 = soft soil
-place-0x160-furniture-33 = soft soil
-place-0x160-furniture-34 = soft soil
-place-0x160-furniture-35 = soft soil
-place-0x160-furniture-36 = soft soil
-place-0x160-furniture-37 = soft soil
 # story 370:9, Lumiose City, zones 0x68 to 0x6a
 place-0x68-furniture-0 = audio guide
 place-0x68-furniture-1 = audio guide

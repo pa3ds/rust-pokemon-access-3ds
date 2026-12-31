@@ -59,3 +59,5 @@ pub mod feedback;
 pub mod forms;
 pub mod petting;
 pub mod stylus;
+
+pub mod purse;

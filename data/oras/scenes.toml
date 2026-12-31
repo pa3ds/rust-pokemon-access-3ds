@@ -1187,15 +1187,21 @@ id = "wally-promises-1"
 # player walks across the trigger halfway along it (row 34, five cells wide) with no line before
 # or after: Sidney's 0x16b, Phoebe's 0x167, Glacia's 0x168 and Drake's 0x169, about 17 s before
 # the player walks on into the room. The first is entered after "You heard doors closing!".
+#
+# `unless` is an event flag of the save's: a scene with one is not said while it is set. 2720 is the
+# Champion's, which the Hall of Fame's own script asks (spike 375). A Champion's battles come sooner,
+# and Steven's room was described into his (a player's report).
 [[scene]]
 after = "story:465:0"
 zone = 0x16b
+unless = 2720
 
 [[scene.beat]]
 id = "corridor-one-1"
 
 [[scene]]
 zone = 0x16b
+unless = 2720
 trigger = 0
 
 [[scene.beat]]
@@ -1208,12 +1214,14 @@ id = "corridor-one-bridge-2"
 
 [[scene]]
 zone = 0x167
+unless = 2720
 
 [[scene.beat]]
 id = "corridor-two-1"
 
 [[scene]]
 zone = 0x167
+unless = 2720
 trigger = 0
 
 [[scene.beat]]
@@ -1230,12 +1238,14 @@ id = "corridor-two-bridge-3"
 
 [[scene]]
 zone = 0x168
+unless = 2720
 
 [[scene.beat]]
 id = "corridor-three-1"
 
 [[scene]]
 zone = 0x168
+unless = 2720
 trigger = 0
 
 [[scene.beat]]
@@ -1248,12 +1258,14 @@ id = "corridor-three-bridge-2"
 
 [[scene]]
 zone = 0x169
+unless = 2720
 
 [[scene.beat]]
 id = "corridor-four-1"
 
 [[scene]]
 zone = 0x169
+unless = 2720
 trigger = 0
 
 [[scene.beat]]
@@ -1269,6 +1281,7 @@ id = "corridor-four-bridge-2"
 [[scene]]
 after = "story:474:0"
 zone = 0x162
+unless = 2720
 
 [[scene.beat]]
 id = "sidney-rises-1"
@@ -1277,6 +1290,7 @@ id = "sidney-rises-1"
 [[scene]]
 after = "story:474:5"
 zone = 0x162
+unless = 2720
 
 [[scene.beat]]
 id = "sidney-beaten-1"
@@ -1285,6 +1299,7 @@ id = "sidney-beaten-1"
 [[scene]]
 after = "story:473:0"
 zone = 0x163
+unless = 2720
 
 [[scene.beat]]
 id = "phoebe-waits-1"
@@ -1292,6 +1307,7 @@ id = "phoebe-waits-1"
 [[scene]]
 after = "story:473:1"
 zone = 0x163
+unless = 2720
 
 [[scene.beat]]
 id = "phoebe-rises-1"
@@ -1300,6 +1316,7 @@ id = "phoebe-rises-1"
 [[scene]]
 after = "story:473:4"
 zone = 0x163
+unless = 2720
 
 [[scene.beat]]
 id = "phoebe-challenges-1"
@@ -1308,6 +1325,7 @@ id = "phoebe-challenges-1"
 [[scene]]
 after = "story:473:8"
 zone = 0x163
+unless = 2720
 
 [[scene.beat]]
 id = "phoebe-beaten-1"
@@ -1316,6 +1334,7 @@ id = "phoebe-beaten-1"
 [[scene]]
 after = "story:472:0"
 zone = 0x164
+unless = 2720
 
 [[scene.beat]]
 id = "glacia-waits-1"
@@ -1324,6 +1343,7 @@ id = "glacia-waits-1"
 [[scene]]
 after = "story:472:6"
 zone = 0x164
+unless = 2720
 
 [[scene.beat]]
 id = "glacia-beaten-1"
@@ -1332,6 +1352,7 @@ id = "glacia-beaten-1"
 [[scene]]
 after = "story:471:0"
 zone = 0x165
+unless = 2720
 
 [[scene.beat]]
 id = "drake-waits-1"
@@ -1340,6 +1361,7 @@ id = "drake-waits-1"
 [[scene]]
 after = "story:471:7"
 zone = 0x165
+unless = 2720
 
 [[scene.beat]]
 id = "drake-beaten-1"
@@ -1351,6 +1373,7 @@ id = "drake-beaten-1"
 # So the room is described as the player arrives, a beat as each shot comes.
 [[scene]]
 zone = 0x16a
+unless = 2720
 
 [[scene.beat]]
 id = "champion-corridor-1"
@@ -2906,3 +2929,62 @@ zone = 0x80
 
 [[scene.beat]]
 id = "shoal-cave-low-tide"
+
+# The old men of Mauville Hills give the man across the hall their O-Powers (zone 0x1f8, the same
+# in both versions; or_final_o_powers_cutscene, 2026-12-29). Each old man's words and the man's
+# answer to them are said over a black screen; between them the men circle him, one fewer each time:
+# the one who stopped before him as it went black (yellow, red, blue, green, pink).
+[[scene]]
+after = "story:570:30"
+zone = 0x1f8
+
+[[scene.beat]]
+id = "o-powers-1"
+
+[[scene]]
+after = "story:570:32"
+zone = 0x1f8
+
+[[scene.beat]]
+at = 1
+id = "o-powers-2"
+
+[[scene]]
+after = "story:570:34"
+zone = 0x1f8
+
+[[scene.beat]]
+at = 1
+id = "o-powers-3"
+
+[[scene]]
+after = "story:570:36"
+zone = 0x1f8
+
+[[scene.beat]]
+at = 1
+id = "o-powers-4"
+
+[[scene]]
+after = "story:570:38"
+zone = 0x1f8
+
+[[scene.beat]]
+at = 1
+id = "o-powers-5"
+
+[[scene]]
+after = "story:570:41"
+zone = 0x1f8
+
+[[scene.beat]]
+at = 1
+id = "o-powers-6"
+
+[[scene]]
+after = "story:570:45"
+zone = 0x1f8
+
+[[scene.beat]]
+at = 1
+id = "o-powers-7"

@@ -199,6 +199,8 @@ sprite-0x2009 = 巨大岩石
 # KIRAKIRA: the sparkle at each of the 28 places a Mega Stone lies, a script each from 0x41f
 # to 0x43a (or_mega_stone: "Brendan found a Sablenite!"); the word is story 330:64's
 sprite-0x203d = 超级石
+# BAG: story 202:23
+sprite-0x2049 = 小田卷博士的包包
 # DOLL_RURIRI: text 56:111, in both houses in Littleroot
 sprite-0x204a = 露力丽玩偶
 # DOLL_ENEKO: text 56:112

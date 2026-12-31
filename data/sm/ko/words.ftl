@@ -3,9 +3,13 @@
 
 ## The field
 
+dex-caught = 잡은 수 { $count }
+dex-seen = 발견한 수 { $count }
+kind-PC = PC
 kind-photo-spot = 촬영스폿
 kind-fishing-spot = 낚시 포인트
 kind-spray = 물보라
+kind-shaking-bush = 흔들리는 덤불
 kind-platform = 받침대
 
 kind-bed = 침대
@@ -99,6 +103,10 @@ surf-score = 스코어 { $score } 최고 { $best }
 surf-progress = 코스의 { $percent }퍼센트
 surf-crash = { $move }에서 착수 실패
 surf-fell = 착수 실패
+surf-spin-up = 백플립
+surf-spin-down = 프런트플립
+surf-spin-left = 왼쪽 롤
+surf-spin-right = 오른쪽 롤
 surf-landing = 착수 보너스
 surf-move = 기술
 

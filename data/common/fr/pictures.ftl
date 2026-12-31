@@ -37,6 +37,11 @@ texture-complete0 = couronne de bronze
 texture-complete1 = couronne d'argent
 texture-complete2 = couronne d'or
 texture-complete3 = couronne de platine
+texture-shot_icon00 = tir noir
+texture-shot_icon01 = tir vert
+texture-shot_icon02 = tir bleu
+texture-shot_icon03 = tir orange
+texture-shot_icon04 = tir jaune
 texture-menu_bg_button = commencer
 texture-msg_win_c = fermer
 texture-list_button = sacs d'entraînement
@@ -53,6 +58,12 @@ texture-bgbutton_L = précédent
 texture-bgbutton_R = suivant
 texture-button_back = retour
 texture-button_exit = quitter
+texture-exit = quitter
+texture-exit_icon = quitter
+texture-play_left = jeu précédent
+texture-play_right = jeu suivant
+texture-left_btn = gauche
+texture-right_btn = droite
 texture-button_food = Pofiteroles
 texture-button_play = jeux
 texture-button_ball = retour
@@ -101,11 +112,6 @@ history-times = { $what } { $count ->
     [one] une fois
    *[other] { $count } fois
 }
-texture-shot_icon00 = tir noir
-texture-shot_icon01 = tir vert
-texture-shot_icon02 = tir bleu
-texture-shot_icon03 = tir orange
-texture-shot_icon04 = tir jaune
 texture-search_icon06 = sans corps
 texture-search_icon10 = à pattes
 texture-search_icon14 = à nageoires
