@@ -3675,6 +3675,7 @@ impl Confirm {
         let classes = FakeClasses::new(memory.clone());
         let window = classes.add(lyt::WINDOW_CLASS);
         let picture = classes.add(lyt::PICTURE_CLASS);
+        let textbox = classes.add(lyt::TEXTBOX_CLASS);
         let fake = FakeLayouts::new(&memory, &classes);
         let (work, root) = fake.screen_with(CONFIRM, false, false);
         fake.project(work, 320.0);
@@ -3691,7 +3692,7 @@ impl Confirm {
             vec![("RootPane".to_string(), root), ("0".to_string(), r#box)];
         for (index, (words, y)) in [("Yes", 10.0), ("No", -10.0)].into_iter().enumerate() {
             let text = r#box + 0x200 * (index as i64 + 1);
-            fake.pane(text, r#box);
+            fake.pane_with_vtable(text, r#box, Some(textbox));
             panes.push((format!("t{index}"), text));
             pieces.push(ScreenText {
                 root,
@@ -3795,6 +3796,41 @@ fn test_a_cursor_picture_points_at_no_words_of_another_panel() {
         })
         .collect();
     assert_eq!(confirm.heard(), said(&[]));
+}
+
+/// A box of the field's shows its arrow for a moment in the middle of the screen before the game
+/// puts it by a row. Level with both rows there, it said "Yes No" ahead of the answer it was on
+/// (or_route_128_into_seafloor_cavern), and of three rows it would say the middle one.
+#[test]
+fn test_a_cursor_picture_not_put_beside_the_words_yet_points_at_none() {
+    let mut confirm = Confirm::new();
+    put(&confirm.memory, confirm.cursor + lyt::WIDTH, &[30.0, 30.0]);
+    confirm.point(0.0);
+    put(&confirm.memory, confirm.cursor + lyt::X, &[0.0]);
+    assert_eq!(confirm.heard(), said(&[]));
+    let middle = ScreenText {
+        row: 0.0,
+        ..confirm.pieces[0].clone()
+    };
+    let rows = std::mem::replace(&mut confirm.pieces, vec![middle]);
+    assert_eq!(confirm.heard(), said(&[]));
+    confirm.pieces = rows;
+    confirm.point(10.0);
+    assert_eq!(confirm.heard(), said(&[(&["Yes"], true)]));
+}
+
+#[test]
+fn test_a_cursor_picture_beside_the_words_says_all_of_its_row() {
+    let mut confirm = Confirm::new();
+    let far = ScreenText {
+        r#box: confirm.pieces[1].r#box,
+        text: "$ 200".to_string(),
+        left: 300.0,
+        right: 340.0,
+        ..confirm.pieces[0].clone()
+    };
+    confirm.pieces = vec![confirm.pieces[0].clone(), far];
+    assert_eq!(confirm.heard(), said(&[(&["Yes", "$ 200"], true)]));
 }
 
 #[test]

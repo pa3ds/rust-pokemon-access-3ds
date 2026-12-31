@@ -696,8 +696,13 @@ pub fn within(piece: &ScreenText, rect: &Rect) -> bool {
 /// draws `shop_mark_cursor.bclim` arrows above and below it, bobbing over the list behind, and
 /// taken for pointers they said that list's prices, "$ 3,000" and "$ 100", every poll as they
 /// bobbed (omega_ruby_shop.ctm, 2026-10-04).
+///
+/// The row's first words start within the picture's own width of it. A field's box shows its
+/// arrow for a moment in the middle of the screen before putting it by a row, level with both its
+/// rows there and 133 short of them, and said "Yes No" ahead of the answer; put by a row, each one
+/// read on the tapes touches its words (spike 380).
 pub fn beside(pieces: &[ScreenText], rect: &Rect, root: i64, panel: i64) -> Vec<ScreenText> {
-    pieces
+    let row: Vec<ScreenText> = pieces
         .iter()
         .filter(|piece| {
             piece.root == root
@@ -709,7 +714,13 @@ pub fn beside(pieces: &[ScreenText], rect: &Rect, root: i64, panel: i64) -> Vec<
                 && piece.left >= rect.right - piece.glyph
         })
         .cloned()
-        .collect()
+        .collect();
+    let reach = rect.right + (rect.right - rect.left);
+    if row.iter().any(|piece| piece.left <= reach) {
+        row
+    } else {
+        Vec::new()
+    }
 }
 
 /// The pieces of the one panel under the cursor, when several are: the panel holding the piece
