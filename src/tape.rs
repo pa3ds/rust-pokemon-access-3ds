@@ -639,7 +639,11 @@ impl Rpc for TapeRpc {
     /// changes nothing but the order its replies arrive in.
     fn read_each(&self, reads: &[(i64, i64)]) -> Result<IndexMap<i64, Vec<u8>>> {
         let tape = &self.tape;
-        let mut key = reads.to_vec();
+        // As the tape holds an address, where a freed block led below 0 (us_nebby_story_finale_2).
+        let mut key: Vec<(i64, i64)> = reads
+            .iter()
+            .map(|&(at, size)| (at & 0xFFFF_FFFF, size))
+            .collect();
         key.sort_unstable();
         if let Some((_place, reply)) = tape.take(READ_EACH, key) {
             tape.tally(READ_EACH, EXACT, "");
