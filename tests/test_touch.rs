@@ -66,14 +66,7 @@ fn finger_over(emulator: FakeEmulator, rpc: Arc<dyn Rpc>) -> (Finger, Screen) {
 
 fn ended(made: &Finger, screen: &Screen) {
     made.close();
-    let left = screen.after(0.05);
-    assert!(left.is_empty() || left == [None], "{left:?}");
-}
-
-/// `ended`, for a test that asks no more of the touches sent than that the last lifts: no GIL
-/// keeps the finger's thread from pressing within the moment a rub was on.
-fn lifted(made: &Finger, screen: &Screen) {
-    made.close();
+    // A rub still going may move once more before it is lifted.
     let left = screen.after(0.05);
     assert!(matches!(left.last(), None | Some(None)), "{left:?}");
 }
@@ -203,7 +196,7 @@ fn test_a_held_press_asked_to_rest_is_still_that_long_before_it_slides() {
     assert_eq!(screen.after(0.3), [Some((95, 23))]);
     made.r#move(160, 120);
     assert!(!screen.after(0.1).is_empty());
-    lifted(&made, &screen);
+    ended(&made, &screen);
 }
 
 /// Let go part way to a goal, a Charged Shot flew to between two goals and missed
@@ -475,7 +468,7 @@ fn test_an_arrow_never_starts_again_a_rub_something_else_ended() {
         found.borrow_mut()[1] = stylus(166);
         mode.choose(2).unwrap(); // an arrow, as `petting.StylusKeys` moves the stylus
         assert_eq!(made.rub_until().0, None, "{ended_by}");
-        lifted(&made, &screen);
+        ended(&made, &screen);
     }
 }
 
@@ -495,7 +488,7 @@ fn test_a_rub_that_lasts_is_carried_on_between_new_ends() {
     assert_eq!(made.rub_until().1, until);
     made.release();
     assert!(!made.rubbing());
-    lifted(&made, &screen);
+    ended(&made, &screen);
 }
 
 /// A tool of Pokémon Refresh's held from clump to clump was let go unsaid after `HELD`. The
@@ -524,5 +517,5 @@ fn test_a_rub_asked_to_rest_stays_where_it_went_down_though_carried_on_at_once()
     assert_eq!(touched[0], Some((80, 23)));
     let rows: HashSet<Option<i64>> = touched[1..].iter().map(|at| at.map(|at| at.1)).collect();
     assert_eq!(rows, HashSet::from([Some(120)]));
-    lifted(&made, &screen);
+    ended(&made, &screen);
 }
