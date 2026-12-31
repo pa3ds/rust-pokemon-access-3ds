@@ -168,16 +168,10 @@ fn test_with_none_in_place_the_words_are_every_games_english() {
 #[test]
 fn test_every_file_parses() {
     for path in ftl_files(&data_path().unwrap()) {
-        let text = fs::read_to_string(&path).unwrap();
-        let resource = match fluent_syntax::parser::parse(text.as_str()) {
-            Ok(resource) => resource,
-            Err((resource, _errors)) => resource,
-        };
-        let junk: Vec<&str> = resource
-            .body
-            .iter()
+        let junk: Vec<String> = entries(&path)
+            .into_iter()
             .filter_map(|entry| match entry {
-                ast::Entry::Junk { content } => Some(*content),
+                ast::Entry::Junk { content } => Some(content),
                 _ => None,
             })
             .collect();
@@ -192,21 +186,8 @@ fn test_every_file_parses() {
 fn test_no_message_is_written_twice_in_a_folder() {
     let mut folders: BTreeMap<PathBuf, Vec<String>> = BTreeMap::new();
     for path in ftl_files(&data_path().unwrap()) {
-        let text = fs::read_to_string(&path).unwrap();
-        let resource = match fluent_syntax::parser::parse(text.as_str()) {
-            Ok(resource) => resource,
-            Err((resource, _errors)) => resource,
-        };
-        let ids = folders
-            .entry(path.parent().unwrap().to_path_buf())
-            .or_default();
-        for entry in &resource.body {
-            match entry {
-                ast::Entry::Message(message) => ids.push(message.id.name.to_string()),
-                ast::Entry::Term(term) => ids.push(term.id.name.to_string()),
-                _ => {}
-            }
-        }
+        let folder = path.parent().unwrap().to_path_buf();
+        folders.entry(folder).or_default().extend(ids(&path));
     }
     for (folder, ids) in folders {
         let mut once = BTreeSet::new();
@@ -215,18 +196,61 @@ fn test_no_message_is_written_twice_in_a_folder() {
     }
 }
 
-/// A translation is of the English: a message only another language has is left over from an
-/// English one renamed or taken out.
+/// Each language has English's files, each with English's messages in English's order, so a gap
+/// shows where it is. A message a language lacks is said in English (ADR-0040): seventeen had
+/// gathered so, "then interact" and "no path found in time" among them, before players on a
+/// Chinese game reported them. One only a translation has is left over from an English one renamed
+/// or taken out. A message is added in every language at once, a machine's translation until a
+/// speaker corrects it.
 #[test]
-fn test_no_language_has_a_message_english_lacks() {
-    for folder in folders(&data_path().unwrap()) {
-        let english = ids(&folder.join(ENGLISH));
-        for language in folders(&folder) {
-            let theirs = ids(&language);
-            let extra: Vec<&String> = theirs.difference(&english).collect();
-            assert!(extra.is_empty(), "{}: {extra:?}", language.display());
+fn test_every_languages_files_match_englishs() {
+    let named = |folder: &Path| -> BTreeSet<String> {
+        ftl_files(folder)
+            .iter()
+            .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
+            .collect()
+    };
+    let mut wrong: Vec<String> = Vec::new();
+    for game in folders(&data_path().unwrap()) {
+        let english = game.join(ENGLISH);
+        if !english.is_dir() {
+            continue;
+        }
+        let files = named(&english);
+        for language in folders(&game) {
+            let name = format!(
+                "{}/{}",
+                game.file_name().unwrap().display(),
+                language.file_name().unwrap().display()
+            );
+            let theirs = named(&language);
+            wrong.extend(
+                files
+                    .difference(&theirs)
+                    .map(|file| format!("{name} lacks {file}")),
+            );
+            wrong.extend(
+                theirs
+                    .difference(&files)
+                    .map(|file| format!("{name}/{file} is not in English")),
+            );
+            for file in files.intersection(&theirs) {
+                let (wanted, had) = (ids(&english.join(file)), ids(&language.join(file)));
+                let lacking: Vec<&String> = wanted.iter().filter(|id| !had.contains(id)).collect();
+                let extra: Vec<&String> = had.iter().filter(|id| !wanted.contains(id)).collect();
+                if !lacking.is_empty() || !extra.is_empty() {
+                    wrong.push(format!(
+                        "{name}/{file} lacks {lacking:?}, and has {extra:?} that English does not"
+                    ));
+                } else if let Some((wanted, had)) = wanted.iter().zip(&had).find(|(w, h)| w != h) {
+                    wrong.push(format!(
+                        "{name}/{file} has {had} where English has {wanted}"
+                    ));
+                }
+            }
         }
     }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 /// A string in the code shaped as an id, beginning as some English message does, is one:
@@ -236,7 +260,8 @@ fn test_every_message_the_code_names_is_in_english() {
     let data = data_path().unwrap();
     let english: BTreeSet<String> = folders(&data)
         .iter()
-        .flat_map(|folder| ids(&folder.join(ENGLISH)))
+        .flat_map(|folder| ftl_files(&folder.join(ENGLISH)))
+        .flat_map(|path| ids(&path))
         .collect();
     let prefixes: BTreeSet<&str> = english
         .iter()
@@ -266,28 +291,25 @@ fn test_each_games_folder_reads() {
     }
 }
 
-fn ids(folder: &Path) -> BTreeSet<String> {
-    let mut out = BTreeSet::new();
-    let Ok(entries) = fs::read_dir(folder) else {
-        return out;
+/// What a file holds.
+fn entries(path: &Path) -> Vec<ast::Entry<String>> {
+    let text = fs::read_to_string(path).unwrap();
+    let resource = match fluent_syntax::parser::parse(text) {
+        Ok(resource) => resource,
+        Err((resource, _errors)) => resource,
     };
-    for entry in entries {
-        let path = entry.unwrap().path();
-        if path.extension().is_none_or(|extension| extension != "ftl") {
-            continue;
-        }
-        let text = fs::read_to_string(&path).unwrap();
-        let resource = match fluent_syntax::parser::parse(text.as_str()) {
-            Ok(resource) => resource,
-            Err((resource, _errors)) => resource,
-        };
-        for entry in resource.body {
-            if let ast::Entry::Message(message) = entry {
-                out.insert(message.id.name.to_string());
-            }
-        }
-    }
-    out
+    resource.body
+}
+
+fn ids(path: &Path) -> Vec<String> {
+    entries(path)
+        .into_iter()
+        .filter_map(|entry| match entry {
+            ast::Entry::Message(message) => Some(message.id.name),
+            ast::Entry::Term(term) => Some(term.id.name),
+            _ => None,
+        })
+        .collect()
 }
 
 fn folders(at: &Path) -> Vec<PathBuf> {
