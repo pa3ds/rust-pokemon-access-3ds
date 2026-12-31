@@ -21,6 +21,7 @@ use crate::games::gen6::rom::archives::{self, BERRY_SPOT, GameText, PC_LINES};
 use crate::games::gen6::rom::layout::{RomLayout, TownFacilities};
 use crate::games::gen6::rom::maps::{MapChunks, Streets};
 use crate::games::gen6::rom::people::DOUBLE;
+use crate::games::gen6::rom::plates;
 use crate::games::{gen6::field::mapblock, gen6::field::rail};
 use crate::games::{oras, xy};
 use crate::py::Kind;
@@ -1413,6 +1414,58 @@ fn test_the_maps_touch_areas_are_named_by_the_areanav_row_pointing_at_them() {
             .unwrap_err()
             .is(Kind::RomError)
     );
+}
+
+/// X's Town Map has three areas all "Lumiose City", each with facilities of its own (spike 378):
+/// each is said with its street, the game's own words, and the map's "Lumiose City" is what it
+/// writes for all three. A place with one area is said as it is.
+#[test]
+fn test_the_maps_areas_of_one_name_are_told_by_their_streets() {
+    let mut table = vec![0u8; (INFO_SIZE * 4) as usize];
+    for (zone, place) in [(1, 1u16), (2, 1), (3, 2)] {
+        let at = (zone * INFO_SIZE + INFO_NAME) as usize;
+        table[at..at + 2].copy_from_slice(&place.to_le_bytes());
+    }
+    let streets = strings(&["South", "Boulevard", "Centrico Plaza", ""]);
+    assert_eq!(
+        [1, 2, 3].map(|street| plates::street_name(&streets, street)),
+        ["South Boulevard", "Centrico Plaza", ""]
+    );
+    let text = GameText {
+        zone_table: table,
+        map_streets: IndexMap::from([
+            (1, "South Boulevard".to_string()),
+            (2, "Centrico Plaza".to_string()),
+        ]),
+        ..GameText::new(
+            strings(&["", "Lumiose City", "Route 4"]),
+            strings(&TRAINERS),
+        )
+    };
+    assert_eq!(
+        [0, 1, 2, 3].map(|zone| text.map_place(zone)),
+        [
+            None,
+            Some("Lumiose City South Boulevard".to_string()),
+            Some("Lumiose City Centrico Plaza".to_string()),
+            Some("Route 4".to_string())
+        ]
+    );
+    assert_eq!(
+        text.map_written(),
+        IndexMap::from([
+            (
+                "Lumiose City South Boulevard".to_string(),
+                "Lumiose City".to_string()
+            ),
+            (
+                "Lumiose City Centrico Plaza".to_string(),
+                "Lumiose City".to_string()
+            )
+        ])
+    );
+    let zones: Vec<i64> = xy::rom().map_streets.keys().copied().collect();
+    assert_eq!(zones, [0x3F, 0x41, 0x43]);
 }
 
 /// A first form the game names is not said: "Groudon", not "Groudon Groudon".

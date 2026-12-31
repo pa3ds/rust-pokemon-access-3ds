@@ -495,6 +495,17 @@ pub fn entrance_names(
     Ok(out)
 }
 
+/// A street by its number, from 1, out of its text file's two lines a name: "South" and
+/// "Boulevard", or "Centrico Plaza" and an empty one; "" where the file has none.
+pub fn street_name(names: &[String], street: i64) -> String {
+    py::slice(names, 2 * street - 2, 2 * street)
+        .iter()
+        .filter(|word| !word.is_empty())
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// (zone, warp slot) -> the street a warp between two zones of one place comes out on, where
 /// the zone it goes to has marks on the line it comes out on. `marks` is the street marks'
 /// files, a zone's each, and `names` the lines of their text file.
@@ -541,12 +552,7 @@ pub fn street_names(
             }
             if !near.is_empty() {
                 let street = near[0].1;
-                let words = py::slice(names, 2 * street - 2, 2 * street)
-                    .iter()
-                    .filter(|word| !word.is_empty())
-                    .cloned()
-                    .collect::<Vec<_>>()
-                    .join(" ");
+                let words = street_name(names, street);
                 if !words.is_empty() {
                     out.insert((zone, slot as i64), words);
                 }

@@ -29,6 +29,8 @@
 //! - **The map's places**, which the Pokédex's habitat draws as touch areas of the AreaNav's map
 //!   (`a/0/6/7`): the AreaNav's list gives each row's zone the index of its touch area at +0x04,
 //!   and the map's archive opens with its layout's pane names, which the index is into (spike 152).
+//!   X's has three areas called Lumiose City, told by a street each (`GameText.map_place`, spike
+//!   378).
 //!
 //! The archives and their text files are read by `common.garc`.
 //!
@@ -54,9 +56,11 @@ use unicode_general_category::{GeneralCategory, get_general_category};
 use crate::core::SyncRefCell;
 use crate::core::binary::{self, u16, u32};
 use crate::core::rom::{Rom, lz11, unpacked};
+use crate::core::words::own;
 use crate::games::common::field::ground::{CUT, ROCK_SMASH, STRENGTH, SURF, WATERFALL};
 use crate::games::common::forms::form_names;
 use crate::games::common::garc::{garc_files, message_lines, plain, singular};
+use crate::games::common::purse;
 use crate::games::common::species_tags::tagged_species;
 use crate::games::gen6::field::conveyors::GymFloor;
 use crate::games::gen6::field::rail::Teleport;
@@ -294,11 +298,17 @@ pub struct GameText {
     /// keeps the one under its cursor -> what the game calls its place (`map_areas`,
     /// `townmap.Places`); none where the town list is not read.
     pub map_areas: IndexMap<i64, String>,
+    /// A zone of the town list -> the street its area of the map is told by, where the map has more
+    /// than one area of its place's name (`RomLayout.map_streets`).
+    pub map_streets: IndexMap<i64, String>,
     /// What the game calls the six stats on Super Training's screens, "HP" to "Speed"
     /// (`RomLayout.training_stats`); none where they are not read.
     pub training_stats: Vec<String>,
     /// The headers over those stats (`RomLayout.training_gains`).
     pub training_gains: Vec<String>,
+    /// What the game calls what the player has to spend, as `games.common.purse` looks for it
+    /// (`RomLayout.purse`).
+    pub purse: HashSet<String>,
     /// What the game calls Amie's three numbers (`RomLayout.amie_numbers`); none where they are
     /// not read.
     pub amie_numbers: Vec<String>,
@@ -402,8 +412,10 @@ impl PartialEq for GameText {
             && self.caught == other.caught
             && self.map_places == other.map_places
             && self.map_areas == other.map_areas
+            && self.map_streets == other.map_streets
             && self.training_stats == other.training_stats
             && self.training_gains == other.training_gains
+            && self.purse == other.purse
             && self.amie_numbers == other.amie_numbers
             && self.bike == other.bike
             && self.acro == other.acro
@@ -449,8 +461,10 @@ impl Default for GameText {
             caught: HashSet::new(),
             map_places: IndexMap::new(),
             map_areas: IndexMap::new(),
+            map_streets: IndexMap::new(),
             training_stats: Vec::new(),
             training_gains: Vec::new(),
+            purse: HashSet::new(),
             amie_numbers: Vec::new(),
             puffs: Vec::new(),
             goods: Vec::new(),
@@ -623,6 +637,7 @@ impl GameText {
         let door_signs =
             plates::door_signs(&read, &table, &lines_of(story.clone()), &outside, &doors)?;
         let mut street_to: IndexMap<(i64, i64), String> = IndexMap::new();
+        let mut map_streets: IndexMap<i64, String> = IndexMap::new();
         if let Some(street_marks) = layout
             .street_marks
             .as_ref()
@@ -644,6 +659,9 @@ impl GameText {
                 Err(error) => return Err(error),
             };
             street_to = plates::street_names(&read, &table, &marks, &names)?;
+            for (&zone, &number) in &layout.map_streets {
+                map_streets.insert(zone, plates::street_name(&names, number));
+            }
         }
         let mut sprites: IndexMap<i64, String> = IndexMap::new();
         for (&sprite, &trainer) in &layout.characters {
@@ -810,7 +828,10 @@ impl GameText {
             .keys()
             .filter_map(|zone| read.get(zone).map(|held| (*zone, held.0.clone())))
             .collect();
-        let map_places = map_places_of(rom, layout, &table, &places)?;
+        let on_map = map_place_of(&table, &places, &map_streets);
+        let map_places = map_places_of(rom, layout, &on_map)?;
+        let map_areas = map_areas_of(rom, layout, &on_map)?;
+        drop(on_map);
         let text = GameText {
             places: places.clone(),
             trainers,
@@ -840,7 +861,8 @@ impl GameText {
             categories,
             conditions,
             map_places,
-            map_areas: map_areas_of(rom, layout, &table, &places)?,
+            map_areas,
+            map_streets,
             touch_words: words(&files, &layout.touch_words)?,
             texture_words: words(&files, &layout.texture_words)?,
             labels: {
@@ -880,6 +902,19 @@ impl GameText {
                 labels
             },
             caught: layout.caught.clone(),
+            purse: {
+                let mut words: HashSet<String> = HashSet::new();
+                for (archive, file, lines) in &layout.purse {
+                    let held = if archive == "story" { &story } else { &files };
+                    let said = lines_of_file(held, *file)?;
+                    for &line in lines {
+                        if line < said.len() as i64 && !said[line as usize].is_empty() {
+                            words.insert(purse::key(&said[line as usize]));
+                        }
+                    }
+                }
+                words
+            },
             amie_numbers: py::slice(&lines_from(layout.amie_numbers)?, 0, 3).to_vec(),
             training_stats: py::slice(&lines_from(layout.training_stats)?, 0, 6).to_vec(),
             training_gains: py::slice(&lines_from(layout.training_gains)?, 0, 2).to_vec(),
@@ -961,6 +996,25 @@ impl GameText {
     /// What the game calls a zone's place, by the ROM's zone table, or None.
     pub fn zone_place(&self, zone: i64) -> Option<String> {
         place_of(&self.zone_table, &self.places)(zone)
+    }
+
+    /// What the map's area of a zone of the town list is said as: its place, and its street
+    /// where the map has another area of that name, "Lumiose City South Boulevard".
+    pub fn map_place(&self, zone: i64) -> Option<String> {
+        map_place_of(&self.zone_table, &self.places, &self.map_streets)(zone)
+    }
+
+    /// What the map writes for each area it is said more of: "Lumiose City" for the three.
+    pub fn map_written(&self) -> IndexMap<String, String> {
+        let mut written: IndexMap<String, String> = IndexMap::new();
+        for &zone in self.map_streets.keys() {
+            if let Some(said) = self.map_place(zone)
+                && let Some(place) = self.zone_place(zone)
+            {
+                written.insert(said, place);
+            }
+        }
+        written
     }
 
     /// What the game calls a place, or None for the placeholder at 0 and an empty line.
@@ -1159,17 +1213,33 @@ fn place_of<'a>(table: &'a [u8], places: &'a [String]) -> impl Fn(i64) -> Option
     }
 }
 
+/// `GameText.map_place`, before there is one.
+fn map_place_of<'a>(
+    table: &'a [u8],
+    places: &'a [String],
+    streets: &'a IndexMap<i64, String>,
+) -> impl Fn(i64) -> Option<String> + 'a {
+    let named = place_of(table, places);
+    move |zone: i64| -> Option<String> {
+        let name = named(zone)?;
+        Some(match streets.get(&zone) {
+            Some(street) if !street.is_empty() => {
+                own("place-part", &[("place", &name), ("part", street)])
+            }
+            _ => name,
+        })
+    }
+}
+
 /// `map_places` out of the ROM, or none where the game's map is not read.
 fn map_places_of(
     rom: &Rom,
     layout: &RomLayout,
-    table: &[u8],
-    places: &[String],
+    place: &dyn Fn(i64) -> Option<String>,
 ) -> Result<IndexMap<String, String>> {
     let (Some((archive, file, pane_at)), Some(towns)) = (&layout.map_panes, &layout.towns) else {
         return Ok(IndexMap::new());
     };
-    let place = place_of(table, places);
 
     let loaded = (|| -> Result<IndexMap<String, String>> {
         let map_files = garc_files(&rom.read(archive)?)?;
@@ -1177,7 +1247,7 @@ fn map_places_of(
         let nav_files = garc_files(&rom.read(&towns.archive)?)?;
         let nav = item(&nav_files, towns.file)?.clone();
         let head = unpacked(&head)?;
-        map_places(&head, &nav, towns, *pane_at, &place)
+        map_places(&head, &nav, towns, *pane_at, place)
     })();
     match loaded {
         Ok(places) => Ok(places),
@@ -1220,8 +1290,7 @@ pub fn map_areas(
 fn map_areas_of(
     rom: &Rom,
     layout: &RomLayout,
-    table: &[u8],
-    places: &[String],
+    place: &dyn Fn(i64) -> Option<String>,
 ) -> Result<IndexMap<i64, String>> {
     let Some(towns) = &layout.towns else {
         return Ok(IndexMap::new());
@@ -1229,7 +1298,7 @@ fn map_areas_of(
     let loaded = (|| -> Result<IndexMap<i64, String>> {
         let nav_files = garc_files(&rom.read(&towns.archive)?)?;
         let nav = item(&nav_files, towns.file)?.clone();
-        map_areas(&nav, towns, &place_of(table, places))
+        map_areas(&nav, towns, place)
     })();
     match loaded {
         Ok(areas) => Ok(areas),

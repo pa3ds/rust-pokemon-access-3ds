@@ -70,7 +70,7 @@ use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
 use crate::core::speech::symbol;
 use crate::core::words::own;
-use crate::games::common::battle::{Battler, GAUGE_RECORD, MAX_ASKS, REASK, RECORD_PARAM, SIGNS};
+use crate::games::common::battle::{Battler, GAUGE_RECORD, MAX_ASKS, REASK, SIGNS, drawn};
 use crate::games::common::forms::looks;
 use crate::games::common::layout::Layouts;
 use crate::games::common::screen::ScreenText;
@@ -104,6 +104,8 @@ pub const GAUGE_BAR: i64 = 0x30;
 pub const GAUGE_SHOWN_HP: i64 = 0x3C;
 pub const GAUGE_TARGET_HP: i64 = 0x40;
 pub const GAUGE_HEAD: i64 = 0x44;
+/// The battle record's flags (`common.battle.drawn`), a byte before Sun's.
+pub const RECORD_FLAGS: i64 = 0x1B;
 
 /// Screen polls, 2 s, an enemy's first reading of a battle waits for the player's side to be said.
 /// Its panel comes on a poll or two ahead of the player's, and the enemy was said first in one
@@ -219,13 +221,13 @@ impl Gauges {
             if !levels.contains(&u32(&head, GAUGE_LEVEL)?) {
                 continue;
             }
-            let param = u32(
-                &self
-                    .memory
-                    .read(u32(&head, GAUGE_RECORD)? + RECORD_PARAM, 4)?,
-                0,
+            let found = drawn(
+                &*self.memory,
+                &self.names,
+                u32(&head, GAUGE_RECORD)?,
+                RECORD_FLAGS,
+                pokemon::SPECIES_MAX,
             )?;
-            let found = pokemon::read(&*self.memory, &self.names, param, pokemon::SPECIES_MAX)?;
             if let Some(found) = found {
                 out.push(Shown {
                     pokemon: found,
@@ -355,6 +357,7 @@ impl Battlers {
 
 /// Says each side of a battle when what it shows has changed and settled.
 pub struct BattleReader {
+    gap: &'static str,
     layouts: Rc<Layouts>,
     forms: IndexMap<(i64, i64), String>,
     battlers: Rc<Battlers>,
@@ -387,14 +390,18 @@ pub struct BattleReader {
 
 impl BattleReader {
     /// `forms` (`common.forms`) name what the keys that say a side again say of its form
-    /// (`Battler.asked`): "Mega Metagross L60 100%", "East Sea Shellos♀ L20 31/50".
+    /// (`Battler.asked`): "Mega Metagross L60 100%", "East Sea Shellos♀ L20 31/50". `gap` goes
+    /// between a side's name, level, HP and condition, a comma under `[pa3ds.ui] pauses` (Python's
+    /// defaults to a space).
     pub fn new(
         layouts: Rc<Layouts>,
         battlers: Rc<Battlers>,
         gauges: Rc<Gauges>,
         forms: IndexMap<(i64, i64), String>,
+        gap: &'static str,
     ) -> Self {
         BattleReader {
+            gap,
             layouts,
             forms,
             battlers,
@@ -451,6 +458,15 @@ impl BattleReader {
         self.at.clear();
         self.ours_said = false;
         self.enemy_waited = 0;
+    }
+
+    /// The gauges kept, once the player's side has been said this battle; none before.
+    pub fn gauges_said(&self) -> Vec<i64> {
+        if self.ours_said {
+            self.gauges.kept()
+        } else {
+            Vec::new()
+        }
     }
 
     /// The shiny Pokémon in the battle by position, as their gauges last showed them.
@@ -526,7 +542,7 @@ impl BattleReader {
             let marks: String = group
                 .iter()
                 .filter(|piece| piece.picture)
-                .map(|piece| format!(" {}", piece.text))
+                .map(|piece| format!("{}{}", self.gap, piece.text))
                 .collect();
             let detail = if gauge.player {
                 // As the player's panel slides in or levels up its level is up and its HP not,
@@ -552,14 +568,24 @@ impl BattleReader {
             }
             let text = own(
                 "battle-battler",
-                &[("name", &name), ("level", &level), ("hp", &detail)],
+                &[
+                    ("name", &name),
+                    ("gap", &self.gap),
+                    ("level", &level),
+                    ("hp", &detail),
+                ],
             );
             let nickname = &gauge.pokemon.nickname;
             let sign: String = name.chars().skip(nickname.chars().count()).collect();
             let asked = looks(&gauge.pokemon, nickname, &sign, &self.forms).map(|called| {
                 own(
                     "battle-battler",
-                    &[("name", &called), ("level", &level), ("hp", &detail)],
+                    &[
+                        ("name", &called),
+                        ("gap", &self.gap),
+                        ("level", &level),
+                        ("hp", &detail),
+                    ],
                 )
             });
             if self.pending.get(&gauge.group) != Some(&text) {

@@ -73,6 +73,7 @@ use crate::games::common::garc::garc_files;
 use crate::games::gen6::apps::LOADED_CODE;
 use crate::games::gen6::own::OwnApp;
 use crate::games::gen6::rom::archives::GameText;
+pub use crate::games::gen6::screens::townmap::{LANDMARKS, ROUTES, TOWNS};
 use crate::py::{self, Error, Kind, Log, Result};
 
 /// The sky's map of places: the one file of its archive, "SLAN" in a two-letter archive of one
@@ -80,12 +81,10 @@ use crate::py::{self, Error, Kind, Log, Result};
 /// textures, the files the sky's process loads.
 pub const ARCHIVE: &str = "a/2/5/2";
 
-pub const TOWNS: &str = "towns";
-pub const ROUTES: &str = "routes";
-pub const LANDMARKS: &str = "landmarks";
 /// The places on the sky's map: its towns and cities, its routes over land and sea, everything
-/// else always there, caves and islands, as the game's own table groups them, and the mirage spots
-/// it shows today (spike 166). Nothing on the field is in them.
+/// else always there, caves and islands, as the game's own table groups them (`TOWNS`, `ROUTES`,
+/// `LANDMARKS`), and the mirage spots it shows today (spike 166). Nothing on the field is in
+/// them.
 pub const MIRAGE: &str = "mirage spots";
 pub const SKY: [&str; 4] = [TOWNS, ROUTES, LANDMARKS, MIRAGE];
 
@@ -289,8 +288,9 @@ pub fn places_of(text: &GameText) -> Result<Vec<Place>> {
     }
 }
 
-/// Every place on the sky's map, merged by what the game calls it, in the table's order; none from
-/// a file that is not the table.
+/// Every place on the sky's map, in the table's order, merged by what the game calls it but
+/// for the mirage spots, whose name is of a kind: eight are "Mirage Cave", each somewhere else.
+/// None from a file that is not the table.
 pub fn places(packed: &[u8], place: &dyn Fn(i64) -> Option<String>) -> Result<Vec<Place>> {
     let data = unpacked(packed)?;
     if py::slice(&data, 0, 2) != b"TM" || data.len() < 12 {
@@ -306,7 +306,7 @@ pub fn places(packed: &[u8], place: &dyn Fn(i64) -> Option<String>) -> Result<Ve
         return Ok(Vec::new());
     }
     let (west, north, wide, deep) = BOUNDS;
-    let mut merged: IndexMap<String, Place> = IndexMap::new();
+    let mut merged: IndexMap<(String, Option<i64>), Place> = IndexMap::new();
     for row in 0..count {
         let at = ROWS + row * ROW;
         let zone = u32(data, at)?;
@@ -336,7 +336,8 @@ pub fn places(packed: &[u8], place: &dyn Fn(i64) -> Option<String>) -> Result<Ve
             west + (u + w) * wide,
             north + (v + h) * deep,
         );
-        let made = match merged.get(&name) {
+        let key = (name.clone(), mirage.then_some(zone));
+        let made = match merged.get(&key) {
             None => Place {
                 name: name.clone(),
                 category: category.to_string(),
@@ -352,7 +353,7 @@ pub fn places(packed: &[u8], place: &dyn Fn(i64) -> Option<String>) -> Result<Ve
                 rows: was.rows.iter().copied().chain([row]).collect(),
             },
         };
-        merged.insert(name, made);
+        merged.insert(key, made);
     }
     Ok(merged.into_values().collect())
 }

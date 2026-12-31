@@ -1,13 +1,15 @@
 //! The game's names for places: a place said on arriving, a part of a place in parts, where an
 //! exit leads, and a slot on a map the ROM names (`gen6.field.places`).
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
 
 use super::fake_rom::TmpDir;
-use super::fake_words::words_in;
+use super::fake_words::{english_of, words_in};
 use super::test_field::{Given, HOUSE, ROUTE, TABLE, TOWN, Town, dexnav, field_reader, game};
+use crate::core::folders::data_path;
 use crate::games::common::field::things::{Interactable, MODEL_SOURCE, WARP_SOURCE, place_source};
 use crate::games::gen6::field::places::PlaceNames;
 use crate::games::gen6::field::zonetable::{INFO_NAME, INFO_SIZE};
@@ -102,14 +104,20 @@ fn test_a_part_of_a_place_is_said_walking_into_it_and_by_the_exits_into_it() -> 
     );
     assert_eq!(places.arrived(HOUSE)?, None);
     assert_eq!(
-        places.leads_to(HOUSE, TOWN)?.as_deref(),
+        places.leads_to(HOUSE, TOWN, "")?.as_deref(),
         Some("Northern Littleroot Town")
     );
     assert_eq!(places.arrived(TOWN)?, None);
     assert_eq!(
-        places.leads_to(TOWN, ROUTE)?.as_deref(),
+        places.leads_to(TOWN, ROUTE, "")?.as_deref(),
         Some("Southern Route 101")
     );
+    // A teleporter pad shows no floor, so it says the place alone, and nothing within its own.
+    assert_eq!(
+        places.leads_to(TOWN, ROUTE, "teleporter")?.as_deref(),
+        Some("Route 101")
+    );
+    assert_eq!(places.leads_to(HOUSE, TOWN, "teleporter")?, None);
     assert_eq!(
         places.arrived(ROUTE)?,
         named("Southern Route 101", Some("Route 101"))
@@ -117,6 +125,64 @@ fn test_a_part_of_a_place_is_said_walking_into_it_and_by_the_exits_into_it() -> 
     assert_eq!(places.place(ROUTE)?.as_deref(), Some("Southern Route 101"));
     assert_eq!(places.place(HOUSE)?.as_deref(), Some("Littleroot Town"));
     Ok(())
+}
+
+/// Route 111's desert shares no wild Pokémon with the rest of the route, and its ways out were
+/// "path" twice over (spike 378): each of the three zones is named, on arriving and by the exits,
+/// and walking back into one says it again. The sign's "Route 111" is left unsaid.
+#[test]
+fn test_a_zone_of_one_name_on_a_map_of_its_own_is_said_each_time_and_by_the_ways_into_it()
+-> Result<()> {
+    let town = Town::new();
+    let (desert, south) = (0x23, 0x25);
+    for zone in [desert, south] {
+        town.memory.u16(TABLE + zone * INFO_SIZE + INFO_NAME, 204);
+    }
+    english_of(&oras::data());
+    let mut listed = places_listed();
+    listed.pop();
+    listed.push("Route 111".to_string());
+    let places = places_of(&town, GameText::new(listed, trainers()));
+    assert_eq!(
+        places.leads_to(south, desert, "")?.as_deref(),
+        Some("Route 111 Desert")
+    );
+    assert_eq!(
+        places.leads_to(desert, south, "")?.as_deref(),
+        Some("Southern Route 111")
+    );
+    for _ in 0..2 {
+        assert_eq!(
+            places.arrived(south)?,
+            named("Southern Route 111", Some("Route 111"))
+        );
+        assert_eq!(
+            places.arrived(desert)?,
+            named("Route 111 Desert", Some("Route 111"))
+        );
+    }
+    Ok(())
+}
+
+/// A name of a zone never stands in for the game's own word for its place (ADR-0023).
+#[test]
+fn test_every_name_of_a_zone_has_the_games_name_in_it_and_no_comma() {
+    for game in ["oras", "xy"] {
+        let folder = data_path().unwrap().join(game);
+        let words = english_of(&folder);
+        let lines = std::fs::read_to_string(folder.join("en").join("zones.ftl")).unwrap();
+        let parts: Vec<&str> = lines
+            .lines()
+            .filter(|line| line.starts_with("part-"))
+            .map(|line| line.split(" = ").next().unwrap())
+            .collect();
+        let once: HashSet<&str> = parts.iter().copied().collect();
+        assert!(!parts.is_empty() && parts.len() == once.len());
+        for part in parts {
+            let said = words.get(part, &[("place", &"Here")]).unwrap();
+            assert!(said.contains("Here") && !said.contains(','), "{part}");
+        }
+    }
 }
 
 /// ADR-0042: a thing standing in another part of the player's place says the part; one in the
@@ -176,7 +242,7 @@ fn test_without_the_rom_no_place_is_said_and_an_exit_is_only_what_it_is() -> Res
     assert_eq!(places.arrived(TOWN)?, None);
     let mut led = Vec::new();
     for there in [HOUSE, 0xE1, ROUTE] {
-        led.push(places.leads_to(TOWN, there)?);
+        led.push(places.leads_to(TOWN, there, "")?);
     }
     assert_eq!(led, [None, None, None]);
     Ok(())
@@ -190,7 +256,7 @@ fn test_an_exit_into_another_place_is_said_with_it_and_a_door_of_the_town_is_not
     let places = places(&Town::new());
     let mut led = Vec::new();
     for there in [HOUSE, 0xE1, ROUTE] {
-        led.push(places.leads_to(TOWN, there)?);
+        led.push(places.leads_to(TOWN, there, "")?);
     }
     assert_eq!(led, [None, None, Some("Route 101".to_string())]);
     Ok(())

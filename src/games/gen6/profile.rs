@@ -57,6 +57,7 @@ use crate::games::common::layout::{Cached, Layouts};
 use crate::games::common::layout_file::{LayoutFile, LayoutFiles};
 use crate::games::common::pictures::named as named_picture;
 use crate::games::common::pictures::{CAUGHT, UNAVAILABLE};
+use crate::games::common::purse::{alone as money_alone, purse};
 use crate::games::common::scenes::{
     Described, GameClock, Lines, Recall, Scenes, Word, load as load_scenes,
     shipped as scenes_shipped,
@@ -234,7 +235,10 @@ pub struct Gen6Profile {
     pub anchors: RefCell<Anchors>,
     /// When the running app's chains were last followed (`ANCHOR_EVERY`).
     anchored: Cell<f64>,
-    pub dialogue: RefCell<DialogueReader>,
+    /// Shared with the keys that say a battle's sides, which read the money window's line of it.
+    pub dialogue: Rc<RefCell<DialogueReader>>,
+    /// What the map writes for each area it is said more of (`GameText.map_written`).
+    map_written: IndexMap<String, String>,
     /// Shared with touch mode's `lists`, which the Python hands as a bound method.
     pub lists: Rc<RefCell<ListReader>>,
     pub choices: Rc<RefCell<ChoiceReader>>,
@@ -443,7 +447,7 @@ impl Gen6Profile {
         ));
         let apps = Rc::new(RefCell::new(RunningApp::new(memory.clone(), names.clone())));
         // The options screen types TEXT SPEED's description again to show the speed chosen.
-        let dialogue = DialogueReader::with(
+        let dialogue = Rc::new(RefCell::new(DialogueReader::with(
             memory.clone(),
             names.clone(),
             Some(layouts.clone()),
@@ -452,7 +456,7 @@ impl Gen6Profile {
                 let apps = apps.clone();
                 Rc::new(move || apps.borrow().running.as_deref() != Some(rows::OPTIONS))
             },
-        );
+        )));
         let lists = Rc::new(RefCell::new(ListReader::new(memory.clone(), names.clone())));
         let choices = Rc::new(RefCell::new(ChoiceReader::new(
             memory.clone(),
@@ -499,7 +503,10 @@ impl Gen6Profile {
                 })
             },
         )));
-        // What a game's own readers are built from (`gen6.own`).
+        // What a game's own readers are built from (`gen6.own`). The battle's reader is made
+        // below: Python's closure reaches `self.battle` once it is made, and this one through the
+        // cell it is put in then.
+        let battle_made: Rc<OnceCell<Rc<RefCell<BattleReader>>>> = Rc::new(OnceCell::new());
         let kit = Kit {
             memory: memory.clone(),
             names: names.clone(),
@@ -511,6 +518,14 @@ impl Gen6Profile {
             log: log.clone(),
             tables: tables.clone(),
             phase: cache.clone(),
+            gauges: {
+                let battle = battle_made.clone();
+                Rc::new(move || {
+                    battle
+                        .get()
+                        .map_or_else(Vec::new, |battle| battle.borrow().gauges_said())
+                })
+            },
         };
         // What the game has alone: ORAS's PokéNav Plus and contests, its credits' Pokémon,
         // which their descriptions name (spike 222), and soaring, while which the keys walk what
@@ -581,12 +596,14 @@ impl Gen6Profile {
         )));
         let battlers = Rc::new(Battlers::new(memory.clone(), names.clone()));
         let gauges = Rc::new(Gauges::new(memory.clone(), names.clone()));
-        let battle = BattleReader::new(
+        let battle = Rc::new(RefCell::new(BattleReader::new(
             layouts.clone(),
             battlers.clone(),
             gauges.clone(),
             text.forms.clone(),
-        );
+            if ui.pauses { ", " } else { " " },
+        )));
+        let _ = battle_made.set(battle.clone());
         // How many Pokémon a trainer has, from the tray of balls its battle opens with (spike 285),
         // said or beeped as the player chose.
         let opponents = (ui.trainer_party != PARTY_OFF)
@@ -652,18 +669,31 @@ impl Gen6Profile {
                 apps.clone(),
                 subscreens_made.clone(),
             );
+            let (screen, dialogue, text) = (screen.clone(), dialogue.clone(), text.clone());
             Rc::new(move |player: bool| {
                 // ORAS's contests' appeals draw who stands where as portraits, said first.
                 let standing = alone.sides(player)?;
                 // Python's `or`: a standing of "" or None goes on to the battle's sides.
-                let said = match standing {
+                let mut said = match standing {
                     Some(standing) if !standing.is_empty() => Some(standing),
                     _ => announcements.borrow().sides(player),
                 };
+                if !player
+                    && let Some(side) = &said
+                    && let Some(behind) = alone.behind()?
+                {
+                    said = Some(format!("{side}, {behind}"));
+                }
                 // A battle has begun before the game draws either side: R was "no battle" for the
                 // seconds before "Go!".
                 if said.is_none() && apps.borrow().running.as_deref() == Some(BATTLE) {
                     return Ok(Some(own("key-battle-not-shown", &[])));
+                }
+                // Before the subscreens': Pokémon-Amie's page stays up under a shop.
+                if said.is_none() && player {
+                    said = purse(&screen.borrow().on_screen(), &text.purse)
+                        .filter(|said| !said.is_empty())
+                        .or_else(|| money_alone(&dialogue.borrow().up(), &text.purse));
                 }
                 // On the subscreens', what R says there: O-Power's energy and the powers running.
                 if said.is_none()
@@ -929,7 +959,7 @@ impl Gen6Profile {
             Rc::new(move |found| {
                 Ok(party_icons
                     .borrow()
-                    .reworded(alone.reworded(subscreens.reworded(found)?)))
+                    .reworded(alone.reworded(subscreens.reworded(found)?)?))
             })
         });
         let classes: IndexSet<String> = alone
@@ -1047,6 +1077,21 @@ impl Gen6Profile {
             },
         )));
         let touch_targets = targets.clone();
+        // The town map's places for the navigation keys, in a game whose map is read.
+        let map_list = game
+            .cursors
+            .map_view
+            .filter(|_| !text.map_places.is_empty())
+            .map(|view| {
+                let targets = targets.clone();
+                Rc::new(townmap::MapList::new(
+                    Rc::new(move || targets.borrow_mut().targets()),
+                    layouts.clone(),
+                    text.map_places.clone(),
+                    alone.map_kinds(),
+                    view.cursor,
+                ))
+            });
         let touch = TouchMode::new(
             Rc::new(move || targets.borrow_mut().targets()),
             log.clone(),
@@ -1106,6 +1151,14 @@ impl Gen6Profile {
                     let (apps, alone) = (apps.clone(), alone.clone());
                     Rc::new(move || own_running(&apps, &alone.apps()))
                 },
+                town_map: {
+                    let (apps, map_list) = (apps.clone(), map_list.clone());
+                    Rc::new(move || {
+                        (apps.borrow().running.as_deref() == Some(townmap::APP))
+                            .then(|| map_list.clone())
+                            .flatten()
+                    })
+                },
                 on_field: {
                     let apps = apps.clone();
                     Rc::new(move || matches!(apps.borrow().running.as_deref(), Some(FIELD) | None))
@@ -1131,7 +1184,7 @@ impl Gen6Profile {
                 }),
                 leads_to: Some({
                     let places = places.clone();
-                    Arc::new(move |here, there, _kind| places.leads_to(here, there))
+                    Arc::new(move |here, there, kind| places.leads_to(here, there, kind))
                 }),
                 place: Some({
                     let places = places.clone();
@@ -1160,6 +1213,9 @@ impl Gen6Profile {
                     .apps()
                     .iter()
                     .flat_map(|app| app.categories())
+                    .chain(map_list.iter().flat_map(|list| list.categories.clone()))
+                    .collect::<IndexSet<_>>()
+                    .into_iter()
                     .map(String::from)
                     .collect(),
                 drags: Some({
@@ -1248,7 +1304,10 @@ impl Gen6Profile {
                 loaded,
                 Rc::new(move |message: &str| described.said(message)),
                 Rc::new(move || clock.call()),
-                Rc::new(|_number| Ok(None)),
+                {
+                    let field = field.borrow().clone();
+                    Rc::new(move |number| Ok(field.flag(number)?.map(i64::from)))
+                },
             )))
         } else {
             None
@@ -1262,7 +1321,6 @@ impl Gen6Profile {
             log.clone(),
             ui.pauses,
         );
-        let battle = Rc::new(RefCell::new(battle));
         let habitat = Rc::new(RefCell::new(habitat));
         // Whose words: the HP boxes are the battle reader's to say, whole and once they hold
         // still; the AreaNav's Pokémon Distribution's icons the game's own; a button's the
@@ -1318,7 +1376,8 @@ impl Gen6Profile {
             apps,
             anchors: RefCell::new(Anchors::new(memory.clone(), game.anchors.clone())),
             anchored: Cell::new(0.0),
-            dialogue: RefCell::new(dialogue),
+            dialogue,
+            map_written: text.map_written(),
             lists,
             choices,
             screen,
@@ -1913,7 +1972,10 @@ impl Gen6Profile {
             Some(&subject),
             Some(&polled.chosen),
             title.as_deref(),
-            None,
+            title
+                .as_deref()
+                .and_then(|title| self.map_written.get(title))
+                .map(String::as_str),
         )?;
         for (logged, line) in &polled.after {
             (self.log)(&format!("{logged}: {line}"));
@@ -2357,7 +2419,8 @@ impl AfterForget {
 }
 
 /// What the navigator reads the map through: what one of the game's own apps lists while it
-/// runs (`OwnApp.listed`), and the field's while the field runs or its map is still loaded under
+/// runs (`OwnApp.listed`), the town map's places while that is up (`townmap.MapList`), and the
+/// field's while the field runs or its map is still loaded under
 /// another screen, where the player cannot walk (`Field.walkable`). A battle or a scene unloads
 /// the map and runs with the field's models still in memory as they were: after Groudon's
 /// capture the keys listed it in the cave left behind. A map loaded is not
@@ -2367,6 +2430,8 @@ struct OwnApps {
     /// The profile's field reader.
     field: Rc<RefCell<Rc<FieldReader>>>,
     running: Rc<dyn Fn() -> Option<(Rc<dyn OwnApp>, i64)>>,
+    /// The town map's list while the town map is the app running, or None.
+    town_map: Rc<dyn Fn() -> Option<Rc<townmap::MapList>>>,
     /// Whether the field is the app running.
     on_field: Rc<dyn Fn() -> bool>,
     /// Whether an event of the game's holds the player (`apps.RunningApp.held`).
@@ -2387,6 +2452,9 @@ impl FieldSource for OwnApps {
     fn poll(&self) -> Result<Option<Field>> {
         if let Some((app, process)) = (self.running)() {
             return app.listed(process);
+        }
+        if let Some(town_map) = (self.town_map)() {
+            return town_map.listed();
         }
         let field = self.field();
         let r#where = field.poll()?;

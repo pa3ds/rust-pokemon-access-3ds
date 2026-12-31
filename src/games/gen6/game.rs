@@ -143,9 +143,14 @@ pub struct Game {
     /// `games.oras.field.secret_base`).
     pub landforms: Vec<Arc<dyn Landform>>,
     /// The sprites of the spots a wild Pokémon leaps out of as the player walks near, listed
-    /// under pokémon rather than as a thing to use: X's grass on Routes 6 and 18, `TOBI_KUSA`
-    /// (2026-10-19).
-    pub ambushes: HashSet<i64>,
+    /// under pokémon rather than as a thing to use -> whether one is there to see while it is still,
+    /// as the shadows on the floor of X's caves are. The others are listed only while they stir
+    /// (`mmodel.stirs`): X's grass on Routes 6 and 18, `TOBI_KUSA`, like any other until then
+    /// (2026-10-19), and the shadows outside Victory Road.
+    pub ambushes: IndexMap<i64, bool>,
+    /// How a model drawn as nothing moves (`mmodel.MOVES`) -> the sprite it is listed as: X's
+    /// mounds of dirt on Route 13, which chase the player, their dust an effect and no model.
+    pub mounds: IndexMap<i64, i64>,
     /// The sprites of the spots a wild Pokémon waits at unseen, a battle as the player comes up
     /// to one and nothing in the way after: listed under pokémon, and walked through. X's
     /// Glittering Cave, `ENEMY3D` (spike 239).
@@ -274,7 +279,8 @@ impl Game {
             own: own::nothing,
             features: Vec::new(),
             landforms: gen6(),
-            ambushes: HashSet::new(),
+            ambushes: IndexMap::new(),
+            mounds: IndexMap::new(),
             lurkers: HashSet::new(),
             pickups: HashSet::new(),
             blockers: HashSet::new(),

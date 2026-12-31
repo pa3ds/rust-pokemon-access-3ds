@@ -108,7 +108,8 @@ impl Models {
     /// game has hidden (`mmodel.hidden`), which is neither listed nor in the way. The Secret
     /// Base Guild hides four round Aarune filled with the pals of the player's own Secret Base,
     /// and they were listed until 2026-11-12, one on the player's own cell
-    /// (or_secret_base_guild_bug).
+    /// (or_secret_base_guild_bug). One of Route 13's mounds is seen by its dust, which the game
+    /// draws with the bit set too: it was, on one running up to the player (y_route13).
     ///
     /// Python's generator reads each head as its loop comes to it; so does this iterator, so the
     /// reads a loop makes of each model come between the heads, as there.
@@ -119,7 +120,8 @@ impl Models {
                 let head = self.memory.read(model, mmodel::HEAD)?;
                 Ok((mmodel::in_use(&head)?
                     && mmodel::index_of(&head)? != mmodel::PLAYER_INDEX
-                    && !mmodel::hidden(&head)?)
+                    && (!mmodel::hidden(&head)?
+                        || self.game.mounds.contains_key(&u16(&head, mmodel::MOVES)?)))
                 .then_some((model, head)))
             };
             other().transpose()
@@ -159,7 +161,8 @@ impl Models {
     /// side as one (`joined`): the three in front of Groudon are one "Groudon", the first by its
     /// record, and none once Groudon itself is listed. It is left out on a door, which is listed
     /// already (spike 203), and where it is one of a gate's (`Game.gates`), which is nobody
-    /// (spike 223).
+    /// (spike 223). A spot a wild Pokémon leaps out at is listed only once there is something
+    /// to see there (`_still`).
     pub fn people(
         &self,
         zone: i64,
@@ -185,7 +188,11 @@ impl Models {
             }
             let code = self.drawn_as(model, &head)?;
             let role = self.role(code, Some(mmodel::zone_of(&head)?));
-            if role == Role::Look || role == Role::Blocker || role == Role::Empty {
+            if role == Role::Look
+                || role == Role::Blocker
+                || role == Role::Empty
+                || self.still(model, &head)?
+            {
                 continue;
             }
             let mut stood_in = None;
@@ -277,9 +284,18 @@ impl Models {
         Ok((stand_ins, doors, gates))
     }
 
+    /// Whether this is a spot a wild Pokémon leaps out at with nothing to tell it by now:
+    /// one a sighted player sees only as it stirs (`Game.ambushes`), and it does not.
+    fn still(&self, model: i64, head: &[u8]) -> Result<bool> {
+        Ok(
+            self.game.ambushes.get(&mmodel::character(head)?) == Some(&false)
+                && !mmodel::stirs(&*self.memory, model)?,
+        )
+    }
+
     /// The cells of the models never listed as themselves, with how high: those drawn as
-    /// nothing, in the way, and the invisible blockers, in the way but round rotating doors
-    /// (`role`, `FieldReader.ground`).
+    /// nothing and the still ambush spots (`_still`), in the way, and the invisible blockers, in
+    /// the way but round rotating doors (`role`, `FieldReader.ground`).
     #[allow(clippy::type_complexity)]
     pub fn unseen(&self) -> Result<(IndexMap<Cell, Option<f64>>, IndexMap<Cell, Option<f64>>)> {
         let mut nothing: IndexMap<Cell, Option<f64>> = IndexMap::new();
@@ -287,7 +303,12 @@ impl Models {
         for other in self.others() {
             let (model, head) = other?;
             let code = self.drawn_as(model, &head)?;
-            let cells = match self.role(code, Some(mmodel::zone_of(&head)?)) {
+            let role = if self.still(model, &head)? {
+                Role::Nothing
+            } else {
+                self.role(code, Some(mmodel::zone_of(&head)?))
+            };
+            let cells = match role {
                 Role::Nothing => &mut nothing,
                 Role::Blocker => &mut blockers,
                 _ => continue,
@@ -335,14 +356,15 @@ impl Models {
     /// An NPC record of another part as the list has the model built from it, which the game
     /// has not built: by its sprite (`_kind_of`), where its record starts it, told by its record
     /// as the model is (`Interactable.key`). None for what is never listed (`role`'s looks,
-    /// blockers, work objects and models drawn as nothing), and for an item ball or a thing to
+    /// blockers, work objects and models drawn as nothing), for a spot a wild Pokémon leaps
+    /// out at, which the game draws lots for as it builds it, and for an item ball or a thing to
     /// pick up whose flag says it is gone, or while the save's flags are not found: its record's
     /// script number names the flag the game sets as it is picked up (spike 269). A barrier's
     /// beam is drawn as the blocker it stands elsewhere, and its role is asked with no zone: in
     /// another part it is that blocker, never listed.
     pub fn record(&self, zone: i64, record: &[u8]) -> Result<Option<Interactable>> {
         let code = u16(record, NPC_SPRITE)?;
-        if self.role(code, None) != Role::Drawn {
+        if self.role(code, None) != Role::Drawn || self.game.ambushes.contains_key(&code) {
             return Ok(None);
         }
         let (category, kind) = self.kind_of(code, zone);
@@ -366,15 +388,24 @@ impl Models {
     }
 
     /// Who or what a model is drawn as, a work object as whoever it was filled with
-    /// (`mmodel.drawn_as`), where the game keeps it (`Game.drawn`, `Game.models`).
+    /// (`mmodel.drawn_as`), where the game keeps it (`Game.drawn`, `Game.models`), and one of
+    /// Route 13's mounds, drawn as nothing, by how it moves (`Game.mounds`).
     fn drawn_as(&self, model: i64, head: &[u8]) -> Result<i64> {
-        mmodel::drawn_as(
+        let code = mmodel::drawn_as(
             &*self.memory,
             model,
             head,
             self.game.drawn,
             self.game.models,
-        )
+        )?;
+        if code != mmodel::NONDRAW {
+            return Ok(code);
+        }
+        Ok(*self
+            .game
+            .mounds
+            .get(&u16(head, mmodel::MOVES)?)
+            .unwrap_or(&code))
     }
 
     /// The category and kind of a model drawn as `code`, built from a record of `zone`: an
@@ -387,7 +418,7 @@ impl Models {
         if game.pickups.contains(&code) {
             return ("items", PROP);
         }
-        if game.ambushes.contains(&code) || game.lurkers.contains(&code) {
+        if game.ambushes.contains_key(&code) || game.lurkers.contains(&code) {
             return (POKEMON, PROP);
         }
         if game.clears.contains_key(&code)

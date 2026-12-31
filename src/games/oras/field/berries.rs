@@ -39,37 +39,19 @@ use crate::core::config::Extras;
 use crate::core::discovery::Found;
 use crate::core::memory::Memory;
 use crate::core::pathfind::Cell;
-use crate::core::words::own;
 use crate::games::common::field::things::{BERRIES, BERRY_SOURCE, Interactable, place_source};
+use crate::games::gen6::field::berries::{
+    BERRY_SPOT, GROWING, IN_BLOOM, PLANTED, RECORDS, SAVE_CLASS, SOFT_SOIL, SPROUT, dry,
+    harvestable,
+};
 use crate::games::gen6::field::features::{Feature, Tracked, ZoneAt};
 use crate::games::gen6::rom::archives::GameText;
 use crate::py::{Error, Result};
 
-/// What a spot berries are planted in is called: the game says "It's soft soil." of an empty one
-/// and names the Berry growing in one, but never names the spot.
-pub const BERRY_SPOT: &str = "berry spot";
-/// A tree with Berries to pick whose Berry has no name in the game's text.
-pub const HARVESTABLE: &str = "harvestable berry tree";
-pub const SOFT_SOIL: &str = "soft soil";
-/// Stages 1 to 4, as the game says each facing it: "This is where you planted the Pecha Berry!",
-/// "The Pecha Berry is sprouting!", "The Pecha Berry's trunk is getting bigger!", "The Pecha Berry
-/// tree is in bloom!".
-pub const GROWING: [&str; 4] = [
-    "planted berry",
-    "berry sprout",
-    "growing berry tree",
-    "berry tree in bloom",
-];
-/// The same, while the soil is dry.
-pub const DRY: [&str; 4] = [
-    "dry planted berry",
-    "dry berry sprout",
-    "dry growing berry tree",
-    "dry berry tree in bloom",
-];
-pub const SAVE_CLASS: &str = "N8savedata10KinomiDataE";
-/// Where the save's object keeps its spots' records.
-pub const RECORDS: i64 = 0x04;
+/// Stages 0 to 4, as the game says each facing it: "It's soft soil.", "This is where you planted
+/// the Pecha Berry!", "The Pecha Berry is sprouting!", "The Pecha Berry's trunk is getting bigger!",
+/// "The Pecha Berry tree is in bloom!".
+pub const STAGES: [&str; 5] = [SOFT_SOIL, PLANTED, SPROUT, GROWING, IN_BLOOM];
 pub const RECORD: i64 = 0x10;
 pub const STAGE: i64 = 0x00;
 pub const MOISTURE: i64 = 0x04;
@@ -127,27 +109,13 @@ impl BerrySpots {
             let stage = *records
                 .get((at + STAGE) as usize)
                 .ok_or_else(|| Error::index("index out of range"))? as i64;
-            if stage == 0 {
-                kinds.insert(index, SOFT_SOIL.to_string());
-            } else if stage == RIPE {
+            if stage == RIPE {
                 let item = u16(&records, at + ITEM)?;
-                let berry = if item < self.items.len() as i64 {
-                    self.items[item as usize].as_str()
-                } else {
-                    ""
-                };
-                kinds.insert(
-                    index,
-                    if berry.is_empty() {
-                        HARVESTABLE.to_string()
-                    } else {
-                        own("berry-tree-harvestable", &[("berry", &berry)])
-                    },
-                );
+                kinds.insert(index, harvestable(&self.items, item));
             } else if stage < RIPE {
-                let dry = u16(&records, at + MOISTURE)? == 0;
-                let kinds_of = if dry { DRY } else { GROWING };
-                kinds.insert(index, kinds_of[(stage - 1) as usize].to_string());
+                let kind = STAGES[stage as usize];
+                let parched = stage > 0 && u16(&records, at + MOISTURE)? == 0;
+                kinds.insert(index, if parched { dry(kind) } else { kind.to_string() });
             }
         }
         Ok(kinds)

@@ -390,3 +390,47 @@ fn test_a_moves_cursor_check_moves_left_set_is_no_cursor() {
         (Vec::new(), Vec::new(), IndexMap::new(), HashSet::new())
     );
 }
+
+/// `SimpleNamespace(pane_name={...}.__getitem__)`.
+struct MemoPanes;
+
+impl TrackedLayouts for MemoPanes {
+    fn works(&self) -> IndexMap<i64, i64> {
+        panic!("SimpleNamespace has no attribute 'works'")
+    }
+
+    fn pane_names(&self, _root: i64) -> Vec<String> {
+        panic!("SimpleNamespace has no attribute 'pane_names'")
+    }
+
+    fn pane_name(&self, pane: i64) -> Result<String> {
+        Ok(match pane - MEMO {
+            1 => summary::MEMO_WORDS,
+            2 => summary::RIBBON,
+            _ => panic!("KeyError: {pane}"),
+        }
+        .to_string())
+    }
+}
+
+/// A player heard the whole memo with every ribbon, once a switch of Pokémon had written it.
+/// Before a ribbon it is said whatever it says: two of an Egg's litter can have one memo.
+#[test]
+fn test_the_memo_is_the_screens_own_only_while_a_ribbon_is_over_it() {
+    let files: IndexMap<i64, String> = FILES
+        .iter()
+        .map(|&(root, file)| (root, file.to_string()))
+        .collect();
+    let memo = IndexMap::from([(MEMO + 1, piece(MEMO, "Nature: Modest", 1))]);
+    let mut over = memo.clone();
+    over.insert(MEMO + 2, piece(MEMO, "Effort Ribbon", 2));
+    assert_eq!(
+        summary::under_ribbon(memo.clone(), &files, &MemoPanes).unwrap(),
+        memo
+    );
+    let said = summary::under_ribbon(over, &files, &MemoPanes).unwrap();
+    assert_eq!(
+        said.values().map(|piece| piece.plain).collect::<Vec<_>>(),
+        [true, false]
+    );
+}

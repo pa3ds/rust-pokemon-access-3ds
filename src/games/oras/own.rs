@@ -24,12 +24,14 @@ use indexmap::{IndexMap, IndexSet};
 use crate::core::discovery::Found;
 use crate::games::common::cursors::shared::CursorPoll;
 use crate::games::common::layout::Layouts;
-use crate::games::common::layout_file::LayoutFiles;
+use crate::games::common::layout_file::{FilesOnScreen, LayoutFiles};
 use crate::games::common::screen::ScreenText;
 use crate::games::gen6::apps::RunningApp;
 use crate::games::gen6::own::{Kit, Own, OwnApp};
 use crate::games::gen6::rom::archives::GameText;
 use crate::games::gen6::screens::sources::{Chase, OwnSources};
+use crate::games::gen6::screens::summary;
+use crate::games::gen6::screens::titles::titled;
 use crate::games::gen6::screens::townmap::OwnLists;
 use crate::games::oras::field::sky;
 use crate::games::oras::memories::Memories;
@@ -49,6 +51,7 @@ pub struct Oras {
     conditions: Option<RefCell<conditions::Conditions>>,
     layouts: Rc<Layouts>,
     files: Rc<LayoutFiles>,
+    on_screen: RefCell<FilesOnScreen>,
     /// The star's labels, the game's words for the contest categories.
     star_labels: HashSet<String>,
     kit: RefCell<pokeblock_kit::Kit>,
@@ -56,6 +59,7 @@ pub struct Oras {
     classes: Vec<String>,
     /// Its own apps: soaring, where the ROM's places are read. A test's sets its own.
     pub(crate) apps: Vec<Rc<dyn OwnApp>>,
+    map_kinds: IndexMap<String, &'static str>,
 }
 
 impl Oras {
@@ -119,6 +123,17 @@ impl Oras {
         // know nothing of (spike 166); where the ROM's places are not read, the field's lists are
         // walked as they were. Python raises out of the profile's making, which ends the runtime.
         let places = sky::places_of(&text).unwrap_or_else(|error| panic!("{error}"));
+        // The AreaNav's map has the sky's places, which its own list groups in no way.
+        let map_kinds: IndexMap<String, &'static str> = places
+            .iter()
+            .map(|place| {
+                let category = sky::SKY.into_iter().find(|kind| *kind == place.category);
+                (
+                    place.name.clone(),
+                    category.expect("a place of the sky's is in one of its categories"),
+                )
+            })
+            .collect();
         let own_apps: Vec<Rc<dyn OwnApp>> = if places.is_empty() {
             Vec::new()
         } else {
@@ -139,11 +154,13 @@ impl Oras {
             conditions,
             layouts: kit.layouts.clone(),
             files: kit.files.clone(),
+            on_screen: RefCell::new(FilesOnScreen::new(kit.layouts.clone(), kit.files.clone())),
             star_labels,
             kit: RefCell::new(pokeblocks),
             memories,
             classes,
             apps: own_apps,
+            map_kinds,
         }
     }
 
@@ -226,6 +243,10 @@ impl Own for Oras {
         self.apps.clone()
     }
 
+    fn map_kinds(&self) -> IndexMap<String, &'static str> {
+        self.map_kinds.clone()
+    }
+
     fn track(&self, found: &Found) -> Result<()> {
         self.nav.track(&found.heap, found.partial)?;
         self.memories.track(found);
@@ -252,9 +273,18 @@ impl Own for Oras {
         self.nav.owns(piece)
     }
 
-    fn reworded(&self, found: IndexMap<i64, ScreenText>) -> IndexMap<i64, ScreenText> {
-        // The Secret Base PC's greyed categories, said empty.
-        secret_base::emptied(found, &*self.files, &*self.layouts)
+    fn reworded(&self, found: IndexMap<i64, ScreenText>) -> Result<IndexMap<i64, ScreenText>> {
+        // The Secret Base PC's own words marked so, and its greyed categories said empty; and the
+        // summary's memo while a ribbon is over it.
+        let mut on_screen = self.on_screen.borrow_mut();
+        let files = on_screen.poll(found.values().map(|piece| piece.root));
+        let layouts = &*self.layouts;
+        let found = titled(found, files, layouts, secret_base::TITLES)?;
+        let found = summary::under_ribbon(found, files, layouts)?;
+        Ok(secret_base::emptied(
+            secret_base::decorating(found, files, layouts)?,
+            files,
+        ))
     }
 
     fn sides(&self, player: bool) -> Result<Option<String>> {

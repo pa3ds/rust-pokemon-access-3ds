@@ -138,6 +138,49 @@ fn test_places_are_grouped_by_the_games_colours_and_merged_by_name() {
 }
 
 #[test]
+fn test_mirage_spots_of_one_name_are_each_listed() {
+    // Eight zones are "Mirage Cave", and the game can show more than one on a day.
+    let caves = sky::places(
+        &table(&[
+            row(0xC7, TOMATO, (-4000.0, 2000.0, -3000.0, 3000.0), 3),
+            row(0xC2, TOMATO, (4000.0, 8000.0, 5000.0, 9000.0), 3),
+            row(0xC0, TOMATO, (0.0, 0.0, 1000.0, 1000.0), 3),
+        ]),
+        &|zone: i64| {
+            [0xC7, 0xC2, 0xC0]
+                .contains(&zone)
+                .then(|| "Mirage Cave".to_string())
+        },
+    )
+    .unwrap();
+    let flight = sky::Flight {
+        x: -3000.0,
+        z: 9900.0,
+        heading: NORTH,
+        height: 1900.0,
+    };
+    let r#where = sky::listed(&flight, &caves, Some(&HashSet::from([0, 1])), &[]).unwrap();
+    let spots = r#where.of(MIRAGE);
+    let listed: Vec<(String, i64, String)> = spots
+        .iter()
+        .map(|item| {
+            let bearing = item.bearing(r#where.cell, r#where.heading).unwrap();
+            (item.kind.clone(), item.code, bearing)
+        })
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            ("Mirage Cave".to_string(), 0xC7, "56 ahead".to_string()),
+            ("Mirage Cave".to_string(), 0xC2, "70 right".to_string())
+        ]
+    );
+    let steer = r#where.steer.as_ref().unwrap();
+    let steered: Vec<String> = spots.iter().map(|item| (steer.0)(item).unwrap()).collect();
+    assert_eq!(steered, ["56 ahead", "turn right 85 degrees, 58 ahead"]);
+}
+
+#[test]
 fn test_a_file_that_is_not_the_table_has_no_places() {
     let mut file: Vec<u8> = b"TM".to_vec();
     file.extend(1u16.to_le_bytes());

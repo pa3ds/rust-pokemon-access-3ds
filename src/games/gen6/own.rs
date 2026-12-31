@@ -7,7 +7,8 @@
 //! is one such place, and does nothing in a game with nothing there. A game's package overrides the
 //! slots it has an answer for, and where two of its readers answer one slot, its `Own` says which
 //! comes first. ORAS's holds the PokéNav Plus, the contests, the Pokéblock Kit, the credits'
-//! Pokémon, the Secret Base PC and soaring (`oras.own`); X's, its opening (`xy.own`).
+//! Pokémon, the Secret Base PC and soaring (`oras.own`); X's, its opening and a battle's natural
+//! object (`xy.own`).
 //!
 //! Where gen 6 asks a slot among its own readers, the order is the profile's, and the slot's
 //! docstring says where it comes. A consumer handed the `Own` for a few of its slots types it as a
@@ -65,6 +66,9 @@ pub struct Kit {
     /// reads: a phase begins by fetching the pages it read last time. Python's is the cache's
     /// bound `phase`; here the cache itself, entered with `memory::phase`.
     pub phase: Arc<dyn Cache>,
+    /// A battle's HP gauges, which lead to its view, once the player's side has been said
+    /// (`BattleReader.gauges_said`).
+    pub gauges: Rc<dyn Fn() -> Vec<i64>>,
 }
 
 /// An app only one game has, read by that game's own package: ORAS's soaring
@@ -102,6 +106,12 @@ pub trait Own: OwnSources {
     /// Its own apps, which the navigation keys walk and the field poll polls while one runs.
     fn apps(&self) -> Vec<Rc<dyn OwnApp>> {
         Vec::new()
+    }
+
+    /// What the town map's places are listed in, by the game's name for each (`townmap.MapList`);
+    /// a place it has not is a landmark.
+    fn map_kinds(&self) -> IndexMap<String, &'static str> {
+        IndexMap::new()
     }
 
     /// What a sweep found of its classes, after the dialogue's, the app's and the speakers',
@@ -142,13 +152,19 @@ pub trait Own: OwnSources {
 
     /// The words on screen as screen text says them, by their TextBoxes, after the
     /// subscreens have reworded theirs: its own screens' reworded.
-    fn reworded(&self, found: IndexMap<i64, ScreenText>) -> IndexMap<i64, ScreenText> {
-        found
+    fn reworded(&self, found: IndexMap<i64, ScreenText>) -> Result<IndexMap<i64, ScreenText>> {
+        Ok(found)
     }
 
     /// What the keys that say a battle's sides say, the player's side or everyone else's,
     /// before the battle's own and the subscreens'; None where it says nothing.
     fn sides(&self, _player: bool) -> Result<Option<String>> {
+        Ok(None)
+    }
+
+    /// What stands behind the enemy's side of a battle, said after it by the key that says
+    /// that side: X's and Y's natural object; None for nothing.
+    fn behind(&self) -> Result<Option<String>> {
         Ok(None)
     }
 

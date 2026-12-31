@@ -77,6 +77,9 @@ pub struct RomLayout {
     pub street_marks: Option<String>,
     /// The text file of Lumiose's street names, two lines a name.
     pub street_names: Option<i64>,
+    /// A zone of the town list -> the street its touch area on the map is told by, counted from 1
+    /// in `street_names`: X's map has three areas all "Lumiose City" (`GameText.map_place`).
+    pub map_streets: IndexMap<i64, i64>,
     /// The text file of the moves' names, a line a move by its number (`SURF`).
     pub moves: Option<i64>,
     /// The map chunks' files, LZ11-compressed, by the number a map's field map lists each chunk
@@ -139,6 +142,11 @@ pub struct RomLayout {
     pub labels: Vec<(i64, IndexMap<i64, String>)>,
     /// Text files, and the lines of each a screen draws as no label: a title, a button.
     pub plain: Vec<(i64, Vec<i64>)>,
+    /// Files of the "story" text or the "text", and the lines of each that name what the player
+    /// has to spend, on the screens that draw it (`games.common.purse`): "Money", "Poké Miles",
+    /// "Battle Points". Listed a screen, as some languages word one's otherwise than another's: the
+    /// boutique's is "Porte-monnaie" in French, the Mart's "Argent".
+    pub purse: Vec<(String, i64, Vec<i64>)>,
     /// Text files, and the lines of each the Pokédex's search and sort draws at its rows' left,
     /// naming the field beside each (`pokedex.labelled`).
     pub search_labels: Vec<(i64, Vec<i64>)>,
@@ -169,7 +177,7 @@ pub struct RomLayout {
     /// numbers them: ITEMS, MEDICINE, TMs & HMs, BERRIES, KEY ITEMS (`gen6.screens.bag`).
     pub pockets: Option<(i64, i64)>,
     /// Archives a game's own readers read for themselves, handed over whole (`GameText.files`):
-    /// ORAS's sky's map of places (`oras.field.sky`).
+    /// ORAS's sky's map of places (`oras.field.sky`), X's Town Map's list of them (`xy.own`).
     pub files: Vec<String>,
     /// The warp kinds each used by the way into one building alone, whose building the town's list
     /// names where no plate does (`plates.entrance_names`); none in a game whose are not measured.
@@ -217,6 +225,7 @@ impl RomLayout {
             story: IndexMap::new(),
             street_marks: None,
             street_names: None,
+            map_streets: IndexMap::new(),
             moves: None,
             map_chunks: None,
             matrices: None,
@@ -237,6 +246,7 @@ impl RomLayout {
             texture_words: Vec::new(),
             labels: Vec::new(),
             plain: Vec::new(),
+            purse: Vec::new(),
             search_labels: Vec::new(),
             caught: HashSet::new(),
             map_panes: None,

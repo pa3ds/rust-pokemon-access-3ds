@@ -16,7 +16,8 @@ use indexmap::IndexMap;
 use crate::core::words::{current, own};
 use crate::core::{SyncCell, SyncRefCell};
 use crate::games::common::field::things::{
-    FURNITURE_SOURCE, Interactable, MODEL_SOURCE, WARP_SOURCE, source_kind, source_number,
+    FURNITURE_SOURCE, Interactable, MODEL_SOURCE, TELEPORTER, WARP_SOURCE, source_kind,
+    source_number,
 };
 use crate::games::gen6::field::reader::FieldReader;
 use crate::games::gen6::field::zonetable::ZoneTable;
@@ -111,8 +112,9 @@ impl PlaceNames {
     /// the game calls by one name, and the edge between them was the only exit said bare, "edge"
     /// (spike 159). And an exit into a part of a place in parts says the
     /// part, from anywhere: the way out of the Weather Institute, "way out to Northern Route 119"
-    /// (ADR-0042).
-    pub fn leads_to(&self, here: i64, there: i64) -> Result<Option<String>> {
+    /// (ADR-0042). But for a teleporter: a hideout's pads show nothing of the floor they lead to,
+    /// and not knowing is the maze. `kind` is the exit's, "" by default in Python.
+    pub fn leads_to(&self, here: i64, there: i64, kind: &str) -> Result<Option<String>> {
         let text = &self.text;
         if !text.loaded() {
             return Ok(None);
@@ -125,6 +127,7 @@ impl PlaceNames {
         let place = text.place(theirs);
         if let Some(name) = &place
             && there != here
+            && kind != TELEPORTER
             && let Some(part) = part_name(there, name)
         {
             return Ok(Some(part));

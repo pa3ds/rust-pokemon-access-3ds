@@ -244,19 +244,22 @@ impl BattleBag {
     }
 }
 
-/// The battle view's block of its UI, through the view a gauge points at, or None.
-pub fn ui_block(memory: &dyn Memory, names: &ClassNames, gauges: &[i64]) -> Result<Option<i64>> {
+/// The battle's view, which a gauge points at, or None.
+pub fn view_of(memory: &dyn Memory, names: &ClassNames, gauges: &[i64]) -> Result<Option<i64>> {
     // A sweep can take a word equal to a gauge's vtable for a gauge: the first kept read
     // 0xe58d8004 at +0x04 (spike 305). The view is the one a gauge points at.
-    let mut view = None;
     for &gauge in gauges {
         let at = u32(&memory.read(gauge + VIEW, 4)?, 0)?;
         if within(at) && names.of_object(at)?.as_deref() == Some(VIEW_CLASS) {
-            view = Some(at);
-            break;
+            return Ok(Some(at));
         }
     }
-    let Some(view) = view else {
+    Ok(None)
+}
+
+/// The battle view's block of its UI, or None.
+pub fn ui_block(memory: &dyn Memory, names: &ClassNames, gauges: &[i64]) -> Result<Option<i64>> {
+    let Some(view) = view_of(memory, names, gauges)? else {
         return Ok(None);
     };
     let ui = u32(&memory.read(view + UI, 4)?, 0)?;
@@ -271,6 +274,7 @@ enum Listed {
     Info,
 }
 
-fn within(address: i64) -> bool {
+/// Whether a battle's object can be there.
+pub fn within(address: i64) -> bool {
     OBJECTS.0 <= address && address < OBJECTS.1
 }

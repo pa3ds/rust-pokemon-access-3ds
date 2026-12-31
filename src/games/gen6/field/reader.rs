@@ -48,7 +48,7 @@ use crate::games::common::field::ground::{
 };
 use crate::games::common::field::ride::riding;
 use crate::games::common::field::things::{
-    EDGE_SOURCE, FURNITURE_SOURCE, Field, Interactable, OPENING_SOURCE, STAIRS_SOURCE,
+    BERRIES, EDGE_SOURCE, FURNITURE_SOURCE, Field, Interactable, OPENING_SOURCE, STAIRS_SOURCE,
     TELEPORT_SOURCE, TELEPORTER, TILE_SOURCE, TRIGGER_SOURCE, WARP_SOURCE, place_source,
 };
 use crate::games::gen6::anchors::follow;
@@ -1629,6 +1629,12 @@ impl FieldReader {
         self.models.people(zone, &chunks, &self.holes(zone)?)
     }
 
+    /// Whether the save's event flag `number` is set, or None before a sweep has found the
+    /// works.
+    pub fn flag(&self, number: i64) -> Result<Option<bool>> {
+        self.works.flag(number)
+    }
+
     /// Which of two twin zones the save's story plays (`Game.version_flags`): the higher
     /// where the first flag is set, the lower where the second is; None in a game without
     /// twins, in a save with neither, and before a sweep has found the works. Read only where
@@ -2293,10 +2299,10 @@ fn ladders(triggers: &[Vec<u8>]) -> Result<IndexMap<(Cell, Cell), (f64, f64)>> {
     Ok(out)
 }
 
-/// How high a sign stands among the signs of one spot (`_one_a_spot`): a thing drawn there,
-/// then a furniture record, then the cell's own kind.
+/// How high a sign stands among the signs of one spot (`_one_a_spot`): a thing drawn there or
+/// a patch berries grow in, then a furniture record, then the cell's own kind.
 fn over(item: &Interactable) -> i64 {
-    if item.move_model {
+    if item.move_model || item.category == BERRIES {
         0
     } else if item.place_kind() == Some(FURNITURE_SOURCE) {
         1
@@ -2308,14 +2314,15 @@ fn over(item: &Interactable) -> i64 {
 /// `items` less every sign whose cells a sign above it covers (`_over`): the Azurill Doll in
 /// Littleroot is a doll drawn, a furniture record in front of it saying "It's an Azurill Doll!",
 /// and the cabinet under it, and was listed three times in one cell (spike 211). A sign that
-/// reaches past what covers it, a shelf longer than what stands on it, stays.
+/// reaches past what covers it, a shelf longer than what stands on it, stays. X's Berry field has
+/// a furniture record a patch, which says what the patch holds: the patch is listed instead.
 /// A trigger is no layer of a spot: it is stepped on, not read, and on a floor of its own, as
 /// Laverre Gym's teleporter at (29, 1) on its middle floor is under the cells of a bureau's
 /// record, which has no floor (spike 258).
 fn one_a_spot(items: Vec<Interactable>) -> Vec<Interactable> {
     let covered: Vec<(i64, HashSet<Cell>)> = items
         .iter()
-        .filter(|item| layered(item))
+        .filter(|item| layered(item) || item.category == BERRIES)
         .map(|item| (over(item), item.cells().into_iter().collect()))
         .collect();
     let under = |item: &Interactable| -> bool {

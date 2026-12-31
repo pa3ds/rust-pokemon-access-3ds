@@ -10,6 +10,7 @@
 //! +0x0c u32 zone << 16 | the entity index in that zone's table; the player is index 0xff
 //! +0x10 u32 flag << 16 | character — who or what it is: Norman 0x13f, Wally 0xb4, Birch 0x13e,
 //!           and 0x2000 for a Poké Ball lying on the ground
+//! +0x12 u16 how it moves by itself, its record's: 0x38 to 0x3a a mound of dirt on Route 13
 //! +0x1c f32 and +0x24 f32 the sine and cosine of the way it faces; on a rail, of the line's
 //!           own frame, across and along (spike 103)
 //! +0x94 f32 x and +0x9c f32 z, the cell it is standing in, on the grid; on a rail, as on
@@ -30,6 +31,9 @@
 //!           (omega_ruby_strength-boulders.ctm, 2026-10-01)
 //! +0x898 u32 the sprite it is drawn with: the character again for most, and for a work object
 //!           the sprite a script filled it with (spike 89); +0x890 in X and Y (spike 100)
+//! +0x8e5 u8 for a spot a wild Pokémon leaps out at, X's, what it shows: 0 or 1 still, 2
+//!           stirring, 3 the Pokémon leaping out (`field::mmodel::EvTypeTobidashi`, whose
+//!           work starts at +0x8d4)
 //! +0xa2c u8 for the player, what they move as: 1 on foot, 2 on the bike, 0 on a Pokémon on
 //!           the sea or under it (spike 227)
 //! ```
@@ -89,6 +93,7 @@ pub const ACRO: Range<i64> = 3..7;
 pub const WATER_XY: i64 = 3;
 pub const ZONE: i64 = 0x0C;
 pub const CHARACTER: i64 = 0x10;
+pub const MOVES: i64 = 0x12;
 pub const CELL_X: i64 = 0x94;
 pub const CELL_Z: i64 = 0x9C;
 pub const FACING_SIN: i64 = 0x1C;
@@ -106,6 +111,9 @@ pub const WORLD_Z: i64 = 0x11C;
 pub const SIZE: i64 = 0x150;
 /// Enough of a slot to hold everything above.
 pub const HEAD: i64 = 0x152;
+
+pub const SPOT_SHOWS: i64 = 0x8E5;
+pub const STIRS: i64 = 2;
 
 pub const INDEX_MASK: i64 = 0xFFFF;
 pub const PLAYER_INDEX: i64 = 0xFF;
@@ -146,6 +154,13 @@ pub fn byte(head: &[u8], index: i64) -> Result<i64> {
 /// Who or what this slot is, or 0 when it is empty.
 pub fn character(head: &[u8]) -> Result<i64> {
     Ok(u32(head, CHARACTER)? & INDEX_MASK)
+}
+
+/// Whether a spot a wild Pokémon leaps out at, of X's, stirs or has it leaping out: the
+/// game stirs one only while the player is near, and never one it drew as empty when it was
+/// built, nor one already met.
+pub fn stirs(memory: &dyn Memory, model: i64) -> Result<bool> {
+    Ok(byte(&memory.read(model + SPOT_SHOWS, 1)?, 0)? >= STIRS)
 }
 
 /// Who or what this slot is, a work object as whoever it was filled with.

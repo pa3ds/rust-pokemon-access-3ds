@@ -210,7 +210,14 @@ impl Records {
         } else if kind == WARP_OUT {
             "way out".to_string()
         } else if kind >> 8 == WARP_STAIRS {
-            if self.zones.outdoors(to)? == Some(true) {
+            // A cave's first floor is its own parent too, as a town is: from the floor over it Mt.
+            // Pyre's was "path", where every other floor's was "stairs down" (or_mt_pyre).
+            if self.zones.outdoors(to)? == Some(true)
+                && (match home {
+                    None => true,
+                    Some(home) => self.zones.open_air(home)?,
+                } || self.zones.open_air(to)?)
+            {
                 "path".to_string()
             } else if at.is_none() {
                 self.stairs_word(record, cell, size)?.to_string()

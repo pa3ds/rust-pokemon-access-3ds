@@ -24,6 +24,9 @@
 //! (`AreaNav`, `OwnLists`, `gen6.own`). A view draws the layouts of Game Freak's layout helper,
 //! `app::util::G2DUtil`, as the Move Reminder's pages do (`gen6.g2d`).
 //!
+//! The navigation keys walk the map's places by category while the map is up, each from the map's
+//! cursor (`MapList`), as they walk the sky's while soaring.
+//!
 //! Bound by:
 //! - ADR-0043: the place under the map's cursor is said as it changes, the area over a list
 //!   only as it changes.
@@ -31,16 +34,37 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use crate::core::binary::u32;
+use indexmap::IndexMap;
+
+use crate::core::binary::{f32, u32};
 use crate::core::memory::Memory;
 use crate::games::common::cursors::shared::CursorPoll;
+use crate::games::common::field::ground::NO_ZONE;
+use crate::games::common::field::things::{APP_SOURCE, Field, Interactable, Steer, place_source};
+use crate::games::common::layout::Layouts;
 use crate::games::common::screen::ScreenText;
+use crate::games::common::touch::Target;
+use crate::games::common::touch_targets::pixel;
 use crate::games::gen6::anchors::Kept;
 use crate::py::Result;
 
 /// The AreaNav as an app of its own, opened from the PokéNav's window or the Bag's Town Map.
 pub const APP: &str = "N3app7townmap4ProcE";
 pub const MAP_VIEW_CLASS: &str = "N3app7townmap7MapViewE";
+
+pub const TOWNS: &str = "towns";
+pub const ROUTES: &str = "routes";
+/// What a map's places are listed in, as the games' own tables group them: Omega Ruby's by the
+/// sky's map of the same places (`oras.field.sky`), X's by its town list (`xy.own`). Nothing on the
+/// field is in them.
+pub const LANDMARKS: &str = "landmarks";
+/// The map's squares, in the bottom screen's pixels: every place of Omega Ruby's map is one to six
+/// of them each way, and X's towns and roads are drawn about as big.
+// ponytail: a square's size with the map not zoomed in; divide by the map's scale if a player
+// finds the counts of a zoomed map misleading.
+pub const SQUARE: i64 = 11;
+/// Squares across the map and more: direction mode looks over all of it.
+pub const WHOLE_MAP: i64 = 30;
 
 /// Where a game's town map keeps the place under its cursor (module docstring).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -49,17 +73,22 @@ pub struct Shape {
     pub view: [i64; 3],
     /// `MapView` -> the touch area under the map's cursor, by its index among the map's panes.
     pub place: i64,
+    /// The name of the pane the map's cursor hangs from, in the map's own layout: it goes where
+    /// the Circle Pad takes it, and rests in the middle of the place let go over.
+    pub cursor: &'static str,
 }
 
 pub const ORAS: Shape = Shape {
     view: [0x24, 0x18, 0xA4],
     place: 0xEC,
+    cursor: "g",
 };
 /// X's: `GraphicWork` at `MainSystem` +0x14, `MapView` at its +0x90, the place 4 bytes on (spike
 /// 298 on x_townmap).
 pub const XY: Shape = Shape {
     view: [0x24, 0x14, 0x90],
     place: 0xF0,
+    cursor: "7",
 };
 pub const NO_PLACE: i64 = 0xFFFFFFFF;
 
@@ -171,6 +200,111 @@ impl Places {
             )?)),
         }
     }
+}
+
+/// The map's places for the navigation keys while the town map is up: the places touch mode
+/// offers there, by category, each in the map's squares from its cursor to the nearest of it.
+pub struct MapList {
+    targets: Rc<dyn Fn() -> Result<Vec<Target>>>,
+    layouts: Rc<Layouts>,
+    places: IndexMap<String, String>,
+    kinds: IndexMap<String, &'static str>,
+    cursor: &'static str,
+    pub categories: Vec<&'static str>,
+}
+
+impl MapList {
+    /// `targets` are touch mode's (`TouchTargets.targets`), `places` the map's touch areas'
+    /// names by their panes' (`GameText.map_places`), `kinds` a place's name -> its category
+    /// (`gen6.own.Own.map_kinds`), and `cursor` the cursor's pane (`Shape.cursor`).
+    pub fn new(
+        targets: Rc<dyn Fn() -> Result<Vec<Target>>>,
+        layouts: Rc<Layouts>,
+        places: IndexMap<String, String>,
+        kinds: IndexMap<String, &'static str>,
+        cursor: &'static str,
+    ) -> Self {
+        let mut categories = vec![TOWNS, ROUTES, LANDMARKS];
+        for &kind in kinds.values() {
+            if !categories.contains(&kind) {
+                categories.push(kind);
+            }
+        }
+        MapList {
+            targets,
+            layouts,
+            places,
+            kinds,
+            cursor,
+            categories,
+        }
+    }
+
+    /// What the keys walk, or None while the map offers no place: under a list drawn over
+    /// it, or a question.
+    pub fn listed(&self) -> Result<Option<Field>> {
+        let (layouts, shape) = (&self.layouts, &self.layouts.shape);
+        let mut areas: Vec<Target> = Vec::new();
+        for target in (self.targets)()? {
+            if self.places.get(&layouts.pane_name(target.pane)?) == Some(&target.name) {
+                areas.push(target);
+            }
+        }
+        let Some(root) = areas.first().map(|area| area.root) else {
+            return Ok(None);
+        };
+        let mut cursor = None;
+        for &pane in layouts.tree(root).keys() {
+            if layouts.pane_name(pane)? == self.cursor {
+                cursor = Some(pane);
+                break;
+            }
+        }
+        let Some(cursor) = cursor else {
+            return Ok(None);
+        };
+        let top = layouts.pane(root)?;
+        let (x, y) = pixel(
+            &layouts.pane(cursor)?,
+            shape,
+            f32(&top, shape.x)?,
+            f32(&top, shape.y)?,
+        )?;
+        let mut items: Vec<Interactable> = Vec::new();
+        for (number, area) in areas.iter().enumerate() {
+            let cell = (
+                squares(
+                    (area.x - x) as f64,
+                    f32(&layouts.pane(area.pane)?, shape.width)?,
+                ),
+                squares((area.y - y) as f64, area.height),
+            );
+            items.push(Interactable {
+                source: place_source(APP_SOURCE, number as i64)?,
+                ..Interactable::new(
+                    self.kinds.get(&area.name).copied().unwrap_or(LANDMARKS),
+                    &area.name,
+                    cell,
+                )
+            });
+        }
+        Ok(Some(Field {
+            interactables: items,
+            reach: Some(WHOLE_MAP),
+            steer: Some(Steer(Arc::new(|item: &Interactable| {
+                item.bearing((0, 0), None)
+            }))),
+            ..Field::new(NO_ZONE, (0, 0))
+        }))
+    }
+}
+
+/// How many squares the cursor moves one way to come onto a place whose middle is `away`
+/// pixels from it and which is `size` long that way: 0 while it is level with it.
+fn squares(away: f64, size: f64) -> i64 {
+    ((away.abs() - size / 2.0).max(0.0) / SQUARE as f64)
+        .ceil()
+        .copysign(away) as i64
 }
 
 /// What the AreaNav asks of the lists a game draws over its map (`gen6.own.Own`): ORAS's

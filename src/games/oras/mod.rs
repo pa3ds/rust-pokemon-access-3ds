@@ -367,6 +367,9 @@ pub fn bag_pockets() -> &'static (i64, IndexMap<&'static str, i64>) {
 pub fn bag_plain() -> (i64, [i64; 5]) {
     (bag_pockets().0, [0, 1, 2, 3, 4])
 }
+/// What two screens say of the whole of themselves, said again after every item: the AreaNav's
+/// "SELECT/START Hide Info" under a trainer's card, and the PC Box's "Choose a mark.".
+pub const SCREEN_WORDS: [(i64, [i64; 1]); 2] = [(33, [22]), (152, [100])];
 /// Pictures of the game's that its text names in no word: search by shape's silhouettes.
 pub const WORDED: [&str; 14] = pokedex::SHAPES;
 /// The AreaNav's map, `map_lower`, which the Pokédex's habitat draws too: its archive opens
@@ -443,6 +446,15 @@ pub fn history_icons() -> (i64, IndexMap<String, i64>) {
 }
 /// "Affection", "Fullness" and "Enjoyment", in Pokémon-Amie's text (spike 287).
 pub const AMIE_NUMBERS: (i64, i64) = (111, 14);
+/// What the player has to spend, by the screens that draw it: a shop's Money, Poké Miles or Battle
+/// Points, the Bag's MONEY, the Trainer Card's three, and the field's money window, whose line is
+/// the amount alone, "$" (`purse.alone`).
+pub const PURSE: [(&str, i64, &[i64]); 4] = [
+    ("story", 128, &[6, 7, 8]),
+    ("text", 164, &[169]),
+    ("text", 26, &[7, 24, 26]),
+    ("story", 458, &[2]),
+];
 /// PARALYSIS, ASLEEP, FROZEN, BURNED, POISONED, FAINTED, POKÉRUS (spike 147).
 pub const CONDITIONS: (i64, i64) = (123, 50);
 /// The Poké Puffs' names, a line a kind: Sweet Poké Puff 0 to Spice 4, then the Frosted, Fancy and
@@ -577,7 +589,13 @@ pub fn rom() -> &'static RomLayout {
         plain: vec![
             (DEXNAV_PLAIN.0, DEXNAV_PLAIN.1.to_vec()),
             (bag_plain().0, bag_plain().1.to_vec()),
+            (SCREEN_WORDS[0].0, SCREEN_WORDS[0].1.to_vec()),
+            (SCREEN_WORDS[1].0, SCREEN_WORDS[1].1.to_vec()),
         ],
+        purse: PURSE
+            .iter()
+            .map(|(archive, file, lines)| (archive.to_string(), *file, lines.to_vec()))
+            .collect(),
         search_labels: vec![(ZUKAN_SEARCH.0, ZUKAN_SEARCH.1.to_vec())],
         ..RomLayout::new(
             "ORAS",

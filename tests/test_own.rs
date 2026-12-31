@@ -85,6 +85,7 @@ pub(crate) fn kit(memory: Arc<FakeMemory>, running: Option<&str>, process: Optio
             memory,
             entered: SyncRefCell::new(Vec::new()),
         }),
+        gauges: Rc::new(Vec::new),
     }
 }
 

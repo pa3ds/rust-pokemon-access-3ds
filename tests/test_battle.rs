@@ -14,7 +14,9 @@ use indexmap::IndexMap;
 use super::fake_layouts::FakeLayouts;
 use super::fake_memory::{Counting, FakeClasses, FakeMemory};
 use crate::core::rtti::ClassNames;
-use crate::games::common::battle::{GAUGE_RECORD, MAX_ASKS, REASK, RECORD_PARAM};
+use crate::games::common::battle::{
+    DISGUISED, GAUGE_RECORD, MAX_ASKS, REASK, RECORD_DISGUISE, RECORD_PARAM,
+};
 use crate::games::common::screen::ScreenText;
 use crate::games::common::{lyt, pokemon, strbuf};
 use crate::games::gen6::screens::battle as hp;
@@ -251,6 +253,7 @@ impl Battle {
             battlers.clone(),
             gauges.clone(),
             IndexMap::new(),
+            " ",
         );
         let mut battle = Battle {
             memory,
@@ -371,6 +374,7 @@ impl Battle {
                 .iter()
                 .map(|&(key, name)| (key, name.to_string()))
                 .collect(),
+            " ",
         );
     }
 
@@ -425,6 +429,19 @@ fn test_the_enemy_is_named_by_its_gauge_whatever_the_party_holds() {
     assert_eq!(
         settle(&mut battle, &pieces),
         strings(&["Emrys♂ L5 20/20", "Poochyena♂ L2 100%"])
+    );
+    // Under `pauses` each piece is apart, as on the party's screen.
+    battle.reader = BattleReader::new(
+        battle.fake.layouts.clone(),
+        battle.battlers.clone(),
+        battle.gauges.clone(),
+        IndexMap::new(),
+        ", ",
+    );
+    let pieces = screen(&battle);
+    assert_eq!(
+        settle(&mut battle, &pieces),
+        strings(&["Emrys♂, L5, 20/20", "Poochyena♂, L2, 100%"])
     );
 }
 
@@ -498,6 +515,51 @@ fn test_the_keys_say_a_shiny_pokemon_is_shiny_on_either_side() {
             Some("Shiny Mega Metagross L2 100%")
         ]
     );
+}
+
+/// or_elite4_sidney_rematch: Sidney sent out "Absol", and pa3ds said "Zoroark♂ L70 100%". A
+/// disguise's form and shininess are the ones drawn, so the keys say those too.
+#[test]
+fn test_an_illusion_is_said_as_the_pokemon_it_shows_until_it_wears_off() {
+    let mut battle = Battle::with(
+        &["Torchic♀", "Zoroark♂", "Absol♂"],
+        [("Torchic", pokemon::FEMALE), ("Zoroark", pokemon::MALE)],
+    );
+    let (zoroark, shown) = (RECORDS + 0x244, PARAMS + 0x400);
+    battle.memory.u32(
+        shown,
+        &[battle.param_class, shown + pokemon::RECORD_IN_PARAM],
+    );
+    let absol = Made {
+        species: 359,
+        shiny: true,
+        ..Made::default()
+    };
+    battle.memory.write(
+        shown + pokemon::RECORD_IN_PARAM,
+        &record_with("Absol", pokemon::MALE, absol),
+    );
+    battle.memory.u32(zoroark + RECORD_DISGUISE, &[shown]);
+    battle
+        .memory
+        .write(zoroark + hp::RECORD_FLAGS, &[DISGUISED]);
+    battle.fake.layouts.refresh();
+    let pieces = screen(&battle);
+    battle.reader.poll(&pieces).unwrap();
+    let sides = battle.reader.poll(&pieces).unwrap();
+    assert_eq!(
+        sides.iter().map(|side| &side.text).collect::<Vec<_>>(),
+        ["Torchic♀ L5 20/20", "Absol♂ L2 100%"]
+    );
+    assert_eq!(
+        sides
+            .iter()
+            .map(|side| side.asked.as_deref())
+            .collect::<Vec<_>>(),
+        [None, Some("Shiny Absol♂ L2 100%")]
+    );
+    battle.memory.write(zoroark + hp::RECORD_FLAGS, &[0]);
+    assert_eq!(settle(&mut battle, &pieces), ["Zoroark♂ L2 100%"]);
 }
 
 /// A Mega Evolution changes no number the box shows: R said the form before it until the side

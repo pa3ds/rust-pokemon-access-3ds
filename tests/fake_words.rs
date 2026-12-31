@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use indexmap::IndexMap;
 
-use crate::core::words::{self, Words};
+use crate::core::words::{self, ENGLISH, Words};
 
 /// `messages`, Fluent, as a game's file under `data` in one language, and put in place.
 pub fn words_in(data: &Path, messages: &str, game: &str, language: &str, file: &str) -> Rc<Words> {
@@ -22,6 +22,14 @@ pub fn words_in(data: &Path, messages: &str, game: &str, language: &str, file: &
         )
         .unwrap(),
     );
+    words::r#use(Some(words.clone()));
+    words
+}
+
+/// `use(Words(game=game))`: a game's own English, put in place.
+pub fn english_of(game: &Path) -> Rc<Words> {
+    let log = Rc::new(|_line: &str| {});
+    let words = Rc::new(Words::new(ENGLISH, Some(game), IndexMap::new(), log).unwrap());
     words::r#use(Some(words.clone()));
     words
 }

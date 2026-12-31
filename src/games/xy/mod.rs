@@ -29,8 +29,9 @@ use crate::games::gen6::game::{CursorShapes, Data, FurnitureKind, Game};
 use crate::games::gen6::rom::layout::{RomLayout, TownFacilities, owned};
 use crate::games::gen6::screens::{bag, boxes, buttons, pokedex, rows, summary, townmap};
 use crate::games::gen6::subscreen::{amie, berry_picker, pss_profile};
+use crate::games::xy::berries::BerryField;
 use crate::games::xy::garden::FurfrouChase;
-use crate::games::xy::own::Xy;
+use crate::games::xy::own::{TOWN_LIST, Xy};
 use crate::py::PySet;
 
 /// X's own words, for what the game does not say itself (ADR-0040): beside its scenes, a folder a
@@ -181,6 +182,8 @@ pub const POCKET_NAMES: i64 = 139;
 /// The pockets' names drawn as the Bag's title, no label: said as the pocket changes, and left
 /// out of the item's details after it, as ORAS's (`oras.BAG_PLAIN`).
 pub const BAG_PLAIN: (i64, [i64; 5]) = (POCKET_NAMES, [0, 1, 2, 3, 4]);
+/// The PC Box's "Choose a mark.", for the whole of its marks (`oras.SCREEN_WORDS`).
+pub const CHOOSE_A_MARK: (i64, [i64; 1]) = (129, [100]);
 /// The Town Map, `townmap_lower`: its archive opens with its panes' names as Omega Ruby's map's
 /// does (`oras.MAP_PANES`), a touch area's index among them in base 36, Dendemille Town's 46 `1a`,
 /// and a row of the town list keeps it at +0x04.
@@ -309,6 +312,19 @@ pub const TEXTURE_ARCHIVES: [&str; 112] = [
 /// each tagged as its battle models in `a/0/0/7` are, Fletchling's `pm0753` (spike 218).
 /// "Affection", "Fullness" and "Enjoyment", in Pokémon-Amie's text (spike 287).
 pub const AMIE_NUMBERS: (i64, i64) = (93, 14);
+/// What the player has to spend, as Omega Ruby's `PURSE`: a shop's, a boutique's, the Bag's, the
+/// Trainer Card's and the field's money window.
+pub const PURSE: [(&str, i64, &[i64]); 5] = [
+    ("story", 60, &[6, 7, 8]),
+    ("text", 142, &[70]),
+    ("text", 140, &[169]),
+    ("text", 25, &[7, 24]),
+    ("story", 219, &[2]),
+];
+/// The Town Map's three areas called Lumiose City -> the street that tells each: South Boulevard,
+/// North Boulevard and Centrico Plaza, which the avenues of the third, `0x43`, all lead onto and Fly
+/// lands beside (spike 378).
+pub const LUMIOSE_ON_THE_MAP: [(i64, i64); 3] = [(0x3F, 1), (0x41, 2), (0x43, 12)];
 /// The types' names, Normal at 0, which a type's icon is said by (`games.oras.TYPE_NAMES`).
 pub const TYPE_NAMES: i64 = 17;
 /// STATUS, PHYSICAL, SPECIAL, the summary's words, in the category icons' order.
@@ -334,7 +350,7 @@ pub fn rom() -> &'static RomLayout {
     static ROM: OnceLock<RomLayout> = OnceLock::new();
     ROM.get_or_init(|| RomLayout {
         towns: Some(TownFacilities {
-            archive: "a/0/6/8".to_string(),
+            archive: TOWN_LIST.to_string(),
             file: 0,
             text: 31,
             row: 0x40,
@@ -347,6 +363,7 @@ pub fn rom() -> &'static RomLayout {
         story: owned(story_archives()),
         street_marks: Some("a/2/5/5".to_string()),
         street_names: Some(71),
+        map_streets: LUMIOSE_ON_THE_MAP.into_iter().collect(),
         characters: characters().clone(),
         moves: Some(13),
         map_chunks: Some("a/0/4/1".to_string()),
@@ -362,9 +379,17 @@ pub fn rom() -> &'static RomLayout {
         items: Some(ITEM_NAMES),
         save_question: Some(SAVE_QUESTION),
         pockets: Some((POCKET_NAMES, 0)),
-        plain: vec![(BAG_PLAIN.0, BAG_PLAIN.1.to_vec())],
+        plain: vec![
+            (BAG_PLAIN.0, BAG_PLAIN.1.to_vec()),
+            (CHOOSE_A_MARK.0, CHOOSE_A_MARK.1.to_vec()),
+        ],
+        purse: PURSE
+            .iter()
+            .map(|(archive, file, lines)| (archive.to_string(), *file, lines.to_vec()))
+            .collect(),
         search_labels: vec![(ZUKAN_SEARCH.0, ZUKAN_SEARCH.1.to_vec())],
         map_panes: Some((MAP_PANES.0.to_string(), MAP_PANES.1, MAP_PANES.2)),
+        files: vec![TOWN_LIST.to_string()],
         sounds: Some(SOUND_ARCHIVE.to_string()),
         cries: Some(CRIES.to_string()),
         textures: TEXTURE_ARCHIVES
@@ -441,6 +466,19 @@ pub const STOPPER: i64 = 0x8A;
 /// Route 6 and three on Route 18, with no script; "Whoa! A wild Audino leaped out of the tall
 /// grass!" (text 124:261, x_route-6.ctm, 2026-10-19).
 pub const TOBI_KUSA: i64 = 0x2002;
+/// The shadow of a wild Pokémon about to swoop down, out of the sky, ten outside Victory Road, and
+/// off the ceiling, 37 in Glittering, Reflection and Terminus Caves and Victory Road (text 124:263
+/// and 264). The second is a dark patch on the floor before it stirs, and hidden where there is no
+/// Pokémon and once it has swooped (`DrawCodeTobidashi`, spike 376).
+pub const TOBI_HIKOU: i64 = 0x2005;
+pub const TOBI_TENZYOU: i64 = 0x2006;
+/// The ground a wild Pokémon leaps out of, which no record is drawn as: Route 13's eleven mounds of
+/// dirt, drawn as nothing with their dust an effect, are called by it. "Leaped out of the ground!"
+/// (text 124:262).
+pub const TOBI_TUTI: i64 = 0x2004;
+/// How a mound moves, `MoveCodeTsutikemuriAlongBitLeftHand`, its right hand and `Rand`, each
+/// chasing the player and gone after a time.
+pub const MOUNDS: [(i64, i64); 3] = [(0x38, TOBI_TUTI), (0x39, TOBI_TUTI), (0x3A, TOBI_TUTI)];
 /// A sparkle in each of twelve zones whose case hands over one Mega Stone, items 665 to 683 (text
 /// 96): an item found, listed under items, as ORAS's `KIRAKIRA` is.
 pub const KIRAKIRA2: i64 = 0x2042;
@@ -982,7 +1020,13 @@ pub fn game() -> &'static Game {
         ]),
         dowsing: Some(DOWSING),
         blockers: [STOPPER].into_iter().chain(PROPS).collect(),
-        ambushes: HashSet::from([TOBI_KUSA]),
+        mounds: IndexMap::from(MOUNDS),
+        ambushes: IndexMap::from([
+            (TOBI_KUSA, false),
+            (TOBI_HIKOU, false),
+            (TOBI_TENZYOU, true),
+            (TOBI_TUTI, true),
+        ]),
         lurkers: HashSet::from([ENEMY3D]),
         pickups: HashSet::from([KIRAKIRA2]),
         elevators: ELEVATORS.collect(),
@@ -1085,7 +1129,7 @@ pub fn game() -> &'static Game {
         ]),
         rooms: HashSet::from([HOUSE]),
         models: Some((Some(MODELS.0), MODELS.1)),
-        features: vec![FurfrouChase::of],
+        features: vec![FurfrouChase::of, BerryField::of],
         landforms: [
             gen6()
                 .into_iter()

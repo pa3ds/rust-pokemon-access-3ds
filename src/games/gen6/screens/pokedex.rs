@@ -71,6 +71,7 @@ use crate::games::common::cursors::shared::{CursorItem, CursorPoll, Rect};
 use crate::games::common::screen::ScreenText;
 use crate::games::common::screen_order::{join, side_by_side};
 use crate::games::gen6::anchors::Kept;
+use crate::games::gen6::screens::titles::Titles;
 use crate::py::{self, Result};
 
 /// X's and Y's Pokédex.
@@ -105,6 +106,9 @@ pub const REGIONS: &str = "top_lower.bclyt";
 /// X's list, a row of numbered icons, a button each: "001 002 … 025" came as it opened, before
 /// its cursor said the entry (x_pokedex).
 pub const LIST: &str = "zukan_lower.bclyt";
+/// The top screen's SEEN and OBTAINED over X's list, each with its count: the whole Pokédex's, and
+/// said with every entry (`titles`, x_pokedex).
+pub const XY_TITLES: Titles = &[("zukan_upper.bclyt", &["e0", "e2", "e4", "e6"])];
 /// X's Pokédex's process -> `app::zukan::Graphics`.
 pub const GRAPHICS: i64 = 0x40;
 pub const GRAPHICS_CLASS: &str = "N3app5zukan8GraphicsE";

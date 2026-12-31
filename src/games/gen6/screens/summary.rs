@@ -19,6 +19,8 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use indexmap::IndexMap;
+
 use crate::core::binary::{u16, u32};
 use crate::core::memory::Memory;
 use crate::core::rtti::ClassNames;
@@ -29,6 +31,7 @@ use crate::games::common::pokemon::{self, Pokemon};
 use crate::games::common::screen::ScreenText;
 use crate::games::gen6::anchors::Kept;
 use crate::games::gen6::apps::RunningApp;
+use crate::games::gen6::screens::titles::titled;
 use crate::py::{Error, Result};
 
 pub const SUMMARY: &str = "N3app6status7ProcessE";
@@ -44,6 +47,12 @@ pub const POKEMON_PAGES: [&str; 5] = [
     "waza_contest.bclyt",
     "ribbon.bclyt",
 ];
+/// The layout file of the memo, whose panes ORAS and X name alike.
+pub const MEMO: &str = "memo.bclyt";
+/// The memo's pane of the Pokémon's nature and where it was met, and of the name of the ribbon Check
+/// Ribbons is on, drawn with what it was given for in a window under it.
+pub const MEMO_WORDS: &str = "0";
+pub const RIBBON: &str = "2";
 /// The layout files of the summary's pages, one page drawn at a time; not the Pokémon's name,
 /// level and item, nor the button under them, which every page shows. A `frozenset` only tested.
 pub const PAGES: [&str; 6] = [
@@ -52,7 +61,7 @@ pub const PAGES: [&str; 6] = [
     "params_contest.bclyt",
     "waza_contest.bclyt",
     "ribbon.bclyt",
-    "memo.bclyt",
+    MEMO,
 ];
 /// The button under every page, Check Moves or Check Ribbons, said after the page turned to.
 pub const BUTTON: &str = "touch_bar_lower.bclyt";
@@ -144,6 +153,24 @@ pub fn shown(memory: &dyn Memory, apps: &RunningApp, shape: &Shape) -> Result<Op
         return Ok(None);
     };
     Ok(Some(u32(&memory.read(process + shape.shown, 4)?, 0)?))
+}
+
+/// The words on screen, the memo's marked the screen's own while Check Ribbons is on a ribbon:
+/// once a switch of Pokémon had written the memo, each ribbon was said with all of it. Not
+/// before: two of an Egg's litter can have the same memo, and each is said.
+pub fn under_ribbon(
+    found: IndexMap<i64, ScreenText>,
+    files: &IndexMap<i64, String>,
+    layouts: &dyn TrackedLayouts,
+) -> Result<IndexMap<i64, ScreenText>> {
+    for (&r#box, piece) in &found {
+        if files.get(&piece.root).is_some_and(|file| file == MEMO)
+            && layouts.pane_name(r#box)? == RIBBON
+        {
+            return titled(found, files, layouts, &[(MEMO, &[MEMO_WORDS])]);
+        }
+    }
+    Ok(found)
 }
 
 /// The pieces with the rest of the pane their words hang from, in its order: a cursor's item

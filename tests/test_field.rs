@@ -34,6 +34,7 @@ use crate::games::common::field::things::{
     source_kind, source_number,
 };
 use crate::games::common::field::traversal::Traversal;
+use crate::games::gen6::field::berries as plants;
 use crate::games::gen6::field::features::{Feature, Sighting, Tracked, ZoneAt};
 use crate::games::gen6::field::fieldmap::{
     MAP_BLOCK_SIZE, MAP_CHUNK_FILES, MAP_CHUNKS_TALL, MAP_CHUNKS_WIDE, MAP_GRID, MAP_KIND, MAP_MARK,
@@ -976,6 +977,7 @@ fn test_a_warp_between_two_outdoor_zones_is_a_path() -> Result<()> {
     for row in [&mut route, &mut foot] {
         put(row, INFO_PARENT, &le16(&[ROUTE, 204]));
         put(row, INFO_MATRIX, &le16(&[24]));
+        row[INFO_SETTING as usize] = 1;
     }
     put(&mut bedroom, INFO_PARENT, &le16(&[TOWN, 170]));
     put(&mut bedroom, INFO_MATRIX, &le16(&[0xA5]));
@@ -1079,6 +1081,44 @@ fn test_a_warp_walked_through_is_stairs_by_its_height_over_the_ground_it_is_walk
             ((110, 171), Some("north")),
         ])
     );
+    Ok(())
+}
+
+/// Mt. Pyre's first floor is its own parent, as a town is: the way down to it from the floor
+/// over it was "path", and is one only from the open air (or_mt_pyre).
+#[test]
+fn test_stairs_to_a_floor_that_is_its_own_parent_are_no_path_under_a_roof() -> Result<()> {
+    for (setting, kind) in [(1, "path"), (2, "stairs")] {
+        let mut town = Town::new();
+        let mut table = town.memory.read(TABLE, (BEDROOM + 1) * INFO_SIZE)?;
+        for zone in [TOWN, ROUTE] {
+            table[(zone * INFO_SIZE + INFO_SETTING) as usize] = setting;
+        }
+        town.reader = field_reader(
+            town.memory.clone(),
+            Given {
+                zone_table: table,
+                ..Given::default()
+            },
+            game(),
+        );
+        let data = zone_file(&ZoneSpec {
+            warps: &[(ROUTE, 0x0503, 94, 171, None, None)],
+            info: &town_info(),
+            ..ZoneSpec::default()
+        });
+        town.memory.write(FILE, &data);
+        town.memory
+            .u32(HOLDER + 8, &[0x11 | (data.len() as i64) << 8]);
+        let kinds: Vec<String> = town
+            .r#where()?
+            .of("exits")
+            .into_iter()
+            .filter(|item| item.cell.1 == 171)
+            .map(|item| item.kind)
+            .collect();
+        assert_eq!(kinds, [kind], "{setting}");
+    }
     Ok(())
 }
 
@@ -4510,7 +4550,8 @@ fn test_a_prop_that_answers_nothing_is_nobody_and_stands_in_the_way() -> Result<
 
 /// Route 6 (x_route-6.ctm, 2026-10-19): `MONSBALL_RARE` and the grass a wild Pokémon leaps
 /// out of were each listed under interactables as an object, which nothing answered. The
-/// grass is called by its sprite, as any thing is.
+/// grass is called by its sprite, as any thing is, and listed only while it stirs: still, it is
+/// grass to a sighted player, and in the way.
 #[test]
 fn test_a_rare_ball_is_an_item_ball_and_grass_a_pokemon_leaps_out_of_is_pokemon() -> Result<()> {
     let mut town = Town::new();
@@ -4518,12 +4559,17 @@ fn test_a_rare_ball_is_an_item_ball_and_grass_a_pokemon_leaps_out_of_is_pokemon(
         town.memory.clone(),
         Given::default(),
         Game {
-            ambushes: HashSet::from([xy::TOBI_KUSA]),
+            ambushes: xy::game().ambushes.clone(),
             ..game()
         },
     );
     town.model(2, TOWN, 1, 0x2001, (100, 180));
-    town.model(3, TOWN, 2, xy::TOBI_KUSA, (110, 170));
+    let spot = town.model(3, TOWN, 2, xy::TOBI_KUSA, (110, 170));
+    let r#where = town.r#where()?;
+    assert!(r#where.of("pokémon").is_empty());
+    assert!(!town.reader.ground(&r#where)?.open((110, 170))?);
+    town.memory
+        .write(spot + mmodel::SPOT_SHOWS, &[mmodel::STIRS as u8]);
     let r#where = town.r#where()?;
     let items: Vec<(String, (i64, i64))> = r#where
         .of("items")
@@ -4538,6 +4584,67 @@ fn test_a_rare_ball_is_an_item_ball_and_grass_a_pokemon_leaps_out_of_is_pokemon(
         .collect();
     assert_eq!(grass, [((110, 170), Some(("sprite", xy::TOBI_KUSA, 0)))]);
     assert!(!r#where.of("signs").iter().any(|item| item.move_model));
+    Ok(())
+}
+
+/// The cells and names of what is listed under pokémon.
+fn ambushing(town: &Town) -> Result<Vec<((i64, i64), Option<(&'static str, i64, i64)>)>> {
+    Ok(town
+        .r#where()?
+        .of("pokémon")
+        .iter()
+        .map(|item| (item.cell, item.naming(TOWN)))
+        .collect())
+}
+
+/// Victory Road's is a dark patch on the floor before it stirs (x_victory_road_stones). The
+/// game hides one with no Pokémon over it, and one whose Pokémon has swooped down.
+#[test]
+fn test_a_shadow_on_a_caves_floor_is_pokemon_even_while_it_is_still() -> Result<()> {
+    let mut town = Town::new();
+    town.reader = field_reader(
+        town.memory.clone(),
+        Given::default(),
+        Game {
+            ambushes: xy::game().ambushes.clone(),
+            ..game()
+        },
+    );
+    town.model(2, TOWN, 1, xy::TOBI_TENZYOU, (110, 170));
+    let empty = town.model(3, TOWN, 2, xy::TOBI_TENZYOU, (100, 180));
+    town.memory.u32(empty + mmodel::IN_USE, &[0x08010107]);
+    assert_eq!(
+        ambushing(&town)?,
+        [((110, 170), Some(("sprite", xy::TOBI_TENZYOU, 0)))]
+    );
+    Ok(())
+}
+
+/// Route 13's eleven mounds are drawn as nothing and share the script of a person there, whom
+/// each was taken to stand in for; how one moves tells it, and what an effect draws is its dust,
+/// the hidden bit set or not: it was on one that ran up to the player (y_route13).
+#[test]
+fn test_a_mound_of_dirt_that_chases_the_player_is_pokemon() -> Result<()> {
+    let mut town = Town::new();
+    town.reader = field_reader(
+        town.memory.clone(),
+        Given::default(),
+        Game {
+            mounds: IndexMap::from(xy::MOUNDS),
+            ambushes: xy::game().ambushes.clone(),
+            ..game()
+        },
+    );
+    let mut last = 0;
+    for (slot, moves) in [(3, 0), (4, 0x3A)] {
+        last = town.model(slot, TOWN, slot, mmodel::NONDRAW, (100 + slot, 180));
+        town.memory.u16(last + mmodel::MOVES, moves);
+    }
+    town.memory.u32(last + mmodel::IN_USE, &[0x01010007]);
+    assert_eq!(
+        ambushing(&town)?,
+        [((104, 180), Some(("sprite", xy::TOBI_TUTI, 0)))]
+    );
     Ok(())
 }
 
@@ -5351,6 +5458,39 @@ fn test_one_spot_is_one_sign_the_thing_drawn_first_then_its_record_then_the_cell
             ((108, 165), (1, 1), TILE_SOURCE)
         ]
     );
+    Ok(())
+}
+
+/// X's Berry field has a record a patch, every one listed as the sign "soft soil" whatever grew
+/// there (y_berry_fields): the patch is listed in its place, and another record stays.
+#[test]
+fn test_a_patch_berries_grow_in_is_listed_and_not_its_furniture_record() -> Result<()> {
+    let mut town = Town::new();
+    let data = zone_file(&ZoneSpec {
+        furniture: &[(1, 100, 165), (2, 104, 165)],
+        info: &town_info(),
+        ..ZoneSpec::default()
+    });
+    town.memory.write(FILE, &data);
+    town.memory
+        .u32(HOLDER, &[FILE, OTHER, 0x11 | (data.len() as i64) << 8]);
+    town.reader = field_reader(
+        town.memory.clone(),
+        Given {
+            berries: vec![(TOWN, (100, 165))],
+            ..Given::default()
+        },
+        Game {
+            features: vec![BerrySpots::of],
+            ..game()
+        },
+    );
+    let r#where = town.r#where()?;
+    let cells = |items: Vec<Interactable>| items.iter().map(|item| item.cell).collect::<Vec<_>>();
+    assert_eq!(cells(r#where.of("berries")), [(100, 165)]);
+    let mut signs = r#where.of("signs");
+    signs.retain(|item| source_kind(item.source) == FURNITURE_SOURCE);
+    assert_eq!(cells(signs), [(104, 165)]);
     Ok(())
 }
 
@@ -6310,7 +6450,7 @@ fn test_a_berry_spot_says_a_tree_ready_to_pick_and_a_plant_whose_soil_is_dry() -
         record.extend(4.0f32.to_le_bytes());
         record.extend(0u32.to_le_bytes());
         town.memory
-            .write(save + berries::RECORDS + index * berries::RECORD, &record);
+            .write(save + plants::RECORDS + index * berries::RECORD, &record);
     }
     let kinds = |town: &Town| -> Result<HashMap<(i64, i64), String>> {
         Ok(town
@@ -6322,7 +6462,7 @@ fn test_a_berry_spot_says_a_tree_ready_to_pick_and_a_plant_whose_soil_is_dry() -
     };
     let found = |town: &Town| Found {
         pages: pages(&town.memory),
-        heap: IndexMap::from([(save, berries::SAVE_CLASS.to_string())]),
+        heap: IndexMap::from([(save, plants::SAVE_CLASS.to_string())]),
         partial: false,
     };
     let reader = Rc::new(BerrySpots::new(
