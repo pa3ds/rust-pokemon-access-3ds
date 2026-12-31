@@ -92,10 +92,12 @@ python tools/sync.py anonymous
 powershell -ExecutionPolicy Bypass -File tools\package.ps1 -SkipTests
 ```
 
-Clippy must report no warnings. `anonymous` must find no file naming a developer, the section
-just written included. The last builds the release exactly as the workflow will and
-checks it starts. The builds also update `Cargo.lock` to the new version. If anything fails,
-stop and report it: a release is not cut on red.
+Clippy must report no warnings. `cargo test --lib` holds every language's data files to English's
+(`tests/test_words.rs`): a language short of a message, or with one out of order, holds the release
+until upstream's data is right and mirrored. `anonymous` must find no file naming a developer, the
+section just written included. The last builds the release exactly as the workflow will and checks
+it starts. The builds also update `Cargo.lock` to the new version. If anything fails, stop and
+report it: a release is not cut on red.
 
 ## 7. Commit and tag the release candidate
 

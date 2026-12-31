@@ -155,6 +155,11 @@ Nothing runs the checks on push, so run them before anything reaches the default
 `cargo test --lib`, `cargo clippy --all-targets` with no warnings, `cargo fmt --check`,
 `python tools/sync.py tests` and `python tools/sync.py anonymous`.
 
+**Every language's data files match English's**: the same files, each with the same messages in the
+same order, so a gap shows at once. `tests/test_words.rs` checks it in `cargo test --lib`, and
+nothing reaches the default branch, nor is a release cut, until it passes. `data/` is upstream's,
+so a gap is closed there, in all nine languages, and mirrored.
+
 ## Releases
 
 `/release` (`.claude/skills/release/SKILL.md`) cuts one from `main`: it writes the player-facing
