@@ -673,6 +673,32 @@ pub fn is_digit(c: char) -> bool {
             .any(|(first, last)| (*first..=*last).contains(&(c as u32)))
 }
 
+/// Python's `str.casefold`, for the letters the games' languages write: lowercase, and the
+/// letters whose fold is not their lowercase.
+///
+/// shortcut: only ß, ẞ, ſ, µ, ς and the Latin ligatures fold differently from `to_lowercase`
+/// here; the rest of CaseFolding.txt's full foldings (Greek with iota, Armenian, Cherokee) if a
+/// game's text ever holds them.
+pub fn casefold(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        match c {
+            'ß' | 'ẞ' => out.push_str("ss"),
+            'ſ' => out.push('s'),
+            'µ' => out.push('μ'),
+            'ς' => out.push('σ'),
+            'ﬀ' => out.push_str("ff"),
+            'ﬁ' => out.push_str("fi"),
+            'ﬂ' => out.push_str("fl"),
+            'ﬃ' => out.push_str("ffi"),
+            'ﬄ' => out.push_str("ffl"),
+            'ﬅ' | 'ﬆ' => out.push_str("st"),
+            _ => out.extend(c.to_lowercase()),
+        }
+    }
+    out
+}
+
 /// `text.isdigit()`: some characters, all of them digits.
 pub fn isdigit(text: &str) -> bool {
     !text.is_empty() && text.chars().all(is_digit)

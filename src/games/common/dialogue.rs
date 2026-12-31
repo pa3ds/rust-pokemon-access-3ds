@@ -347,6 +347,18 @@ impl DialogueReader {
         PySet::of(self.lines.values().flat_map(|lines| lines.iter().copied()))
     }
 
+    /// The page last said of each message window still up at the last poll.
+    pub fn up(&self) -> Vec<String> {
+        self.active
+            .iter()
+            .filter(|window| self.lines.contains_key(*window))
+            .filter_map(|window| {
+                let progress = self.progress[window].borrow();
+                (progress.said >= 0).then(|| progress.pages[progress.said as usize].text.clone())
+            })
+            .collect()
+    }
+
     /// Python's `_poll`, renamed because `poll` is the public one.
     fn poll_window(&mut self, address: i64, progress: &mut Progress) -> Result<Vec<Shown>> {
         let before = self.shapes.block.unwrap_or(0);

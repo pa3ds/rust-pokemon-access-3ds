@@ -901,6 +901,20 @@ fn test_the_line_objects_of_tracked_windows_are_known() {
 }
 
 #[test]
+fn test_the_page_up_is_the_one_last_said_until_its_window_closes() {
+    let mut scene = Scene::new(false);
+    assert!(scene.reader.up().is_empty());
+    scene.message("$ 796,936");
+    scene.r#type(0, "$ 796,936");
+    scene.said();
+    scene.said();
+    assert_eq!(scene.reader.up(), ["$ 796,936"]);
+    scene.close();
+    scene.said();
+    assert!(scene.reader.up().is_empty());
+}
+
+#[test]
 fn test_a_window_whose_lines_were_destroyed_has_no_line_objects() {
     let mut scene = Scene::new(false);
     scene.message("Hello.");

@@ -168,7 +168,8 @@ where it can happen.
 - Character classes: `c.isdigit()` is `py::is_digit(c)` and `text.isdigit()` is `py::isdigit(text)`
   (it covers superscripts and circled numbers, which are digits and not decimals); `isdecimal()`
   and a regex `\d` are `py::is_decimal(c)`; `isalpha()` and `isalnum()` are `py::is_alpha(c)` and
-  `py::is_alnum(c)`; `isspace()` is `py::is_space(c)`. Rust's `char::is_numeric`, `is_alphabetic`
+  `py::is_alnum(c)`; `isspace()` is `py::is_space(c)`; `text.casefold()` is
+  `py::casefold(text)`. Rust's `char::is_numeric`, `is_alphabetic`
   and `is_alphanumeric` are none of them.
 - `text.splitlines()` and `text.splitlines(keepends=True)` are `py::splitlines` and
   `py::splitlines_keepends`: Python ends a line at `\v`, `\f`, `\x1c` to `\x1e`, `\x85`, ` `
