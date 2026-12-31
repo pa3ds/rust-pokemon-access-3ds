@@ -147,7 +147,7 @@ pub fn listening(port: u16) -> i64 {
 }
 
 #[cfg(windows)]
-fn pid(window: i64) -> i64 {
+pub fn pid_of(window: i64) -> i64 {
     let mut pid: u32 = 0;
     // SAFETY: `pid` is a live u32 for the call to write the process id into; an invalid window
     // leaves it 0.
@@ -158,7 +158,7 @@ fn pid(window: i64) -> i64 {
 /// The executable behind a window, in lower case, or "" when it cannot be asked.
 #[cfg(windows)]
 pub fn process_of(window: i64) -> String {
-    process_name(pid(window))
+    process_name(pid_of(window))
 }
 
 /// Whether the window in front is one of the emulator's showing the game, pa3ds's own
@@ -173,7 +173,7 @@ pub fn in_front(emulator: &str) -> bool {
     if front.is_null() {
         return false;
     }
-    let pid = pid(front as usize as i64);
+    let pid = pid_of(front as usize as i64);
     let name = NAMES
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -255,12 +255,14 @@ pub fn titles(emulator: &str) -> Vec<String> {
 /// The process behind the emulator's visible windows, or 0 while it has none up.
 #[cfg(windows)]
 pub fn emulator_pid(emulator: &str) -> i64 {
-    visible(emulator).first().map_or(0, |&window| pid(window))
+    visible(emulator)
+        .first()
+        .map_or(0, |&window| pid_of(window))
 }
 
 /// The emulator's visible windows, pa3ds's own (`own`) where it is known.
 #[cfg(windows)]
-fn visible(emulator: &str) -> Vec<i64> {
+pub fn visible(emulator: &str) -> Vec<i64> {
     struct Each<'a> {
         emulator: &'a str,
         mine: i64,
@@ -276,7 +278,7 @@ fn visible(emulator: &str) -> Vec<i64> {
         if unsafe { IsWindowVisible(window as usize as HWND) } != 0
             && !text(window).is_empty()
             && process_of(window) == this.emulator
-            && (this.mine == 0 || pid(window) == this.mine)
+            && (this.mine == 0 || pid_of(window) == this.mine)
         {
             this.found.push(window);
         }
@@ -322,6 +324,16 @@ pub fn in_front(_emulator: &str) -> bool {
 
 #[cfg(not(windows))]
 pub fn titles(_emulator: &str) -> Vec<String> {
+    Vec::new()
+}
+
+#[cfg(not(windows))]
+pub fn pid_of(_window: i64) -> i64 {
+    0
+}
+
+#[cfg(not(windows))]
+pub fn visible(_emulator: &str) -> Vec<i64> {
     Vec::new()
 }
 

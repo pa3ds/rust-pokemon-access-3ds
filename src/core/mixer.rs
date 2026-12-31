@@ -4,7 +4,8 @@
 //! the session's volume, its mute button the session's mute (`ISimpleAudioVolume`). pa3ds reads
 //! Azahar's so a sound of its own is as loud as Azahar's would be (`clips`). Plain COM through
 //! ctypes, a method by its place in the interface's table: the interfaces are Windows' own and
-//! their tables do not change. Read on the thread that asks, which COM is started on.
+//! their tables do not change. Read on the thread that asks, which COM is started on. `statusbar`
+//! reads Azahar's own slider the same way, with `com`'s `method`, `checked` and `Held`.
 
 /// The mixer's slider for the first session of the program whose file is `program`
 /// (`azahar.exe`) on any output, of process `pid` alone where one is given, 0 while muted; None
@@ -17,7 +18,7 @@ pub fn slider(program: &str, pid: i64) -> Option<f64> {
 }
 
 #[cfg(windows)]
-mod com {
+pub(crate) mod com {
     use std::ffi::c_void;
     use std::ptr::null_mut;
 
@@ -47,12 +48,12 @@ mod com {
     const GET_VOLUME: usize = 4;
     const GET_MUTE: usize = 6;
 
-    type Object = *mut c_void;
+    pub type Object = *mut c_void;
 
     /// A COM call that failed, as ctypes raises OSError for an HRESULT below zero.
     pub struct Failed;
 
-    fn checked(result: HRESULT) -> Result<(), Failed> {
+    pub fn checked(result: HRESULT) -> Result<(), Failed> {
         if result < 0 { Err(Failed) } else { Ok(()) }
     }
 
@@ -60,7 +61,7 @@ mod com {
     ///
     /// # Safety
     /// `target` is a live COM object whose table has a method of type `F` at `index`.
-    unsafe fn method<F: Copy>(target: Object, index: usize) -> F {
+    pub unsafe fn method<F: Copy>(target: Object, index: usize) -> F {
         // SAFETY: a COM object starts with a pointer to its table of function pointers.
         unsafe {
             let table = *(target as *const *const usize);
@@ -69,7 +70,7 @@ mod com {
     }
 
     /// Releases what it holds as it goes, as the Python's `finally` does.
-    struct Held(Object);
+    pub struct Held(pub Object);
 
     impl Drop for Held {
         fn drop(&mut self) {

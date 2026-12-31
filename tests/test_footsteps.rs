@@ -15,6 +15,7 @@ use super::fake_memory::FakeMemory;
 use crate::core::bcsar::Sound;
 use crate::core::clips::{mix, stereo};
 use crate::core::loudness::azahar_volume;
+use crate::core::statusbar::said;
 use crate::games::common::field::chunk::footstep;
 use crate::games::gen6::field::footsteps::{self, Footsteps, Steps, came_down, load};
 use crate::games::gen6::field::mmodel;
@@ -436,6 +437,17 @@ fn test_azahar_volume_is_read_from_its_audio_settings() {
     );
     assert_eq!(azahar_volume("[Audio]\n"), 1.0);
     assert_eq!(azahar_volume("volume=2\n"), 1.0);
+}
+
+/// Its status bar's button, in the language Azahar is in: its number, none while muted, and
+/// nothing known before it says anything.
+#[test]
+fn test_azahars_volume_button_says_how_loud_it_is_now() {
+    assert_eq!(said("VOLUME: 100%"), Some(1.0));
+    assert_eq!(said("LAUTSTÄRKE: 35%"), Some(0.35));
+    assert_eq!(said("VOLUME: 0%"), Some(0.0));
+    assert_eq!(said("VOLUME: MUTE"), Some(0.0));
+    assert_eq!(said(""), None);
 }
 
 /// ADR-0025 as amended 2026-11-01: a footstep sounds in both ears at full, as the mono sound

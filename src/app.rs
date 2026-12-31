@@ -546,6 +546,34 @@ pub fn run_with(
         }
     }
     let mut language = settings.language.clone();
+    // pa3ds's own sounds, as loud as Azahar plays the game; none in a replay, which takes no keys.
+    // Watched from before a game runs: Azahar hides the button that says it in full screen, and it
+    // is read there only where it was found before (`statusbar`).
+    let audio = if settings.keys.is_some() {
+        settings.tables.audio.clone()
+    } else {
+        Audio {
+            tones: 0.0,
+            footsteps: 0.0,
+            ticks: 0.0,
+            feedback_sounds: 0.0,
+        }
+    };
+    // `max(...)` of the four, keeping the first of equals as Python's does.
+    let loudest = [audio.footsteps, audio.ticks, audio.feedback_sounds]
+        .into_iter()
+        .fold(
+            audio.tones,
+            |most, each| if each > most { each } else { most },
+        );
+    let loudness = if loudest > 0.0 {
+        Some(Loudness::new(&match &settings.emulator {
+            Some(emulator) => emulator.clone(),
+            None => emulator_config("")?,
+        }))
+    } else {
+        None
+    };
     loop {
         let Some(process) = wait_for_game(&*rpc, &speech, until, &log, &settings)? else {
             return Ok(());
@@ -561,6 +589,8 @@ pub fn run_with(
             &log,
             process.clone(),
             start,
+            &audio,
+            loudness.as_ref(),
             restarted,
             &language,
             false,
@@ -577,6 +607,8 @@ pub fn run_with(
                 &log,
                 process.clone(),
                 start,
+                &audio,
+                loudness.as_ref(),
                 false,
                 &language,
                 true,
@@ -631,10 +663,11 @@ fn raise(result: Result<()>) {
     }
 }
 
-/// Read one game in `language` until `until()` is true. Returns whether the game went away, for
-/// `run` to wait for the next one, or the language its save says where that is another, to be read
-/// again in. `restarted` says "pa3ds restarted" where "pa3ds ready" goes; `quiet` says neither,
-/// for a game read again in its own language.
+/// Read one game in `language` until `until()` is true, playing pa3ds's sounds as loud as `audio`
+/// and `loudness` say, none without. Returns whether the game went away, for `run` to wait for the
+/// next one, or the language its save says where that is another, to be read again in. `restarted`
+/// says "pa3ds restarted" where "pa3ds ready" goes; `quiet` says neither, for a game read again in
+/// its own language.
 #[allow(clippy::too_many_arguments)]
 fn session(
     rpc: Arc<dyn Rpc>,
@@ -644,6 +677,8 @@ fn session(
     log: &Log,
     process: Process,
     start: Start<'_>,
+    audio: &Audio,
+    loudness: Option<&Loudness>,
     restarted: bool,
     language: &str,
     quiet: bool,
@@ -694,17 +729,6 @@ fn session(
             }
         })
     };
-    // pa3ds's own sounds, as loud as Azahar plays the game; none in a replay, which takes no keys.
-    let audio = if settings.keys.is_some() {
-        settings.tables.audio.clone()
-    } else {
-        Audio {
-            tones: 0.0,
-            footsteps: 0.0,
-            ticks: 0.0,
-            feedback_sounds: 0.0,
-        }
-    };
     // Python sets `sys.setswitchinterval(SWITCH_SECONDS)` here where its `threaded`, keys taken
     // and `search_in_background` on: P searches on a thread of its own (`Guide.seek`), and every
     // reply from the emulator the poll waited for waited again for the thread to give Python
@@ -713,22 +737,6 @@ fn session(
     // under 1 ms on Windows), a poll took its 4 ms and the search 5% longer (Hau'oli City's way
     // to the ferry terminal, 3.1 s). Rust's threads share no such lock, so there is nothing to
     // set.
-
-    // `max(...)` of the four, keeping the first of equals as Python's does.
-    let loudest = [audio.footsteps, audio.ticks, audio.feedback_sounds]
-        .into_iter()
-        .fold(
-            audio.tones,
-            |most, each| if each > most { each } else { most },
-        );
-    let loudness = if loudest > 0.0 {
-        Some(Loudness::new(&match &settings.emulator {
-            Some(emulator) => emulator.clone(),
-            None => emulator_config("")?,
-        }))
-    } else {
-        None
-    };
     let session = start(
         game,
         rpc.clone(),
@@ -752,32 +760,32 @@ fn session(
             touch_screen: touching
                 .clone()
                 .map(|touching| touching as Rc<dyn crate::core::touch::TouchScreen>),
-            tones: match &loudness {
+            tones: match loudness {
                 Some(loudness) if audio.tones > 0.0 => {
                     Some(Rc::new(Tones::new(Some(loudness.clone()), audio.tones)))
                 }
                 _ => None,
             },
-            ticks: match &loudness {
+            ticks: match loudness {
                 Some(loudness) if audio.ticks > 0.0 => {
                     Some(Rc::new(Tones::new(Some(loudness.clone()), audio.ticks)))
                 }
                 _ => None,
             },
-            clips: match &loudness {
+            clips: match loudness {
                 Some(loudness) if audio.footsteps > 0.0 => {
                     Some(Rc::new(Clips::new(loudness.clone(), audio.footsteps)))
                 }
                 _ => None,
             },
-            feedback_sounds: match &loudness {
+            feedback_sounds: match loudness {
                 Some(loudness) if audio.feedback_sounds > 0.0 => Some(Rc::new(Clips::apart(
                     loudness.clone(),
                     audio.feedback_sounds,
                 ))),
                 _ => None,
             },
-            cries: match &loudness {
+            cries: match loudness {
                 Some(loudness) if audio.feedback_sounds > 0.0 => {
                     Some(Rc::new(Clips::new(loudness.clone(), audio.feedback_sounds)))
                 }

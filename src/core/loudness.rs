@@ -4,8 +4,9 @@
 //! Azahar's volume slider cubed, as Azahar scales its output (`audio_core/dsp_interface.cpp`),
 //! times its slider in Windows' volume mixer (`mixer`), the slider of the Azahar pa3ds reads
 //! (`window.own`) where two are open. Read on a thread of its own once a second from the moment it
-//! is made, as the game starts, so the first sound is already as loud as the rest; the slider out
-//! of Azahar's `qt-config.ini` whenever that changes.
+//! is made, as pa3ds starts, so the first sound is already as loud as the rest. The slider is what
+//! Azahar's status bar says it is (`statusbar`), its mute with it; until that is found, what
+//! Azahar's `qt-config.ini` last had.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -13,6 +14,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 
+use crate::core::statusbar::VolumeButton;
 use crate::core::{mixer, window};
 use crate::py;
 
@@ -59,6 +61,7 @@ impl Loudness {
 
 fn watch(qt_config: &PathBuf, azahar: &AtomicU64) {
     let (mut changed, mut slider): (Option<SystemTime>, f64) = (None, 1.0);
+    let mut button = VolumeButton::default();
     loop {
         match fs::metadata(qt_config).and_then(|found| found.modified()) {
             Ok(stamp) => {
@@ -74,8 +77,10 @@ fn watch(qt_config: &PathBuf, azahar: &AtomicU64) {
             }
             Err(_) => slider = 1.0,
         }
+        if let Some(level) = button.level() {
+            slider = level;
+        }
         let mixed = mixer::slider(AZAHAR, window::own());
-        // ponytail: Azahar's mute key and its slider moved without saving are not read.
         let loud = slider.powi(3) * mixed.unwrap_or(1.0);
         azahar.store(loud.to_bits(), Ordering::Relaxed);
         py::time::sleep(LOOK);

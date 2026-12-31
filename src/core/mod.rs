@@ -28,6 +28,7 @@ pub mod rpc;
 pub mod rtti;
 pub mod snapshot;
 pub mod speech;
+pub mod statusbar;
 pub mod toml;
 pub mod window;
 pub mod words;
