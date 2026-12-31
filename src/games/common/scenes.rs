@@ -19,8 +19,10 @@
 //! along it, with no line before or after. A scene of one of the save's event works is said as the
 //! work comes to a value while the player is in its zone: the errand in the Thrifty Megamart moves
 //! on with no line where something watches the player, and after a choice the player takes their
-//! time over. A scene of an app is said as the app starts, Omega Ruby's intro before the title screen as `app::field_demo::Proc` and then
-//! `movie::MovieProc`, and let go as any other app starts: A skips the intro straight to the title
+//! time over. A scene with an `unless` is not said while that event flag of the save's is set: the
+//! Pokémon League's rooms once the player is Champion, when the battle comes sooner than the words
+//! end. A scene of an app is said as the app starts, Omega Ruby's intro before the title screen as
+//! `app::field_demo::Proc` and then `movie::MovieProc`, and let go as any other app starts: A skips the intro straight to the title
 //! screen, and what it skipped is left unsaid (spike 236).
 //!
 //! A beat's seconds are the game's, counted in its frames (`GameClock`), where a game's profile can
@@ -195,6 +197,8 @@ pub struct Scene {
     /// An event work of the save's and the value that starts it, the work coming to it while the
     /// player is in the zone: Sun's profile alone reads them (`Scenes.works`).
     pub work: Option<(i64, i64)>,
+    /// An event flag of the save's that keeps it from being said while it is set.
+    pub unless: Option<i64>,
 }
 
 /// The index of a message's last page, and a pattern its text matches as the dialogue reader
@@ -291,7 +295,8 @@ pub type Word = Rc<dyn Fn(&str, i64) -> Option<String>>;
 /// `trigger = 0`, as an event work comes to a value there, `work = [0x4315, 2]`, or as its demo
 /// starts, `demo = 6`, where the game numbers them, or as the app that plays it starts,
 /// `app = "movie::MovieProc"`. A scene whose lines or names the ROM does not
-/// have is left out, and logged. A scene with a `title` is the running `title`'s alone: one
+/// have is left out, and logged. One with an event flag, `unless = 2720`, is not said while the
+/// flag is set. A scene with a `title` is the running `title`'s alone: one
 /// version's, said at a line in a zone the other version shares; a list of titles is those
 /// versions', Sun's and Moon's intro beside the Ultra games' own.
 pub fn load(
@@ -395,6 +400,7 @@ pub fn load(
             app,
             since: mark,
             work,
+            unless: int_of(table.get("unless")),
         });
     }
     Ok(scenes)
@@ -728,6 +734,9 @@ fn words(raw: Option<&[u8]>) -> Option<String> {
 /// reading of the game's frames may.
 pub type Clock = Rc<dyn Fn() -> Result<f64>>;
 
+/// `flag(number)`: whether an event flag of the save's is set, None where it is not known.
+pub type Flag = Rc<dyn Fn(i64) -> Result<Option<i64>>>;
+
 /// Seconds as the game counts its frames, so a beat waits while the emulator is paused and
 /// keeps up with fast-forward; seconds of the wall clock while the count cannot be read, or goes
 /// back or jumps further than the game could run (`LEAP`).
@@ -776,6 +785,8 @@ impl GameClock {
 /// Follows the scene the player is in, and says each beat of its description as it comes.
 pub struct Scenes {
     scenes: Vec<Scene>,
+    /// Whether an event flag of the save's is set, None where it is not known.
+    flag: Flag,
     /// A beat's words as it is said, by their id, or None where they are not to be said
     /// (`Described.said`).
     said: Rc<dyn Fn(&str) -> Option<String>>,
@@ -799,9 +810,15 @@ pub struct Scenes {
 }
 
 impl Scenes {
-    pub fn new(scenes: Vec<Scene>, said: Rc<dyn Fn(&str) -> Option<String>>, clock: Clock) -> Self {
+    pub fn new(
+        scenes: Vec<Scene>,
+        said: Rc<dyn Fn(&str) -> Option<String>>,
+        clock: Clock,
+        flag: Flag,
+    ) -> Self {
         Scenes {
             scenes,
+            flag,
             said,
             clock,
             scene: None,
@@ -814,9 +831,14 @@ impl Scenes {
         }
     }
 
-    /// `Scenes(scenes, say, said)`: on the monotonic clock.
+    /// `Scenes(scenes, say, said)`: on the monotonic clock, with no flag known.
     pub fn with_monotonic(scenes: Vec<Scene>, said: Rc<dyn Fn(&str) -> Option<String>>) -> Self {
-        Scenes::new(scenes, said, Rc::new(|| Ok(py::time::monotonic())))
+        Scenes::new(
+            scenes,
+            said,
+            Rc::new(|| Ok(py::time::monotonic())),
+            Rc::new(|_number| Ok(None)),
+        )
     }
 
     /// The triggers of a zone that start a scene, still to be stepped onto: where nothing is
@@ -992,6 +1014,11 @@ impl Scenes {
     }
 
     fn start(&mut self, scene: usize, say: Say) -> Result<()> {
+        if let Some(unless) = self.scenes[scene].unless
+            && (self.flag)(unless)?.is_some_and(|held| held != 0)
+        {
+            return Ok(());
+        }
         // Python's one assignment reads the clock before it sets anything.
         let since = (self.clock)()?;
         self.scene = Some(scene);

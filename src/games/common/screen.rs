@@ -65,6 +65,9 @@ pub const OPAQUE: i64 = 0xFF;
 /// Move Reminder's details stand 10 apart at 12.5, its category's icon from "POWER" and the power
 /// from "ACCURACY", and joined they were "PHYSICALPOWER 120ACCURACY 100".
 pub const JOIN_GAP: f64 = 0.8;
+/// The same between a lone "/" and a number: the summary centres each number of its HP, and a digit
+/// alone stands 13 units off at 14, "HP 1 200" where three stand 6 off.
+pub const SLASH_GAP: f64 = 1.0;
 /// What Sun's party screen writes where it draws "Lv.": a TextBox of its own holding a lone "l",
 /// drawn as the level mark by the font the level's digits are in, just left of the level in the
 /// same group. Read as it is, Rowlet's slot was "Rowlet 22 22 l5" (sun_9.ctm, 2026-09-27).
@@ -130,6 +133,9 @@ pub struct ScreenText {
     /// Its words are a title's or a button's, no label however they are drawn
     /// (`GameText.plain`).
     pub plain: bool,
+    /// Its words are for the whole of its screen, said once while its layout is up: how to place a
+    /// Secret Base's decorations, written again each time the cursor leaves one.
+    pub once: bool,
     /// Its words are drawn less than opaque by their own colour (`PaneShape.text_colours`), as
     /// the Secret Base PC greys a category with nothing in it (spike 308).
     pub faded: bool,
@@ -159,6 +165,7 @@ impl ScreenText {
             frame: 0,
             label: false,
             plain: false,
+            once: false,
             faded: false,
         }
     }
@@ -241,7 +248,10 @@ pub fn touching(first: &ScreenText, second: &ScreenText) -> bool {
     if glyph <= 0.0 || (first.row - second.row).abs() >= glyph {
         return false;
     }
-    -glyph < second.left - first.right && second.left - first.right < glyph * JOIN_GAP
+    let slashed = (first.text == "/" || second.text == "/")
+        && py::isdigit(format!("{}{}", first.text, second.text).trim_matches('/'));
+    let gap = if slashed { SLASH_GAP } else { JOIN_GAP };
+    -glyph < second.left - first.right && second.left - first.right < glyph * gap
 }
 
 /// What `poll` keeps of each window shown in a layout: the pane, then its left, right, low and

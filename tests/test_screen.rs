@@ -763,36 +763,44 @@ fn test_words_a_join_gap_apart_are_two() {
 }
 
 /// The summary's HP hangs every piece from its root, each a panel of its own, and its "/",
-/// the layout file's and never written, was left out: "HP 30 30" (spike 148).
+/// the layout file's and never written, was left out: "HP 30 30" (spike 148). Each number is
+/// centred where it stands, and a digit alone, further from the "/", lost it: "HP 1 200" (a player's
+/// report).
 #[test]
 fn test_the_designer_s_slash_joins_numbers_hanging_straight_from_the_root() {
-    let mut game = Game::new();
-    let (_work, root) = game.fake.screen_with(BOTTOM, false, false);
-    for (i, (text, x, glyph, tag)) in [
-        ("HP", 36.0, 12.5, TAG),
-        ("/", 130.0, 14.0, 0),
-        ("30", 110.0, 14.0, TAG),
-        ("30", 150.0, 14.0, TAG),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let r#box = game.text_box_tagged(BOTTOM + 0x1000 + i as i64 * 0x200, root, text, tag);
-        game.place(
-            r#box,
-            (x, 85.0),
-            if text != "HP" { 14.0 } else { 12.0 },
-            glyph,
+    for (now, most) in [("30", "30"), ("1", "200"), ("1", "1")] {
+        let mut game = Game::new();
+        let (_work, root) = game.fake.screen_with(BOTTOM, false, false);
+        for (i, (text, x, glyph, tag)) in [
+            ("HP", 36.0, 12.5, TAG),
+            ("/", 130.0, 14.0, 0),
+            (now, 110.0, 14.0, TAG),
+            (most, 150.0, 14.0, TAG),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let r#box = game.text_box_tagged(BOTTOM + 0x1000 + i as i64 * 0x200, root, text, tag);
+            game.place(
+                r#box,
+                (x, 85.0),
+                if text != "HP" {
+                    7.0 * text.len() as f64
+                } else {
+                    12.0
+                },
+                glyph,
+            );
+        }
+        game.sweep();
+        assert_eq!(
+            join(
+                &in_rows(game.reader.poll(&none(), false).unwrap().texts),
+                false
+            ),
+            format!("HP {now}/{most}")
         );
     }
-    game.sweep();
-    assert_eq!(
-        join(
-            &in_rows(game.reader.poll(&none(), false).unwrap().texts),
-            false
-        ),
-        "HP 30/30"
-    );
 }
 
 /// The summary's trainer panel where spike 148 measured it: labels from x -195, values drawn

@@ -368,7 +368,9 @@ fn test_the_box_says_what_is_being_renamed_and_where_it_is() {
 fn test_the_box_for_an_exit_into_another_place_says_the_place() {
     let (mut nav, backend, dialog, _) = navigator(Wanted {
         answer: Some("the Mart".to_string()),
-        leads_to: Some(Arc::new(|_here, _there| Ok(Some("Route 101".to_string())))),
+        leads_to: Some(Arc::new(|_here, _there, _kind| {
+            Ok(Some("Route 101".to_string()))
+        })),
         ..Wanted::default()
     });
     nav.press(CATEGORY_NEXT).unwrap(); // exits

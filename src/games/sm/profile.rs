@@ -1039,7 +1039,7 @@ impl SunProfile {
                 navigation,
                 leads_to: Some({
                     let zones = zones.clone();
-                    Arc::new(move |here, there| leads_to(zones.as_deref(), here, there))
+                    Arc::new(move |here, there, _kind| leads_to(zones.as_deref(), here, there))
                 }),
                 place: Some({
                     let zones = zones.clone();
@@ -1646,6 +1646,7 @@ impl SunProfile {
                 },
                 Some(&polled.chosen),
                 polled.title.as_deref(),
+                None,
             )?;
             if !polled.page.is_empty() {
                 // After the list's item, which the page turns a moment behind.

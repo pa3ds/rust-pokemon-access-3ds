@@ -67,8 +67,9 @@ pub const DIVE_SOURCE: i64 = 9 << 32;
 /// cell.
 pub const STAIRS_SOURCE: i64 = 10 << 32;
 
-/// A thing an app of one game's own lists, by its number there: ORAS's soaring's places and flocks
-/// (`oras.field.sky`, spike 166). The game names them, so they take no name of ours.
+/// A thing an app lists, by its number there: ORAS's soaring's places and flocks
+/// (`oras.field.sky`, spike 166), and the town map's places (`gen6.screens.townmap.MapList`). The
+/// game names them, so they take no name of ours.
 pub const APP_SOURCE: i64 = 11 << 32;
 
 /// A decoration set down in a Secret Base: `DECORATION_SOURCE | x << 12 | z`, its first cell, a
@@ -536,9 +537,10 @@ pub struct Field {
     /// How far direction mode looks, in this map's steps each way, where not the field's ten
     /// cells: the sky's places are far apart (`oras.sky.REACH`).
     pub reach: Option<i64>,
-    /// While the player is soaring, the places listed in their own frame (`oras.sky`): the turn
-    /// to face a thing and how far it is then, which P says, since there is no ground to find a way
-    /// over.
+    /// What P says of the way to a thing where there is no ground to find one over: while the
+    /// player is soaring, the places listed in their own frame (`oras.field.sky`), the turn to face
+    /// it and how far it is then; on the town map (`gen6.screens.townmap.MapList`), the way to move
+    /// the map's cursor.
     pub steer: Option<Steer>,
     /// Where the player stands in the world, in cells, a cell's centre whole: (20.31, 24.0) in
     /// `cell` (20, 24). The circle pad stops them anywhere, and a step past a wall's corner is
@@ -815,7 +817,7 @@ fn detail(item: &Interactable, place: Option<&str>) -> String {
                 Some(place) => format!(" ({place})"),
             };
     }
-    if item.category == POKEMON && !item.move_model {
+    if item.category == POKEMON && !item.move_model && item.code != 0 {
         return format!(" species {}", item.code);
     }
     if let Some((_message, about)) = &item.about {

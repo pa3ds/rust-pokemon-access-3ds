@@ -1610,7 +1610,7 @@ pub fn drawn_with<'a>(
 }
 
 /// The touch screen's pixel a pane's place is, from its root's middle, y down.
-fn pixel(head: &[u8], shape: &lyt::PaneShape, root_x: f64, root_y: f64) -> Result<(i64, i64)> {
+pub fn pixel(head: &[u8], shape: &lyt::PaneShape, root_x: f64, root_y: f64) -> Result<(i64, i64)> {
     Ok((
         py::round(WIDTH as f64 / 2.0 + f32(head, shape.x)? - root_x)?,
         py::round(HEIGHT as f64 / 2.0 - (f32(head, shape.y)? - root_y))?,

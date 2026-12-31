@@ -258,7 +258,12 @@ missing-1 = { ITEM(9999) } is nowhere.
     let said: RefCell<Vec<String>> = RefCell::new(Vec::new());
     let now = Rc::new(Cell::new(0.0));
     let clock = now.clone();
-    let mut reader = Scenes::new(scenes, said_of(&words), Rc::new(move || Ok(clock.get())));
+    let mut reader = Scenes::new(
+        scenes,
+        said_of(&words),
+        Rc::new(move || Ok(clock.get())),
+        Rc::new(|_number| Ok(None)),
+    );
     let mut say = |text: &str| said.borrow_mut().push(text.to_string());
     let last = || said.borrow().last().cloned().unwrap_or_default();
     reader.heard(0, "Augh... You...", Some(0x6E), &mut say)?;
@@ -363,7 +368,12 @@ id = "gates-1"
     let said: RefCell<Vec<String>> = RefCell::new(Vec::new());
     let now = Rc::new(Cell::new(100.0));
     let clock = now.clone();
-    let mut reader = Scenes::new(scenes, said_of(&words), Rc::new(move || Ok(clock.get())));
+    let mut reader = Scenes::new(
+        scenes,
+        said_of(&words),
+        Rc::new(move || Ok(clock.get())),
+        Rc::new(|_number| Ok(None)),
+    );
     let mut say = |text: &str| said.borrow_mut().push(text.to_string());
     for wait in [5.0, 10.0] {
         reader.heard(0, "Push it!", Some(0x15A), &mut say)?;
@@ -411,6 +421,54 @@ id = "run-1"
     reader.arrived(0x91, &mut say)?;
     reader.app_started("Field::FieldProc", &mut say)?;
     assert_eq!(*said.borrow(), ["A Pikachu runs past."]);
+    Ok(())
+}
+
+/// Battled again by a Champion, Steven's room was described into the battle (a player's report). A
+/// flag not known yet keeps nothing back, and other scenes are as they were.
+#[test]
+fn test_a_scene_is_not_said_while_its_flag_is_set() -> Result<()> {
+    let tmp_path = TmpDir::new();
+    let (scenes, words) = described(
+        tmp_path.path(),
+        r#"
+[[scene]]
+zone = 0x166
+unless = 2720
+[[scene.beat]]
+id = "steven-1"
+[[scene]]
+zone = 0x16d
+[[scene.beat]]
+id = "hall-1"
+"#,
+        "steven-1 = A staircase.\nhall-1 = A hall.\n",
+        &[],
+        &[],
+        None,
+        &quiet(),
+        None,
+    )?;
+    let both: &[&str] = &["A staircase.", "A hall."];
+    for (held, heard) in [(None, both), (Some(0), both), (Some(1), &["A hall."])] {
+        let said: RefCell<Vec<String>> = RefCell::new(Vec::new());
+        let asked: Rc<RefCell<Vec<i64>>> = Rc::default();
+        let kept = asked.clone();
+        let mut reader = Scenes::new(
+            scenes.clone(),
+            said_of(&words),
+            Rc::new(|| Ok(0.0)),
+            Rc::new(move |number| {
+                kept.borrow_mut().push(number);
+                Ok(held)
+            }),
+        );
+        let mut say = |text: &str| said.borrow_mut().push(text.to_string());
+        reader.arrived(0x166, &mut say)?;
+        reader.arrived(0x16D, &mut say)?;
+        assert_eq!(*said.borrow(), heard);
+        assert_eq!(*asked.borrow(), [2720]);
+    }
     Ok(())
 }
 
@@ -933,7 +991,12 @@ id = "line-2"
     let said: RefCell<Vec<String>> = RefCell::new(Vec::new());
     let now = Rc::new(Cell::new(0.0));
     let clock = now.clone();
-    let mut reader = Scenes::new(scenes, said_of(&words), Rc::new(move || Ok(clock.get())));
+    let mut reader = Scenes::new(
+        scenes,
+        said_of(&words),
+        Rc::new(move || Ok(clock.get())),
+        Rc::new(|_number| Ok(None)),
+    );
     let mut say = |text: &str| said.borrow_mut().push(text.to_string());
     reader.started("movie::MovieProc", Some(0x10), &mut say)?;
     now.set(2.0);
@@ -1073,7 +1136,12 @@ fn test_a_scene_of_suns_is_said_over_the_demo_it_plays_as() -> Result<()> {
     let said: RefCell<Vec<String>> = RefCell::new(Vec::new());
     let now = Rc::new(Cell::new(100.0));
     let clock = now.clone();
-    let mut reader = Scenes::new(scenes, said_of(&words), Rc::new(move || Ok(clock.get())));
+    let mut reader = Scenes::new(
+        scenes,
+        said_of(&words),
+        Rc::new(move || Ok(clock.get())),
+        Rc::new(|_number| Ok(None)),
+    );
     let mut say = |text: &str| said.borrow_mut().push(text.to_string());
     reader.demo(Some(55), &mut say)?;
     reader.demo(None, &mut say)?;
@@ -1252,7 +1320,12 @@ fn test_a_field_demo_of_suns_is_found_by_its_number() -> Result<()> {
         &(Rc::new(|_: &str| {}) as Log),
         None,
     )?;
-    let mut reader = Scenes::new(scenes, said_of(&words), Rc::new(move || Ok(clock.get())));
+    let mut reader = Scenes::new(
+        scenes,
+        said_of(&words),
+        Rc::new(move || Ok(clock.get())),
+        Rc::new(|_number| Ok(None)),
+    );
     let mut say = |text: &str| said.borrow_mut().push(text.to_string());
     reader.demo(Some(7), &mut say)?;
     now.set(1.0);
@@ -1289,7 +1362,12 @@ fn test_what_kukuis_call_shows_follows_his_line_of_suns_system_text() -> Result<
         &(Rc::new(|_: &str| {}) as Log),
         None,
     )?;
-    let mut reader = Scenes::new(scenes, said_of(&words), Rc::new(|| Ok(0.0)));
+    let mut reader = Scenes::new(
+        scenes,
+        said_of(&words),
+        Rc::new(|| Ok(0.0)),
+        Rc::new(|_number| Ok(None)),
+    );
     let mut say = |text: &str| said.borrow_mut().push(text.to_string());
     reader.heard(
         0,
@@ -1362,7 +1440,12 @@ fn test_kiawes_dances_are_told_apart_by_each_rounds_first_line() -> Result<()> {
             Some(title),
         )?;
         let said: RefCell<Vec<String>> = RefCell::new(Vec::new());
-        let mut reader = Scenes::new(scenes, said_of(&words), Rc::new(|| Ok(0.0)));
+        let mut reader = Scenes::new(
+            scenes,
+            said_of(&words),
+            Rc::new(|| Ok(0.0)),
+            Rc::new(|_number| Ok(None)),
+        );
         let mut say = |text: &str| said.borrow_mut().push(text.to_string());
         for text in [
             openings[0],

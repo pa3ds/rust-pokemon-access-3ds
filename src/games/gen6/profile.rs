@@ -1131,7 +1131,7 @@ impl Gen6Profile {
                 }),
                 leads_to: Some({
                     let places = places.clone();
-                    Arc::new(move |here, there| places.leads_to(here, there))
+                    Arc::new(move |here, there, _kind| places.leads_to(here, there))
                 }),
                 place: Some({
                     let places = places.clone();
@@ -1248,6 +1248,7 @@ impl Gen6Profile {
                 loaded,
                 Rc::new(move |message: &str| described.said(message)),
                 Rc::new(move || clock.call()),
+                Rc::new(|_number| Ok(None)),
             )))
         } else {
             None
@@ -1912,6 +1913,7 @@ impl Gen6Profile {
             Some(&subject),
             Some(&polled.chosen),
             title.as_deref(),
+            None,
         )?;
         for (logged, line) in &polled.after {
             (self.log)(&format!("{logged}: {line}"));

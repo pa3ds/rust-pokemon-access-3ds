@@ -1300,7 +1300,7 @@ fn test_the_selection_is_kept_within_a_list_that_shrank() {
 /// The town's place and Route 101's, as the profile has them from the zone table and the
 /// ROM: the edge leads onto the route, the door into one of the town's own houses.
 fn route_101() -> LeadsTo {
-    Arc::new(|here: i64, there: i64| {
+    Arc::new(|here: i64, there: i64, _kind: &str| {
         assert_eq!(here, town().zone);
         Ok(if there == 0x17 {
             Some("Route 101".to_string())

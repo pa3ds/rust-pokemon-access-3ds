@@ -10,6 +10,12 @@
 //! - ADR-0015: each side said whole as its HP changes, the enemy's as a percentage, and again on R
 //!   and shift and R.
 
+use crate::core::binary::u32;
+use crate::core::memory::Memory;
+use crate::core::rtti::ClassNames;
+use crate::games::common::pokemon;
+use crate::py::Result;
+
 pub const MALE: &str = "♂";
 pub const FEMALE: &str = "♀";
 /// The official games' battles write the real signs, which a screen reader says. The Chinese fan
@@ -27,6 +33,40 @@ pub const MAX_ASKS: i64 = 3;
 /// -> the battle record of the Pokémon a gauge shows, whose +0x00 is its PokemonParam (spike 66).
 pub const GAUGE_RECORD: i64 = 0x0C;
 pub const RECORD_PARAM: i64 = 0x00;
+/// The battle record's second PokemonParam, and the bit of its flags while it is drawn as that
+/// one, an Illusion's: the HP box's name and a target's button are written from it, and both are
+/// cleared as the illusion wears off (X's, Omega Ruby's, Sun's and Ultra Sun's decompiles).
+pub const RECORD_DISGUISE: i64 = 0x04;
+pub const DISGUISED: u8 = 0x40;
+
+/// The Pokémon a battle record is drawn as, the one an Illusion shows while it holds, or None
+/// where none decrypts: Sidney's Zoroark was said by its own name for 80 seconds while the game
+/// called it Absol (or_elite4_sidney_rematch). `flags` is where the record keeps its flags.
+/// Python's `species_max` defaults to `pokemon.SPECIES_MAX`.
+pub fn drawn(
+    memory: &dyn Memory,
+    names: &ClassNames,
+    record: i64,
+    flags: i64,
+    species_max: i64,
+) -> Result<Option<pokemon::Pokemon>> {
+    let head = memory.read(record, flags + 1)?;
+    let disguise = if head[flags as usize] & DISGUISED != 0 {
+        u32(&head, RECORD_DISGUISE)?
+    } else {
+        0
+    };
+    let param = if disguise != 0 {
+        disguise
+    } else {
+        u32(&head, RECORD_PARAM)?
+    };
+    if param != 0 {
+        pokemon::read(memory, names, param, species_max)
+    } else {
+        Ok(None)
+    }
+}
 
 /// One side of the battle as it should be said.
 #[derive(Debug, Clone, PartialEq, Eq)]

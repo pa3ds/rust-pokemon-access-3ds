@@ -126,6 +126,7 @@ pub(crate) struct Args {
     subject: Option<Box<dyn Fn() -> Result<Option<String>>>>,
     chosen: Option<IndexMap<i64, String>>,
     title: Option<String>,
+    written: Option<String>,
     lead: HashSet<i64>,
     reread: HashSet<i64>,
     rewritten: HashSet<i64>,
@@ -210,6 +211,7 @@ impl Screen {
                 given.subject.as_deref(),
                 given.chosen.as_ref(),
                 given.title.as_deref(),
+                given.written.as_deref(),
             )
             .unwrap();
         self.backend.spoken()[before..].to_vec()
@@ -2487,6 +2489,155 @@ fn test_an_items_details_leave_out_the_item_and_a_title_said_already() {
     );
 }
 
+/// The Secret Base's PC said "Delete favorites, Please select the player…" after every player, and
+/// its title again where the list, scrolled, stood a row level with it.
+#[test]
+fn test_the_screens_own_title_and_line_are_in_no_rows_details_while_they_stay() {
+    let mut screen = Screen::new();
+    let drawn = |title: &str, line: &str, rows: [&str; 2]| -> Vec<ScreenText> {
+        let mut out = vec![
+            ScreenText {
+                plain: true,
+                frame: 20,
+                ..piece(20, title, -195.0, 105.0, PANEL)
+            },
+            ScreenText {
+                plain: true,
+                frame: 21,
+                ..piece(21, line, -190.0, -95.0, PANEL)
+            },
+        ];
+        out.extend(rows.iter().enumerate().map(|(i, row)| {
+            piece_kw(
+                i as i64,
+                row,
+                -100.0,
+                100.0 - 20.0 * i as f64,
+                PANEL,
+                Kw {
+                    parent: 22,
+                    ..PLAIN
+                },
+            )
+        }));
+        out
+    };
+    let chosen_at = |now: &[ScreenText], row: usize, opened: bool| {
+        vec![CursorItem::new(0x0C, vec![now[2 + row].clone()], opened)]
+    };
+    let turned = |screen: &mut Screen, row: usize, now: &[ScreenText], changed: &[i64]| {
+        let written: Vec<ScreenText> = now
+            .iter()
+            .filter(|p| changed.contains(&p.r#box))
+            .map(|p| ScreenText {
+                changed: true,
+                with_layout: false,
+                ..p.clone()
+            })
+            .collect();
+        let mut said = screen.say(args(&written, chosen_at(now, row, false), now));
+        for _ in 0..DETAIL_POLLS {
+            said.extend(screen.on(now));
+        }
+        said
+    };
+    let menu = drawn(
+        "Secret Base",
+        "Turn off the PC.",
+        ["Delete favorites", "Power off"],
+    );
+    assert_eq!(
+        screen.say(args(&menu, chosen_at(&menu, 1, true), &menu)),
+        ["Power off", "Secret Base Turn off the PC."]
+    );
+    let remove = drawn(
+        "Secret Base",
+        "Remove bases.",
+        ["Delete favorites", "Power off"],
+    );
+    assert_eq!(
+        turned(&mut screen, 0, &remove, &[21]),
+        ["Delete favorites", "Remove bases."]
+    );
+    assert_eq!(
+        turned(&mut screen, 1, &menu, &[21]),
+        ["Power off", "Turn off the PC."]
+    );
+    let chosen = drawn("Delete favorites", "Select the player.", ["Fox", "Crimz"]);
+    assert_eq!(
+        turned(&mut screen, 0, &chosen, &[20, 21]),
+        ["Fox", "Delete favorites, Select the player."]
+    );
+    assert_eq!(turned(&mut screen, 1, &chosen, &[]), ["Crimz"]);
+    let scrolled = drawn(
+        "Delete favorites",
+        "Select the player.",
+        ["Crimz", "Lauren"],
+    );
+    assert_eq!(turned(&mut screen, 1, &scrolled, &[0, 1]), ["Lauren"]);
+}
+
+/// Decorating a Secret Base writes a decoration's name and what it is as the cursor comes to it,
+/// and how to decorate as it leaves, each time with the keys' captions.
+#[test]
+fn test_what_is_for_the_whole_screen_is_said_once_in_its_rewrites() {
+    let mut screen = Screen::new();
+    let (how, stone) = ("Place Decorations.", "A piece of a pillar.");
+    let at = |parent: i64| Kw {
+        parent,
+        panel: parent,
+        ..PLAIN
+    };
+    let drawn = |about: &str, key: &str, name: Option<&str>| -> Vec<ScreenText> {
+        let mut out = Vec::new();
+        if let Some(name) = name {
+            out.push(ScreenText {
+                once: true,
+                ..piece_kw(4, name, -160.0, 100.0, PANEL, at(2))
+            });
+        }
+        out.push(ScreenText {
+            once: name.is_none(),
+            ..piece_kw(5, about, -160.0, 70.0, PANEL, at(2))
+        });
+        for (r#box, text, y) in [(8, "Move cursor", 21.0), (9, key, 1.0)] {
+            out.push(ScreenText {
+                plain: true,
+                ..piece_kw(r#box, text, -70.0, y, PANEL, at(7))
+            });
+        }
+        out
+    };
+    let turned = |screen: &mut Screen, now: &[ScreenText]| {
+        let texts: Vec<ScreenText> = now
+            .iter()
+            .filter(|p| p.r#box != 8)
+            .map(|p| ScreenText {
+                changed: p.r#box != 4,
+                with_layout: false,
+                ..p.clone()
+            })
+            .collect();
+        let mut said = screen.say(args(&texts, vec![], now));
+        for _ in 0..DETAIL_POLLS {
+            said.extend(screen.on(now));
+        }
+        said
+    };
+    let blank = drawn(how, "Select location", None);
+    assert_eq!(
+        screen.say(args(&blank, vec![], &blank)),
+        [how, "Move cursor Select location"]
+    );
+    let on_stone = drawn(stone, "Select item", Some("Stone"));
+    assert_eq!(
+        turned(&mut screen, &on_stone),
+        ["Select item".to_string(), format!("Stone {stone}")]
+    );
+    assert_eq!(turned(&mut screen, &blank), ["Select location"]);
+    assert_eq!(turned(&mut screen, &on_stone), ["Select item", stone]);
+}
+
 /// Changing pockets said "Potion", then "MEDICINE" with the count and description, and an
 /// empty pocket's name came 0.27 to 0.41 s after it changed (spike 297). The Bag's pocket, from
 /// its own objects (`gen6.screens.bag`), is said first, the item queued behind it with menus
@@ -3323,6 +3474,7 @@ fn test_words_under_a_cursor_that_settle_after_it_spoke_are_not_said_again() {
             None,
             None,
             None,
+            None,
         )
         .unwrap();
     assert_eq!(screen.backend.spoken()[before..], NOTHING);
@@ -3696,6 +3848,7 @@ fn listed(
                 ..CursorPoll::default()
             },
             &heard(&poll),
+            None,
             None,
             None,
             None,
@@ -5060,4 +5213,90 @@ fn test_a_rewrite_just_after_a_title_waits_behind_it() {
     });
     assert_eq!(said[..2], ["Route 114", "Kindler Bernie"]);
     assert_eq!(screen.backend.interrupting(), ["Route 114"]);
+}
+
+/// The Town Map writes "Lumiose City" for three places (spike 378): said by its street, the
+/// screen's own words for it add nothing, and its description after them is said.
+#[test]
+fn test_a_title_pa3ds_says_more_of_is_not_said_again_as_the_screen_writes_it() {
+    let mut screen = Screen::new();
+    let written = |r#box: i64, text: &str, x: f64, y: f64| ScreenText {
+        changed: true,
+        ..piece_kw(
+            r#box,
+            text,
+            x,
+            y,
+            PANEL,
+            Kw {
+                with_layout: false,
+                panel: r#box,
+                ..PLAIN
+            },
+        )
+    };
+    let top = [
+        ScreenText {
+            plain: true,
+            ..written(20, "Lumiose City", -20.0, 110.0)
+        },
+        written(22, "A shining city.", -150.0, -15.0),
+    ];
+    let mut said = screen.say(Args {
+        title: Some("Lumiose City Centrico Plaza".to_string()),
+        written: Some("Lumiose City".to_string()),
+        ..args(&[], vec![], &[])
+    });
+    said.extend(screen.say(args(&top, vec![], &top)));
+    for _ in 0..DETAIL_POLLS {
+        said.extend(screen.on(&top));
+    }
+    assert_eq!(said, ["Lumiose City Centrico Plaza", "A shining city."]);
+}
+
+/// The summary switched to another Pokémon on its memo, then Check Ribbons walked its ribbons: each
+/// was said with the whole memo (`summary.under_ribbon`).
+#[test]
+fn test_a_title_a_switch_wrote_is_not_said_with_what_is_written_under_it_since() {
+    let mut screen = Screen::new();
+    let first = [
+        piece(1, "Nature: Bold", -135.0, 90.0, SUMMARY),
+        piece(2, "Pinch", -150.0, 0.0, PANEL),
+    ];
+    screen.say(args(&first, vec![], &first));
+    let switched = [
+        rewritten(&first[0], "Nature: Modest"),
+        rewritten(&first[1], "Yuna"),
+    ];
+    screen.say(args(&switched, vec![], &switched));
+    for _ in 0..DETAIL_POLLS {
+        screen.on(&switched);
+    }
+    let spoken = screen.backend.spoken();
+    assert_eq!(spoken[spoken.len() - 2..], ["Nature: Modest", "Yuna"]);
+    for (name, about) in [
+        ("Effort Ribbon", "Awarded for hard work."),
+        ("Shock Ribbon", "A thrill."),
+    ] {
+        let on = Kw { panel: 4, ..PLAIN };
+        let ribbon: Vec<ScreenText> = [(3, name, -20.0), (4, about, -50.0)]
+            .into_iter()
+            .map(|(r#box, text, y)| ScreenText {
+                changed: name == "Shock Ribbon",
+                ..piece_kw(r#box, text, -185.0, y, SUMMARY, on)
+            })
+            .collect();
+        let memo = ScreenText {
+            plain: true,
+            changed: false,
+            ..switched[0].clone()
+        };
+        let everything = cat(&[&[memo], &ribbon]);
+        screen.say(args(&ribbon, vec![], &everything));
+        for _ in 0..DETAIL_POLLS {
+            screen.on(&everything);
+        }
+    }
+    let spoken = screen.backend.spoken();
+    assert_eq!(spoken[spoken.len() - 2..], ["Shock Ribbon", "A thrill."]);
 }

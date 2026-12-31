@@ -4935,6 +4935,7 @@ fn test_a_beat_waiting_for_a_zone_comes_as_the_field_arrives_there() {
         app: None,
         since: None,
         work: None,
+        unless: None,
     };
     let emu = FakeEmulator::new(served(&bedroom.memory));
     let memory: Arc<dyn Memory> = Arc::new(RpcMemory::new(connect(&emu)));

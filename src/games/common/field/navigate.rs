@@ -151,7 +151,7 @@ pub fn towards(direction: &str, origin: (i64, i64), cell: (i64, i64), within: i6
 
 /// `Callable[[int, int], str | None]`: what the game calls the place an exit from one zone into
 /// another arrives in. It reads the game's words, so it can raise.
-pub type LeadsTo = Arc<dyn Fn(i64, i64) -> Result<Option<String>> + Send + Sync>;
+pub type LeadsTo = Arc<dyn Fn(i64, i64, &str) -> Result<Option<String>> + Send + Sync>;
 /// `Callable[[int, int], str | None]`: the street an exit comes out on.
 pub type Street = Arc<dyn Fn(i64, i64) -> Result<Option<String>> + Send + Sync>;
 /// `Callable[[], tuple[int, Naming | None] | None]`: the character that last spoke, and the
@@ -245,8 +245,9 @@ impl Default for Options {
 /// Python hands its `Guide` the navigator's bound methods; here the two share this.
 pub struct Naming {
     names: Arc<Names>,
-    /// What the game calls the place an exit from one zone into another arrives in, or None
-    /// where it arrives in the player's own place, as every door of a town does.
+    /// What the game calls the place an exit from one zone into another arrives in, by what kind
+    /// of exit it is, or None where it arrives in the player's own place, as every door of a town
+    /// does.
     leads_to: LeadsTo,
     /// The street an exit from a zone, by its source, comes out on in the player's own
     /// place, as Lumiose's zones all are one.
@@ -293,7 +294,7 @@ impl Naming {
         {
             return Ok(Some(street));
         }
-        (self.leads_to)(zone, there)
+        (self.leads_to)(zone, there, &item.kind)
     }
 
     /// The name this has been given, by the player or the game, or None.
@@ -418,7 +419,7 @@ impl Navigator {
         let names = names.unwrap_or_else(|| Arc::new(Names::default()));
         let naming = Arc::new(Naming {
             names: names.clone(),
-            leads_to: leads_to.unwrap_or_else(|| Arc::new(|_here, _there| Ok(None))),
+            leads_to: leads_to.unwrap_or_else(|| Arc::new(|_here, _there, _kind| Ok(None))),
             street: street.unwrap_or_else(|| Arc::new(|_zone, _slot| Ok(None))),
         });
         let tell = {
@@ -830,7 +831,7 @@ impl Navigator {
             self.facing = None;
             let category = self.categories[self.category as usize].as_str();
             // In the sky the list is in the player's own frame, north the way they face.
-            let way = pathfind::way(if r#where.steer.is_some() {
+            let way = pathfind::way(if r#where.steer.is_some() && r#where.heading.is_some() {
                 match RELATIVE.iter().find(|(key, _)| *key == direction) {
                     Some((_, word)) => word,
                     None => return Err(Error::key(py::repr(direction))),

@@ -293,7 +293,8 @@ pub struct ScreenAnnouncer {
     brought: IndexMap<(i64, i64), (i64, Vec<ScreenText>)>,
     /// The place's name the field said last, and the poll it was said at.
     placed: Option<(String, i64)>,
-    /// The title said last from a screen's own objects, and the poll it was said at (`say`).
+    /// The title said last from a screen's own objects, as the screen writes it, and the poll it
+    /// was said at (`say`).
     title: Option<(String, i64)>,
     /// How many of the game's lines had been said by the last poll, and the poll the last of
     /// them came by: a screen rewritten as it is said waits for it (`start_rewrite`).
@@ -304,6 +305,9 @@ pub struct ScreenAnnouncer {
     /// until they change: a title still saying them, the Bag's pocket, is no detail
     /// (`heading`).
     words_said: IndexMap<i64, (i64, String)>,
+    /// A layout's root and the words said of it that are said once while it is up
+    /// (`ScreenText.once`).
+    told: HashSet<(i64, String)>,
 }
 
 impl ScreenAnnouncer {
@@ -356,6 +360,7 @@ impl ScreenAnnouncer {
             talked: (0, -REPEAT_POLLS - 1),
             lead: HashSet::new(),
             words_said: IndexMap::new(),
+            told: HashSet::new(),
         }
     }
 
@@ -418,6 +423,8 @@ impl ScreenAnnouncer {
     /// and the screen's same words left unsaid when they come. The Bag's pocket, said from its
     /// top screen, came after the pocket's first item, "Potion", then "MEDICINE" with the count
     /// and description, and an empty pocket's 0.27 to 0.41 s after it changed (spike 297).
+    /// `title_written` is what the screen writes for it where pa3ds says more, "Lumiose City" for
+    /// the Town Map's "Lumiose City South Boulevard": those words are then the ones left unsaid.
     ///
     /// A cursor that knows its list owns the list and no more of its layout. The Poké Mart draws
     /// its list, the money, the count in the bag and the chosen item's description in one
@@ -429,7 +436,7 @@ impl ScreenAnnouncer {
     /// How the words are heard, a screen turned to, coming back or rewritten, the boxes another
     /// says and a screen turning its rows by itself, is `Heard`'s.
     ///
-    /// Python's `roots`, `subject`, `chosen` and `title` default to None.
+    /// Python's `roots`, `subject`, `chosen`, `title` and `title_written` default to None.
     #[allow(clippy::too_many_arguments)]
     pub fn say(
         &mut self,
@@ -440,6 +447,7 @@ impl ScreenAnnouncer {
         subject: Option<Subject>,
         chosen: Option<&IndexMap<i64, String>>,
         title: Option<&str>,
+        title_written: Option<&str>,
     ) -> Result<()> {
         self.polls += 1;
         let lines = self.speech.spoken(Category::Dialogue);
@@ -455,7 +463,10 @@ impl ScreenAnnouncer {
             self.words_said.shift_remove(&piece.r#box);
         }
         if let Some(title) = title {
-            self.title = Some((title.to_string(), self.polls));
+            let written = title_written
+                .filter(|written| !written.is_empty())
+                .unwrap_or(title);
+            self.title = Some((written.to_string(), self.polls));
             (self.log)(&format!("title: {title}"));
             self.speech.say(title, Category::Menu);
             if let Some(rewrite) = self.rewrite.take() {
@@ -507,6 +518,7 @@ impl ScreenAnnouncer {
                 !panels.is_empty()
             });
             self.words_said.retain(|_box, said| roots.contains(&said.0));
+            self.told.retain(|told| roots.contains(&told.0));
         }
 
         let mut spoken: HashSet<String> = HashSet::new();
@@ -734,11 +746,18 @@ impl ScreenAnnouncer {
                         })
                 })
         };
+        // Said already of a screen that says it once, however often it writes it.
+        let told: HashSet<i64> = on_screen
+            .iter()
+            .filter(|p| p.once && self.told.contains(&(p.root, p.text.clone())))
+            .map(|p| p.r#box)
+            .collect();
         let heard: Vec<ScreenText> = texts
             .iter()
             .filter(|p| {
                 !labels.contains(&p.text)
                     && !cursored.contains(&p.r#box)
+                    && !told.contains(&p.r#box)
                     && !(menus(p)
                         && ((p.changed && !news(p))
                             || p.with_layout
@@ -769,6 +788,7 @@ impl ScreenAnnouncer {
             .cloned()
             .collect();
         let mut said: HashSet<i64> = cursored.union(&unsaid).copied().collect();
+        said.extend(told);
         said.extend(quiet.iter().copied());
         let mut gathering = self.gathering.take();
         if gathering
@@ -1037,8 +1057,7 @@ impl ScreenAnnouncer {
             let text = join(&pieces, self.pauses);
             let root = pieces[0].root;
             said.extend(pieces.iter().map(|p| p.r#box));
-            self.words_said
-                .extend(pieces.iter().map(|p| (p.r#box, (p.root, p.text.clone()))));
+            self.remember(&pieces);
             // Nor the item a cursor has just said: the Bag's panel names it as it opens. A letter
             // typed is said, though its key was (`letter`).
             if !self.fresh(&text, root)
@@ -1422,8 +1441,7 @@ impl ScreenAnnouncer {
                 } else {
                     texts.push(text);
                     roots.push(group[0].root);
-                    self.words_said
-                        .extend(group.iter().map(|p| (p.r#box, (p.root, p.text.clone()))));
+                    self.remember(&group);
                 }
                 said.extend(group.iter().map(|p| p.r#box));
             }
@@ -1447,14 +1465,38 @@ impl ScreenAnnouncer {
         said
     }
 
-    /// Is this a title on a row of its own whose words were said and have not changed since?
-    /// A label alone on its row, a move's "Category" beside no icon, is still said.
+    /// These have been said.
+    fn remember(&mut self, pieces: &[ScreenText]) {
+        for piece in pieces {
+            self.words_said
+                .insert(piece.r#box, (piece.root, piece.text.clone()));
+            if piece.once {
+                self.told.insert((piece.root, piece.text.clone()));
+            }
+        }
+    }
+
+    /// Is this the screen's own and no item's, a title or a count of the whole of it, whose words
+    /// were said and have not changed since, nor any beside it on its row? A label alone on its
+    /// row, a move's "Category" beside no icon, is still said, and a title beside a value of its
+    /// panel is with it: not beside a row of a list, scrolled level with it. Or said already of a
+    /// screen that says it once (`ScreenText.once`)?
     fn heading(&self, piece: &ScreenText, on_screen: &[ScreenText]) -> bool {
-        piece.plain
-            && self.words_said.get(&piece.r#box) == Some(&(piece.root, piece.text.clone()))
-            && !on_screen.iter().any(|other| {
-                other.r#box != piece.r#box && other.root == piece.root && side_by_side(other, piece)
-            })
+        let stale = |p: &ScreenText| {
+            p.plain && self.words_said.get(&p.r#box) == Some(&(p.root, p.text.clone()))
+        };
+        if piece.once {
+            return self.told.contains(&(piece.root, piece.text.clone()));
+        }
+        stale(piece)
+            && on_screen
+                .iter()
+                .filter(|other| {
+                    other.r#box != piece.r#box
+                        && other.group() == piece.group()
+                        && side_by_side(other, piece)
+                })
+                .all(stale)
     }
 
     /// Say the first row of a screen rewritten at once, as a cursor's item is, and gather the
@@ -1503,6 +1545,7 @@ impl ScreenAnnouncer {
             rewrite.lead = (root, text.clone());
             rewrite.said.extend(first.iter().map(|p| p.r#box));
         }
+        self.remember(first);
         if self.fresh(&text, root) {
             (self.log)(&format!("screen rewritten: {text}  [layout {root:#x}]"));
             // Behind a title just said, as a cursor's item is: Trainer's Eye's card, rewritten
@@ -1564,6 +1607,7 @@ impl ScreenAnnouncer {
                     && !labels.contains(&p.text)
                     && !cursored.contains(&p.r#box)
                     && !rewrite.said.contains(&p.r#box)
+                    && !self.heading(p, on_screen)
             })
             .cloned()
             .collect();
@@ -1605,6 +1649,7 @@ impl ScreenAnnouncer {
                     Category::Screen
                 },
             );
+            self.remember(&pieces);
         }
         pieces.iter().map(|p| p.r#box).collect()
     }
